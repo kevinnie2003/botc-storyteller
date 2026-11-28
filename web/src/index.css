@@ -1,1 +1,6 @@
 @import './theme.css';
+
+/* ui/PlainTextArea：可编辑的 div 没有 placeholder，空着的时候用伪元素显示提示 */
+.plain-textarea:empty::before { content: attr(data-placeholder); opacity: 0.45; pointer-events: none; }
+.plain-textarea { -webkit-user-select: text; user-select: text; }
+.plain-textarea:focus { outline: none; }

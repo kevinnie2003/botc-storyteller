@@ -8,6 +8,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoiceRow } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { ReviewTimeline } from '../ai/ReviewTimeline'
 import { fetchIcons, iconIsCached, normalizeRecap, renderRecapPoster } from '../ai/RecapPoster'
 import type { GameSaveData } from '../game/types'
@@ -394,12 +395,12 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
         <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>说书人请你发动能力</div>
         {m.text ? <div style={{ ...rounded(17, 700), textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
         <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕</div>
-        <textarea autoComplete="off"
+        <PlainTextArea
           value={reply}
-          onChange={(e) => setReply(e.target.value.slice(0, 500))}
+          onChange={setReply}
+          maxLength={500}
           placeholder="写下你的选择，比如：我猜 3号 是小恶魔"
-          rows={4}
-          style={{ ...field, resize: 'none', lineHeight: 1.4, flexShrink: 0 }}
+          style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
         <button style={bigButton(true, !reply.trim())} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>发给说书人</button>
@@ -539,12 +540,12 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕。</div>
-      <textarea autoComplete="off"
+      <PlainTextArea
         value={text}
-        onChange={(e) => setText(e.target.value.slice(0, 500))}
+        onChange={setText}
+        maxLength={500}
         placeholder="想和说书人说的话"
-        rows={4}
-        style={{ ...field, resize: 'none', lineHeight: 1.4, flexShrink: 0 }}
+        style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
       />
       <button style={bigButton(true, !text.trim())} disabled={!text.trim()} onClick={send}>发送</button>
       {flash ? <div style={{ ...rounded(15, 800), textAlign: 'center' }}>{flash}</div> : null}
@@ -867,11 +868,11 @@ function NotesPage({ onClose }: { onClose: () => void }) {
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
-      <textarea autoComplete="off"
+      <PlainTextArea
         value={text}
-        onChange={(e) => change(e.target.value)}
+        onChange={change}
         placeholder="随手记点什么：谁报了什么身份、你的推理……只存在你自己的手机上"
-        style={{ ...field, flex: 1, minHeight: 0, resize: 'none', lineHeight: 1.5 }}
+        style={{ ...field, flex: 1, minHeight: 0, lineHeight: 1.5 }}
       />
       <button
         style={bigButton(false, !text)}
