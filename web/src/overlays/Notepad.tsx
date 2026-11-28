@@ -99,7 +99,7 @@ function NotepadView() {
         <div data-tour="notepad.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {/* 上面是大字，字多了自己滚 */}
           <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', padding: '12px 16px' }}>
-            <textarea
+            <textarea autoComplete="off"
               ref={area}
               rows={1}
               value={noteText}
@@ -180,7 +180,7 @@ function NotepadView() {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 10px' }}>
             <div style={{ flex: 1 }} />
-            <textarea
+            <textarea autoComplete="off"
               ref={area}
               rows={1}
               value={noteText}

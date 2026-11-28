@@ -152,7 +152,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           {draft.items.map((x, i) => (
             <div key={x.seat} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={rounded(16, 900)}>{x.seat + 1}号{players[x.seat]?.name ? ` ${players[x.seat].name}` : ''} 会看到</div>
-              <textarea
+              <textarea autoComplete="off"
                 value={texts[i]}
                 onChange={(e) => setTexts((v) => v.map((t, j) => (j === i ? e.target.value.slice(0, 2000) : t)))}
                 rows={Math.max(3, texts[i].split('\n').length + 1)}
