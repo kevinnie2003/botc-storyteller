@@ -177,7 +177,7 @@ function SeatScreen() {
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>你的昵称（必填）</div>
-            <input value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} placeholder="大家都认得的名字" style={field} />
+            <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} placeholder="大家都认得的名字" style={field} />
             <div style={{ ...rounded(14, 600), opacity: 0.6 }}>其他玩家选人时会看到“几号 · 昵称”，不用抬头对座位</div>
           </div>
           <div style={rounded(17, 800)}>{named ? '点你坐的座位号' : '先填昵称，再点座位号'}</div>
@@ -394,7 +394,7 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
         <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>说书人请你发动能力</div>
         {m.text ? <div style={{ ...rounded(17, 700), textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
         <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕</div>
-        <textarea
+        <textarea autoComplete="off"
           value={reply}
           onChange={(e) => setReply(e.target.value.slice(0, 500))}
           placeholder="写下你的选择，比如：我猜 3号 是小恶魔"
@@ -539,7 +539,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕。</div>
-      <textarea
+      <textarea autoComplete="off"
         value={text}
         onChange={(e) => setText(e.target.value.slice(0, 500))}
         placeholder="想和说书人说的话"
@@ -867,7 +867,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
-      <textarea
+      <textarea autoComplete="off"
         value={text}
         onChange={(e) => change(e.target.value)}
         placeholder="随手记点什么：谁报了什么身份、你的推理……只存在你自己的手机上"

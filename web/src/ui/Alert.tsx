@@ -92,7 +92,7 @@ export function AlertHost() {
         <div style={rounded(21, 900)}>{current.title}</div>
         {current.message ? <div style={{ ...rounded(16), lineHeight: 1.4, opacity: 0.75, whiteSpace: 'pre-wrap' }}>{current.message}</div> : null}
         {current.input ? (
-          <input
+          <input autoComplete="off"
             autoFocus
             value={inputValue}
             inputMode={current.input.inputMode}

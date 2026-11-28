@@ -126,7 +126,7 @@ function ConversationView() {
             <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
               <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" style={{ width: '100%' }} />
             </div>
-            <input
+            <input autoComplete="off"
               value={inputText}
               placeholder="输入聊天内容"
               enterKeyHint="send"
@@ -193,7 +193,7 @@ function ConversationView() {
           <div style={{ width: 150, flexShrink: 0, padding: '5px 5px', ...stroke(2, 10) }}>
             <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" />
           </div>
-          <input
+          <input autoComplete="off"
             value={inputText}
             placeholder="输入聊天内容"
             onChange={(e) => setInputText(e.target.value)}
