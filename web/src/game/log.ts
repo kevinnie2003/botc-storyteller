@@ -23,7 +23,7 @@ function toText(p: Required<Omit<LogParams, 'audioURL'>>): string {
       if (messager < 0) return `============\n${characterName} 被唤醒了\n============\n${message}`
       return `============\n${messager}号玩家 ${characterName} 被唤醒了\n============\n${message}`
     case 3: return `${messager}号玩家： ${message}`
-    case 4: return `${messager}号玩家 ${characterName} 提名了 ${n[1]} 号玩家 ${c[1]})`
+    case 4: return `${messager}号玩家 ${characterName} 提名了 ${n[1]} 号玩家 ${c[1]}`
     case 5: return message
     case 6: return `${messager}号玩家 ${characterName} 死亡`
     case 7: return `${messager}号玩家 加入游戏`

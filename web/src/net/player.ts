@@ -148,7 +148,7 @@ export async function syncPush(): Promise<boolean> {
   }
 }
 
-/** 发给说书人：文字、申请发动能力、申请私聊 */
+/** 发给说书人：文字（申请发动能力、申请私聊是以前的版本发的，说书人那边还认） */
 export function sendWhisper(kind: WhisperKind, text: string): boolean {
   return !!socket?.send({ type: 'whisper', id: uuid(), kind, text })
 }

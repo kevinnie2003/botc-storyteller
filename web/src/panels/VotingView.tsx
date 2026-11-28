@@ -1,5 +1,6 @@
 // 白天的提名、投票、处决记录，对应 iPad 版 SubViews/voting/VotingView.swift
 // 提名、投票的进度存在组件自己的 state 里（iPad 版的 @State），切页签不会丢，入夜这个面板换掉后清空
+import { isTravelerSeat } from '../game/traveler'
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import { team2Int } from '../game/loadScript'
@@ -151,7 +152,9 @@ export function VotingView() {
   }
 
   // ——— 投票 ———
-  const isTravelerNominee = nominatedIndex >= 0 && nominatedIndex < playerCount && teamOf(nominatedIndex) === 'traveler'
+  // 旅行者：牌是旅行者，或者挂着“是某某（旅行者）”标记的
+  const nomineeIsTraveler = useGame((s) => nominatedIndex >= 0 && nominatedIndex < playerCount && isTravelerSeat(s, nominatedIndex))
+  const isTravelerNominee = nomineeIsTraveler
   const voteSeat = (index: number, dimUnselected: boolean) => {
     const team = teamOf(index)
     const selected = nominationVotes.includes(index)
@@ -197,7 +200,7 @@ export function VotingView() {
     ]
     // 流放旅行者不消耗死人的票
     let deathVotes = s.playersHasDeathVote
-    if (!(nominatedIndex >= 0 && nominatedIndex < chars.length && chars[nominatedIndex].team === 'traveler')) {
+    if (!(nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex))) {
       deathVotes = [...deathVotes]
       for (const vote of nominationVotes) {
         if (vote < s.playersIsAlive.length && !s.playersIsAlive[vote]) deathVotes[vote] = false
@@ -299,7 +302,7 @@ export function VotingView() {
           const nominator = nominationPlayerIndex[index]
           const nominationText = nominator < 20 ? `${nominator + 1}` : '说书人'
           const nominatedText = nominee < 20 ? `${nominee + 1}` : '说书人'
-          const isTraveler = nominee > 20 ? false : (nominee < playersAssignedCharacters.length && playersAssignedCharacters[nominee]?.team === 'traveler')
+          const isTraveler = nominee > 20 ? false : (nominee < playersAssignedCharacters.length && isTravelerSeat(useGame.getState(), nominee))
           const over = totalVotes >= alive / 2
           return (
             <div key={index} style={{ width: '100%', padding: '0 5px' }}>

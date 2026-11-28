@@ -53,6 +53,9 @@ export const ReviewBuilder = {
       }
       case 3:
         return entry.message
+      case 4:
+        // 以前的记录在提名那一句末尾多了一个“)”
+        return entry.logText.replace(/\)$/, '').trim()
       default:
         return entry.logText.split('\n').filter((l) => !l.startsWith('====')).join(' ').replace(/^[ \t]+|[ \t]+$/g, '')
     }

@@ -226,6 +226,7 @@ function SeatedScreen() {
   const [showWhisper, setShowWhisper] = useState(false)
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
+  const [showNotes, setShowNotes] = useState(false)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const ended = !!room?.ended
 
@@ -240,6 +241,7 @@ function SeatedScreen() {
     setShowHistory(false)
     setShowPlayers(false)
     setShowScript(false)
+    setShowNotes(false)
   }, [pendingId])
 
   return (
@@ -288,12 +290,16 @@ function SeatedScreen() {
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === '配版'} />}
       </div>
 
-      {!pending && !ended && role ? <RoleHold role={role} /> : null}
+      {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== '配版'} /> : null}
       {!pending && !ended ? (
-        <button style={bigButton(false)} onClick={() => setShowWhisper(true)}>
-          私信说书人{unreadSent ? ` · ${unreadSent} 条未读` : ''}
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+          <button style={{ ...bigButton(false), flex: 1 }} onClick={() => setShowWhisper(true)}>
+            私信说书人{unreadSent ? ` · ${unreadSent} 条未读` : ''}
+          </button>
+          <button style={{ ...bigButton(false), width: 110 }} onClick={() => setShowNotes(true)}>笔记</button>
+        </div>
       ) : null}
+      {showNotes ? <NotesPage onClose={() => setShowNotes(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
@@ -432,11 +438,23 @@ function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
 const HOLD_MS = 800
 
 /** 长按满进度条才显示自己的角色，松手就藏起来；碰一下不会显示 */
-function RoleHold({ role, label = '长按查看我的角色' }: { role: NonNullable<RoomMessage['role']>; label?: string }) {
+/** 看身份的锁：锁上以后长按也不显示（存在本机，刷新也还锁着） */
+const LOCK_KEY = 'RoomRoleLocked'
+const readLock = () => { try { return localStorage.getItem(LOCK_KEY) === '1' } catch { return false } }
+
+function RoleHold({ role, label = '长按查看我的角色', lockable = false }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean }) {
   const [holding, setHolding] = useState(false)
   const [show, setShow] = useState(false)
+  const [locked, setLocked] = useState(readLock)
+  const isLocked = lockable && locked
   const timer = useRef(0)
+  const toggleLock = () => {
+    const next = !locked
+    try { localStorage.setItem(LOCK_KEY, next ? '1' : '0') } catch { /* 存不了就算了 */ }
+    setLocked(next)
+  }
   const start = (e: React.PointerEvent) => {
+    if (isLocked) return
     // 手指稍微挪一下也不算松手
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* 有的浏览器不支持 */ }
     setHolding(true)
@@ -452,15 +470,16 @@ function RoleHold({ role, label = '长按查看我的角色' }: { role: NonNulla
   // 先把角色图标下载好，长按显示时不会空着
   useEffect(() => { if (role.imageURL) new Image().src = role.imageURL }, [role.imageURL])
   return (
-    <>
+    <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
       <button
+        disabled={isLocked}
         onPointerDown={start}
         onPointerUp={stop}
         onPointerCancel={stop}
         onLostPointerCapture={stop}
         onContextMenu={(e) => e.preventDefault()}
         style={{
-          ...bigButton(false), position: 'relative', overflow: 'hidden', touchAction: 'none',
+          ...bigButton(false, isLocked), flex: 1, position: 'relative', overflow: 'hidden', touchAction: 'none',
           userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
         }}
       >
@@ -469,31 +488,43 @@ function RoleHold({ role, label = '长按查看我的角色' }: { role: NonNulla
           position: 'absolute', left: 0, top: 0, bottom: 0, width: holding ? '100%' : '0%', background: 'var(--ink)', opacity: 0.2,
           transition: holding ? `width ${HOLD_MS}ms linear` : 'none',
         }} />
-        <span style={{ position: 'relative' }}>{holding ? '继续按住…' : label}</span>
+        <span style={{ position: 'relative' }}>{isLocked ? '身份已锁住' : holding ? '继续按住…' : label}</span>
       </button>
+      {lockable ? (
+        <button
+          aria-label={locked ? '解锁身份' : '锁住身份'}
+          onClick={toggleLock}
+          style={{
+            width: 58, flexShrink: 0, borderRadius: 16, border: '3px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: locked ? 'var(--ink)' : 'transparent', color: locked ? 'var(--mainbg)' : 'var(--ink)',
+          }}
+        >
+          <SFIcon name={locked ? 'lock' : 'lock.open'} size={24} weight="bold" />
+        </button>
+      ) : null}
       {show ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, padding: 20, pointerEvents: 'none' }}>
           <RoleCard role={role} />
           <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center' }}>松手就会藏起来</div>
         </div>
       ) : null}
-    </>
+    </div>
   )
 }
 
 const whisperLabel = { ability: '申请发动能力', talk: '申请私聊', text: '' } as const
 
-/** 私信说书人：申请发动能力、申请私聊，或者打字 */
+/** 私信说书人：写好想说的话发过去。要发动能力时说书人会主动来问你 */
 function WhisperPage({ onClose }: { onClose: () => void }) {
   const sent = usePlayer((s) => s.sent)
   const [text, setText] = useState('')
   const [flash, setFlash] = useState('')
-  const send = (kind: 'text' | 'ability' | 'talk') => {
+  const send = () => {
     const body = text.trim()
-    if (kind === 'text' && !body) return
-    if (sendWhisper(kind, body)) {
+    if (!body) return
+    if (sendWhisper('text', body)) {
       setText('')
-      setFlash(kind === 'text' ? '已发给说书人' : `已${whisperLabel[kind]}，等说书人回应`)
+      setFlash('已发给说书人')
       window.setTimeout(() => setFlash(''), 2500)
     } else {
       setFlash('没连上，等一下再发')
@@ -508,18 +539,14 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕。</div>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button style={{ ...bigButton(false), flex: 1 }} onClick={() => send('ability')}>申请发动能力</button>
-        <button style={{ ...bigButton(false), flex: 1 }} onClick={() => send('talk')}>申请私聊</button>
-      </div>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value.slice(0, 500))}
-        placeholder="想说的话，可以附在申请上，也可以单独发。比如赌徒：我猜 3 号是小恶魔"
-        rows={3}
+        placeholder="想和说书人说的话"
+        rows={4}
         style={{ ...field, resize: 'none', lineHeight: 1.4, flexShrink: 0 }}
       />
-      <button style={bigButton(true, !text.trim())} disabled={!text.trim()} onClick={() => send('text')}>发送文字</button>
+      <button style={bigButton(true, !text.trim())} disabled={!text.trim()} onClick={send}>发送</button>
       {flash ? <div style={{ ...rounded(15, 800), textAlign: 'center' }}>{flash}</div> : null}
       <div style={{ ...rounded(16, 800), marginTop: 4 }}>发过的</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -815,9 +842,45 @@ function FirstHint() {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 14, background: 'var(--paper)', border: '2.5px solid var(--ink)', flexShrink: 0 }}>
       <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.5 }}>
-        第一次用？说书人发来的信息会直接显示在这个页面，看完点确认。看自己的角色要长按下面的按钮。右上角三个按钮是玩家列表、全部角色能力和收到的信息。想找说书人就点“私信说书人”。
+        第一次用？说书人发来的信息会直接显示在这个页面，看完点确认。看自己的角色要长按下面的按钮，旁边的锁可以把它锁住。右上角三个按钮是玩家列表、全部角色能力和收到的信息。想找说书人就点“私信说书人”，“笔记”可以随手记。
       </div>
       <button aria-label="知道了" onClick={close} style={{ ...rounded(14, 900), padding: '6px 10px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0 }}>知道了</button>
+    </div>
+  )
+}
+
+/** 笔记：像备忘录一样随手记，打字就自动存在这台手机上（换了房间也还在，可以清空） */
+const NOTES_KEY = 'RoomPlayerNotes'
+function NotesPage({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState(() => { try { return localStorage.getItem(NOTES_KEY) ?? '' } catch { return '' } })
+  const [saved, setSaved] = useState(true)
+  const change = (v: string) => {
+    setText(v)
+    try { localStorage.setItem(NOTES_KEY, v); setSaved(true) } catch { setSaved(false) }
+  }
+  return (
+    <div style={{ ...page, zIndex: 40, gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>笔记</div>
+        <span style={{ ...rounded(13, 700), opacity: 0.55 }}>{saved ? '已自动保存' : '存不下了'}</span>
+        <button aria-label="关闭" onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <SFIcon name="xmark" size={22} weight="bold" />
+        </button>
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        placeholder="随手记点什么：谁报了什么身份、你的推理……只存在你自己的手机上"
+        style={{ ...field, flex: 1, minHeight: 0, resize: 'none', lineHeight: 1.5 }}
+      />
+      <button
+        style={bigButton(false, !text)}
+        disabled={!text}
+        onClick={() => showAlert({
+          title: '清空笔记？', message: '清空后找不回来。',
+          buttons: [{ label: '取消', role: 'cancel' }, { label: '清空', role: 'destructive', action: () => change('') }],
+        })}
+      >清空</button>
     </div>
   )
 }
