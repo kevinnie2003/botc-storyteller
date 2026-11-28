@@ -303,7 +303,7 @@ function Whispers() {
   const unread = whispers.filter((w) => !w.readAt).map((w) => w.id)
   return (
     <STSection title="玩家私信">
-      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>玩家可以在手机上私信你、申请发动能力或者申请私聊，会显示在这里</div> : null}
+      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>玩家在手机上私信你，会显示在这里</div> : null}
       {unread.length ? (
         <div><STChoice selected={false} onClick={() => markWhispersRead(unread)}><span style={rounded(15, 800)}>全部标为已读</span></STChoice></div>
       ) : null}
@@ -331,7 +331,7 @@ function Whispers() {
   )
 }
 
-/** 说书人的通知：玩家私信、申请私聊、回复你时，你不在看魔典就弹通知 */
+/** 说书人的通知：玩家私信、回复你时，你不在看魔典就弹通知 */
 function HostPush() {
   const [state, setState] = useState<PushState>(() => pushState())
   const [note, setNote] = useState('')
@@ -340,11 +340,11 @@ function HostPush() {
     setState(next)
     if (next === 'granted') setNote((await syncHostPush()) ? '' : '没开成，等一下再试')
   }
-  const hint = state === 'granted' ? '已开启。玩家私信、申请私聊、回复你的时候，你不在看这个页面就会弹通知。'
+  const hint = state === 'granted' ? '已开启。玩家私信你、回复你的时候，你不在看这个页面就会弹通知。'
     : state === 'denied' ? '通知被关掉了。想收的话，去系统设置里给这个网页打开通知。'
     : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开说书人普拉斯才能收通知。'
     : state === 'unsupported' ? '这个浏览器收不了通知。'
-    : '玩家私信、申请私聊、回复你的时候，你切到别的 app 也会弹通知。'
+    : '玩家私信你、回复你的时候，你切到别的 app 也会弹通知。'
   return (
     <STSection title="通知">
       <STRow title="有玩家找你时提醒" hint={hint}>

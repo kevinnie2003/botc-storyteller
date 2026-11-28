@@ -1,4 +1,5 @@
 // 小镇里需要组合几个状态的操作，对应 iPad 版 Town/TownActions.swift、MenuView、SubMenuView、PlayersView 里的函数
+import { exiledToday, isTravelerSeat } from './traveler'
 import type { Character, GameLogEntry, Reminder } from './types'
 import { defaultCharacter } from './types'
 import { game, setGame } from './store'
@@ -36,6 +37,8 @@ export function toggleAlive(index: number) {
     alive[index] = nowAlive
     const deathVote = [...st.playersHasDeathVote]
     if (nowAlive && index < deathVote.length) deathVote[index] = true
+    // 旅行者今天被流放（处决）死了，没有死人票
+    if (!nowAlive && index < deathVote.length && isTravelerSeat(st, index) && exiledToday(st, index)) deathVote[index] = false
     return {
       playersIsAlive: alive,
       playersHasDeathVote: deathVote,

@@ -7,7 +7,7 @@ import {
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
-import { ChevronsUpDown } from 'lucide-react'
+import { ChevronsUpDown, Lock, LockOpen } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'xmark': { icon: X },
@@ -55,6 +55,8 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'mic': { icon: Mic },
   'speaker.wave.2': { icon: Volume2 },
   'pencil': { icon: Pencil },
+  'lock': { icon: Lock },
+  'lock.open': { icon: LockOpen },
   'arrow.counterclockwise': { icon: RotateCcw },
   'person.2': { icon: Users },
   'clock': { icon: Clock },

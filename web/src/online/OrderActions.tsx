@@ -32,6 +32,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const messages = useHost((s) => s.messages)
   const players = useGame((s) => s.playersAssignedCharacters)
   const states = useGame((s) => s.playersStates)
+  const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   if (!online) return null
   const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation()
@@ -47,27 +48,32 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
     const minions = seats.filter((i) => (players[i].team === 'minion' || marionettes.includes(i)))
     const awake = minions.filter((i) => !marionettes.includes(i))
+    // 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
+    const poppy = seats.some((i) => players[i].name === '罂粟种植者' && alive[i] !== false)
+    // 魔术师在场：爪牙看到的恶魔、恶魔看到的爪牙里都多一个魔术师（按座位号排，看不出是谁）
+    const magicians = seats.filter((i) => is(i, '魔术师'))
+    const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
     const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
-    const minionsText = minions.map((i) => `${i + 1}号${marionettes.includes(i) ? '（提线木偶）' : ''}`).join('、')
+    const minionsText = sorted([...minions, ...magicians]).map((i) => `${i + 1}号${marionettes.includes(i) ? '（提线木偶）' : ''}`).join('、')
+    const bluffText = `不在场的角色：${bluffs.map((c) => c.name).filter(Boolean).join('、') || '（还没选恶魔伪装）'}`
     const items = info.playerID === -2
-      ? awake.map((seat) => ({ seat, text: `恶魔是 ${seatsText(demons)}${awake.length > 1 ? `\n你的爪牙同伴：${seatsText(awake.filter((m) => m !== seat))}` : ''}` }))
-      : demons.map((seat) => ({
+      ? (poppy ? [] : awake.map((seat) => ({
         seat,
-        text: `你的爪牙：${minionsText || '没有'}\n不在场的角色：${bluffs.map((c) => c.name).filter(Boolean).join('、') || '（还没选恶魔伪装）'}`,
-      }))
-    // 这些角色在场时，邪恶互认的规则会变，一键发之前提醒说书人
+        text: `恶魔是 ${seatsText(sorted([...demons, ...magicians]))}${awake.length > 1 ? `\n你的爪牙同伴：${seatsText(awake.filter((m) => m !== seat))}` : ''}`,
+      })))
+      : demons.map((seat) => ({ seat, text: poppy ? bluffText : `你的爪牙：${minionsText || '没有'}\n${bluffText}` }))
     const notes = [
-      marionettes.length ? `提线木偶（${seatsText(marionettes)}）以为自己是好人，不会收到爪牙信息${info.playerID === -3 ? '，恶魔会看到他是提线木偶' : ''}。` : '',
+      marionettes.length ? `提线木偶（${seatsText(marionettes)}）以为自己是好人，不会收到爪牙信息${info.playerID === -3 && !poppy ? '，恶魔会看到他是提线木偶' : ''}。` : '',
       lunatics.length ? `疯子（${seatsText(lunatics)}）没算进去，他的假信息请你自己发。` : '',
-      seats.some((i) => players[i].name === '罂粟种植者') ? '场上有罂粟种植者：按规则爪牙和恶魔互相不知道，确定还要发吗？' : '',
-      seats.some((i) => players[i].name === '魔术师') ? '场上有魔术师：按规则要把魔术师混进来，这里没有处理，建议自己发。' : '',
+      poppy && info.playerID === -3 ? '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。' : '',
+      magicians.length && !poppy ? `魔术师（${seatsText(magicians)}）已经混进去了，按座位号排，看不出谁是魔术师。` : '',
     ].filter(Boolean)
     const ready = items.length > 0 && items.every((x) => room?.seats[x.seat]?.taken)
     const open = () => setDraft({ title: info.playerID === -2 ? '发给爪牙：恶魔是谁' : '发给恶魔：爪牙和伪装', notes, items })
     return (
       <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
         <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>发到手机…</button>
-        {!ready ? <span style={{ ...rounded(13, 600), opacity: 0.6 }}>{items.length ? '有人还没入座' : '场上没有这类角色'}</span> : null}
+        {!ready ? <span style={{ ...rounded(13, 600), opacity: 0.6 }}>{items.length ? '有人还没入座' : poppy && info.playerID === -2 ? '罂粟种植者在场，爪牙不知道恶魔是谁' : '场上没有这类角色'}</span> : null}
         {draft ? <DraftSheet draft={draft} onClose={() => setDraft(null)} /> : null}
       </div>
     )
