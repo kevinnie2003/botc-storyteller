@@ -59,6 +59,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'lock.open': { icon: LockOpen },
   'arrow.counterclockwise': { icon: RotateCcw },
   'person.2': { icon: Users },
+  'person.2.fill': { icon: Users, fill: true },
   'clock': { icon: Clock },
   'info.circle': { icon: Info },
   'exclamationmark.triangle': { icon: AlertTriangle },
