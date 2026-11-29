@@ -74,14 +74,14 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
       logs.push(makeLog({
-        message: `发动能力：${m.reply || '（没写）'}`,
+        message: m.reply ? `发动能力：${m.reply}` : '这次不发动能力',
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
       const reply = m.reply
       showAlert({
-        title: `${m.seat + 1}号${name ? ` ${name}` : ''} 回复了`,
-        message: reply || '（他没写内容）',
+        title: reply ? `${m.seat + 1}号${name ? ` ${name}` : ''} 回复了` : `${m.seat + 1}号${name ? ` ${name}` : ''} 这次不发动`,
+        message: reply || '他选择这次不发动能力',
         buttons: [{ label: '知道了', role: 'cancel' }, { label: '回复', action: () => replyTo(m.seat) }],
       })
     }
@@ -447,6 +447,14 @@ export function lastRoleFor(messages: RoomMessage[], seat: number): RoleInfo | u
 /** 真实角色和发角色时不一样的座位（已入座的才算） */
 export function changedRoleSeats(dealt: Record<number, string>, players: Character[], room: RoomInfo | null): number[] {
   return players.map((c, i) => (room?.seats[i]?.taken && dealt[i] !== undefined && dealt[i] !== c.name ? i : -1)).filter((i) => i >= 0)
+}
+
+/** 说书人这边看到的一条的状态：未读、已读（正在选/正在写）、选了谁、回复了什么 */
+export function messageStatus(m: RoomMessage): string {
+  // 玩家手机上一显示出来就算已读，不用他点什么
+  if (m.kind === 'choose') return m.picks ? `选了 ${m.picks.map((p) => `${p + 1}号`).join('、') || '没有人'}` : m.seenAt ? '已读，正在选' : '未读'
+  if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? `回复：${m.reply}` : '这次不发动') : m.seenAt ? '已读，正在写' : '未读'
+  return m.readAt || m.seenAt ? '已读' : '未读'
 }
 
 /** 某个座位最近一条说书人发的 */

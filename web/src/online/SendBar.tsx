@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useGame } from '../game/store'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
-import { lastMessageFor, sendText, useHost } from '../net/host'
+import { lastMessageFor, messageStatus, sendText, useHost } from '../net/host'
 
 export function SendBar({ text, compact }: { text: string; compact: boolean }) {
   const online = useHost((s) => s.status === 'online')
@@ -22,7 +22,7 @@ export function SendBar({ text, compact }: { text: string; compact: boolean }) {
   const last = target >= 0 ? lastMessageFor(messages, target) : undefined
   const status = target < 0 ? ''
     : !seats[target]?.taken ? '这个座位还没人入座'
-    : last ? `上一条${last.readAt ? '已读' : '还没读'}：${last.kind === 'text' ? last.text : last.kind === 'choose' ? '选人' : '角色'}` : ''
+    : last ? `上一条（${last.kind === 'text' ? last.text : last.kind === 'choose' ? '选人' : last.kind === 'ask' ? '发动能力' : '角色'}）：${messageStatus(last)}` : ''
   const empty = text.trim() === ''
 
   return (
