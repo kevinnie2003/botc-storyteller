@@ -100,7 +100,7 @@ export function StartScreen() {
 
   return (
     <div className="dot-bg" style={{ position: 'fixed', inset: 0, color: 'var(--ink)', overflow: 'hidden' }}>
-      {/* 底部：新手教程和测试版说明 */}
+      {/* 底部：新手教程 */}
       <div style={{
         position: 'absolute', inset: 0, paddingTop: safeTop, paddingBottom: safeBottom,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 10,
@@ -112,22 +112,12 @@ export function StartScreen() {
             ...rounded(18, 700), pointerEvents: 'auto',
             display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ink)',
             padding: '7.5px 17.5px' /* 10/20 - 描边 2.5 */, background: 'var(--paper)', borderRadius: 999, border: '2.5px solid var(--ink)',
+            marginBottom: 14,
           }}
         >
           <FilledQuestionCircle size={20} />
           <span>新手教程</span>
         </button>
-        {/* 玩家走错了地方：带他去说书人联机 */}
-        <a
-          href={`${import.meta.env.BASE_URL}online/`}
-          style={{ ...rounded(15, 700), pointerEvents: 'auto', color: 'var(--ink)', opacity: 0.75, textDecoration: 'underline', textUnderlineOffset: 3 }}
-        >我是玩家：打开说书人联机，输入房间号</a>
-        <div style={compact
-          // 手机上一行放不下，字小一点、居中换行
-          ? { fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif', fontSize: 13, lineHeight: '18px', textAlign: 'center', padding: '0 24px', opacity: 0.8 }
-          : { fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif', fontSize: 17, lineHeight: '22px' }}>
-          本产品仍为测试版，遇到任何bug或有需求请大胆联系作者
-        </div>
       </div>
 
       {/* 中间：标题和两个大按钮 */}
@@ -139,6 +129,8 @@ export function StartScreen() {
         <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>说书人普拉斯</div>
         <STBigButton title="开始游戏" systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         <STBigButton title="设置" systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
+        {/* 玩家走错了地方：带他去说书人联机 */}
+        <STBigButton title="我是玩家，加入房间" systemImage="person.2.fill" onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
       </div>
 
       {chooser.mounted ? (
