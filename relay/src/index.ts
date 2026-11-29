@@ -392,6 +392,16 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'seen': {
+        if (who.role !== 'player') return
+        const m = data.messages.find((x) => x.id === msg.id && x.seat === who.seat)
+        if (!m || m.cancelled || m.seenAt || m.readAt) return
+        m.seenAt = Date.now()
+        await this.save()
+        this.pushHost(data)
+        return
+      }
+
       case 'ack':
       case 'respond':
       case 'reply': {

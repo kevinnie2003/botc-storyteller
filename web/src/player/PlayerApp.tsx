@@ -1,7 +1,7 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer } from '../net/player'
+import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer } from '../net/player'
 import { relayURL } from '../net/relay'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
@@ -335,6 +335,14 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
   const [reply, setReply] = useState('')
   const [picks, setPicks] = useState<number[]>([])
   const count = Math.max(1, m.count ?? 1)
+  // 显示在手机上了：告诉说书人他收到了、在看（页面在前台才算，免得手机揣在兜里也显示“在看”）
+  useEffect(() => {
+    if (m.seenAt || m.readAt) return
+    const mark = () => { if (document.visibilityState === 'visible') seenMessage(m.id) }
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [m.id, m.seenAt, m.readAt])
 
   if (m.kind === 'choose') {
     const toggle = (i: number) => setPicks((p) => (p.includes(i) ? p.filter((x) => x !== i) : p.length >= count ? [...p.slice(1), i] : [...p, i]))

@@ -32,6 +32,8 @@ export interface RoomMessage {
   /** 第几夜、第几天，发的时候说书人那边的阶段 */
   phase: string
   sentAt: number
+  /** 玩家的手机上已经显示出来了（还没回复，可能正在想） */
+  seenAt?: number
   readAt?: number
   /** 玩家选的座位（从 0 开始） */
   picks?: number[]
@@ -154,6 +156,8 @@ export type ClientMessage =
   | { type: 'claim'; seat: number; name: string }
   // 玩家
   | { type: 'ack'; id: string }
+  /** 这条已经显示在玩家手机上、他在看（选人、发动能力要想一会儿，说书人知道他收到了） */
+  | { type: 'seen'; id: string }
   | { type: 'respond'; id: string; picks: number[] }
   | { type: 'whisper'; id: string; kind: WhisperKind; text: string }
   | { type: 'reply'; id: string; text: string }
@@ -165,7 +169,7 @@ export type ClientMessage =
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
-  | { type: 'send'; messages: Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'phase' | 'cancelled' | 'reply'>[] }
+  | { type: 'send'; messages: Omit<RoomMessage, 'sentAt' | 'seenAt' | 'readAt' | 'picks' | 'phase' | 'cancelled' | 'reply'>[] }
   | { type: 'cancel'; ids: string[] }
   | { type: 'script'; script: ScriptInfo }
   | { type: 'timer'; timer: TimerReport | null }

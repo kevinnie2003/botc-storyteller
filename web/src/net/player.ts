@@ -120,6 +120,11 @@ export function claimSeat(seat: number, name: string) {
   socket?.send({ type: 'claim', seat, name })
 }
 
+/** 这条已经显示在手机上、玩家在看 */
+export function seenMessage(id: string) {
+  socket?.send({ type: 'seen', id })
+}
+
 export function ackMessage(id: string) {
   socket?.send({ type: 'ack', id })
 }

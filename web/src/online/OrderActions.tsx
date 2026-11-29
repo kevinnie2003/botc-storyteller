@@ -6,7 +6,7 @@ import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { alertInputValue, showAlert } from '../ui/Alert'
-import { lastMessageFor, replyTo, sendAsk, sendChoose, sendTexts, useHost } from '../net/host'
+import { lastMessageFor, messageStatus, replyTo, sendAsk, sendChoose, sendTexts, useHost } from '../net/host'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 11px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
@@ -85,9 +85,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const last = lastMessageFor(messages, seat)
   const status = !taken ? '没入座'
     : !last ? ''
-    : last.kind === 'choose' ? (last.picks ? `选了 ${last.picks.map((p) => `${p + 1}号`).join('、') || '没有人'}` : '等他选')
-    : last.kind === 'ask' ? (last.reply !== undefined ? `回复：${last.reply || '（没写）'}` : '等他写')
-    : last.readAt ? '已读' : '还没读'
+    : messageStatus(last)
 
   const openNotepad = () => replyTo(seat)
   const choose = () => {
