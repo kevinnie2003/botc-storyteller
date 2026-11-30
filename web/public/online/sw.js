@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
     body: data.body ?? '',
     tag: 'storyteller',
     renotify: true,
-    icon: new URL('../icon.jpg', self.registration.scope).href,
+    icon: new URL('../icon-192.png', self.registration.scope).href,
   }))
 })
 

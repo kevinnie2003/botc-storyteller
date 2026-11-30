@@ -19,7 +19,7 @@ export function setupPWA() {
   if (started || typeof window === 'undefined') return
   started = true
   addHeadLink('manifest', `${base}manifest.webmanifest`)
-  addHeadLink('apple-touch-icon', `${base}icon.jpg`)
+  addHeadLink('apple-touch-icon', `${base}icon.png`)
   if (!('serviceWorker' in navigator)) return
   // 开发服务器上只缓存图标，不缓存页面本身，免得改了代码看不到
   const url = `${base}sw.js${import.meta.env.DEV ? '?dev=1' : ''}`
