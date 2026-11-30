@@ -1,4 +1,4 @@
-// 和 iPad 版（说书人普拉斯/Structs）一一对应的数据结构，字段名保持一致，方便对照移植
+// 和原版 iPad app（txstc55/storytellerplus 的 Structs）一一对应的数据结构，字段名保持一致，方便对照移植
 
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 

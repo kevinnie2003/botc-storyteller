@@ -342,7 +342,7 @@ function HostPush() {
   }
   const hint = state === 'granted' ? '已开启。玩家私信你、回复你的时候，你不在看这个页面就会弹通知。'
     : state === 'denied' ? '通知被关掉了。想收的话，去系统设置里给这个网页打开通知。'
-    : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开说书人普拉斯才能收通知。'
+    : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开说书人才能收通知。'
     : state === 'unsupported' ? '这个浏览器收不了通知。'
     : '玩家私信你、回复你的时候，你切到别的 app 也会弹通知。'
   return (

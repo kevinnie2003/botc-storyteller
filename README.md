@@ -1,22 +1,18 @@
-# 说书人普拉斯
+# 说书人
 
 给线下血染钟楼说书人用的魔典工具：导入剧本、配版、发角色、管魔典、过夜晚、主持投票、记录整局，还有 AI 帮你配版、出主意和做复盘。开了“说书人联机”之后，夜里的信息可以直接发到玩家手机上。
 
-- **说书人（网页版）：https://kevinnie2003.github.io/storytellerplus/**
-- **玩家联机页面：https://kevinnie2003.github.io/storytellerplus/online/**
+- **说书人：https://kevinnie2003.github.io/botc-storyteller/**
+- **玩家联机页面：https://kevinnie2003.github.io/botc-storyteller/online/**
 
 ![魔典，easy](docs/images/grimoire.jpg)
 
-本项目基于 [txstc55/storytellerplus](https://github.com/txstc55/storytellerplus) 二次开发，原版 app 的 TestFlight 在[这里](https://testflight.apple.com/join/4YpHAZGE)。
 
 ## 开始使用
 
 ### 打开
 
-- **网页版（推荐）**：用浏览器打开上面的网址，手机、平板、电脑都能用。在 Safari 里点“分享 → 添加到主屏幕”，之后就能像 app 一样全屏打开。打开过一次以后，断网也能用。
-- **iPad app**：需要 Mac 和 Xcode 自己安装，见最下面的“自己安装”。手机布局、说书人联机这些新功能只有网页版有。
-
-网页版和 iPad app 的存档、设置互不相通。
+用浏览器打开上面的网址，手机、平板、电脑都能用，不用下载安装。在 Safari 里点“分享 → 添加到主屏幕”，之后就能像 app 一样全屏打开。打开过一次以后，断网也能用。
 
 ![开局，easy](docs/images/start.jpg)
 
@@ -57,7 +53,7 @@
 ### 开房间和加入
 
 1. 说书人在齿轮面板里选“说书人联机”，点“开房间”，得到一个 4 位房间号。也可以复制带房间号的链接发到群里。
-2. 玩家用手机打开 https://kevinnie2003.github.io/storytellerplus/online/ ，输入房间号，填好昵称，点自己的座位。
+2. 玩家用手机打开 https://kevinnie2003.github.io/botc-storyteller/online/ ，输入房间号，填好昵称，点自己的座位。
 3. 下一局可以接着用这个房间：房间面板里选“座位不变”或者“大家重新选座位”，玩家不用重新输房间号。
 
 ![说书人联机，easy](docs/images/online.jpg)
@@ -112,7 +108,7 @@
 
 ## AI 功能
 
-AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型。支持 Claude、DeepSeek、OpenAI、Gemini、通义千问、Kimi、智谱、OpenRouter，以及任何 OpenAI 兼容接口。网页版推荐用 Claude 或 OpenRouter，通义千问、Kimi、智谱可能不允许网页直接调用。Key 只存在这个浏览器里（iPad app 存在钥匙串里），不会上传到别处。不填 Key 也能用除 AI 以外的所有功能。
+AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型。支持 Claude、DeepSeek、OpenAI、Gemini、通义千问、Kimi、智谱、OpenRouter，以及任何 OpenAI 兼容接口。网页版推荐用 Claude 或 OpenRouter，通义千问、Kimi、智谱可能不允许网页直接调用。Key 只存在这个浏览器里，不会上传到别处。不填 Key 也能用除 AI 以外的所有功能。
 
 - **AI 配版**：按剧本和人数给出抽卡堆和配版思路。抽完后还能让 AI 补完醉酒、红鲱鱼、恶魔伪装这些说书人要安排的东西。
 - **图片生成剧本**：拍一张剧本图，AI 读出剧本 JSON。
@@ -158,11 +154,13 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 - `web/`：网页版，推送到 main 后自动发布到上面的网址。说明见 [web/README.md](web/README.md)。
 - `relay/`：说书人联机的中转服务，跑在 Cloudflare Workers 上。说明和部署方法见 [relay/README.md](relay/README.md)。
 
-### 自己安装（iPad app）
+## 致谢
 
-1. 用 Xcode 打开 `说书人普拉斯.xcodeproj`。
-2. 在 Signing & Capabilities 里换成你自己的 Team 和 Bundle Identifier。
-3. 连上 iPad 直接运行。免费开发者账号装的 app 7 天后需要重新安装一次。
+本项目基于 [txstc55](https://github.com/txstc55) 的 [storytellerplus](https://github.com/txstc55/storytellerplus)（说书人普拉斯，iPad app）。网页版最早是从这个 app 一比一移植过来的，魔典、夜晚顺序、投票、记录这些核心功能和界面都来自原作者，在此感谢。原版 app 的 TestFlight 在[这里](https://testflight.apple.com/join/4YpHAZGE)。
+
+之前的网页版仓库是 [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus)，以前的网址会自动跳到这里。
+
+本项目沿用原项目的 [CC BY-NC 4.0](LICENSE) 协议：可以分享和修改，但要署名，不能用于商业用途。
 
 ## 免责声明 / Disclaimer
 

@@ -69,7 +69,7 @@ async function vapid(endpoint: string, publicKey: string, privateJwk: string): P
   const claims = b64u(enc.encode(JSON.stringify({
     aud: new URL(endpoint).origin,
     exp: Math.floor(Date.now() / 1000) + 3600,
-    sub: 'https://kevinnie2003.github.io/storytellerplus/',
+    sub: 'https://kevinnie2003.github.io/botc-storyteller/',
   })))
   const key = await crypto.subtle.importKey('jwk', JSON.parse(privateJwk) as JsonWebKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(`${head}.${claims}`))

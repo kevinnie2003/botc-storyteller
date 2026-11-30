@@ -147,7 +147,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 4px', flexShrink: 0, background: 'var(--mainbg)' }}>
         <IconButton icon="x.circle" label="离开小镇" color="#ff3b30" onClick={onExit} tour="menu.exit" />
         <div style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.2 }}>
-          <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || '说书人普拉斯'}</div>
+          <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || '说书人'}</div>
           <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{phase}</div>
         </div>
         <IconButton icon="gearshape" label="齿轮面板" onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
