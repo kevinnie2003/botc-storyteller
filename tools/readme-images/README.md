@@ -1,0 +1,34 @@
+# README 图片和图标
+
+生成 `docs/images/` 里的 README 图，以及网站用的图标。脚本用本机装的 Google Chrome（`channel: 'chrome'`），Windows 和 Mac 都能跑。
+
+```bash
+cd tools/readme-images
+npm install
+```
+
+## 截图和排版
+
+1. 另开一个干净的网页开发服务器和本地中转（别用正在开发的那个，热更新会让脚本拿到另一份状态）：
+
+   ```bash
+   cd web && npx vite --port 5190 --strictPort
+   cd relay && npm run dev
+   ```
+
+2. 拍截图：`node shots.mjs`，截图存在 `shots/`。它会用《暗流涌动》排一个固定的 8 人板子，开房间、让机器人和两个玩家页面入座，依次拍首夜、白天、联机面板、玩家手机、结束游戏。
+3. 排成 README 用的图：`node compose.mjs`，输出到 `docs/images/`。只想重做某一张就带文件名，比如 `node compose.mjs start.jpg`。
+
+只改了一部分界面时，只重拍、重排受影响的那几张，别整套重来。
+
+标题字体是 Mac 的 SF 圆体和圆体（Yuanti SC），Windows 上没有，会退到 Arial Rounded 和幼圆，样子会有些不同。要在 Windows 上重排，最好把同一组图一起重排，或者装上相近的圆体。
+
+## 图标
+
+图标的源文件在 `docs/icon/`：`storyteller.svg` 是说书人页，`online.svg` 是玩家联机页。改完 SVG 后运行：
+
+```bash
+node icons.mjs
+```
+
+会重新生成 `web/public/` 和 `web/public/online/` 里的 `icon.png`、`icon-512.png`、`icon-192.png`、`favicon.png`，以及 README 顶上的圆角 `docs/images/icon.png`。

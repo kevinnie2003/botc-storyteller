@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1f"/><stop offset="0.6" stop-color="#14234a"/><stop offset="1" stop-color="#2f4a78"/></linearGradient>
+  <radialGradient id="moon" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#f6f3ea"/><stop offset="1" stop-color="#c9cfdc"/></radialGradient>
+  <radialGradient id="face" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#fff2c6"/><stop offset="0.7" stop-color="#f2c25c"/><stop offset="1" stop-color="#c7892c"/></radialGradient>
+  <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="38"/></filter>
+  <filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.45"/></filter>
+  <clipPath id="disc"><circle cx="512" cy="500" r="330"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="512" cy="500" r="380" fill="#b8c8ff" opacity="0.35" filter="url(#blur)"/>
+<circle cx="512" cy="500" r="330" fill="url(#moon)"/><g clip-path="url(#disc)">
+     <path d="M411.95 860 V630 H411.95 V561 L434.95 538 V434.50000000000006 H463.7 V377.00000000000006 L486.7 354.00000000000006 L512 141.25 L537.3 354.00000000000006 L560.3 377.00000000000006 V434.50000000000006 H589.05 V538 L612.05 561 V630 H612.05 V860 Z" fill="#07060b"/>
+     <path d="M250 860 V735 L305 688 L360 735 V860 Z M664 860 V735 L719 688 L774 735 V860 Z M345 860 V765 L395 725 L445 765 V860 Z M579 860 V765 L629 725 L679 765 V860 Z" fill="#07060b"/>
+     <rect x="0" y="800" width="1024" height="80" fill="#07060b"/>
+     <rect x="293" y="750" width="24" height="30" rx="12" fill="#f2c25c"/><rect x="707" y="750" width="24" height="30" rx="12" fill="#f2c25c"/>
+     <rect x="384" y="775" width="22" height="26" rx="11" fill="#f2c25c" opacity="0.85"/><rect x="618" y="775" width="22" height="26" rx="11" fill="#f2c25c" opacity="0.85"/>
+     </g>
+  <circle cx="512" cy="542" r="48" fill="url(#face)"/>
+  <circle cx="512" cy="542" r="48" fill="none" stroke="#07060b" stroke-width="6.24"/>
+  <line x1="512" y1="542" x2="509.6" y2="507.44" stroke="#07060b" stroke-width="7.68" stroke-linecap="round"/>
+  <line x1="512" y1="542" x2="488" y2="515.6" stroke="#07060b" stroke-width="5.76" stroke-linecap="round"/></svg>

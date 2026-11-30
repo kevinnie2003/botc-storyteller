@@ -1,0 +1,71 @@
+# 说书人（botc-storyteller）
+
+给线下《血染钟楼》说书人用的网页魔典工具，加上让玩家用手机收夜晚信息的“说书人联机”。最早从原版 iPad app（txstc55/storytellerplus）移植过来，现在只做网页版。
+
+- 说书人网址：https://kevinnie2003.github.io/botc-storyteller/
+- 玩家联机页：https://kevinnie2003.github.io/botc-storyteller/online/
+- 旧仓库 kevinnie2003/storytellerplus 只剩跳转页，不要再往那里提交功能。
+
+## 和用户交流
+
+- 一律用中文回复，包括长任务后的总结。
+- 写给用户看的文字（README、说明、提交说明以外的总结）要简短，少用破折号，用逗号、“比如”之类代替；段落不要在句子中间手动换行。
+- 只有用户说“提交推送”时才 commit 和 push。改了 `relay/` 的话，上线顺序是先部署中转，再推网页。
+- 更新截图、图片这类生成物时，只重做受改动影响的那部分，不要整套重来。
+
+## 目录
+
+- `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
+  - `index.html` 是说书人页，`online/index.html` 是玩家联机页（多页面打包，见 `vite.config.ts`）。
+  - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
+  - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知。
+  - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。
+  - `src/ai/` AI 功能（配版、顾问、复盘）。
+  - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。
+  - `PORTING.md` 是当初对照 iPad 版移植的笔记。
+- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。
+- `docs/images/`：README 用的图；`docs/icon/` 图标的 SVG 源文件；`tools/readme-images/` 生成 README 图的脚本。
+
+## 常用命令
+
+```bash
+cd web && npm install && npm run dev        # 说书人页 http://localhost:5173/ ，玩家页 /online/
+cd web && npx tsc --noEmit -p tsconfig.app.json && npm run build
+cd relay && npm install && npm run dev      # 本地中转 http://localhost:8787 ，网页在 localhost 上会自动连它
+cd relay && npx tsc --noEmit -p .
+cd relay && npx wrangler deploy             # 部署中转，要先 npx wrangler login（用户的 Google 账号）
+```
+
+桌面版 Claude 的预览配置在 `.claude/launch.json`：`web`（5180）、`web-lan`（5181，局域网里用手机打开）、`relay`（8787）。
+
+## 部署
+
+- 推到 main 且改了 `web/` 时，GitHub Actions 自动打包发布到 GitHub Pages（`.github/workflows/deploy-web.yml`）。网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。推送后用 `gh run watch` 确认部署成功。
+- 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
+
+## 不要碰的东西
+
+- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*` 等。改了会让用户以前的存档和设置读不到。
+- 不要替用户点 AI 生成、AI 发送这类按钮，会花用户的 API 额度；也不要读取、填写或打印用户的 API Key。测试结束游戏时，确认浏览器里没设 AI Key 再跑。
+- `test-assets/` 里的剧本图是别人的美术作品，不提交。
+
+## 测试的经验
+
+- 开发服务器热更新后，用 `import('/src/...')` 拿到的模块可能是另一份（store 不是同一个）。要在页面里直接调用模块做测试，就另开一个干净的 vite（比如 `npx vite --port 5190 --strictPort`），别在正在用的那个上测。
+- 多人联机流程用 Playwright 驱动无头 Chrome，加几个 `ws` 机器人玩家入座（`tools/readme-images/` 里有现成写法）。
+- 推送通知只能在有界面的真 Chrome 里测（无头 Chrome 拿到的订阅会被 FCM 拒绝），用临时配置目录启动，授予通知权限后看 `registration.getNotifications()`。
+- iPhone 的 Safari 有些行为只能在模拟器或真机上看（比如自动填充联系人），Windows 上没有 iOS 模拟器，需要时请用户用手机试。
+
+## 游戏规则上的约定（改联机功能时要遵守）
+
+- 夜里的死亡不同步给玩家，天亮后才同步；白天的死亡可以同步。
+- 玩家手机上显示出信息（页面在前台）就算“已读”，说书人看到“已读，正在选/正在写”；玩家点“这次不发动”显示“这次不发动”。
+- 首夜爪牙/恶魔信息：没有罂粟种植者时爪牙得知恶魔和其他爪牙；罂粟种植者在场时互相不知道，恶魔只得知伪装；魔术师在场时双方名单里都混进魔术师；提线木偶不收爪牙信息但恶魔知道他；疯子不算恶魔。
+- 结束游戏判胜负：爪牙、恶魔（含提线木偶）算邪恶，挂“善良”标记的除外；其他角色（含疯子、旅行者）算善良，挂“邪恶”标记的除外。
+- 旅行者（牌是旅行者，或挂着“是某某旅行者”标记）被流放死亡后没有死人票。
+- 通知只写“说书人拍了拍你”“有玩家在找你”，不写内容；页面在前台时不推送。
+- 用户那桌的本地规矩：邪恶阵营可以拉群、夜里也能沟通。邪恶群功能先不做。
+
+## 协议
+
+沿用原项目的 CC BY-NC 4.0：要署名，不能商用。README 的“致谢”一节要保留。

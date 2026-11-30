@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <linearGradient id="skyv3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a35"/><stop offset="0.5" stop-color="#4a2b52"/><stop offset="0.82" stop-color="#a24a4f"/><stop offset="1" stop-color="#e8894c"/></linearGradient>
+  <radialGradient id="moonv3" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#fff4d6"/><stop offset="1" stop-color="#f1d79c"/></radialGradient>
+  <radialGradient id="facev3" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#fff2c6"/><stop offset="0.7" stop-color="#f2c25c"/><stop offset="1" stop-color="#c7892c"/></radialGradient>
+  <filter id="blurv3" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="38"/></filter>
+  <filter id="softv3" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="12"/></filter><clipPath id="discv3"><circle cx="512" cy="500" r="330"/></clipPath></defs>
+<rect width="1024" height="1024" fill="url(#skyv3)"/>
+<circle cx="512" cy="500" r="380" fill="#ffd9a0" opacity="0.35" filter="url(#blurv3)"/>
+<circle cx="512" cy="500" r="330" fill="url(#moonv3)"/>
+<g clip-path="url(#discv3)">
+  <path d="M411.95 860 V630 H411.95 V561 L434.95 538 V434.50000000000006 H463.7 V377.00000000000006 L486.7 354.00000000000006 L512 141.25 L537.3 354.00000000000006 L560.3 377.00000000000006 V434.50000000000006 H589.05 V538 L612.05 561 V630 H612.05 V860 Z" fill="#07060b"/>
+</g>
+
+  
+  <circle cx="512" cy="542" r="48" fill="url(#facev3)"/>
+  <circle cx="512" cy="542" r="48" fill="none" stroke="#07060b" stroke-width="6.24"/>
+  <line x1="512" y1="542" x2="509.6" y2="507.44" stroke="#07060b" stroke-width="7.68" stroke-linecap="round"/>
+  <line x1="512" y1="542" x2="488" y2="515.6" stroke="#07060b" stroke-width="5.76" stroke-linecap="round"/></svg>
