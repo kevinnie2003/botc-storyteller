@@ -1,11 +1,16 @@
-<img src="docs/images/icon.png" width="120" alt="说书人图标" />
+<p align="center">
+  <img src="docs/images/icon.png" width="128" alt="说书人图标" />
+</p>
 
-# 说书人
+<h1 align="center">说书人</h1>
 
-给线下血染钟楼说书人用的魔典工具：导入剧本、配版、发角色、管魔典、过夜晚、主持投票、记录整局，还有 AI 帮你配版、出主意和做复盘。开了“说书人联机”之后，夜里的信息可以直接发到玩家手机上。
+<p align="center">给线下血染钟楼说书人用的魔典工具：导入剧本、配版、发角色、管魔典、过夜晚、主持投票、记录整局，还有 AI 帮你配版、出主意和做复盘。开了“说书人联机”之后，夜里的信息可以直接发到玩家手机上。</p>
 
-- **说书人：https://kevinnie2003.github.io/botc-storyteller/**
-- **玩家联机页面：https://kevinnie2003.github.io/botc-storyteller/online/**
+<p align="center">
+  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>打开说书人</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://kevinnie2003.github.io/botc-storyteller/online/"><b>玩家联机页面</b></a>
+</p>
 
 ![魔典，easy](docs/images/grimoire.jpg)
 
