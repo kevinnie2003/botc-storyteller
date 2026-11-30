@@ -1,4 +1,4 @@
-// 说书人普拉斯离线用的 service worker
+// 说书人离线用的 service worker
 // 1. 页面本身（index.html、打包出来的 js/css、public 里的图片和演示剧本）存一份，断网也能打开
 // 2. 角色图标（其他网站上的图片）第一次加载后一直留在本机，和 iPad 版 IconCache 一样先查缓存
 // AI 提供商的接口不经过这里：只处理 GET，跨域的只处理图片

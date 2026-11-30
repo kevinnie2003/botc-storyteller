@@ -1,5 +1,7 @@
 # 网页版移植说明
 
+> 这是当初从原版 iPad app（[txstc55/storytellerplus](https://github.com/txstc55/storytellerplus)）移植时写的笔记。iPad 版的代码不在这个仓库里，下面提到的 `../说书人普拉斯/` 指原版仓库里的目录。
+
 目标：把 `../说书人普拉斯/`（iPad 版 SwiftUI）一比一移植成网页，**大屏（iPad 横屏、电脑）上的界面和交互要和 iPad 版完全一致**，功能全都要有。暂不做手机布局。
 
 技术：Vite + React 19 + TypeScript + zustand。`npm run dev` 开发，`npx tsc -b` 检查类型。

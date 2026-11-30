@@ -1,4 +1,4 @@
-// 说书人普拉斯的联机中转。
+// 说书人的联机中转。
 // 每个房间是一个 Durable Object：存座位、说书人发的信息、玩家的已读和选择，
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
 import { DurableObject } from 'cloudflare:workers'

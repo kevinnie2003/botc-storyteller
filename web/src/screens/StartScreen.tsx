@@ -126,7 +126,7 @@ export function StartScreen() {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
         pointerEvents: 'none',
       }}>
-        <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>说书人普拉斯</div>
+        <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>说书人</div>
         <STBigButton title="开始游戏" systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         <STBigButton title="设置" systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         {/* 玩家走错了地方：带他去说书人联机 */}
