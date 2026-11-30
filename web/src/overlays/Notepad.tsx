@@ -1,11 +1,13 @@
 // 记事本，对应 SubViews/notepad/NotepadView.swift：左边是常用词，点一下加到中间的大字里，给玩家看。
 // “收起”把常用词和“发到手机”那一栏都收起来，只剩大字，直接拿给玩家看
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { game, setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
 import { HFlow } from '../setup/cards'
 import { useCompact } from '../ui/compact'
+// 不用 <textarea>：iPhone 的 Safari 会在上面弹“自动填充联系人”。可编辑的 div 自己跟着字数长高
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { MobilePage } from '../mobile/MobilePage'
 import { SendBar } from '../online/SendBar'
 import { OverlayLayer, edgeBorder, panelHeight, stroke } from './common'
@@ -49,21 +51,12 @@ function NotepadView() {
   const notepadTags = useSettings((s) => s.notepadTags)
   const [showPredefinedTags, setShowPredefinedTags] = useState(true)
   const [noteText, setNoteText] = useState('')
-  const area = useRef<HTMLTextAreaElement>(null)
   const compact = useCompact()
 
   // iPad 版的 predefinedTags 一开始就是设置里的常用词
   useEffect(() => {
     if (game().predefinedTags.length === 0 && notepadTags.length > 0) setGame({ predefinedTags: [...notepadTags] })
   }, [notepadTags])
-
-  // TextField(axis: .vertical)：跟着字数长高
-  useLayoutEffect(() => {
-    const el = area.current
-    if (!el) return
-    el.style.height = '0px'
-    el.style.height = `${el.scrollHeight}px`
-  }, [noteText, compact])
 
   const withPlayerInfo = players.flatMap((p, i) => [`${i + 1}号`, p.name])
   const assigned = new Set(players.map((p) => p.name))
@@ -99,15 +92,13 @@ function NotepadView() {
         <div data-tour="notepad.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {/* 上面是大字，字多了自己滚 */}
           <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', padding: '12px 16px' }}>
-            <textarea autoComplete="off"
-              ref={area}
-              rows={1}
+            <PlainTextArea
               value={noteText}
               placeholder="输入信息"
-              onChange={(e) => setNoteText(e.target.value)}
+              onChange={setNoteText}
               style={{
-                ...rounded(36, 700), textAlign: 'center', width: '100%', margin: 'auto 0', resize: 'none', color: 'var(--ink)',
-                border: 'none', outline: 'none', background: 'transparent', padding: 0, overflow: 'hidden', lineHeight: 1.2, flexShrink: 0,
+                ...rounded(36, 700), textAlign: 'center', width: '100%', margin: 'auto 0', color: 'var(--ink)',
+                border: 'none', outline: 'none', background: 'transparent', padding: 0, overflow: 'visible', lineHeight: 1.2, flexShrink: 0,
               }}
             />
           </div>
@@ -180,14 +171,12 @@ function NotepadView() {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 10px' }}>
             <div style={{ flex: 1 }} />
-            <textarea autoComplete="off"
-              ref={area}
-              rows={1}
+            <PlainTextArea
               value={noteText}
               placeholder="输入信息"
-              onChange={(e) => setNoteText(e.target.value)}
+              onChange={setNoteText}
               style={{
-                ...rounded(50, 700), textAlign: 'center', width: '100%', maxHeight: '100%', resize: 'none',
+                ...rounded(50, 700), textAlign: 'center', width: '100%', maxHeight: '100%',
                 border: 'none', outline: 'none', background: 'transparent', padding: 0, overflowY: 'auto',
                 lineHeight: 1.2, flexShrink: 0,
               }}
