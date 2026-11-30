@@ -10,7 +10,7 @@
 
 - 一律用中文回复，包括长任务后的总结。
 - 写给用户看的文字（README、说明、提交说明以外的总结）要简短，少用破折号，用逗号、“比如”之类代替；段落不要在句子中间手动换行。
-- 只有用户说“提交推送”时才 commit 和 push。改了 `relay/` 的话，上线顺序是先部署中转，再推网页。
+- 只有用户说“提交推送”时才 commit 和 push。推送后中转和网页都会自动部署（见“部署”一节），不用再手动 `wrangler deploy`。
 - 更新截图、图片这类生成物时，只重做受改动影响的那部分，不要整套重来。
 
 ## 目录
@@ -31,16 +31,18 @@
 ```bash
 cd web && npm install && npm run dev        # 说书人页 http://localhost:5173/ ，玩家页 /online/
 cd web && npx tsc --noEmit -p tsconfig.app.json && npm run build
+cd web && npm test && npm run lint          # 规则测试（Vitest）和 oxlint，部署前 CI 也会跑，出错就不发布
 cd relay && npm install && npm run dev      # 本地中转 http://localhost:8787 ，网页在 localhost 上会自动连它
 cd relay && npx tsc --noEmit -p .
-cd relay && npx wrangler deploy             # 部署中转，要先 npx wrangler login（用户的 Google 账号）
+cd relay && npx wrangler deploy             # 手动部署中转（平时推送后自动部署），要先 npx wrangler login（用户的 Google 账号）
 ```
 
 桌面版 Claude 的预览配置在 `.claude/launch.json`：`web`（5180）、`web-lan`（5181，局域网里用手机打开）、`relay`（8787）。
 
 ## 部署
 
-- 推到 main 且改了 `web/` 时，GitHub Actions 自动打包发布到 GitHub Pages（`.github/workflows/deploy-web.yml`）。网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。推送后用 `gh run watch` 确认部署成功。
+- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/` 先部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
+- 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
 
 ## 不要碰的东西
@@ -60,9 +62,11 @@ cd relay && npx wrangler deploy             # 部署中转，要先 npx wrangler
 
 - 夜里的死亡不同步给玩家，天亮后才同步；白天的死亡可以同步。
 - 玩家手机上显示出信息（页面在前台）就算“已读”，说书人看到“已读，正在选/正在写”；玩家点“这次不发动”显示“这次不发动”。
-- 首夜爪牙/恶魔信息：没有罂粟种植者时爪牙得知恶魔和其他爪牙；罂粟种植者在场时互相不知道，恶魔只得知伪装；魔术师在场时双方名单里都混进魔术师；提线木偶不收爪牙信息但恶魔知道他；疯子不算恶魔。
-- 结束游戏判胜负：爪牙、恶魔（含提线木偶）算邪恶，挂“善良”标记的除外；其他角色（含疯子、旅行者）算善良，挂“邪恶”标记的除外。
-- 旅行者（牌是旅行者，或挂着“是某某旅行者”标记）被流放死亡后没有死人票。
+- 首夜爪牙/恶魔信息：没有罂粟种植者时爪牙得知恶魔和其他爪牙；罂粟种植者在场时互相不知道，恶魔只得知伪装；魔术师在场时双方名单里都混进魔术师；提线木偶不收爪牙信息但恶魔知道他；疯子不算恶魔；拿着爪牙牌、挂“是炼金术师”的炼金术师，和挂着“善良”标记的爪牙，都不算爪牙，不收爪牙信息，恶魔名单里也没有他。
+- 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记（角色自带的或说书人手写的都算）。
+- 这些规则的判断写在 `web/src/game/rules.ts` 和 `traveler.ts`，测试在 `rules.test.ts`。改规则时同时改测试；新规则先写进这一节。
+- 结束游戏判胜负：爪牙、恶魔（含提线木偶）算邪恶，挂“善良”标记的除外；其他角色（含疯子、炼金术师、旅行者）算善良，挂“邪恶”标记的除外。
+- 旅行者（牌是旅行者，或挂着“是某某旅行者”标记）只有因为被提名流放（票数过半）而死才没有死人票；夜里死的、白天因为别的原因死的（比如被女巫诅咒后发起提名）都还有死人票。
 - 通知只写“说书人拍了拍你”“有玩家在找你”，不写内容；页面在前台时不推送。
 - 用户那桌的本地规矩：邪恶阵营可以拉群、夜里也能沟通。邪恶群功能先不做。
 

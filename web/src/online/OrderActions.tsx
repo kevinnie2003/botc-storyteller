@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
+import { firstNightInfo } from '../game/rules'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
@@ -40,35 +41,8 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 
   // 首夜：爪牙信息、恶魔信息
   if (info.playerID === -2 || info.playerID === -3) {
-    // 认知覆盖：提线木偶以为自己是好人，不收爪牙信息，但恶魔知道他；疯子以为自己是恶魔，不算真恶魔，他的假信息说书人自己发。
-    // 两种记法都认：座位上直接是这张牌，或者拿着别的牌、挂着“是提线木偶”“是疯子”标记
-    const is = (i: number, name: string) => players[i]?.name === name || (states[i] ?? []).some((r) => r.from === name && r.effect.includes(name))
-    const seats = players.map((_, i) => i)
-    const marionettes = seats.filter((i) => is(i, '提线木偶'))
-    const lunatics = seats.filter((i) => is(i, '疯子'))
-    const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
-    const minions = seats.filter((i) => (players[i].team === 'minion' || marionettes.includes(i)))
-    const awake = minions.filter((i) => !marionettes.includes(i))
-    // 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
-    const poppy = seats.some((i) => players[i].name === '罂粟种植者' && alive[i] !== false)
-    // 魔术师在场：爪牙看到的恶魔、恶魔看到的爪牙里都多一个魔术师（按座位号排，看不出是谁）
-    const magicians = seats.filter((i) => is(i, '魔术师'))
-    const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
-    const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
-    const minionsText = sorted([...minions, ...magicians]).map((i) => `${i + 1}号${marionettes.includes(i) ? '（提线木偶）' : ''}`).join('、')
-    const bluffText = `不在场的角色：${bluffs.map((c) => c.name).filter(Boolean).join('、') || '（还没选恶魔伪装）'}`
-    const items = info.playerID === -2
-      ? (poppy ? [] : awake.map((seat) => ({
-        seat,
-        text: `恶魔是 ${seatsText(sorted([...demons, ...magicians]))}${awake.length > 1 ? `\n你的爪牙同伴：${seatsText(awake.filter((m) => m !== seat))}` : ''}`,
-      })))
-      : demons.map((seat) => ({ seat, text: poppy ? bluffText : `你的爪牙：${minionsText || '没有'}\n${bluffText}` }))
-    const notes = [
-      marionettes.length ? `提线木偶（${seatsText(marionettes)}）以为自己是好人，不会收到爪牙信息${info.playerID === -3 && !poppy ? '，恶魔会看到他是提线木偶' : ''}。` : '',
-      lunatics.length ? `疯子（${seatsText(lunatics)}）没算进去，他的假信息请你自己发。` : '',
-      poppy && info.playerID === -3 ? '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。' : '',
-      magicians.length && !poppy ? `魔术师（${seatsText(magicians)}）已经混进去了，按座位号排，看不出谁是魔术师。` : '',
-    ].filter(Boolean)
+    // 谁收什么信息的规则在 game/rules.ts
+    const { items, notes, poppy } = firstNightInfo(info.playerID === -2 ? 'minion' : 'demon', { players, states, alive, bluffs })
     const ready = items.length > 0 && items.every((x) => room?.seats[x.seat]?.taken)
     const open = () => setDraft({ title: info.playerID === -2 ? '发给爪牙：恶魔是谁' : '发给恶魔：爪牙和伪装', notes, items })
     return (

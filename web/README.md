@@ -6,7 +6,7 @@
 
 ## 发布
 
-main 分支上 `web/` 有改动时，GitHub Actions 会自动打包并发布到 GitHub Pages（`.github/workflows/deploy-web.yml`）。
+main 分支上 `web/` 有改动时，GitHub Actions 会先跑 lint 和规则测试，再打包并发布到 GitHub Pages（`.github/workflows/deploy.yml`）。
 
 ## 开发
 
@@ -14,6 +14,8 @@ main 分支上 `web/` 有改动时，GitHub Actions 会自动打包并发布到 
 npm install
 npm run dev      # 开发服务器
 npm run build    # 打包到 dist/
+npm test         # 游戏规则的自动测试（src/game/rules.test.ts）
+npm run lint     # oxlint
 ```
 
 移植时的对照规则和各模块说明见 [PORTING.md](PORTING.md)。

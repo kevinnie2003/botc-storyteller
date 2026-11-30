@@ -1,6 +1,6 @@
 // 白天的提名、投票、处决记录，对应 iPad 版 SubViews/voting/VotingView.swift
 // 提名、投票的进度存在组件自己的 state 里（iPad 版的 @State），切页签不会丢，入夜这个面板换掉后清空
-import { isTravelerSeat } from '../game/traveler'
+import { deathVotesAfterVote, isTravelerSeat } from '../game/traveler'
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import { team2Int } from '../game/loadScript'
@@ -198,14 +198,9 @@ export function VotingView() {
         playerNumbers: votePlayerNumbers, playerCharacters: votePlayerCharacters, playerTeams: votePlayerTeams,
       }),
     ]
-    // 流放旅行者不消耗死人的票
-    let deathVotes = s.playersHasDeathVote
-    if (!(nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex))) {
-      deathVotes = [...deathVotes]
-      for (const vote of nominationVotes) {
-        if (vote < s.playersIsAlive.length && !s.playersIsAlive[vote]) deathVotes[vote] = false
-      }
-    }
+    // 死人投了票就用掉死人票；流放旅行者不消耗死人的票
+    const nomineeTraveler = nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex)
+    const deathVotes = deathVotesAfterVote(s.playersHasDeathVote, s.playersIsAlive, nominationVotes, nomineeTraveler)
     setNominatedIndex(-1)
     setNominatorIndex(-1)
     setNominationVotes([])

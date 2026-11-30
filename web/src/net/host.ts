@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
+import { isNight, shareableStatus } from '../game/rules'
 import { team2Int } from '../game/loadScript'
 import type { Character, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
@@ -176,8 +177,6 @@ function onMessage(msg: ServerMessage) {
   }
 }
 
-const isNight = (gameState: number) => gameState === 1 || gameState === 3
-
 /** 这一局的剧本（玩家手机上看全部角色能力） */
 function scriptInfo(): ScriptInfo {
   const s = game()
@@ -191,7 +190,7 @@ function scriptInfo(): ScriptInfo {
 function timerReport(): TimerReport | null {
   const s = game()
   if (s.gameState === 0) return null
-  const night = s.gameState === 1 || s.gameState === 3
+  const night = isNight(s.gameState)
   const now = Date.now()
   return {
     gameElapsed: now - timerState.gameStartTime,
@@ -218,10 +217,11 @@ function watchGame() {
     const s = game()
     pushScript(true)
     socket?.send({ type: 'seats', count: s.playersAssignedCharacters.length })
-    socket?.send({ type: 'phase', phase: phaseLabel(s.gameState, s.allLogs), night: s.gameState === 1 || s.gameState === 3 })
+    socket?.send({ type: 'phase', phase: phaseLabel(s.gameState, s.allLogs), night: isNight(s.gameState) })
     // 谁死了、谁还有死人票是公开的，玩家的座位列表里要显示。
     // 但夜里的死亡要等天亮说书人宣布：夜里不同步，天亮时再一起同步
-    if (!isNight(s.gameState)) socket?.send({ type: 'status', alive: s.playersIsAlive, deadVote: s.playersHasDeathVote })
+    const status = shareableStatus(s.gameState, s.playersIsAlive, s.playersHasDeathVote)
+    if (status) socket?.send({ type: 'status', ...status })
     sendTimer()
   }
   let last = ''
