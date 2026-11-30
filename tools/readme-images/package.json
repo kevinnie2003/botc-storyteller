@@ -1,0 +1,10 @@
+{
+  "name": "readme-images",
+  "private": true,
+  "type": "module",
+  "description": "生成 README 截图、图标的脚本",
+  "dependencies": {
+    "playwright-core": "1.57.0",
+    "ws": "^8.18.0"
+  }
+}

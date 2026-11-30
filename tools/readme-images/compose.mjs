@@ -1,0 +1,49 @@
+// 把截图排成原作者 preview 那种样子：白底、大标题、小字说明、下面是设备
+import { chromium } from 'playwright-core'
+import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+// 截图在 shots/ 里（shots.mjs 拍的）；用 file:// 地址，Windows 路径也能用
+const dir = pathToFileURL(resolve('shots')).href
+const out = process.env.OUT || resolve('../../docs/images') + '/'
+const ipad = (src, w = 1080) => `<div class="ipad"><img src="${dir}/${src}" style="width:${w}px"></div>`
+const phone = (src, w = 380) => `<div class="phone"><img src="${dir}/${src}" style="width:${w}px"></div>`
+
+const slides = [
+  ['start.jpg', '开局，easy', 'iPad、手机、电脑打开网页就能用，玩家点“我是玩家”直接加入房间', ipad('ipad-start.png', 900) + phone('phone-start.png', 340)],
+  ['grimoire.jpg', '魔典，easy', '卡片、标记、恶魔伪装、相克提示，一屏看全', ipad('ipad-day.png')],
+  ['night.jpg', '夜晚顺序，easy', '只列在场角色，附上每一步的提示，入夜自动换成深色', ipad('ipad-night.png')],
+  ['phone.jpg', '手机说书，easy', '手机上单独一套布局，记事本拼好一句话直接举给玩家看', phone('phone-day.png') + phone('phone-night.png') + phone('phone-notepad.png')],
+  ['online.jpg', '说书人联机，easy', '开一个房间，玩家用手机输入房间号入座，夜里的信息直接发到手机上', ipad('ipad-room.png')],
+  ['draft.jpg', '首夜信息，easy', '爪牙和恶魔信息按场上情况写好，提线木偶、罂粟种植者、魔术师都算进去，改完再发', ipad('ipad-draft.png')],
+  ['player-night.jpg', '收信息，easy', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
+  ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png') + phone('p-notes.png') + phone('p-script.png')],
+  ['ending.jpg', '结束和复盘，easy', '胜利方放礼炮，复盘自动推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
+]
+
+const page = (title, sub, devices) => `<!doctype html><html><head><meta charset="utf-8"><style>
+  body { margin: 0; width: 1600px; height: 1200px; background: #fff; font-family: '.SF NS Rounded', 'Arial Rounded MT Bold', 'Yuanti SC', 'YouYuan', sans-serif; color: #111;
+    display: flex; flex-direction: column; align-items: center; }
+  h1 { font-size: 92px; font-weight: 700; margin: 80px 0 18px; letter-spacing: 2px; }
+  p { font-size: 32px; color: #6b6b6b; margin: 0 0 56px; font-weight: 400; }
+  .row { display: flex; gap: 44px; align-items: center; }
+  .ipad { background: #1d1d1f; border-radius: 46px; padding: 24px; box-shadow: 0 30px 70px rgba(0,0,0,.16); }
+  .ipad img { display: block; border-radius: 20px; }
+  .phone { background: #1d1d1f; border-radius: 54px; padding: 13px; box-shadow: 0 30px 70px rgba(0,0,0,.16); }
+  .phone img { display: block; border-radius: 42px; }
+</style></head><body><h1>${title}</h1><p>${sub}</p><div class="row">${devices}</div></body></html>`
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const p = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 })
+// node compose.mjs start.jpg 只出这一张
+const only = process.argv.slice(2)
+for (const [name, title, sub, devices] of slides.filter(([n]) => only.length === 0 || only.includes(n))) {
+  const file = resolve(`slide-${name}.html`)
+  writeFileSync(file, page(title, sub, devices))
+  await p.goto(pathToFileURL(file).href)
+  await p.waitForTimeout(300)
+  await p.screenshot({ path: out + name, type: 'jpeg', quality: 82 })
+  console.log('ok', name)
+}
+await browser.close()
