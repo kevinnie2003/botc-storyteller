@@ -22,7 +22,7 @@ export function SendBar({ text, compact }: { text: string; compact: boolean }) {
   const last = target >= 0 ? lastMessageFor(messages, target) : undefined
   const status = target < 0 ? ''
     : !seats[target]?.taken ? '这个座位还没人入座'
-    : last ? `上一条（${last.kind === 'text' ? last.text : last.kind === 'choose' ? '选人' : last.kind === 'ask' ? '发动能力' : '角色'}）：${messageStatus(last)}` : ''
+    : last ? `上一条（${last.kind === 'text' ? last.text : last.kind === 'choose' ? '选人' : last.kind === 'ask' ? '发动能力' : last.kind === 'grimoire' ? '魔典' : '角色'}）：${messageStatus(last)}` : ''
   const empty = text.trim() === ''
 
   return (

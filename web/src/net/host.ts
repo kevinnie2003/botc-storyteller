@@ -4,6 +4,7 @@ import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { isNight, shareableStatus } from '../game/rules'
+import { grimoireSnapshot } from './grimoire'
 import { team2Int } from '../game/loadScript'
 import type { Character, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
@@ -406,6 +407,13 @@ export function sendAsk(seat: number, prompt: string): boolean {
   return ok
 }
 
+/** 给间谍、寡妇看魔典：发的是此刻魔典的数据。只能看一次：玩家看完、发了新的一份或者天亮，中转都会收回 */
+export function sendGrimoire(seat: number): boolean {
+  const ok = sendStep({ id: uuid(), seat, kind: 'grimoire', text: '', grimoire: grimoireSnapshot(game()) })
+  if (ok) logSent(seat, '魔典')
+  return ok
+}
+
 export const roleInfo = (c: Character): RoleInfo => ({ name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team })
 
 /**
@@ -457,6 +465,7 @@ export function messageStatus(m: RoomMessage): string {
   // 玩家手机上一显示出来就算已读，不用他点什么
   if (m.kind === 'choose') return m.picks ? `选了 ${picksText(m.picks)}` : m.seenAt ? '已读，正在选' : '未读'
   if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? `回复：${m.reply}` : '这次不发动') : m.seenAt ? '已读，正在写' : '未读'
+  if (m.kind === 'grimoire') return m.readAt ? '看完魔典了' : m.seenAt ? '已读，正在看魔典' : '未读'
   return m.readAt || m.seenAt ? '已读' : '未读'
 }
 

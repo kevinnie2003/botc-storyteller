@@ -1,6 +1,6 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CODE_LENGTH, normalizeCode, type RoomMessage, type ScriptCharacter } from '../net/protocol'
+import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer } from '../net/player'
 import { relayURL } from '../net/relay'
 import { askPermission, pushState, type PushState } from '../net/push'
@@ -35,7 +35,7 @@ const bigButton = (filled = true, disabled = false): React.CSSProperties => ({
   border: '3px solid var(--ink)', opacity: disabled ? 0.35 : 1, flexShrink: 0,
 })
 /** 说书人现在会发的几种（以前的“全员同步”“手机投票”不再显示） */
-const KINDS: string[] = ['text', 'choose', 'role', 'ask']
+const KINDS: string[] = ['text', 'choose', 'role', 'ask', 'grimoire']
 const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 
 const headerButton: React.CSSProperties = {
@@ -406,6 +406,18 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
     )
   }
 
+  if (m.kind === 'grimoire' && m.grimoire) {
+    return (
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
+        <div style={{ ...rounded(24, 900), textAlign: 'center' }}>说书人给你看魔典</div>
+        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>
+          别让旁边的人看到屏幕。只能看一次，点“看完了”就收回
+        </div>
+        <GrimoireOnce id={m.id} grimoire={m.grimoire} />
+      </div>
+    )
+  }
+
   if (m.kind === 'ask') {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -530,6 +542,96 @@ function RoleHold({ role, label = '长按查看我的角色', lockable = false }
   )
 }
 
+/** 打开过的魔典（刷新页面后也记得，不能靠刷新再看一遍） */
+const GRIMOIRE_OPENED_KEY = 'RoomGrimoireOpened'
+
+/**
+ * 魔典只能看一次：点“查看魔典”全屏打开（能上下滑），点“看完了”就告诉中转看完了，中转会删掉内容。
+ * 打开后刷新页面也算看完了。说书人允不允许截图是线下自己说的，这里不管
+ */
+function GrimoireOnce({ id, grimoire }: { id: string; grimoire: GrimoireInfo }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    try { if (localStorage.getItem(GRIMOIRE_OPENED_KEY) === id) ackMessage(id) } catch { /* 存不了就算了 */ }
+  }, [id])
+  // 先把图标下载好，打开时不会空着
+  useEffect(() => {
+    for (const r of [...grimoire.seats.map((s) => s.role), ...grimoire.bluffs]) if (r.imageURL) new Image().src = r.imageURL
+  }, [grimoire])
+  const open = () => {
+    try { localStorage.setItem(GRIMOIRE_OPENED_KEY, id) } catch { /* 存不了就算了 */ }
+    setShow(true)
+  }
+  const done = () => {
+    setShow(false)
+    ackMessage(id)
+  }
+  return (
+    <>
+      <button style={bigButton()} onClick={open}>查看魔典</button>
+      {show ? <GrimoireView grimoire={grimoire} onClose={done} /> : null}
+    </>
+  )
+}
+
+/** 魔典上字的颜色：爪牙、恶魔用专门给文字的颜色（深色模式下亮一些，不然恶魔的暗红色看不清） */
+const grimoireInk = (team: string) => (team === 'minion' ? 'var(--minionInk)' : team === 'demon' ? 'var(--demonInk)' : teamColor[team] ?? 'var(--neutralTeam)')
+
+const reminderText = (r: GrimoireReminder) => `${r.from && r.from !== '说书人' && !r.effect.includes(r.from) ? `${r.from}：` : ''}${r.effect}${r.reversed ? '（倒置）' : ''}`
+
+/** 魔典：每个座位的号码、昵称、角色、死活和标记，下面是恶魔伪装和全局标记。格子按内容高矮排，放不下就上下滑 */
+function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: () => void }) {
+  // 只取座位列表本身（在 store 里取新数组会让页面不停重画）
+  const roomSeats = usePlayer((s) => s.room?.seats)
+  const names = (roomSeats ?? []).map((x) => x.name)
+  return (
+    <div style={{ ...page, zIndex: 50, gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ flex: 1, lineHeight: 1.2 }}>
+          <div style={rounded(22, 900)}>魔典</div>
+          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>只能看一次，关掉就收回</div>
+        </div>
+        <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)' }}>看完了</button>
+      </div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(108px, 1fr))', gap: 6 }}>
+          {grimoire.seats.map((s, i) => {
+            const ink = grimoireInk(s.role.team)
+            return (
+              <div key={i} style={{
+                borderRadius: 12, border: `2.5px solid ${ink}`, padding: '5px 7px',
+                display: 'flex', flexDirection: 'column', gap: 2, opacity: s.alive ? 1 : 0.6, minWidth: 0,
+              }}>
+                <div style={{ ...rounded(12, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: 0.75 }}>
+                  {i + 1}号{names[i] ? ` ${names[i]}` : ''}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                  <div style={{ width: 24, height: 24, borderRadius: '50%', background: teamColor[s.role.team] ?? 'var(--neutralTeam)', flexShrink: 0, overflow: 'hidden' }}>
+                    <CachedImage url={s.role.imageURL} size={24} grayscale={!s.alive} />
+                  </div>
+                  <div style={{ ...rounded(15, 900), color: ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.role.name || '（没有角色）'}</div>
+                </div>
+                {!s.alive ? <div style={rounded(12, 800)}>{s.deadVote ? '死亡 · 有死人票' : '死亡 · 没有死人票'}</div> : null}
+                {s.reminders.length ? (
+                  <div style={{ ...rounded(12, 700), lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+                    {s.reminders.map(reminderText).join('、')}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+        {grimoire.bluffs.length ? (
+          <div style={{ ...rounded(15, 800), lineHeight: 1.35 }}>恶魔伪装：{grimoire.bluffs.map((b) => b.name).join('、')}</div>
+        ) : null}
+        {grimoire.globals.length ? (
+          <div style={{ ...rounded(14, 700), lineHeight: 1.35, opacity: 0.8 }}>全局标记：{grimoire.globals.map(reminderText).join('、')}</div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 const whisperLabel = { ability: '申请发动能力', talk: '申请私聊', text: '' } as const
 
 /** 私信说书人：写好想说的话发过去。要发动能力时说书人会主动来问你 */
@@ -645,6 +747,7 @@ function History({ onClose }: { onClose: () => void }) {
               {m.kind === 'text' ? m.text
                 : m.kind === 'choose' ? `选 ${m.count ?? 1} 人${m.text ? `：${m.text}` : ''}${m.picks ? ` → ${m.picks.map((p) => `${p + 1}号`).join('、')}` : '（还没选）'}`
                 : m.kind === 'role' ? '说书人发来了你的角色（在主页面长按查看）'
+                : m.kind === 'grimoire' ? '说书人给你看了魔典（已收回）'
                 : m.kind === 'ask' ? `说书人请你发动能力${m.text ? `：${m.text}` : ''}\n你的回复：${m.reply === undefined ? '（还没回）' : m.reply || '这次不发动'}` : ''}
             </div>
           </div>
