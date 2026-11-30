@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type ClientMessage, type EndedInfo, type FinalInfo, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type ClientMessage, type EndedInfo, type FinalInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 
@@ -27,6 +27,27 @@ const cors = {
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } })
+
+/** 说书人发来的魔典：只留认识的字段，限制长度和条数；不像样就不收（返回 undefined） */
+function cleanGrimoire(g: unknown): GrimoireInfo | undefined {
+  if (!g || typeof g !== 'object') return undefined
+  const src = g as Partial<GrimoireInfo>
+  const role = (r: unknown) => {
+    const x = (r ?? {}) as Partial<GrimoireSeat['role']>
+    return { name: String(x.name ?? '').slice(0, 30), imageURL: String(x.imageURL ?? '').slice(0, 300), team: String(x.team ?? '').slice(0, 20) }
+  }
+  const reminders = (list: unknown): GrimoireReminder[] => (Array.isArray(list) ? list : []).slice(0, 30).map((r) => ({
+    from: String(r?.from ?? '').slice(0, 30), effect: String(r?.effect ?? '').slice(0, 40), ...(r?.reversed ? { reversed: true } : {}),
+  }))
+  if (!Array.isArray(src.seats)) return undefined
+  return {
+    seats: src.seats.slice(0, MAX_SEATS).map((s) => ({
+      role: role(s?.role), alive: s?.alive !== false, deadVote: s?.deadVote !== false, reminders: reminders(s?.reminders),
+    })),
+    bluffs: (Array.isArray(src.bluffs) ? src.bluffs : []).slice(0, 6).map(role),
+    globals: reminders(src.globals),
+  }
+}
 
 function randomCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH))
@@ -229,6 +250,21 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.sockets(except)) this.send(ws, { type: 'room', room })
   }
 
+  /**
+   * 收回魔典：删掉内容（只留下“看过魔典”这条记录），还没看的标成收回、不再显示。
+   * 给了 seat 只收这个座位的（发新的一份之前），不给就全部收回（天亮）。返回动过的座位
+   */
+  private revokeGrimoires(data: RoomData, seat?: number): Set<number> {
+    const seats = new Set<number>()
+    for (const m of data.messages) {
+      if (m.kind !== 'grimoire' || !m.grimoire || (seat !== undefined && m.seat !== seat)) continue
+      delete m.grimoire
+      if (!m.readAt) { m.cancelled = true; m.readAt = Date.now() }
+      seats.add(m.seat)
+    }
+    return seats
+  }
+
   private inbox(data: RoomData, seat: number): RoomMessage[] {
     return data.messages.filter((m) => m.seat === seat)
   }
@@ -409,6 +445,8 @@ export class Room extends DurableObject<Env> {
         const m = data.messages.find((x) => x.id === msg.id && x.seat === who.seat)
         if (!m || m.cancelled) return
         if (!m.readAt) m.readAt = Date.now()
+        // 魔典只能看一次：看完就删掉内容，刷新页面也看不到了
+        if (m.kind === 'grimoire') delete m.grimoire
         if (msg.type === 'respond') {
           m.picks = msg.picks.map((p) => Math.floor(p)).filter((p) => p >= 0 && p < data.seats.length).slice(0, MAX_SEATS)
         }
@@ -482,8 +520,12 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host') return
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
+        // 天亮了：间谍、寡妇看的魔典收回（删掉内容，还没看的也不再显示）
+        const revoked = data.night ? new Set<number>() : this.revokeGrimoires(data)
         await this.save()
         this.broadcastRoom(data)
+        for (const seat of revoked) this.pushInbox(data, seat)
+        if (revoked.size) this.pushHost(data)
         return
       }
 
@@ -493,9 +535,16 @@ export class Room extends DurableObject<Env> {
         const seats = new Map<number, MessageKind>()
         for (const m of msg.messages.slice(0, MAX_SEATS * 2)) {
           if (!(m.seat >= 0 && m.seat < data.seats.length)) continue
+          let grimoire: GrimoireInfo | undefined
+          if (m.kind === 'grimoire') {
+            grimoire = cleanGrimoire(m.grimoire)
+            if (!grimoire) continue
+            // 每个座位只留最新的一份魔典：旧的删掉内容，还没看的也不再显示
+            this.revokeGrimoires(data, m.seat)
+          }
           data.messages.push({
             id: String(m.id).slice(0, 64), seat: m.seat, kind: m.kind, text: String(m.text ?? '').slice(0, 2000),
-            count: m.count, role: m.role, step: m.step, phase: data.phase, sentAt: now,
+            count: m.count, role: m.role, step: m.step, phase: data.phase, sentAt: now, ...(grimoire ? { grimoire } : {}),
           })
           seats.set(m.seat, m.kind)
         }

@@ -10,12 +10,38 @@ export type MessageKind =
   | 'role'
   /** 说书人要你发动能力：打字告诉说书人你的选择 */
   | 'ask'
+  /** 给你看魔典（间谍、寡妇）：只能看一次，看完、有了新的一份或者天亮就收回 */
+  | 'grimoire'
 
 export interface RoleInfo {
   name: string
   ability: string
   imageURL: string
   team: string
+}
+
+/** 魔典上的一个标记：哪个角色的、写的什么、是不是倒置 */
+export interface GrimoireReminder {
+  from: string
+  effect: string
+  reversed?: boolean
+}
+
+/** 魔典上的一个座位（昵称玩家页自己有） */
+export interface GrimoireSeat {
+  role: Pick<RoleInfo, 'name' | 'imageURL' | 'team'>
+  alive: boolean
+  deadVote: boolean
+  reminders: GrimoireReminder[]
+}
+
+/** 发给间谍、寡妇看的魔典：说书人点“发魔典”那一刻的样子 */
+export interface GrimoireInfo {
+  seats: GrimoireSeat[]
+  /** 恶魔伪装（不在场的角色） */
+  bluffs: Pick<RoleInfo, 'name' | 'imageURL' | 'team'>[]
+  /** 全局标记 */
+  globals: GrimoireReminder[]
 }
 
 export interface RoomMessage {
@@ -27,6 +53,8 @@ export interface RoomMessage {
   /** 选几个人 */
   count?: number
   role?: RoleInfo
+  /** 魔典（kind 是 grimoire）。玩家看完、有了更新的一份或者天亮了，中转会把它删掉，只留下“看过魔典”这条记录 */
+  grimoire?: GrimoireInfo
   /** 同一次唤醒发出去的一批用同一个 step */
   step?: string
   /** 第几夜、第几天，发的时候说书人那边的阶段 */

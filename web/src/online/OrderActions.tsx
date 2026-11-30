@@ -1,4 +1,4 @@
-// 夜晚顺序每一行下面的联机按钮：发信息、让他选，首夜的爪牙信息和恶魔信息预先写好、改完再发
+// 夜晚顺序每一行下面的联机按钮：发信息、让他选、要他发动，间谍和寡妇还能发魔典；首夜的爪牙信息和恶魔信息预先写好、改完再发
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
@@ -8,7 +8,8 @@ import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { lastMessageFor, messageStatus, replyTo, sendAsk, sendChoose, sendTexts, useHost } from '../net/host'
+import { lastMessageFor, messageStatus, replyTo, sendAsk, sendChoose, sendGrimoire, sendTexts, useHost } from '../net/host'
+import { GRIMOIRE_VIEWERS } from '../net/grimoire'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 11px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
@@ -82,9 +83,24 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={openNotepad}>发信息</button>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={choose}>让他选</button>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => askAbility(seat, info.characterName)}>要他发动</button>
-      {status ? <span style={{ ...rounded(13, 700), opacity: 0.7 }}>{status}</span> : null}
+      {GRIMOIRE_VIEWERS.includes(info.characterName) ? (
+        <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => confirmGrimoire(seat, info.characterName)}>发魔典</button>
+      ) : null}
+      {status ?<span style={{ ...rounded(13, 700), opacity: 0.7 }}>{status}</span> : null}
     </div>
   )
+}
+
+/** 给间谍、寡妇看魔典：发错人就全漏了，先确认一次 */
+function confirmGrimoire(seat: number, characterName: string) {
+  showAlert({
+    title: `把魔典发给 ${seat + 1}号 ${characterName}？`,
+    message: '他会看到现在魔典上的全部内容：每个人的角色、死活、标记和恶魔伪装。想隐瞒或者作假，先改好魔典再发。天亮后会自动收回。',
+    buttons: [
+      { label: '取消', role: 'cancel' },
+      { label: '发魔典', action: () => { sendGrimoire(seat) } },
+    ],
+  })
 }
 
 /** 要某个座位发动能力：写一句提示，玩家在手机上打字回复 */
