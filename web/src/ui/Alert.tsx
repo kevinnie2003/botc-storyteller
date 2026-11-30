@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
 import { useCompact } from './compact'
+import { PlainTextArea } from './PlainTextArea'
 
 export interface AlertButton {
   label: string
@@ -92,18 +93,21 @@ export function AlertHost() {
         <div style={rounded(21, 900)}>{current.title}</div>
         {current.message ? <div style={{ ...rounded(16), lineHeight: 1.4, opacity: 0.75, whiteSpace: 'pre-wrap' }}>{current.message}</div> : null}
         {current.input ? (
-          <input autoComplete="off"
+          // 不用 <input>：iPhone 的 Safari 会在上面弹“自动填充联系人”
+          <PlainTextArea
+            singleLine
             autoFocus
             value={inputValue}
             inputMode={current.input.inputMode}
+            enterKeyHint="done"
             placeholder={current.input.placeholder}
-            onChange={(e) => useAlerts.setState({ inputValue: e.target.value })}
-            onKeyDown={(e) => {
+            onChange={(text) => useAlerts.setState({ inputValue: text })}
+            onEnter={() => {
               const main = ordered.find((b) => b.role !== 'cancel')
-              if (e.key === 'Enter' && main) press(main)
+              if (main) press(main)
             }}
             style={{
-              ...rounded(18, 600), marginTop: 4, padding: '9.5px 13.5px', borderRadius: 12,
+              ...rounded(18, 600), marginTop: 4, padding: '9.5px 13.5px', borderRadius: 12, lineHeight: 1.3,
               border: '2.5px solid var(--ink)', outline: 'none', background: 'var(--mainbg)',
             }}
           />

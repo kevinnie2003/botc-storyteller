@@ -6,6 +6,7 @@ import { makeLog } from '../game/log'
 import { team2Int } from '../game/loadScript'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
@@ -126,14 +127,15 @@ function ConversationView() {
             <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
               <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" style={{ width: '100%' }} />
             </div>
-            <input autoComplete="off"
+            <PlainTextArea
+              singleLine
               value={inputText}
               placeholder="输入聊天内容"
               enterKeyHint="send"
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send() }}
+              onChange={setInputText}
+              onEnter={send}
               style={{
-                ...rounded(16, 600), color: 'var(--ink)', flex: 1, minWidth: 0, height: 44, padding: '0 12px',
+                ...rounded(16, 600), color: 'var(--ink)', flex: 1, minWidth: 0, height: 44, lineHeight: '44px', padding: '0 12px',
                 background: 'transparent', border: 'none', ...stroke(2.5, 12),
               }}
             />
@@ -193,11 +195,12 @@ function ConversationView() {
           <div style={{ width: 150, flexShrink: 0, padding: '5px 5px', ...stroke(2, 10) }}>
             <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" />
           </div>
-          <input autoComplete="off"
+          <PlainTextArea
+            singleLine
             value={inputText}
             placeholder="输入聊天内容"
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+            onChange={setInputText}
+            onEnter={() => (document.activeElement as HTMLElement | null)?.blur()}
             style={{
               ...rounded(20, 600), color: 'var(--ink)', width: 520, flexShrink: 0, padding: 10,
               background: 'transparent', border: 'none', ...stroke(2, 10),

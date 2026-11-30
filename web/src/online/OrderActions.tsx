@@ -6,6 +6,7 @@ import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { alertInputValue, showAlert } from '../ui/Alert'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { lastMessageFor, messageStatus, replyTo, sendAsk, sendChoose, sendTexts, useHost } from '../net/host'
 
 const chip: React.CSSProperties = {
@@ -150,13 +151,13 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           {draft.items.map((x, i) => (
             <div key={x.seat} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={rounded(16, 900)}>{x.seat + 1}号{players[x.seat]?.name ? ` ${players[x.seat].name}` : ''} 会看到</div>
-              <textarea autoComplete="off"
+              <PlainTextArea
                 value={texts[i]}
-                onChange={(e) => setTexts((v) => v.map((t, j) => (j === i ? e.target.value.slice(0, 2000) : t)))}
-                rows={Math.max(3, texts[i].split('\n').length + 1)}
+                onChange={(text) => setTexts((v) => v.map((t, j) => (j === i ? text : t)))}
+                maxLength={2000}
                 style={{
                   ...rounded(17, 700), width: '100%', padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)',
-                  background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', lineHeight: 1.4, outline: 'none',
+                  background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />
             </div>
