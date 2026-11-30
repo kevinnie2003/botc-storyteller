@@ -65,6 +65,9 @@ function seatName(seat: number): string {
   return game().playersAssignedCharacters[seat]?.name ?? ''
 }
 
+/** 玩家选的人，按玩家点的顺序写（有些能力里顺序有用） */
+const picksText = (picks: number[]) => picks.map((p) => `${p + 1}号`).join('、') || '没有人'
+
 /** 玩家已读、选了人：记进整局记录 */
 function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
   const before = new Map(prev.map((m) => [m.id, m]))
@@ -90,7 +93,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
       logs.push(makeLog({
-        message: `选了 ${m.picks.map((p) => `${p + 1}号`).join('、') || '没有人'}`,
+        message: `选了 ${picksText(m.picks)}`,
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
@@ -452,7 +455,7 @@ export function changedRoleSeats(dealt: Record<number, string>, players: Charact
 /** 说书人这边看到的一条的状态：未读、已读（正在选/正在写）、选了谁、回复了什么 */
 export function messageStatus(m: RoomMessage): string {
   // 玩家手机上一显示出来就算已读，不用他点什么
-  if (m.kind === 'choose') return m.picks ? `选了 ${m.picks.map((p) => `${p + 1}号`).join('、') || '没有人'}` : m.seenAt ? '已读，正在选' : '未读'
+  if (m.kind === 'choose') return m.picks ? `选了 ${picksText(m.picks)}` : m.seenAt ? '已读，正在选' : '未读'
   if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? `回复：${m.reply}` : '这次不发动') : m.seenAt ? '已读，正在写' : '未读'
   return m.readAt || m.seenAt ? '已读' : '未读'
 }

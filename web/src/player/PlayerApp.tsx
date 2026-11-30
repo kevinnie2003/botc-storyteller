@@ -359,6 +359,7 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
                   key={i}
                   onClick={() => toggle(i)}
                   style={{
+                    position: 'relative',
                     height: 70, borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
                     border: '3px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
                     outline: i === mySeat ? '2px dashed var(--ink)' : 'none', outlineOffset: 3,
@@ -369,6 +370,13 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
                   <span style={{ ...rounded(12, 700), maxWidth: '92%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {seatNames[i] || ' '}{alive[i] === false ? '（死）' : ''}
                   </span>
+                  {/* 选多人时标出第几个点的：顺序会原样发给说书人 */}
+                  {on && count > 1 ? (
+                    <span style={{
+                      position: 'absolute', top: 4, left: 6, ...rounded(13, 900), lineHeight: 1, padding: '2px 5px', borderRadius: 999,
+                      background: 'var(--mainbg)', color: 'var(--ink)',
+                    }}>{picks.indexOf(i) + 1}</span>
+                  ) : null}
                 </button>
               )
             })}
@@ -377,9 +385,10 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
         <button
           style={bigButton(true, picks.length === 0)}
           disabled={picks.length === 0}
-          onClick={() => respondMessage(m.id, [...picks].sort((a, b) => a - b))}
+          // 按玩家点的顺序发（很多能力里顺序有用），不排序
+          onClick={() => respondMessage(m.id, picks)}
         >
-          {picks.length ? `确认 ${[...picks].sort((a, b) => a - b).map((p) => `${p + 1}号${seatNames[p] ? ` ${seatNames[p]}` : ''}`).join('、')}` : '先点座位号'}
+          {picks.length ? `确认 ${picks.map((p) => `${p + 1}号${seatNames[p] ? ` ${seatNames[p]}` : ''}`).join('、')}` : '先点座位号'}
         </button>
       </div>
     )
