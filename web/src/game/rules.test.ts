@@ -1,7 +1,7 @@
 // 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
 // 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
-import { firstNightInfo, isEvil, seatIs, shareableStatus, type FirstNightTable } from './rules'
+import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, type FirstNightTable } from './rules'
 import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
 import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type Reminder } from './types'
 
@@ -142,13 +142,49 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
   describe('疯子', () => {
     // 1 号拿着小恶魔牌，其实是疯子；2 号是真恶魔
     const t = table([[小恶魔, mark('疯子', '是疯子')], 小恶魔, 投毒者, 厨师])
-    it('疯子不算恶魔：爪牙只看到真恶魔', () => {
-      expect(textsBySeat(firstNightInfo('minion', t))).toEqual({ 3: '恶魔是 2号' })
+    it('疯子不算恶魔：爪牙只得知真恶魔', () => {
+      const d = firstNightInfo('minion', t)
+      expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
+      expect(d.notes).toEqual(['疯子（1号）不算恶魔，爪牙只会得知真恶魔。'])
     })
-    it('恶魔信息只发给真恶魔，提醒说书人自己给疯子发', () => {
+    it('真恶魔得知谁是疯子', () => {
+      expect(textsBySeat(firstNightInfo('demon', t))[2]).toBe('你的爪牙：3号\n疯子：1号\n不在场的角色：士兵、镇长、僧侣')
+    })
+    it('疯子也有一条：格式和真恶魔一样，爪牙写真爪牙，伪装留空给说书人填', () => {
       const d = firstNightInfo('demon', t)
-      expect(Object.keys(textsBySeat(d))).toEqual(['2'])
-      expect(d.notes).toEqual(['疯子（1号）没算进去，他的假信息请你自己发。'])
+      expect(textsBySeat(d)[1]).toBe('你的爪牙：3号\n不在场的角色：')
+      expect(hasBlankLine(textsBySeat(d)[1])).toBe(true)
+      expect(d.notes).toEqual(['疯子（1号）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。'])
+    })
+    it('疯子不会得知谁是疯子，也看不到真恶魔的伪装', () => {
+      const text = textsBySeat(firstNightInfo('demon', t))[1]
+      expect(text).not.toContain('疯子')
+      expect(text).not.toContain('士兵')
+    })
+    it('罂粟种植者在场：真恶魔照样得知疯子，疯子那条只留伪装', () => {
+      const d = firstNightInfo('demon', table([[小恶魔, mark('疯子', '是疯子')], 小恶魔, 投毒者, 罂粟种植者]))
+      expect(textsBySeat(d)).toEqual({
+        1: '不在场的角色：',
+        2: '疯子：1号\n不在场的角色：士兵、镇长、僧侣',
+      })
+    })
+    it('说书人手写的“是疯子”也算', () => {
+      const d = firstNightInfo('demon', table([[小恶魔, stMark('是疯子')], 小恶魔, 投毒者]))
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n疯子：1号\n不在场的角色：士兵、镇长、僧侣')
+    })
+    it('没有疯子时恶魔信息里没有疯子这一行', () => {
+      expect(textsBySeat(firstNightInfo('demon', table([小恶魔, 投毒者])))[1]).not.toContain('疯子')
+    })
+  })
+
+  describe('hasBlankLine：有没填完的一行就不让发', () => {
+    it('写到冒号就没了', () => {
+      expect(hasBlankLine('你的爪牙：3号\n不在场的角色：')).toBe(true)
+      expect(hasBlankLine('不在场的角色： ')).toBe(true)
+    })
+    it('填好了就可以发', () => {
+      expect(hasBlankLine('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')).toBe(false)
+      expect(hasBlankLine('恶魔是 2号')).toBe(false)
     })
   })
 

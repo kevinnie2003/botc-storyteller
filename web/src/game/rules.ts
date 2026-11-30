@@ -47,6 +47,12 @@ export interface FirstNightDraft {
   poppy: boolean
 }
 
+/** 疯子那条信息里留给说书人填的伪装：后面是空的，没填就不让发（见 hasBlankLine） */
+export const LUNATIC_BLUFFS = '不在场的角色：'
+
+/** 有一行写到冒号就没了（比如疯子的伪装还没填） */
+export const hasBlankLine = (text: string) => text.split('\n').some((l) => /[：:]\s*$/.test(l))
+
 const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
 const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
 
@@ -54,7 +60,8 @@ const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
  * 首夜的爪牙信息（kind = 'minion'）和恶魔信息（kind = 'demon'），按场上情况预先写好：
  * - 爪牙得知恶魔和其他爪牙，恶魔得知爪牙和三个不在场的角色
  * - 提线木偶以为自己是好人，不收爪牙信息，但恶魔知道他是提线木偶
- * - 疯子以为自己是恶魔，不算真恶魔，他的假信息说书人自己发
+ * - 疯子以为自己是恶魔，不算真恶魔：爪牙只得知真恶魔；真恶魔得知谁是疯子（罂粟种植者在场也一样）；
+ *   疯子也收一条恶魔信息，格式和真恶魔一样，爪牙先写真爪牙，伪装留空给说书人填
  * - 炼金术师拿着爪牙牌（挂“是炼金术师”）其实是善良的，不算爪牙：不收信息，恶魔的名单里也没有他
  * - 挂着“善良”标记的爪牙也一样，不算爪牙
  * - 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
@@ -77,16 +84,25 @@ export function firstNightInfo(kind: 'minion' | 'demon', t: FirstNightTable): Fi
   const magicians = seats.filter((i) => is(i, '魔术师'))
   const minionsText = sorted([...minions, ...magicians]).map((i) => `${i + 1}号${marionettes.includes(i) ? '（提线木偶）' : ''}`).join('、')
   const bluffText = `不在场的角色：${bluffs.map((c) => c.name).filter(Boolean).join('、') || '（还没选恶魔伪装）'}`
+  // 真恶魔得知谁是疯子（这是疯子的能力，罂粟种植者在场也照样得知）
+  const lunaticText = lunatics.length ? `疯子：${seatsText(lunatics)}` : ''
+  const lines = (...list: string[]) => list.filter(Boolean).join('\n')
   const items = kind === 'minion'
     ? (poppy ? [] : awake.map((seat) => ({
       seat,
       text: `恶魔是 ${seatsText(sorted([...demons, ...magicians]))}${awake.length > 1 ? `\n你的爪牙同伴：${seatsText(awake.filter((m) => m !== seat))}` : ''}`,
     })))
-    : demons.map((seat) => ({ seat, text: poppy ? bluffText : `你的爪牙：${minionsText || '没有'}\n${bluffText}` }))
+    : [
+      ...demons.map((seat) => ({ seat, text: lines(poppy ? '' : `你的爪牙：${minionsText || '没有'}`, lunaticText, bluffText) })),
+      // 疯子以为自己是恶魔：格式和真恶魔一样，爪牙先写真爪牙（说书人可以改），伪装留给说书人填（一般和真恶魔的不一样）
+      ...lunatics.map((seat) => ({ seat, text: lines(poppy ? '' : `你的爪牙：${seatsText(sorted(minions)) || '没有'}`, LUNATIC_BLUFFS) })),
+    ]
   const notMinion = (list: number[]) => (kind === 'minion' ? '，不会收到爪牙信息' : `，恶魔不会看到${list.length > 1 ? '他们' : '他'}`)
   const notes = [
     marionettes.length ? `提线木偶（${seatsText(marionettes)}）以为自己是好人，不会收到爪牙信息${kind === 'demon' && !poppy ? '，恶魔会看到他是提线木偶' : ''}。` : '',
-    lunatics.length ? `疯子（${seatsText(lunatics)}）没算进去，他的假信息请你自己发。` : '',
+    lunatics.length ? (kind === 'minion'
+      ? `疯子（${seatsText(lunatics)}）不算恶魔，爪牙只会得知真恶魔。`
+      : `疯子（${seatsText(lunatics)}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。`) : '',
     alchemists.length ? `炼金术师（${seatsText(alchemists)}）是善良的，没算进爪牙${notMinion(alchemists)}。` : '',
     goodMinions.length ? `${seatsText(goodMinions)}挂着“善良”，没算进爪牙${notMinion(goodMinions)}。` : '',
     poppy && kind === 'demon' ? '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。' : '',
