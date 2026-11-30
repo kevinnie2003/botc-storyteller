@@ -21,3 +21,4 @@ npm run dev
 2. 在这个目录运行 `npx wrangler login` 登录，然后 `npm run deploy`。
 3. 第一次部署前设置推送私钥：`npx wrangler secret put VAPID_PRIVATE_JWK`，粘贴 JWK。换密钥的话 `VAPID_PUBLIC` 也要一起换，玩家要重新开一次通知。
 4. 部署后会得到一个地址，比如 `https://storyteller-relay.<你的子域名>.workers.dev`。把它填到 GitHub 仓库的 Settings → Secrets and variables → Actions → Variables 里，名字叫 `RELAY_URL`，再重新部署一次网页。
+5. 之后推到 main 时，`relay/` 有改动会自动部署（`.github/workflows/deploy.yml`）。这需要在 Cloudflare 建一个用“Edit Cloudflare Workers”模板的 API Token，存到仓库 Secrets 的 `CLOUDFLARE_API_TOKEN`，账号 ID 存到 Variables 的 `CLOUDFLARE_ACCOUNT_ID`。

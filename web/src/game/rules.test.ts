@@ -1,0 +1,359 @@
+// 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
+// 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
+import { describe, expect, it } from 'vitest'
+import { firstNightInfo, isEvil, seatIs, shareableStatus, type FirstNightTable } from './rules'
+import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
+import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type Reminder } from './types'
+
+const char = (name: string, team: string): Character => ({ ...defaultCharacter, id: name, name, team })
+/** 角色自己的标记，比如提线木偶的“是提线木偶” */
+const mark = (from: string, effect: string): Reminder => makeReminder(from, effect)
+/** 说书人自己加的标记 */
+const stMark = (effect: string): Reminder => makeReminder('说书人', effect)
+
+const 洗衣妇 = char('洗衣妇', 'townsfolk')
+const 厨师 = char('厨师', 'townsfolk')
+const 共情者 = char('共情者', 'townsfolk')
+const 小恶魔 = char('小恶魔', 'demon')
+const 投毒者 = char('投毒者', 'minion')
+const 间谍 = char('间谍', 'minion')
+const 男爵 = char('男爵', 'minion')
+const 管家 = char('管家', 'outsider')
+const 罂粟种植者 = char('罂粟种植者', 'townsfolk')
+const 魔术师 = char('魔术师', 'townsfolk')
+const 炼金术师 = char('炼金术师', 'townsfolk')
+const 替罪羊 = char('替罪羊', 'traveler')
+const bluffs = [char('士兵', 'townsfolk'), char('镇长', 'townsfolk'), char('僧侣', 'townsfolk')]
+
+/** 摆一桌：每个座位一张牌，可以挂标记 */
+function table(seats: (Character | [Character, ...Reminder[]])[], extra: Partial<FirstNightTable> = {}): FirstNightTable {
+  const players = seats.map((s) => (Array.isArray(s) ? s[0] : s))
+  const states = seats.map((s) => (Array.isArray(s) ? s.slice(1) as Reminder[] : []))
+  return { players, states, alive: players.map(() => true), bluffs, ...extra }
+}
+const textsBySeat = (d: { items: { seat: number; text: string }[] }) => Object.fromEntries(d.items.map((x) => [x.seat + 1, x.text]))
+
+describe('seatIs：座位是不是某个角色', () => {
+  it('座位上就是这张牌', () => {
+    expect(seatIs(魔术师, [], '魔术师')).toBe(true)
+  })
+  it('拿着别的牌，挂着角色自己的“是某某”标记', () => {
+    expect(seatIs(厨师, [mark('提线木偶', '是提线木偶')], '提线木偶')).toBe(true)
+  })
+  it('拿着别的牌，挂着说书人自己加的“是某某”标记', () => {
+    expect(seatIs(小恶魔, [stMark('是疯子')], '疯子')).toBe(true)
+  })
+  it('那个角色的其他标记不算', () => {
+    expect(seatIs(厨师, [mark('提线木偶', '邻座')], '提线木偶')).toBe(false)
+  })
+  it('别的角色的标记不算', () => {
+    expect(seatIs(厨师, [mark('投毒者', '中毒')], '提线木偶')).toBe(false)
+  })
+})
+
+describe('isEvil：结束游戏时算不算邪恶', () => {
+  it('镇民、外来者、旅行者算善良', () => {
+    expect(isEvil(洗衣妇)).toBe(false)
+    expect(isEvil(管家)).toBe(false)
+    expect(isEvil(替罪羊)).toBe(false)
+  })
+  it('爪牙、恶魔算邪恶', () => {
+    expect(isEvil(投毒者)).toBe(true)
+    expect(isEvil(小恶魔)).toBe(true)
+  })
+  it('爪牙、恶魔挂了“善良”标记算善良', () => {
+    expect(isEvil(投毒者, [stMark('善良')])).toBe(false)
+    expect(isEvil(小恶魔, [stMark('善良')])).toBe(false)
+  })
+  it('善良角色挂了“邪恶”标记算邪恶', () => {
+    expect(isEvil(洗衣妇, [stMark('邪恶')])).toBe(true)
+    expect(isEvil(替罪羊, [stMark('邪恶')])).toBe(true)
+  })
+  it('拿着好人牌、挂“是提线木偶”的提线木偶算邪恶', () => {
+    expect(isEvil(厨师, [mark('提线木偶', '是提线木偶')])).toBe(true)
+  })
+  it('拿着恶魔牌、挂“是疯子”的疯子算善良', () => {
+    expect(isEvil(小恶魔, [mark('疯子', '是疯子')])).toBe(false)
+  })
+  it('说书人自己写的“是疯子”也算', () => {
+    expect(isEvil(小恶魔, [stMark('是疯子')])).toBe(false)
+  })
+  it('疯子挂了“邪恶”标记算邪恶', () => {
+    expect(isEvil(小恶魔, [mark('疯子', '是疯子'), stMark('邪恶')])).toBe(true)
+  })
+  it('拿着爪牙牌、挂“是炼金术师”的炼金术师算善良', () => {
+    expect(isEvil(间谍, [mark('炼金术师', '是炼金术师')])).toBe(false)
+    expect(isEvil(间谍, [stMark('是炼金术师')])).toBe(false)
+  })
+  it('炼金术师挂了“邪恶”标记算邪恶', () => {
+    expect(isEvil(间谍, [mark('炼金术师', '是炼金术师'), stMark('邪恶')])).toBe(true)
+  })
+})
+
+describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
+  // 1 洗衣妇 2 小恶魔 3 投毒者 4 间谍 5 厨师
+  const basic = table([洗衣妇, 小恶魔, 投毒者, 间谍, 厨师])
+
+  it('爪牙得知恶魔和其他爪牙', () => {
+    const d = firstNightInfo('minion', basic)
+    expect(textsBySeat(d)).toEqual({
+      3: '恶魔是 2号\n你的爪牙同伴：4号',
+      4: '恶魔是 2号\n你的爪牙同伴：3号',
+    })
+    expect(d.notes).toEqual([])
+  })
+
+  it('只有一个爪牙时不写同伴', () => {
+    const d = firstNightInfo('minion', table([洗衣妇, 小恶魔, 投毒者, 厨师]))
+    expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
+  })
+
+  it('恶魔得知爪牙和三个不在场的角色', () => {
+    const d = firstNightInfo('demon', basic)
+    expect(textsBySeat(d)).toEqual({ 2: '你的爪牙：3号、4号\n不在场的角色：士兵、镇长、僧侣' })
+  })
+
+  it('还没选恶魔伪装时提醒', () => {
+    const d = firstNightInfo('demon', { ...basic, bluffs: [defaultCharacter, defaultCharacter, defaultCharacter] })
+    expect(textsBySeat(d)[2]).toBe('你的爪牙：3号、4号\n不在场的角色：（还没选恶魔伪装）')
+  })
+
+  it('没有爪牙时恶魔看到“没有”', () => {
+    const d = firstNightInfo('demon', table([洗衣妇, 小恶魔, 厨师]))
+    expect(textsBySeat(d)[2]).toBe('你的爪牙：没有\n不在场的角色：士兵、镇长、僧侣')
+  })
+
+  describe('提线木偶', () => {
+    // 5 号拿着厨师牌，其实是提线木偶
+    const t = table([洗衣妇, 小恶魔, 投毒者, 间谍, [厨师, mark('提线木偶', '是提线木偶')]])
+    it('不收爪牙信息，也不出现在别的爪牙的同伴里', () => {
+      expect(textsBySeat(firstNightInfo('minion', t))).toEqual({
+        3: '恶魔是 2号\n你的爪牙同伴：4号',
+        4: '恶魔是 2号\n你的爪牙同伴：3号',
+      })
+    })
+    it('恶魔知道他是提线木偶', () => {
+      const d = firstNightInfo('demon', t)
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号、4号、5号（提线木偶）\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual(['提线木偶（5号）以为自己是好人，不会收到爪牙信息，恶魔会看到他是提线木偶。'])
+    })
+  })
+
+  describe('疯子', () => {
+    // 1 号拿着小恶魔牌，其实是疯子；2 号是真恶魔
+    const t = table([[小恶魔, mark('疯子', '是疯子')], 小恶魔, 投毒者, 厨师])
+    it('疯子不算恶魔：爪牙只看到真恶魔', () => {
+      expect(textsBySeat(firstNightInfo('minion', t))).toEqual({ 3: '恶魔是 2号' })
+    })
+    it('恶魔信息只发给真恶魔，提醒说书人自己给疯子发', () => {
+      const d = firstNightInfo('demon', t)
+      expect(Object.keys(textsBySeat(d))).toEqual(['2'])
+      expect(d.notes).toEqual(['疯子（1号）没算进去，他的假信息请你自己发。'])
+    })
+  })
+
+  describe('罂粟种植者', () => {
+    const t = table([罂粟种植者, 小恶魔, 投毒者, 间谍])
+    it('活着时爪牙什么都不收', () => {
+      const d = firstNightInfo('minion', t)
+      expect(d.poppy).toBe(true)
+      expect(d.items).toEqual([])
+    })
+    it('活着时恶魔只得知不在场的角色', () => {
+      const d = firstNightInfo('demon', t)
+      expect(textsBySeat(d)).toEqual({ 2: '不在场的角色：士兵、镇长、僧侣' })
+      expect(d.notes).toEqual(['罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。'])
+    })
+    it('死了就照常', () => {
+      const d = firstNightInfo('minion', { ...t, alive: [false, true, true, true] })
+      expect(d.poppy).toBe(false)
+      expect(d.items).toHaveLength(2)
+    })
+    it('没有记录活没活的座位算活着', () => {
+      expect(firstNightInfo('minion', { ...t, alive: [] }).poppy).toBe(true)
+    })
+  })
+
+  describe('魔术师', () => {
+    // 5 号是魔术师
+    const t = table([洗衣妇, 小恶魔, 投毒者, 间谍, 魔术师])
+    it('爪牙看到的恶魔里多一个魔术师，按座位号排', () => {
+      expect(textsBySeat(firstNightInfo('minion', t))[3]).toBe('恶魔是 2号、5号\n你的爪牙同伴：4号')
+    })
+    it('恶魔看到的爪牙里多一个魔术师', () => {
+      const d = firstNightInfo('demon', t)
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号、4号、5号\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual(['魔术师（5号）已经混进去了，按座位号排，看不出谁是魔术师。'])
+    })
+    it('魔术师坐在前面也按座位号排', () => {
+      const d = firstNightInfo('demon', table([魔术师, 投毒者, 小恶魔]))
+      expect(textsBySeat(d)[3]).toBe('你的爪牙：1号、2号\n不在场的角色：士兵、镇长、僧侣')
+    })
+    it('和罂粟种植者同时在场：大家都不知道，也不提醒魔术师', () => {
+      const t2 = table([罂粟种植者, 小恶魔, 投毒者, 魔术师])
+      expect(firstNightInfo('minion', t2).items).toEqual([])
+      const d = firstNightInfo('demon', t2)
+      expect(textsBySeat(d)[2]).toBe('不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes.some((n) => n.includes('魔术师'))).toBe(false)
+    })
+    it('魔术师和提线木偶同时在场', () => {
+      const d = firstNightInfo('demon', table([魔术师, 小恶魔, 投毒者, [厨师, mark('提线木偶', '是提线木偶')]]))
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：1号、3号、4号（提线木偶）\n不在场的角色：士兵、镇长、僧侣')
+    })
+  })
+
+  describe('炼金术师（拿着爪牙牌、挂“是炼金术师”）', () => {
+    // 4 号拿着间谍牌，其实是善良的炼金术师
+    const t = table([洗衣妇, 小恶魔, 投毒者, [间谍, mark('炼金术师', '是炼金术师')], 厨师])
+    it('不收爪牙信息，也不算别的爪牙的同伴', () => {
+      const d = firstNightInfo('minion', t)
+      expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
+      expect(d.notes).toEqual(['炼金术师（4号）是善良的，没算进爪牙，不会收到爪牙信息。'])
+    })
+    it('恶魔的爪牙名单里没有他', () => {
+      const d = firstNightInfo('demon', t)
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual(['炼金术师（4号）是善良的，没算进爪牙，恶魔不会看到他。'])
+    })
+    it('说书人自己写的“是炼金术师”也算', () => {
+      const d = firstNightInfo('demon', table([小恶魔, [男爵, stMark('是炼金术师')]]))
+      expect(textsBySeat(d)[1]).toBe('你的爪牙：没有\n不在场的角色：士兵、镇长、僧侣')
+    })
+    it('直接拿着炼金术师牌的是镇民，本来就不算，也不提醒', () => {
+      const d = firstNightInfo('demon', table([炼金术师, 小恶魔, 投毒者]))
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual([])
+    })
+  })
+
+  describe('挂着“善良”标记的爪牙', () => {
+    // 4 号拿着间谍牌，挂着“善良”
+    const t = table([洗衣妇, 小恶魔, 投毒者, [间谍, stMark('善良')], 厨师])
+    it('不收爪牙信息，也不算别的爪牙的同伴', () => {
+      const d = firstNightInfo('minion', t)
+      expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
+      expect(d.notes).toEqual(['4号挂着“善良”，没算进爪牙，不会收到爪牙信息。'])
+    })
+    it('恶魔的爪牙名单里没有他', () => {
+      const d = firstNightInfo('demon', t)
+      expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual(['4号挂着“善良”，没算进爪牙，恶魔不会看到他。'])
+    })
+    it('两个都挂着“善良”时恶魔看到“没有”', () => {
+      const d = firstNightInfo('demon', table([小恶魔, [投毒者, stMark('善良')], [间谍, stMark('善良')]]))
+      expect(textsBySeat(d)[1]).toBe('你的爪牙：没有\n不在场的角色：士兵、镇长、僧侣')
+      expect(d.notes).toEqual(['2号、3号挂着“善良”，没算进爪牙，恶魔不会看到他们。'])
+    })
+  })
+
+  it('其他人身上和这些角色有关的标记不影响（比如共情者旁边的“是提线木偶”以外的标记）', () => {
+    const d = firstNightInfo('minion', table([[共情者, mark('投毒者', '中毒')], 小恶魔, 投毒者]))
+    expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
+  })
+})
+
+describe('shareableStatus：夜里的死亡天亮后才同步', () => {
+  const alive = [true, false, true]
+  const deadVote = [true, true, true]
+  it('第一夜和之后的夜晚不同步', () => {
+    expect(shareableStatus(1, alive, deadVote)).toBeNull()
+    expect(shareableStatus(3, alive, deadVote)).toBeNull()
+  })
+  it('白天和配版时同步', () => {
+    expect(shareableStatus(2, alive, deadVote)).toEqual({ alive, deadVote })
+    expect(shareableStatus(0, alive, deadVote)).toEqual({ alive, deadVote })
+  })
+})
+
+describe('旅行者', () => {
+  const log = (type: number, playerNumbers: number[] = [], playerCharacters: string[] = []): GameLogEntry => ({
+    id: String(Math.random()), timestamp: 0, message: '', messager: 0, source: '', type, characterName: '',
+    logText: '', audioURL: '', playerNumbers, playerCharacters, playerTeams: [],
+  })
+  const state = (players: Character[], states: Reminder[][] = [], allLogs: GameLogEntry[] = []) => ({
+    travelers: [替罪羊], characters: [], playableCharacters: [], playersAssignedCharacters: players,
+    playersStates: players.map((_, i) => states[i] ?? []), allLogs,
+  })
+
+  describe('isTravelerSeat：算不算旅行者', () => {
+    it('牌是旅行者', () => {
+      expect(isTravelerSeat(state([洗衣妇, 替罪羊]), 1)).toBe(true)
+    })
+    it('拿着别的牌，挂着“是替罪羊”', () => {
+      expect(isTravelerSeat(state([投毒者], [[stMark('是替罪羊')]]), 0)).toBe(true)
+      expect(isTravelerSeat(state([投毒者], [[mark('替罪羊', '是替罪羊')]]), 0)).toBe(true)
+    })
+    it('普通角色不算', () => {
+      expect(isTravelerSeat(state([洗衣妇]), 0)).toBe(false)
+    })
+    it('“是某某”的某某不是旅行者就不算', () => {
+      expect(isTravelerSeat(state([厨师], [[mark('提线木偶', '是提线木偶')]]), 0)).toBe(false)
+    })
+    it('座位号超出范围', () => {
+      expect(isTravelerSeat(state([洗衣妇]), 5)).toBe(false)
+    })
+  })
+
+  describe('死了以后有没有死人票：只有因为流放（票数过半）死的旅行者没有', () => {
+    // 1 洗衣妇 2 替罪羊 3 厨师 4 共情者：4 个玩家，流放要 2 票
+    const players = [洗衣妇, 替罪羊, 厨师, 共情者]
+    /** 提名记录（谁提名谁，座位号从 1 开始）和紧跟着的投票记录（投票的人的角色名，“负”是负票，“说”是说书人票） */
+    const nominate = (by: number, target: number, voters: string[]) => [log(4, [by, target]), log(5, [], voters)]
+    const day = (gameState: number, allLogs: GameLogEntry[]) => ({ ...state(players, [], allLogs), gameState })
+    const today = [log(9), log(10)]
+
+    it('旅行者今天被流放（票数过半）死了，没有死人票', () => {
+      const s = day(2, [...today, ...nominate(1, 2, ['洗衣妇', '厨师'])])
+      expect(exiledToday(s, 1)).toBe(true)
+      expect(noDeathVoteOnDeath(s, 1)).toBe(true)
+    })
+    it('说书人票也算一票', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, ...nominate(1, 2, ['说', '洗衣妇'])]), 1)).toBe(true)
+    })
+    it('票数不够没流放成，白天因为别的原因死了，还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, ...nominate(1, 2, ['洗衣妇'])]), 1)).toBe(false)
+    })
+    it('负票要减掉：2 票加 1 张负票不够', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, ...nominate(1, 2, ['洗衣妇', '厨师', '负'])]), 1)).toBe(false)
+    })
+    it('今天没被提名，白天死了（比如被女巫诅咒后发起提名），还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, log(4, [2, 3])]), 1)).toBe(false)
+    })
+    it('白天被流放成了，但到了夜里才死，还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(3, [...today, ...nominate(1, 2, ['洗衣妇', '厨师']), log(11)]), 1)).toBe(false)
+    })
+    it('昨天被流放过，今天白天死了，还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, ...nominate(1, 2, ['洗衣妇', '厨师']), log(11), log(10)]), 1)).toBe(false)
+    })
+    it('同一天别人的提名不影响他', () => {
+      const s = day(2, [...today, ...nominate(1, 2, ['洗衣妇', '厨师']), ...nominate(3, 4, ['洗衣妇'])])
+      expect(noDeathVoteOnDeath(s, 1)).toBe(true)
+      expect(noDeathVoteOnDeath(s, 3)).toBe(false)
+    })
+    it('普通玩家被处决死了，还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(2, [...today, ...nominate(2, 1, ['洗衣妇', '厨师', '共情者'])]), 0)).toBe(false)
+    })
+    it('第一夜（还没有白天）死了，还有死人票', () => {
+      expect(noDeathVoteOnDeath(day(1, [log(9)]), 1)).toBe(false)
+    })
+  })
+
+  describe('投票后用掉死人票', () => {
+    // 3 个座位，2 号死了
+    const alive = [true, false, true]
+    it('死人投了票就用掉死人票，活人不受影响', () => {
+      expect(deathVotesAfterVote([true, true, true], alive, [0, 1], false)).toEqual([true, false, true])
+    })
+    it('流放旅行者时不消耗死人票', () => {
+      expect(deathVotesAfterVote([true, true, true], alive, [0, 1], true)).toEqual([true, true, true])
+    })
+    it('说书人、正负票（超出座位数的）不管', () => {
+      expect(deathVotesAfterVote([true, true, true], alive, [21, 22], false)).toEqual([true, true, true])
+    })
+    it('不改原来的数组', () => {
+      const before = [true, true, true]
+      deathVotesAfterVote(before, alive, [1], false)
+      expect(before).toEqual([true, true, true])
+    })
+  })
+})
