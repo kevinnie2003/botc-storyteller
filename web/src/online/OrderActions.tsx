@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
-import { firstNightInfo } from '../game/rules'
+import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
@@ -105,7 +105,10 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const compact = useCompact()
   const [texts, setTexts] = useState(() => draft.items.map((x) => x.text))
   const players = useGame((s) => s.playersAssignedCharacters)
-  const ready = texts.some((t) => t.trim())
+  const states = useGame((s) => s.playersStates)
+  // 有一行写到冒号就没了（比如疯子的伪装还没填），填好或者整条清空才能发
+  const blank = texts.map((t) => !!t.trim() && hasBlankLine(t.trim()))
+  const ready = texts.some((t) => t.trim()) && !blank.some(Boolean)
   const send = () => {
     const items = draft.items.map((x, i) => ({ seat: x.seat, text: texts[i].trim() })).filter((x) => x.text)
     if (sendTexts(items)) onClose()
@@ -124,7 +127,9 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           <div style={{ ...rounded(14, 600), opacity: 0.65 }}>已经按场上情况写好了，可以直接改。清空的那条不发。</div>
           {draft.items.map((x, i) => (
             <div key={x.seat} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={rounded(16, 900)}>{x.seat + 1}号{players[x.seat]?.name ? ` ${players[x.seat].name}` : ''} 会看到</div>
+              <div style={rounded(16, 900)}>
+                {x.seat + 1}号{players[x.seat]?.name ? ` ${players[x.seat].name}` : ''}{seatIs(players[x.seat], states[x.seat], '疯子') ? '（疯子）' : ''} 会看到
+              </div>
               <PlainTextArea
                 value={texts[i]}
                 onChange={(text) => setTexts((v) => v.map((t, j) => (j === i ? text : t)))}
@@ -134,6 +139,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />
+              {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>还有一行没填完，填好或者整条清空才能发送</div> : null}
             </div>
           ))}
         </div>
