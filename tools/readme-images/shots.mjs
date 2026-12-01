@@ -3,7 +3,14 @@ import WebSocket from 'ws'
 const B = process.env.WEB || 'http://localhost:5190'
 const D = 'shots/'
 // 截图前等角色图标都下载好（图标从网上加载，刚开局时还没到，截出来是空的圆）
-const waitIcons = (p) => p.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 }).catch(() => console.log('  （有图标没加载出来）'))
+// 只看屏幕里的图：剧本列表下面懒加载的图标在屏幕外，不滚过去永远不会加载，也不在截图里
+const unloaded = () => [...document.images].filter((i) => {
+  const r = i.getBoundingClientRect()
+  const onScreen = r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+  return onScreen && !(i.complete && i.naturalWidth > 0)
+}).map((i) => i.src.split('/').pop())
+const waitIcons = (p) => p.waitForFunction(`(${unloaded})().length === 0`, null, { timeout: 20000 })
+  .catch(async () => console.log('  （有图标没加载出来）', (await p.evaluate(`(${unloaded})()`)).join(' ')))
 const snap = async (p, opts) => { await waitIcons(p); await p.waitForTimeout(300); return p.screenshot(opts) }
 const step = async (name, fn) => { try { await fn(); console.log('ok', name) } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]) } }
 const browser = await chromium.launch({ channel: 'chrome', headless: true })

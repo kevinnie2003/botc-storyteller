@@ -23,7 +23,7 @@ const slides = [
 ]
 
 const page = (title, sub, devices) => `<!doctype html><html><head><meta charset="utf-8"><style>
-  body { margin: 0; width: 1600px; height: 1200px; background: #fff; font-family: '.SF NS Rounded', 'Arial Rounded MT Bold', 'Yuanti SC', 'YouYuan', sans-serif; color: #111;
+  body { margin: 0; width: 1600px; height: 1200px; background: #fff; font-family: '.SF NS Rounded', 'Yuanti SC', 'Arial Rounded MT Bold', 'YouYuan', sans-serif; color: #111;
     display: flex; flex-direction: column; align-items: center; }
   h1 { font-size: 92px; font-weight: 700; margin: 80px 0 18px; letter-spacing: 2px; }
   p { font-size: 32px; color: #6b6b6b; margin: 0 0 56px; font-weight: 400; }
