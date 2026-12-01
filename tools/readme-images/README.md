@@ -21,7 +21,7 @@ npm install
 
 只改了一部分界面时，只重拍、重排受影响的那几张，别整套重来。
 
-标题字体是 Mac 的 SF 圆体和圆体（Yuanti SC），Windows 上没有，会退到 Arial Rounded 和幼圆，样子会有些不同。要在 Windows 上重排，最好把同一组图一起重排，或者装上相近的圆体。
+现有的图都是在 Mac 上拍的：网页用的是系统字体（SF 圆体、苹方），标题用的是 SF 圆体和圆体（Yuanti SC）。Windows 上没有这些字体，截图里的界面和标题都会换成别的字体，和其他图对不上。所以 README 的图在 Mac 上拍，别在 Windows 上替换。
 
 ## 图标
 

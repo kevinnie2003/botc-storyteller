@@ -712,7 +712,6 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
                 {s.taken ? s.name || '（没填昵称）' : '没人用手机'}{i === mySeat ? '（我）' : ''}
               </span>
               {dead ? <span style={{ ...rounded(14, 800), flexShrink: 0 }}>{vote ? '死亡 · 有死人票' : '死亡 · 票已用'}</span> : null}
-              {s.taken && !s.online ? <span style={{ ...rounded(13, 700), opacity: 0.6, flexShrink: 0 }}>掉线</span> : null}
             </div>
           )
         })}

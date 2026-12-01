@@ -12,7 +12,7 @@ import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from '
 import type { FinalInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
-import { showAlert } from '../ui/Alert'
+import { showToast } from '../ui/Toasts'
 import { getSubscription } from './push'
 
 interface HostState {
@@ -66,6 +66,13 @@ function seatName(seat: number): string {
   return game().playersAssignedCharacters[seat]?.name ?? ''
 }
 
+/** 通知里怎么称呼这个座位：“3号 小红 · 占卜师” */
+function who(seat: number): string {
+  const nick = useHost.getState().room?.seats[seat]?.name ?? ''
+  const role = seatName(seat)
+  return `${seat + 1}号${nick ? ` ${nick}` : ''}${role ? ` · ${role}` : ''}`
+}
+
 /** 玩家选的人，按玩家点的顺序写（有些能力里顺序有用） */
 const picksText = (picks: number[]) => picks.map((p) => `${p + 1}号`).join('、') || '没有人'
 
@@ -83,11 +90,13 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
+      // 顶上的通知条，不挡说书人操作；夜晚顺序那一行也会显示回复
       const reply = m.reply
-      showAlert({
-        title: reply ? `${m.seat + 1}号${name ? ` ${name}` : ''} 回复了` : `${m.seat + 1}号${name ? ` ${name}` : ''} 这次不发动`,
+      showToast({
+        id: `reply-${m.id}`,
+        title: `${who(m.seat)} ${reply ? '回复了' : '这次不发动'}`,
         message: reply || '他选择这次不发动能力',
-        buttons: [{ label: '知道了', role: 'cancel' }, { label: '回复', action: () => replyTo(m.seat) }],
+        onReply: () => replyTo(m.seat),
       })
     }
     if (m.kind === 'choose' && m.picks && !old?.picks) {
@@ -138,15 +147,14 @@ function announceWhispers(next: Whisper[]) {
       })
     })],
   }))
+  // 顶上的通知条，不挡说书人夜里的操作，可以晚点回：自己收起后还是未读，在房间面板的“玩家私信”里找得到
   for (const w of fresh) {
-    const name = players[w.seat]?.name ?? ''
-    showAlert({
-      title: `${w.seat + 1}号${name ? ` ${name}` : ''}：${whisperLabel[w.kind]}`,
+    showToast({
+      id: `whisper-${w.id}`,
+      title: `${who(w.seat)}：${whisperLabel[w.kind]}`,
       message: w.text || (w.kind === 'talk' ? '他想单独和你说话' : w.kind === 'ability' ? '他想发动能力' : ''),
-      buttons: [
-        { label: '稍后', role: 'cancel', action: () => markWhispersRead([w.id]) },
-        { label: '回复', action: () => { markWhispersRead([w.id]); replyTo(w.seat) } },
-      ],
+      onReply: () => { markWhispersRead([w.id]); replyTo(w.seat) },
+      onDismiss: () => markWhispersRead([w.id]),
     })
   }
 }
@@ -362,6 +370,10 @@ export async function uploadFinal(final: FinalInfo): Promise<boolean> {
 
 export const hostOnline = () => useHost.getState().status === 'online'
 
+/** 某个座位玩家的昵称：开着联机房间、这个座位有人才有，否则是空字符串 */
+export const useSeatNickname = (seat: number) =>
+  useHost((s) => (s.status === 'online' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
+
 type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'phase'>
 
 /** 发给一个或几个人（算一步） */
@@ -469,10 +481,14 @@ export function messageStatus(m: RoomMessage): string {
   return m.readAt || m.seenAt ? '已读' : '未读'
 }
 
-/** 某个座位最近一条说书人发的 */
-export function lastMessageFor(messages: RoomMessage[], seat: number): RoomMessage | undefined {
+/**
+ * 某个座位最近一条说书人发的。给了 phase（比如“第2夜”）就只看这个阶段发的：
+ * 新的一晚不显示上一晚的“已读”“选了谁”，免得和今晚的行动搞混
+ */
+export function lastMessageFor(messages: RoomMessage[], seat: number, phase?: string): RoomMessage | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
+    if (phase !== undefined && m.phase !== phase) continue
     if (m.seat === seat && !m.cancelled) return m
   }
   return undefined

@@ -1,7 +1,7 @@
 // 游戏时长、白天/夜晚时长、计时器（可倒计时）。对应 iPad 版 SubViews/timer/TimerView.swift
 import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
-import { bumpTimer, timerState } from './timer'
+import { bumpTimer, restoreTimer, timerState } from './timer'
 import { useSettings, settings } from '../settings/store'
 import { usePress } from '../ui/gestures'
 import { alertInputValue, showAlert } from '../ui/Alert'
@@ -72,7 +72,13 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   useEffect(() => {
     const { gameState: gs, gameID } = game()
     if (timerState.gameID === gameID) return
+    // 页面刷新过（比如切到别的程序回来、点了“继续游戏”）：接着这一局存下的时间算
+    if (restoreTimer(gameID)) {
+      bumpTimer()
+      return
+    }
     timerState.gameID = gameID
+    timerState.phaseState = gs
     const t = Date.now()
     if (gs !== 0) {
       timerState.gameStartTime = t
@@ -107,6 +113,9 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   useEffect(() => {
     if (prevGameState.current === gameState) return
     prevGameState.current = gameState
+    // 刷新后点“继续游戏”：存档读进来时 gameState 会从 0 变成原来的阶段，这不是真的换了白天黑夜，接着原来的时间算
+    if (timerState.phaseState === gameState) return
+    timerState.phaseState = gameState
     const t = Date.now()
     if (gameState === 1) {
       st.current.gameStartTime = t

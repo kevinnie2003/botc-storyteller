@@ -58,7 +58,8 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   if (info.playerID < 0) return null
   const seat = info.playerID
   const taken = !!room?.seats[seat]?.taken
-  const last = lastMessageFor(messages, seat)
+  // 只看这一晚（这个阶段）发的，新的一晚从头开始
+  const last = lastMessageFor(messages, seat, room?.phase ?? '')
   const status = !taken ? '没入座'
     : !last ? ''
     : messageStatus(last)
