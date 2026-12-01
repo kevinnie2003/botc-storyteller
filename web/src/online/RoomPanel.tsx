@@ -124,25 +124,28 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {seats.map((s, i) => {
                   const c = players[i]
-                  const chip: React.CSSProperties = { ...rounded(14, 800), padding: '6px 11px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }
+                  const chip: React.CSSProperties = {
+                    ...rounded(compact ? 13 : 14, 800), padding: compact ? '5px 9px' : '6px 11px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0,
+                  }
+                  // 一人一行：座位号 | 昵称（上，带绿/黄灯）和角色（下）| 三个按钮。空座位整行变淡
                   return (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: compact ? 'wrap' : 'nowrap' }}>
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 10, opacity: s.taken ? 1 : 0.45 }}>
                       <span style={{
                         width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
                       }}>{i + 1}</span>
-                      <span style={{ ...rounded(16, 700), width: compact ? 64 : 90, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: 0.75 }}>{c?.name || '—'}</span>
-                      {/* 昵称按自己的宽度算（flex: 1 会被当成 0 宽，按钮放得下时把昵称挤没了） */}
-                      <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, ...rounded(16, 700) }}>
-                        <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: !s.taken ? 'transparent' : s.online ? '#34c759' : '#ff9f0a', border: s.taken ? 'none' : '1.5px solid var(--ink)' }} />
-                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: s.taken ? 1 : 0.5 }}>
-                          {s.taken ? `${s.name || '已入座'}${s.online ? '' : '（掉线）'}` : '空座位'}
+                      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...rounded(16, 800) }}>
+                          {s.taken ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} /> : null}
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || '已入座' : '空座位'}</span>
                         </span>
-                        {changed.has(i) ? <span style={{ ...rounded(13, 900), color: 'var(--warningRed)', flexShrink: 0 }}>角色变了</span> : null}
+                        <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <span style={{ opacity: 0.6 }}>{c?.name || '还没分角色'}</span>
+                          {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · 角色变了</span> : null}
+                        </span>
                       </span>
                       {s.taken ? (
-                        // 手机上按钮一律放在下一行，不和昵称抢地方
-                        <span style={{ display: 'flex', gap: 6, ...(compact ? { width: '100%', paddingLeft: 46 } : null) }}>
+                        <span style={{ display: 'flex', gap: compact ? 5 : 6, flexShrink: 0 }}>
                           <button onClick={() => replyTo(i)} style={chip}>私聊</button>
                           <button
                             onClick={() => dealOne(i)}
@@ -151,11 +154,11 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                           >发角色</button>
                           <button
                             onClick={() => showAlert({
-                              title: `清空 ${i + 1}号座位？`, message: '这个玩家要重新选座位。坐错位置时用。',
-                              buttons: [{ label: '取消', role: 'cancel' }, { label: '清空', role: 'destructive', action: () => kickSeat(i) }],
+                              title: `把 ${i + 1}号${s.name ? ` ${s.name}` : ''} 移出座位？`, message: '这个玩家要重新选座位。坐错位置时用。',
+                              buttons: [{ label: '取消', role: 'cancel' }, { label: '移除', role: 'destructive', action: () => kickSeat(i) }],
                             })}
                             style={chip}
-                          >清空</button>
+                          >移除</button>
                         </span>
                       ) : null}
                     </div>
