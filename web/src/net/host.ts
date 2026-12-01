@@ -9,7 +9,7 @@ import { team2Int } from '../game/loadScript'
 import type { Character, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { FinalInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
@@ -352,7 +352,24 @@ export function closeRoom() {
 }
 
 export function kickSeat(seat: number) {
-  socket?.send({ type: 'kick', seat })
+  userSend({ type: 'kick', seat })
+}
+
+/**
+ * 说书人点按钮发出去的东西（发信息、选人、发角色、移除……）：
+ * 联机断了（比如 Wi-Fi 跳了一下）就发不出去，在顶上提示，免得以为发了、玩家那边干等。
+ * 不自动补发：重连后时机可能已经过了，由说书人决定要不要再发
+ */
+function userSend(msg: ClientMessage): boolean {
+  if (socket?.send(msg)) return true
+  showToast({
+    id: `send-failed-${Date.now()}`,
+    group: 'send-failed',
+    title: '网络连接失败，消息未发出',
+    titleFor: (n) => `网络连接失败，${n} 条消息未发出`,
+    message: '正在重新连接，恢复后请重新发送。',
+  })
+  return false
 }
 
 /** 结束游戏、AI 复盘好了：把结果和复盘交给中转，玩家手机上显示 */
@@ -383,7 +400,7 @@ type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'phase'>
 function sendStep(targets: Outgoing | Outgoing[]): boolean {
   const step = uuid()
   const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((t) => ({ ...t, step }))
-  return !!socket?.send({ type: 'send', messages: list })
+  return userSend({ type: 'send', messages: list })
 }
 
 /** 一步里给几个人各发一句（比如首夜给每个爪牙发“恶魔是几号”） */
@@ -438,7 +455,7 @@ export const roleInfo = (c: Character): RoleInfo => ({ name: c.name, ability: c.
 export function sendRoles(roles: { seat: number; role: RoleInfo; actual: string }[]): boolean {
   if (!roles.length) return false
   const step = uuid()
-  const ok = !!socket?.send({ type: 'send', messages: roles.map(({ seat, role }) => ({ id: uuid(), seat, kind: 'role', text: '', role, step })) })
+  const ok = userSend({ type: 'send', messages: roles.map(({ seat, role }) => ({ id: uuid(), seat, kind: 'role', text: '', role, step })) })
   if (ok) {
     const { code, dealt } = useHost.getState()
     const next = { ...dealt }
