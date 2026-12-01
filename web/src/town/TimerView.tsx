@@ -106,6 +106,8 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
       if (timeUpRef.current) setFlash((f) => !f)
     }, 1000)
     return () => window.clearInterval(id)
+    // 计时的状态存在组件外面（timerState），每秒直接读最新的，不用放进依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // gameState 变了
@@ -129,6 +131,8 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     st.current.previousTimerElapsed = 0
     setTimeUp(false)
     rerender()
+    // 只在换白天黑夜时跑；timerState 在组件外面，直接改
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState])
 
   const openPicker = () => {

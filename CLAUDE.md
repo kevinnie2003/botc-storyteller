@@ -33,7 +33,7 @@ cd web && npm install && npm run dev        # 说书人页 http://localhost:5173
 cd web && npx tsc --noEmit -p tsconfig.app.json && npm run build
 cd web && npm test && npm run lint          # 规则测试（Vitest）和 oxlint，部署前 CI 也会跑，出错就不发布
 cd relay && npm install && npm run dev      # 本地中转 http://localhost:8787 ，网页在 localhost 上会自动连它
-cd relay && npx tsc --noEmit -p .
+cd relay && npx tsc --noEmit -p . && npm test   # 中转的联机规则测试（test/relay.test.ts），部署前 CI 也会跑
 cd relay && npx wrangler deploy             # 手动部署中转（平时推送后自动部署），要先 npx wrangler login（用户的 Google 账号）
 ```
 
@@ -41,7 +41,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 部署
 
-- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/` 先部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
+- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/` 先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
 - 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
 
@@ -70,7 +70,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 间谍、寡妇可以收“魔典”（`web/src/net/grimoire.ts`）：发的是魔典此刻的全部数据，不让说书人挑；玩家点开查看（全屏、能滑动，不用长按，短屏手机也看得全），只能看一次，看完不能再看（刷新也不行；许不许截图是线下说书人自己说，页面上不提）；中转在玩家看完、发了新的一份、天亮时删掉内容（`relay/src/index.ts` 的 `revokeGrimoires`）。
 - 首夜爪牙/恶魔信息：没有罂粟种植者时爪牙得知恶魔和其他爪牙；罂粟种植者在场时互相不知道，恶魔只得知伪装；魔术师在场时双方名单里都混进魔术师；提线木偶不收爪牙信息但恶魔知道他；疯子不算恶魔，爪牙只得知真恶魔，真恶魔得知谁是疯子（罂粟种植者在场也一样），疯子也收一条格式相同的恶魔信息（爪牙先写真爪牙，伪装由说书人填，一般和真恶魔的不一样）；拿着爪牙牌、挂“是炼金术师”的炼金术师，和挂着“善良”标记的爪牙，都不算爪牙，不收爪牙信息，恶魔名单里也没有他。
 - 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记（角色自带的或说书人手写的都算）。
-- 这些规则的判断写在 `web/src/game/rules.ts` 和 `traveler.ts`，测试在 `rules.test.ts`。改规则时同时改测试；新规则先写进这一节。
+- 这些规则的判断写在 `web/src/game/rules.ts` 和 `traveler.ts`，测试在 `rules.test.ts`；中转那边的规则（在线状态、魔典收回、新的一晚收回、只发给对应座位）测试在 `relay/test/relay.test.ts`。改规则时同时改测试；新规则先写进这一节。
 - 结束游戏判胜负：爪牙、恶魔（含提线木偶）算邪恶，挂“善良”标记的除外；其他角色（含疯子、炼金术师、旅行者）算善良，挂“邪恶”标记的除外。
 - 旅行者（牌是旅行者，或挂着“是某某旅行者”标记）只有因为被提名流放（票数过半）而死才没有死人票；夜里死的、白天因为别的原因死的（比如被女巫诅咒后发起提名）都还有死人票。
 - 通知只写“说书人拍了拍你”“有玩家在找你”，不写内容；页面在前台时不推送。
