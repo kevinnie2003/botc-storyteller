@@ -1,6 +1,7 @@
 // 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图。对应 iPad 版 Settings/ReviewView.swift
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
+import { deathKinds } from '../game/deaths'
 import { archiveLoad, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamColor } from '../game/teams'
 import { Sheet } from '../ui/Sheet'
@@ -39,6 +40,7 @@ export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) 
 function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewProps) {
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
+  const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
   const [recap, setRecap] = useState<RecapData | null>(null)
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
@@ -301,7 +303,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
                         ...rounded(16, ReviewBuilder.isBold(entry) ? 700 : 400), color: ReviewBuilder.color(entry),
                         paddingLeft: 12, width: '100%', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                       }}
-                    >{ReviewBuilder.text(entry)}</div>
+                    >{ReviewBuilder.text(entry, kinds)}</div>
                   ))}
                 </div>
               ))}
