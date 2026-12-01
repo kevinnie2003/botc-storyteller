@@ -149,12 +149,15 @@ function announceWhispers(next: Whisper[]) {
   }))
   // 顶上的通知条，不挡说书人夜里的操作，可以晚点回：自己收起后还是未读，在房间面板的“玩家私信”里找得到
   for (const w of fresh) {
+    // 同一个人连发的合并成一条：显示最新一句，标题写几条；点“回复”或 × 时这几条一起标成已读
     showToast({
       id: `whisper-${w.id}`,
+      group: `whisper-seat-${w.seat}`,
       title: `${who(w.seat)}：${whisperLabel[w.kind]}`,
+      titleFor: (n) => `${who(w.seat)}：${n} 条私信`,
       message: w.text || (w.kind === 'talk' ? '他想单独和你说话' : w.kind === 'ability' ? '他想发动能力' : ''),
-      onReply: () => { markWhispersRead([w.id]); replyTo(w.seat) },
-      onDismiss: () => markWhispersRead([w.id]),
+      onReply: () => replyTo(w.seat),
+      markRead: () => markWhispersRead([w.id]),
     })
   }
 }
