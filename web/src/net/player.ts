@@ -84,7 +84,7 @@ function onMessage(msg: ServerMessage) {
     case 'kicked':
       seatToken = ''
       writeSaved(null)
-      set({ seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? '新的一局开始了，请重新选座位' : '说书人清空了你的座位，请重新选座位' })
+      set({ seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? '新的一局开始了，请重新选座位' : '说书人把你移出了座位，请重新选座位' })
       return
     case 'error':
       if (msg.code === 'bad-token') {

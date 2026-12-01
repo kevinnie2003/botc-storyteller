@@ -387,7 +387,7 @@ export class Room extends DurableObject<Env> {
         if (msg.seatToken) {
           const seat = data.seats.findIndex((s) => s.token === msg.seatToken)
           if (seat < 0) {
-            this.send(ws, { type: 'error', code: 'bad-token', message: '你的座位已经被说书人清空了，请重新选座位' })
+            this.send(ws, { type: 'error', code: 'bad-token', message: '说书人把你移出了座位，请重新选座位' })
             this.send(ws, { type: 'room', room: this.roomInfo(data) })
             return
           }
