@@ -1,6 +1,7 @@
 // 复盘的时间线：按开局、第几夜、第几天排的整局记录，上面一排座位。
 // 说书人的复盘页（手机布局）和说书人联机玩家结束游戏后看到的是同一个
 import type { GameLogEntry, GameSaveData } from '../game/types'
+import { deathKinds, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
 import { teamColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -43,8 +44,10 @@ export const ReviewBuilder = {
     return result.filter((s) => s.entries.length > 0 || s.title !== '开局')
   },
 
-  /** 一条记录的显示文字，去掉原记录里的分隔线 */
-  text(entry: GameLogEntry): string {
+  /** 一条记录的显示文字，去掉原记录里的分隔线；kinds 是 deathKinds(整局记录)，用来写“被处决”“被流放” */
+  text(entry: GameLogEntry, kinds?: Map<string, DeathKind>): string {
+    const n = entry.playerNumbers ?? []
+    const c = entry.playerCharacters ?? []
     switch (entry.type) {
       case 2: {
         const who = entry.messager > 0 ? `${entry.messager} 号 ${entry.characterName}` : entry.characterName
@@ -53,9 +56,17 @@ export const ReviewBuilder = {
       }
       case 3:
         return entry.message
-      case 4:
-        // 以前的记录在提名那一句末尾多了一个“)”
-        return entry.logText.replace(/\)$/, '').trim()
+      case 4: {
+        // 说书人（21）可以被提名，也可以提名（无神论者这类局）
+        const who = (num: number, name: string) => (num >= STORYTELLER_SEAT ? '说书人' : `${num}号玩家 ${name}`)
+        const traveler = (entry.playerTeams ?? [])[1] === 4
+        return `${who(n[0] ?? entry.messager, c[0] ?? entry.characterName)} ${traveler ? '要流放' : '提名了'} ${who(n[1] ?? STORYTELLER_SEAT, c[1] ?? '')}`
+      }
+      case 5:
+        // 记录自带的文字里投票是空的
+        return voteText(entry)
+      case 6:
+        return `${entry.messager}号玩家 ${entry.characterName} ${kinds?.get(entry.id) ?? '死亡'}`
       default:
         return entry.logText.split('\n').filter((l) => !l.startsWith('====')).join(' ').replace(/^[ \t]+|[ \t]+$/g, '')
     }
@@ -79,6 +90,7 @@ export const ReviewBuilder = {
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
 export function ReviewTimeline({ game }: { game: GameSaveData }) {
+  const kinds = deathKinds(game.allLogs)
   return (
     <>
       {/* 座位一行左右滑 */}
@@ -127,7 +139,7 @@ export function ReviewTimeline({ game }: { game: GameSaveData }) {
                     ...rounded(15, ReviewBuilder.isBold(entry) ? 700 : 400), color: ReviewBuilder.color(entry),
                     paddingLeft: 8, width: '100%', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                   }}
-                >{ReviewBuilder.text(entry)}</div>
+                >{ReviewBuilder.text(entry, kinds)}</div>
               ))}
             </div>
           ))}

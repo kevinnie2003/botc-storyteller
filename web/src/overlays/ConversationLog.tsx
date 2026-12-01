@@ -1,7 +1,8 @@
 // 整局记录的列表，对应 ConversationView.swift 里的 ConversationLogView，
 // 以及 SaveConversation.swift 里存长图用的 ConversationLogViewFixed（fixed = true）
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
+import { deathKinds, type DeathKind } from '../game/deaths'
 import { teamIdColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { edgeBorder, stroke, systemGreen, systemRed } from './common'
@@ -91,12 +92,14 @@ function TagText({ prefix, message, team }: { prefix: string; message: string; t
   )
 }
 
-function Entry({ entry, index, allLogs, playerCount, fixed }: {
+function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
   entry: GameLogEntry
   index: number
   allLogs: GameLogEntry[]
   playerCount: number
   fixed: boolean
+  /** 死亡记录：白天被处决、被流放的写出来，其他写“死亡” */
+  deathKind?: DeathKind
 }) {
   const z = useSize()
   const t20 = (weight: number, color = 'var(--ink)'): React.CSSProperties => ({ ...rounded(z.font, weight), color })
@@ -199,7 +202,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed }: {
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <PlayerNumberCircle playerNumber={nums[0] ?? 0} playerTeam={team0} />
             <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
-            {entry.type === 6 ? word('死亡', 700, systemRed) : word('复活', 700, systemGreen)}
+            {entry.type === 6 ? word(deathKind ?? '死亡', 700, systemRed) : word('复活', 700, systemGreen)}
           </span>
         </Banded>
       )
@@ -283,12 +286,13 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
   compact?: boolean
 }) {
   const last = end ?? allLogs.length - 1
+  const kinds = useMemo(() => deathKinds(allLogs), [allLogs])
   const items: React.ReactNode[] = []
   for (let i = start; i <= last && i < allLogs.length; i++) {
     if (fixed && allLogs[i].type >= 16) continue
     items.push(
       <div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%' }}>
-        <Entry entry={allLogs[i]} index={i} allLogs={allLogs} playerCount={playerCount} fixed={fixed} />
+        <Entry entry={allLogs[i]} index={i} allLogs={allLogs} playerCount={playerCount} fixed={fixed} deathKind={kinds.get(allLogs[i].id)} />
       </div>,
     )
   }

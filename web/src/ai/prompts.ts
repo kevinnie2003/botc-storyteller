@@ -5,6 +5,7 @@ import { teamCounts } from '../game/builtins'
 import { useSettings } from '../settings/store'
 import type { AIGameContext } from './context'
 import { tipsText } from './knowledge'
+import { aiLogLines } from './logText'
 
 export function teamCN(team: string): string {
   switch (team) {
@@ -176,7 +177,8 @@ export const storytellerCraft = `【说书人的基本原则】
 // MARK: AI 说书
 
 export function advisorSystem(ctx: AIGameContext): string {
-  const logs = ctx.logs.slice(-80).map((l) => l.logText).join('\n')
+  // 整局一起转成文字（第几天第几夜要从头数），只给最近的一段
+  const logs = aiLogLines(ctx.logs).slice(-100).join('\n')
   return `你是一位带过上千局血染钟楼（Blood on the Clocktower）的资深线下说书人，现在给另一位正在带局的说书人当场外参谋。他会在游戏进行中问你：某个角色来要信息该给什么、醉酒中毒的玩家给什么假信息、需要说书人编的内容（博学者的两条信息、灵言师的词语等）怎么定、局势倾斜了怎么平衡。
 
 你的建议要达到高水平说书人的标准。给出建议之前先自问：一位有经验的说书人真的会这么做吗？这条建议会不会太直白、太随意，或者违背了这个能力的设计意图？不合格就换一个。
@@ -274,9 +276,7 @@ turning_points 给 2 到 4 条，按时间顺序。key_info 给 2 到 4 条，�
 mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：输了但打得最好的人。两个都不限阵营，例如邪恶赢了，胜方 MVP 也可以是一个关键操作帮了邪恶的好人，但要讲清楚他做对了什么。MVP 只能因为打得好而得：好的推理、精准的查验、漂亮的伪装、关键的提名或刀人。不要因为一个失误、一次没人注意到的操作或者背锅给人 MVP，这类事放进 turning_points 里，并且讲成故事，不要让当事人难堪。胜负判断不了时，mvp_win 给善良方，mvp_lose 给邪恶方。`
 
 export function recapUser(ctx: AIGameContext): string {
-  const logs = ctx.logs.slice(-500).map((entry) =>
-    entry.logText.split('\n').filter((l) => !l.startsWith('====')).join(' '),
-  ).join('\n')
+  const logs = aiLogLines(ctx.logs).slice(-600).join('\n')
   const ending = ctx.winner === 'good' || ctx.winner === 'evil'
     ? `【结局】
 说书人判定：${ctx.winner === 'evil' ? '邪恶' : '善良'}阵营胜利。winner 必须填“${ctx.winner === 'evil' ? '邪恶' : '善良'}”，复盘也按这个结局来写。
@@ -290,6 +290,7 @@ ${scriptText(ctx.playableCharacters, true)}
 ${grimoireText(ctx)}
 
 【完整游戏记录】
+（“—— 第2天 ——”这样的行分开每个白天和夜晚。“说书人：……”是说书人说的或发给玩家手机的话，“几号：……”是玩家说的或在手机上回的。投票行列出每个投票的人和总票数。白天得票最多的被提名者死亡记为“被处决”，旅行者记为“被流放”；其他死亡只写“死亡”。）
 ${logs === '' ? '（没有记录）' : logs}`
 }
 
@@ -382,7 +383,7 @@ export const postDrawSystem = `你是血染钟楼（Blood on the Clocktower）�
 - 必须是不在场的善良角色。酒鬼、提线木偶以为自己是的那张牌也算有人在用，不能给。
 - 至少一个“稳”的：不需要每晚编信息、能力没生效也看不出来的角色，比如被动能力、死亡后才触发的、一次性的白天技能。恶魔拿着它可以一直苟到后期。
 - 最多一个每晚都要报信息的强信息位，留给会编的玩家；不要三个都是这种，否则恶魔每天都要现编数字，很快会和真信息位撞车。
-- 外来者数量要对得上。场上外来者数量是满的、也没有会改变数量的角色时，不要给外来者，否则一报就多出一个。反过来，如果有酒鬼、疯子这类“自己不知道是外来者”的角色，或者外来者数量被改过，给一个外来者伪装正好能帮邪恶方解释数量。
+- 默认三个都给镇民。只有确实需要时才给一个外来者，比如场上有酒鬼、疯子这类“自己不知道是外来者”的角色，或者外来者数量被改过，邪恶方需要用外来者身份解释数量；这时必须在 bluffs_reason 里写明为什么要给外来者。没有这种具体理由就不要给，最多也只给一个。
 - 不要和在场角色的信息直接打架。例如在场的首夜信息位已经会指认出某个角色不在场，或者伪装角色的能力在恶魔的座位上根本编不出合理的结果（比如邻座都是会被验明的好人，却让他装一个报邻座信息的角色）。
 - 三个要互相说得通、类型错开，并且是这个剧本里玩家常报、不会一开口就被怀疑的角色。
 - 用一句话说明这三个为什么适合这一局，写在 bluffs_reason 里。
