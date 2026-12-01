@@ -2,6 +2,9 @@ import { chromium } from 'playwright-core'
 import WebSocket from 'ws'
 const B = process.env.WEB || 'http://localhost:5190'
 const D = 'shots/'
+// 截图前等角色图标都下载好（图标从网上加载，刚开局时还没到，截出来是空的圆）
+const waitIcons = (p) => p.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 }).catch(() => console.log('  （有图标没加载出来）'))
+const snap = async (p, opts) => { await waitIcons(p); await p.waitForTimeout(300); return p.screenshot(opts) }
 const step = async (name, fn) => { try { await fn(); console.log('ok', name) } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]) } }
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
@@ -13,11 +16,11 @@ const st = await ctx(1180, 820)
 await st.goto(B + '/')
 await st.waitForTimeout(1500)
 // 开始页：iPad 和手机各一张
-await st.screenshot({ path: D + 'ipad-start.png' })
+await snap(st, { path: D + 'ipad-start.png' })
 {
   const ph = await ctx(390, 844)
   await ph.goto(B + '/'); await ph.waitForTimeout(1500)
-  await ph.screenshot({ path: D + 'phone-start.png' })
+  await snap(ph, { path: D + 'phone-start.png' })
   await ph.context().close()
 }
 const setup = await st.evaluate(async () => {
@@ -86,23 +89,23 @@ for (const p of [pA, pB]) await p.getByText('记住了').click().catch(() => {})
 await step('night role', async () => {
   const btn = pA.getByText('长按查看我的角色').first(); const box = await btn.boundingBox()
   await pA.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pA.mouse.down(); await pA.waitForTimeout(2500)
-  await pA.screenshot({ path: D + 'p-role.png' }); await pA.mouse.up()
+  await snap(pA, { path: D + 'p-role.png' }); await pA.mouse.up()
 })
-await step('ipad night', async () => { await st.getByText('第一晚', { exact: true }).first().click().catch(() => {}); await st.waitForTimeout(800); await st.screenshot({ path: D + 'ipad-night.png' }) })
+await step('ipad night', async () => { await st.getByText('第一晚', { exact: true }).first().click().catch(() => {}); await st.waitForTimeout(800); await snap(st, { path: D + 'ipad-night.png' }) })
 await step('demon draft', async () => {
-  await st.getByText('发到手机…').nth(1).click(); await st.waitForTimeout(1000); await st.screenshot({ path: D + 'ipad-draft.png' })
+  await st.getByText('发到手机…').nth(1).click(); await st.waitForTimeout(1000); await snap(st, { path: D + 'ipad-draft.png' })
   await st.getByText('发送', { exact: true }).last().click(); await st.waitForTimeout(800)
 })
-await step('player info', async () => { await pB.waitForTimeout(500); await pB.screenshot({ path: D + 'p-info.png' }); await pB.getByText('知道了').click() })
+await step('player info', async () => { await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-info.png' }); await pB.getByText('知道了').click() })
 await step('player choose', async () => {
   await st.evaluate(async (seat) => { const h = await import('/src/net/host.ts'); h.sendChoose(seat, 2, '占卜师：请选择 2 名玩家') }, seatA)
   await pA.waitForTimeout(800)
   await pA.locator('button', { hasText: /^3/ }).first().click(); await pA.locator('button', { hasText: /^6/ }).first().click()
-  await pA.screenshot({ path: D + 'p-choose.png' })
+  await snap(pA, { path: D + 'p-choose.png' })
   await pA.getByText(/^确认/).click(); await pA.waitForTimeout(500)
 })
 await step('phone night', async () => {
-  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await st.screenshot({ path: D + 'phone-night.png' })
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await snap(st, { path: D + 'phone-night.png' })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 // ——— 天亮 ———
@@ -117,34 +120,36 @@ await step('go day', async () => {
   })
   await st.waitForTimeout(1500)
 })
-await step('ipad day', async () => { await st.screenshot({ path: D + 'ipad-day.png' }) })
+await step('ipad day', async () => { await snap(st, { path: D + 'ipad-day.png' }) })
 await step('ipad room', async () => {
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: true }) })
   await st.waitForTimeout(1200)
-  await st.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes('localhost:5190')) n.nodeValue = n.nodeValue.replace('http://localhost:5190/', 'https://kevinnie2003.github.io/storytellerplus/') })
-  await st.screenshot({ path: D + 'ipad-room.png' })
+  // 截图里显示线上的玩家页网址，不显示本机开发服务器的地址
+  await st.evaluate(() => { const local = `${location.origin}/`; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(local)) n.nodeValue = n.nodeValue.replace(local, 'https://kevinnie2003.github.io/botc-storyteller/') })
+  await snap(st, { path: D + 'ipad-room.png' })
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: false }) })
 })
 await step('phone day', async () => {
-  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await st.screenshot({ path: D + 'phone-day.png' })
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await snap(st, { path: D + 'phone-day.png' })
   await st.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: true }) })
   await st.waitForTimeout(800)
-  await st.evaluate(() => { const ta = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, '你是 洗衣妇 '); ta.dispatchEvent(new Event('input', { bubbles: true })) })
-  await st.waitForTimeout(500); await st.screenshot({ path: D + 'phone-notepad.png' })
+  // 记事本的大字是可编辑的 div（不是 textarea，免得 iPhone 弹联系人）
+  await st.evaluate(() => { const el = document.querySelector('.plain-textarea'); el.focus(); document.execCommand('insertText', false, '你是 洗衣妇 '); el.blur() })
+  await st.waitForTimeout(500); await snap(st, { path: D + 'phone-notepad.png' })
   await st.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: false }) })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 await step('player day locked', async () => {
-  await pA.locator('[aria-label="锁住身份"]').click(); await pA.waitForTimeout(1500); await pA.screenshot({ path: D + 'p-day-locked.png' })
+  await pA.locator('[aria-label="锁住身份"]').click(); await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
 })
 await step('player notes', async () => {
   await pB.getByText('笔记', { exact: true }).click(); await pB.waitForTimeout(500)
-  await pB.locator('textarea').fill('第一天\n3号 自称洗衣妇，说 5号或7号是厨师\n6号 跳了占卜师，昨晚查 1、3 没有恶魔\n要盯一下 2号')
-  await pB.waitForTimeout(300); await pB.screenshot({ path: D + 'p-notes.png' })
+  await pB.locator('.plain-textarea').fill('第一天\n3号 自称洗衣妇，说 5号或7号是厨师\n6号 跳了占卜师，昨晚查 1、3 没有恶魔\n要盯一下 2号')
+  await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-notes.png' })
   await pB.locator('[aria-label="关闭"]').click()
 })
 await step('player script', async () => {
-  await pB.locator('[aria-label="全部角色"]').click(); await pB.waitForTimeout(1500); await pB.screenshot({ path: D + 'p-script.png' })
+  await pB.locator('[aria-label="全部角色"]').click(); await pB.waitForTimeout(1500); await snap(pB, { path: D + 'p-script.png' })
   await pB.getByRole('button', { name: /关闭|完成/ }).first().click().catch(() => {})
 })
 await step('play out the game', async () => {
@@ -181,9 +186,9 @@ await step('end game', async () => {
   await st.getByText('邪恶阵营胜利', { exact: true }).click()
   // 时间线滚到最后，看得到最后几天和“游戏结束”
   const toEnd = (pg) => pg.evaluate(() => { for (const el of document.querySelectorAll('div')) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight } })
-  await pB.waitForTimeout(900); await toEnd(pB); await pB.waitForTimeout(500); await pB.screenshot({ path: D + 'p-win.png' })
-  await toEnd(pA); await pA.waitForTimeout(300); await pA.screenshot({ path: D + 'p-lose.png' })
-  await st.waitForTimeout(800); await toEnd(st); await st.waitForTimeout(300); await st.screenshot({ path: D + 'ipad-review.png' })
+  await pB.waitForTimeout(900); await toEnd(pB); await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-win.png' })
+  await toEnd(pA); await pA.waitForTimeout(300); await snap(pA, { path: D + 'p-lose.png' })
+  await st.waitForTimeout(800); await toEnd(st); await st.waitForTimeout(300); await snap(st, { path: D + 'ipad-review.png' })
 })
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })

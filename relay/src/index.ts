@@ -247,7 +247,10 @@ export class Room extends DurableObject<Env> {
 
   private broadcastRoom(data: RoomData, except?: WebSocket) {
     const room = this.roomInfo(data, except)
-    for (const ws of this.sockets(except)) this.send(ws, { type: 'room', room })
+    // 入座的玩家看不到别人在不在线：夜里谁的手机亮着、谁掉线，会让人猜出谁被唤醒了。
+    // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
+    const hidden: RoomInfo = { ...room, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
+    for (const ws of this.sockets(except)) this.send(ws, { type: 'room', room: this.who(ws).role === 'player' ? hidden : room })
   }
 
   /**
@@ -518,10 +521,20 @@ export class Room extends DurableObject<Env> {
 
       case 'phase': {
         if (who.role !== 'host') return
+        const changed = data.phase !== String(msg.phase).slice(0, 20)
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
         // 天亮了：间谍、寡妇看的魔典收回（删掉内容，还没看的也不再显示）
         const revoked = data.night ? new Set<number>() : this.revokeGrimoires(data)
+        // 新的一晚：之前没回的（上一晚没选的人、没回的发动能力这些）不再显示，免得和今晚的混在一起。角色不算
+        if (data.night && changed) {
+          for (const m of data.messages) {
+            if (m.readAt || m.cancelled || m.kind === 'role' || m.phase === data.phase) continue
+            m.cancelled = true
+            m.readAt = Date.now()
+            revoked.add(m.seat)
+          }
+        }
         await this.save()
         this.broadcastRoom(data)
         for (const seat of revoked) this.pushInbox(data, seat)

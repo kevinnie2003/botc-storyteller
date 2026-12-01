@@ -140,7 +140,8 @@ function Entry({ entry, index, allLogs, playerCount, fixed }: {
         </Banded>
       )
     case 3: {
-      const isPlayer = fixed ? entry.messager < playerCount : entry.messager <= playerCount
+      // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。原版存长图时写成了 <，最后一个座位的话会显示成说书人说的
+      const isPlayer = entry.messager >= 1 && entry.messager <= playerCount
       const bubble = (
         <span style={{ ...t20(600), ...boxed(z), display: 'flex' }}>{entry.message}</span>
       )

@@ -12,11 +12,37 @@ export const timerState = {
   timerTimeStart: Date.now(),
   previousTimerElapsed: 0,
   timerStopped: true,
+  /** 白天/夜晚时长算的是哪个阶段（gameState）；刷新后读档时阶段没变，就不重新开始算 */
+  phaseState: -1,
 }
 
-/** 计时器有变化（开始、暂停、归零、换白天黑夜）时加一，用来通知别人 */
+/**
+ * 计时存在本机：说书人切到别的程序、页面被刷新后点“继续游戏”，接着原来的时间算，不从零开始。
+ * 只认同一局（gameID 一样）
+ */
+const SAVE_KEY = 'TimerState'
+
+function saveTimer() {
+  if (!timerState.gameID) return
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(timerState)) } catch { /* 存不了就算了 */ }
+}
+
+/** 这一局之前存过计时：读回来，返回 true；没存过返回 false */
+export function restoreTimer(gameID: string): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<typeof timerState> | null
+    if (!saved || saved.gameID !== gameID || !gameID) return false
+    Object.assign(timerState, saved)
+    return true
+  } catch { return false }
+}
+
+/** 计时器有变化（开始、暂停、归零、换白天黑夜）时加一，用来通知别人；顺便存到本机 */
 export const useTimerVersion = create(() => ({ v: 0 }))
-export const bumpTimer = () => useTimerVersion.setState((s) => ({ v: s.v + 1 }))
+export const bumpTimer = () => {
+  saveTimer()
+  useTimerVersion.setState((s) => ({ v: s.v + 1 }))
+}
 
 /** 计时器现在走了几秒 */
 export function timerElapsedNow(at = Date.now()): number {

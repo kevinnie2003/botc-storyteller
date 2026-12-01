@@ -265,7 +265,12 @@ function DealRoles({ onClose }: { onClose: () => void }) {
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
               <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{i + 1}号</span>
-              <span style={{ ...rounded(16, 700), width: 72, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+              <span style={{ width: 72, flexShrink: 0, display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
+                <span style={{ ...rounded(16, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                {taken && room?.seats[i]?.name ? (
+                  <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.seats[i].name}</span>
+                ) : null}
+              </span>
               <SFIcon name="chevron.right" size={16} weight="bold" />
               {s ? <CachedImage url={s.imageURL} size={34} /> : null}
               <select
@@ -299,6 +304,8 @@ function DealRoles({ onClose }: { onClose: () => void }) {
 /** 玩家发来的私信、申请发动能力、申请私聊 */
 function Whispers() {
   const whispers = useHost((s) => s.whispers)
+  const roomSeats = useHost((s) => s.room?.seats)
+  const seatNames = (roomSeats ?? []).map((x) => x.name)
   const players = useGame((s) => s.playersAssignedCharacters)
   const unread = whispers.filter((w) => !w.readAt).map((w) => w.id)
   return (
@@ -315,7 +322,9 @@ function Whispers() {
               background: team[players[w.seat]?.team ?? ''] ?? 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(15, 900),
             }}>{w.seat + 1}</span>
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ ...rounded(13, 700), opacity: 0.6 }}>{`${w.phase || ''} · ${w.readAt ? '已读' : '未读'}`}</span>
+              <span style={{ ...rounded(13, 700), opacity: 0.6 }}>
+                {[seatNames[w.seat], players[w.seat]?.name, w.phase, w.readAt ? '已读' : '未读'].filter(Boolean).join(' · ')}
+              </span>
               <span style={{ ...rounded(16, w.readAt ? 600 : 900), whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {`${whisperLabel[w.kind]}${w.text ? `：${w.text}` : ''}`}
               </span>

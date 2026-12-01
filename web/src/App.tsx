@@ -2,6 +2,7 @@
 import { useEffect } from 'react'
 import { useSettings, isDarkNow } from './settings/store'
 import { AlertHost } from './ui/Alert'
+import { ToastHost } from './ui/Toasts'
 import { StartScreen } from './screens/StartScreen'
 import { TownScreen } from './screens/TownScreen'
 
@@ -20,6 +21,7 @@ export default function App() {
     <>
       {viewNumber === 0 ? <StartScreen /> : <TownScreen />}
       <AlertHost />
+      <ToastHost />
     </>
   )
 }

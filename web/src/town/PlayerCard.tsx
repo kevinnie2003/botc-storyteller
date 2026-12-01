@@ -11,6 +11,7 @@ import { rounded } from '../ui/kit'
 import { FitText } from './FitText'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
+import { useSeatNickname } from '../net/host'
 
 const mainColor = (team: string, hide: boolean) => {
   if (hide && isPlayerTeam(team)) return 'var(--neutralTeam)'
@@ -88,6 +89,16 @@ function ReminderChip({ index, reminderIndex, reminder, fontScale, compact = fal
     </div>
   )
 }
+/** 角色名下面的玩家昵称（开着说书人联机、这个座位有人入座才显示） */
+function Nickname({ name, color, size }: { name: string; color: string; size: number }) {
+  if (!name) return null
+  return (
+    <div style={{ ...rounded(size, 700), color, opacity: 0.75, padding: '0 5px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      {name}
+    </div>
+  )
+}
+
 export function PlayerCard({ index }: { index: number }) {
   const compact = useCompact()
   if (compact) return <CompactPlayerCard index={index} />
@@ -100,6 +111,7 @@ export function PlayerCard({ index }: { index: number }) {
  */
 function CompactPlayerCard({ index }: { index: number }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
+  const nickname = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index])
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
   const alive = useGame((s) => s.playersIsAlive[index])
@@ -136,15 +148,16 @@ function CompactPlayerCard({ index }: { index: number }) {
         {/* 手机上卡片不写能力，点角色名弹出来看 */}
         <div
           data-tour={first ? 'card.name' : undefined}
-          onClick={() => { if (character.name) showAlert({ title: `${index + 1}号 ${character.name}`, message: character.ability || '这个角色没有能力描述', buttons: [{ label: '知道了' }] }) }}
-          style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', cursor: character.name ? 'pointer' : undefined }}
+          onClick={() => { if (character.name) showAlert({ title: `${index + 1}号${nickname ? ` ${nickname}` : ''} ${character.name}`, message: character.ability || '这个角色没有能力描述', buttons: [{ label: '知道了' }] }) }}
+          style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: character.name ? 'pointer' : undefined }}
         >
           <FitText
             text={character.name}
             fontSize={Math.round(17 * fontScale)}
             minScale={0.5}
-            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 2px', flex: 1, lineHeight: 1.2 }}
+            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 2px', lineHeight: 1.2 }}
           />
+          <Nickname name={nickname} color={secondary} size={11} />
         </div>
         {hide && isPlayerTeam(character.team) ? (
           <div style={{ ...rounded(13, 700), width: 14, flexShrink: 0, textAlign: 'center', color: secondary, opacity: 0.45 }}>
@@ -186,6 +199,7 @@ function CompactPlayerCard({ index }: { index: number }) {
 
 function FullPlayerCard({ index }: { index: number }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
+  const nickname = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index])
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
   const alive = useGame((s) => s.playersIsAlive[index])
@@ -225,12 +239,15 @@ function FullPlayerCard({ index }: { index: number }) {
               <SFIcon name="xmark" size={45} weight="black" color="var(--demon)" />
             </div>
           </div>
-          <FitText
-            text={character.name}
-            fontSize={fs(22)}
-            minScale={0.5}
-            style={{ ...rounded(fs(22), 700), color: secondary, padding: '0 5px', flex: 1, lineHeight: 1.2 }}
-          />
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <FitText
+              text={character.name}
+              fontSize={fs(22)}
+              minScale={0.5}
+              style={{ ...rounded(fs(22), 700), color: secondary, padding: '0 5px', lineHeight: 1.2 }}
+            />
+            <Nickname name={nickname} color={secondary} size={fs(14)} />
+          </div>
           {hide && isPlayerTeam(character.team) ? (
             <div style={{ ...rounded(15, 700), width: 18, flexShrink: 0, textAlign: 'center', color: secondary, opacity: 0.45 }}>
               {teamShortName(character.team)}
