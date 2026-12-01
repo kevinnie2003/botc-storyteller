@@ -60,6 +60,8 @@ jobs:
           cache-dependency-path: relay/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit -p .
+      # 联机规则的测试（在线状态、魔典收回、新的一晚收回等），见 test/relay.test.ts；不过就不部署
+      - run: npm test
       # Token 只有部署 Workers 的权限，存在仓库的 Secrets 里；账号 ID 存在 Variables 里。推送私钥早就存在 Cloudflare 上，部署不会动它
       - run: npx wrangler deploy
         env:
