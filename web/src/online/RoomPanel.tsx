@@ -8,7 +8,8 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperLabel } from '../net/host'
+import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, messageStatus, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperLabel } from '../net/host'
+import type { RoomMessage, Whisper } from '../net/protocol'
 import { relayURL } from '../net/relay'
 import { askPermission, pushState, type PushState } from '../net/push'
 
@@ -42,6 +43,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const dealt = useHost((s) => s.dealt)
   const players = useGame((s) => s.playersAssignedCharacters)
   const [dealing, setDealing] = useState(false)
+  /** 正在看哪个座位的往来记录（-1 是没在看） */
+  const [historySeat, setHistorySeat] = useState(-1)
   const changed = new Set(changedRoleSeats(dealt, players, room))
   const [copied, setCopied] = useState(false)
   // 上一局的房间还在的话，这一局可以接着用
@@ -134,16 +137,22 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                         width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
                       }}>{i + 1}</span>
-                      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...rounded(16, 800) }}>
+                      {/* 点昵称看和他的往来记录 */}
+                      <button
+                        onClick={() => { if (s.taken) setHistorySeat(i) }}
+                        disabled={!s.taken}
+                        style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25, textAlign: 'left', color: 'inherit', padding: 0 }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', ...rounded(16, 800) }}>
                           {s.taken ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} /> : null}
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || '已入座' : '空座位'}</span>
+                          {s.taken ? <SFIcon name="chevron.right" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
                         </span>
                         <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <span style={{ opacity: 0.6 }}>{c?.name || '还没分角色'}</span>
                           {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · 角色变了</span> : null}
                         </span>
-                      </span>
+                      </button>
                       {s.taken ? (
                         <span style={{ display: 'flex', gap: compact ? 5 : 6, flexShrink: 0 }}>
                           <button onClick={() => replyTo(i)} style={chip}>私聊</button>
@@ -170,7 +179,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             <Whispers />
 
             <STSection title="角色">
-              <STRow title="把角色发到玩家手机" hint="分好角色后发一次，玩家在手机上长按就能看自己的角色。酒鬼这类看到的和真实不一样的，在这里改成要显示的角色。之后谁的角色变了（比如舞蛇人换了恶魔），座位上会标“角色变了”，点那个座位的“发角色”只发给他一个人。">
+              <STRow title="把角色发到玩家手机" hint="分好角色后发一次。中途角色变了（比如舞蛇人和恶魔换了角色），可以单独重新发。">
                 <div>
                   <STChoice selected={false} disabled={players.some((p) => !p.name) || joined === 0} onClick={() => setDealing(true)}>
                     <span style={rounded(16, 800)}>发角色…</span>
@@ -188,6 +197,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
+      {historySeat >= 0 ? <SeatHistory seat={historySeat} onClose={() => setHistorySeat(-1)} /> : null}
     </div>
   )
 
@@ -206,6 +216,74 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       ],
     })
   }
+}
+
+/** 往来记录里的一行：谁发的、写的什么、后来怎样（已读、选了谁、回复了什么） */
+interface HistoryLine {
+  at: number
+  phase: string
+  fromPlayer: boolean
+  text: string
+  note: string
+}
+
+/** 和某个座位的全部往来：说书人发给他的、他的回应、他的私信，按时间排 */
+function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]): HistoryLine[] {
+  const lines: HistoryLine[] = []
+  for (const m of messages) {
+    if (m.seat !== seat) continue
+    const text = m.kind === 'role' ? `发角色：${m.role?.name ?? ''}`
+      : m.kind === 'choose' ? `让他选 ${m.count ?? 1} 人${m.text ? `：${m.text}` : ''}`
+      : m.kind === 'ask' ? `要他发动：${m.text}`
+      : m.kind === 'grimoire' ? '发魔典'
+      : m.text
+    const note = m.cancelled ? '已收回' : messageStatus(m)
+    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
+  }
+  for (const w of whispers) {
+    if (w.seat !== seat) continue
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: `${whisperLabel[w.kind]}${w.text ? `：${w.text}` : ''}`, note: w.readAt ? '' : '未读' })
+  }
+  return lines.sort((a, b) => a.at - b.at)
+}
+
+/** 按玩家看往来记录：给酒鬼、中毒的人编假信息时，翻这里对一下前后说过什么 */
+function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
+  const messages = useHost((s) => s.messages)
+  const whispers = useHost((s) => s.whispers)
+  const nickname = useHost((s) => s.room?.seats[seat]?.name ?? '')
+  const character = useGame((s) => s.playersAssignedCharacters[seat]?.name ?? '')
+  const lines = historyFor(seat, messages, whispers)
+  // 按阶段分段（第一夜、第1天……），顺序跟着时间走
+  const groups: { phase: string; lines: HistoryLine[] }[] = []
+  for (const l of lines) {
+    const last = groups.at(-1)
+    if (last && last.phase === l.phase) last.lines.push(l)
+    else groups.push({ phase: l.phase, lines: [l] })
+  }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
+      <STPageHeader title={`${seat + 1}号${nickname ? ` ${nickname}` : ''}`} onClose={onClose} />
+      <div style={{ ...rounded(15, 700), opacity: 0.6, marginTop: -8 }}>{character ? `${character} · ` : ''}这一局的往来记录</div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 30 }}>
+        {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有往来</div> : null}
+        {groups.map((g, gi) => (
+          <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ ...rounded(14, 900), opacity: 0.55 }}>{g.phase || '开局前'}</div>
+            {g.lines.map((l, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
+                <div style={{
+                  ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                  border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--paper)',
+                }}>{l.text}</div>
+                {l.note ? <div style={{ ...rounded(12, 700), opacity: 0.6, marginTop: 2 }}>{l.note}</div> : null}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** 一个座位默认显示的角色：真实角色没变就沿用上次发的，变了或者没发过就用他现在的角色（酒鬼显示成镇民） */
