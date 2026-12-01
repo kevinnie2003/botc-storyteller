@@ -132,7 +132,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                         background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
                       }}>{i + 1}</span>
                       <span style={{ ...rounded(16, 700), width: compact ? 64 : 90, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: 0.75 }}>{c?.name || '—'}</span>
-                      <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, ...rounded(16, 700) }}>
+                      {/* 昵称按自己的宽度算（flex: 1 会被当成 0 宽，按钮放得下时把昵称挤没了） */}
+                      <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, ...rounded(16, 700) }}>
                         <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: !s.taken ? 'transparent' : s.online ? '#34c759' : '#ff9f0a', border: s.taken ? 'none' : '1.5px solid var(--ink)' }} />
                         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: s.taken ? 1 : 0.5 }}>
                           {s.taken ? `${s.name || '已入座'}${s.online ? '' : '（掉线）'}` : '空座位'}
@@ -140,7 +141,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                         {changed.has(i) ? <span style={{ ...rounded(13, 900), color: 'var(--warningRed)', flexShrink: 0 }}>角色变了</span> : null}
                       </span>
                       {s.taken ? (
-                        <span style={{ display: 'flex', gap: 6, marginLeft: compact ? 46 : 0 }}>
+                        // 手机上按钮一律放在下一行，不和昵称抢地方
+                        <span style={{ display: 'flex', gap: 6, ...(compact ? { width: '100%', paddingLeft: 46 } : null) }}>
                           <button onClick={() => replyTo(i)} style={chip}>私聊</button>
                           <button
                             onClick={() => dealOne(i)}
