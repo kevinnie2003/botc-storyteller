@@ -1,7 +1,7 @@
 // 复盘的时间线：按开局、第几夜、第几天排的整局记录，上面一排座位。
 // 说书人的复盘页（手机布局）和说书人联机玩家结束游戏后看到的是同一个
 import type { GameLogEntry, GameSaveData } from '../game/types'
-import { deathKinds, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
+import { deathKinds, isExile, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
 import { teamColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -62,7 +62,7 @@ export const ReviewBuilder = {
       case 4: {
         // 说书人（21）可以被提名，也可以提名（无神论者这类局）
         const who = (num: number, name: string) => (num >= STORYTELLER_SEAT ? '说书人' : `${num}号玩家 ${name}`)
-        const traveler = (entry.playerTeams ?? [])[1] === 4
+        const traveler = isExile(entry)
         return `${who(n[0] ?? entry.messager, c[0] ?? entry.characterName)} ${traveler ? '要流放' : '提名了'} ${who(n[1] ?? STORYTELLER_SEAT, c[1] ?? '')}`
       }
       case 5:

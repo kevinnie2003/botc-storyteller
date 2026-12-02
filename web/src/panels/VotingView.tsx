@@ -187,11 +187,13 @@ export function VotingView() {
     const nominatedTeam = nominatedIndex < pc ? teamIdOf(nominatedIndex) : 5
     const nominatorCharacter = nominatorIndex < pc ? nameOf(nominatorIndex) : '说书人'
     const nominatedCharacter = nominatedIndex < pc ? nameOf(nominatedIndex) : '说书人'
+    // 被提名的是旅行者（牌是旅行者，或挂着“是学徒”这类标记）就是流放
+    const nomineeTraveler = nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex)
     const logs = [
       makeLog({
         message: '', messager: nominatorNum, source: '', type: 4, characterName: nominatorCharacter,
         playerNumbers: [nominatorNum, nominatedNum], playerCharacters: [nominatorCharacter, nominatedCharacter],
-        playerTeams: [nominatorTeam, nominatedTeam],
+        playerTeams: [nominatorTeam, nominatedTeam], exile: nomineeTraveler,
       }),
       makeLog({
         message: '', messager: nominatorNum, source: '', type: 5, characterName: nominatorCharacter,
@@ -199,7 +201,6 @@ export function VotingView() {
       }),
     ]
     // 死人投了票就用掉死人票；流放旅行者不消耗死人的票
-    const nomineeTraveler = nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex)
     const deathVotes = deathVotesAfterVote(s.playersHasDeathVote, s.playersIsAlive, nominationVotes, nomineeTraveler)
     setNominatedIndex(-1)
     setNominatorIndex(-1)

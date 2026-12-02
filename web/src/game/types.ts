@@ -62,6 +62,8 @@ export interface GameLogEntry {
   playerNumbers: number[]
   playerCharacters: string[]
   playerTeams: number[]
+  /** 提名（type 4）：被提名的是旅行者，这是流放。拿着镇民、爪牙牌但挂着“是学徒”这类标记的也算，所以不能只看 playerTeams */
+  exile?: boolean
 }
 
 export interface GameSaveData {
