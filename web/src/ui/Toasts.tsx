@@ -63,7 +63,7 @@ export function ToastHost() {
   const shown = list.slice(0, MAX_SHOWN)
   const hidden = list.length - shown.length
   return createPortal(
-    <div style={{
+    <div data-tour="toasts" style={{
       position: 'fixed', top: 'max(8px, env(safe-area-inset-top))', left: 0, right: 0, zIndex: 2900, pointerEvents: 'none',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 8px',
     }}>

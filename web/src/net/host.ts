@@ -14,6 +14,7 @@ import { settings } from '../settings/store'
 import { timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
 import { getSubscription } from './push'
+import { DEMO_CODE, startDemoSocket } from './demoRoom'
 
 interface HostState {
   code: string
@@ -45,6 +46,8 @@ function readDealt(code: string): Record<number, string> {
   } catch { return {} }
 }
 function writeDealt(code: string, dealt: Record<number, string>) {
+  // 新手教程的演示房间不存，免得盖掉真房间发过的角色
+  if (code === DEMO_CODE) return
   try { localStorage.setItem(DEALT_KEY, JSON.stringify({ code, dealt })) } catch { /* 存不了就算了 */ }
 }
 const set = (patch: Partial<HostState>) => useHost.setState(patch)
@@ -57,7 +60,8 @@ function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
 
-let socket: RoomSocket | null = null
+/** 连中转的 RoomSocket，或者新手教程里本机模拟的 DemoSocket */
+let socket: Pick<RoomSocket, 'send' | 'stop'> | null = null
 let unsubGame: (() => void) | null = null
 /** 第一次收到消息列表时不记日志（那些是以前的） */
 let primed = false
@@ -254,24 +258,20 @@ function watchGame() {
   return push
 }
 
-function connect(code: string, hostToken: string) {
+function connect(code: string, hostToken: string, demo = false) {
   socket?.stop()
   primed = false
   set({ code, error: '', dealt: readDealt(code) })
   const push = watchGame()
-  socket = new RoomSocket(
-    code,
-    () => ({ type: 'hello', hostToken }),
-    onMessage,
-    (status) => {
-      set({ status })
-      if (status === 'online') {
-        window.setTimeout(push, 50)
-        sendVisible()
-        void syncHostPush()
-      }
-    },
-  )
+  const onStatus = (status: SocketStatus) => {
+    set({ status })
+    if (status === 'online') {
+      window.setTimeout(push, 50)
+      sendVisible()
+      if (!demo) void syncHostPush()
+    }
+  }
+  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken }), onMessage, onStatus)
 }
 
 /** 说书人在不在看魔典：不在看时玩家私信、回复才推送。电脑上切到别的程序也算不在看 */
@@ -318,6 +318,8 @@ export function reuseRoom(reseat: boolean) {
 /** 开一个新房间 */
 export async function openRoom() {
   const s = game()
+  // 新手教程：开一个本机模拟的演示房间，不连中转、不存
+  if (s.gameID === 'demo') { connect(DEMO_CODE, '', true); return }
   set({ error: '', status: 'connecting' })
   try {
     const { code, hostToken } = await createRoom(s.playersAssignedCharacters.length)

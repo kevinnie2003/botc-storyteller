@@ -7,6 +7,8 @@ import { settings, useSettings } from '../settings/store'
 import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
 import { setMobileUI } from '../mobile/uiStore'
+import { openRoom, roleInfo, sendChoose, sendRoles, useHost } from '../net/host'
+import { demoSeatAll, demoWhisper } from '../net/demoRoom'
 
 /** 演示局用的 8 个角色（暗流涌动 8 人：5 镇民、1 外来者、1 爪牙、1 恶魔） */
 function demoRoster(): Character[] {
@@ -106,6 +108,7 @@ function scrollTown(to: 'top' | 'setup') {
 function closePanels(menu = false, scroll: 'top' | 'setup' = 'top') {
   scrollTown(scroll)
   setGame({ showMenu: menu, selectNewReminder: false, showNotepad: false, showConversation: false, showAllCharacterInfos: false })
+  useHost.setState({ showPanel: false })
   // 手机版：关掉信息页、收起底部的流程面板
   setMobileUI({ info: false, sheetExpanded: false })
 }
@@ -114,8 +117,11 @@ export function finishDemoState() {
   useSettings.getState().set('gameIsNight', false)
 }
 
-/** 教程的每一步：圈哪里、怎么操作。动手的步骤做完自动下一步，点“帮我做”由下一步的 prepare 补上结果 */
-export function tourSteps(): TourStep[] {
+/**
+ * 教程的每一步：圈哪里、怎么操作。动手的步骤做完自动下一步，点“帮我做”由下一步的 prepare 补上结果。
+ * mode：hold 是入夜后一一唤醒、举设备给玩家看；phone 是玩家用手机接收信息（多了开房间、发到手机这些步骤）
+ */
+export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
   const players = () => game().playersAssignedCharacters
   const minionText = () => {
     const seats = players().map((c, i) => (c.team === 'minion' ? `“${i + 1}号”` : '')).filter(Boolean)
@@ -271,7 +277,7 @@ export function tourSteps(): TourStep[] {
     { targets: ['menu.gear', 'menu.exit'], title: '存档、复盘和离开', lines: [
       '齿轮面板里的“说书人联机”可以开房间：玩家用手机输入房间号入座，夜里在夜晚顺序里点“发信息”“让他选”，信息直接发到他手机上。一局打完，在齿轮面板里点“结束游戏”选胜利方，结果和复盘会发到每个人手机上。',
       '齿轮面板里的“存档”能看到所有局，可以载入继续；点“复盘”看整局时间线，还能让 AI 生成复盘长图发给玩家。',
-      '右下角的 ✕ 回到开始页。分好角色的局都会自动存档。',
+      '左下角的 ✕ 回到开始页。分好角色的局都会自动存档。',
       '大部分操作之后屏幕底部会出现“撤销”，点错了不用慌。教程到这里结束，祝你带局顺利。',
     ], prepare: () => closePanels() },
   ]
@@ -288,6 +294,185 @@ export function tourSteps(): TourStep[] {
   })
   void scrollSetupDeal
   if (isCompact()) applyPhone(steps)
+  return mode === 'phone' ? phoneRoute(steps) : steps
+}
+
+// ——— 玩家用手机接收信息的路线 ———
+
+const host = () => useHost.getState()
+
+/** 开演示房间（本机模拟，见 net/demoRoom.ts） */
+function ensureRoom() {
+  ensureDealt()
+  if (!host().code) void openRoom()
+}
+
+/** 打开“说书人联机”面板；open 为 false 时只打开面板，房间留给说书人自己开 */
+function openRoomPanel(scrollTo?: string, open = true) {
+  if (open) ensureRoom()
+  else ensureDealt()
+  setGame({ showMenu: false, selectNewReminder: false, showNotepad: false, showConversation: false })
+  setMobileUI({ info: false, sheetExpanded: false })
+  useHost.setState({ showPanel: true })
+  if (scrollTo) window.setTimeout(() => document.querySelector(`[data-tour="${scrollTo}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+}
+
+/** 演示玩家都坐好（房间刚开的话等座位建好） */
+function ensureSeated() {
+  ensureRoom()
+  window.setTimeout(demoSeatAll, 900)
+}
+
+/** 每个座位都收到角色了 */
+function rolesAllSent(): boolean {
+  const { room, messages } = host()
+  const n = game().playersAssignedCharacters.length
+  return !!room && room.seats.length === n && room.seats.every((s, i) => s.taken && messages.some((m) => m.seat === i && m.kind === 'role'))
+}
+
+/** 跳过发角色时补发：酒鬼手机上显示一个不在场的镇民 */
+function ensureRolesSent() {
+  ensureSeated()
+  window.setTimeout(() => {
+    if (rolesAllSent()) return
+    const s = game()
+    const inPlay = new Set(s.playersAssignedCharacters.map((c) => c.name))
+    const cover = s.notPresentedGoodCharacters.find((c) => c.name && c.team === 'townsfolk')
+      ?? s.playableCharacters.find((c) => c.team === 'townsfolk' && !inPlay.has(c.name))
+    const { messages } = host()
+    const list = s.playersAssignedCharacters
+      .map((c, seat) => ({ seat, role: roleInfo(c.name === '酒鬼' && cover ? cover : c), actual: c.name }))
+      .filter(({ seat }) => !messages.some((m) => m.seat === seat && m.kind === 'role'))
+    sendRoles(list)
+  }, 1100)
+}
+
+/** 演示“让他选”用的座位：占卜师，没有就找一个首夜要醒的善良角色 */
+function chooserSeat(): number {
+  // 已经让谁选过了，就接着用他
+  const chosen = [...host().messages].reverse().find((m) => m.kind === 'choose' && !m.cancelled)
+  if (chosen) return chosen.seat
+  const p = game().playersAssignedCharacters
+  for (const name of ['占卜师', '管家', '共情者']) {
+    const i = p.findIndex((c) => c.name === name)
+    if (i >= 0) return i
+  }
+  const i = p.findIndex((c) => c.firstNightOrder > 0 && (c.team === 'townsfolk' || c.team === 'outsider'))
+  return i >= 0 ? i : 0
+}
+const seatLabel = (i: number) => `${i + 1}号 ${game().playersAssignedCharacters[i]?.name ?? ''}`
+
+/** 最近发给这个座位的“让他选” */
+const lastChoose = (seat: number) => [...host().messages].reverse().find((m) => m.seat === seat && m.kind === 'choose' && !m.cancelled)
+
+function phoneRoute(base: TourStep[]): TourStep[] {
+  const compact = isCompact()
+  const expandSheet = () => { if (compact) setMobileUI({ sheetExpanded: true }) }
+  const byTitle = (t: string) => base.find((s) => s.title === t)
+
+  const openPanel: TourStep[] = [
+    { targets: ['menu.gear', 'gear.room'], title: '开房间', lines: [
+      '玩家用手机接收信息，要先开一个房间。',
+      `打开${compact ? '右上角的' : '左边的'}齿轮面板，点“说书人联机”。`,
+    ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => host().showPanel },
+    { targets: ['room.open'], title: '开房间', lines: [
+      '点“开房间”。',
+      '演示里的房间是假的，不会连网，几个演示玩家会自己入座、回复。',
+    ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
+    { targets: ['room.code', 'room.seats'], title: '玩家入座', lines: [
+      '玩家用手机打开联机网址，输入房间号，选自己的座位、写个昵称。可以点“复制带房间号的链接”发到群里，点开就不用输房间号。',
+      '下面每一行是一个座位：上面是昵称，下面是角色。绿点表示他的手机连着。点昵称能看你和他的往来记录。',
+      '“私聊”给他发一句话，“发角色”只给他一个人发角色，坐错位置就“移除”，让他重新选。',
+    ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
+    { targets: ['room.deal', 'room.dealPage'], title: '发角色', lines: [
+      '分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。',
+      '点“发角色…”，右边是玩家手机上会看到的角色：酒鬼默认显示成一个不在场的镇民，也可以改。',
+      '点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。',
+    ], prepare: () => { ensureSeated(); openRoomPanel('room.deal') }, interactive: true, done: rolesAllSent, skipLabel: '帮我发', autoMini: 'room.dealPage' },
+  ]
+
+  const night: TourStep[] = [
+    { targets: ['rightPanel', 'draft.sheet'], title: '首夜：爪牙和恶魔信息', lines: [
+      '开着房间时，夜晚顺序的每一行下面多了几个按钮。',
+      '首夜的“爪牙信息”“恶魔信息”已经按场上的情况写好了：谁是恶魔、谁是爪牙、三个伪装。',
+      '在“爪牙信息”下面点“发到手机…”，看一眼写好的内容，可以改，再点“发送”。恶魔信息也一样。',
+    ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
+    done: () => host().messages.some((m) => m.kind === 'text' && game().playersAssignedCharacters[m.seat]?.team === 'minion'), skipLabel: '下一步', autoMini: 'draft.sheet' },
+    { targets: ['rightPanel'], title: '让他选', lines: () => [
+      `找到${seatLabel(chooserSeat())}那一行，点“让他选”，再选要选几名玩家。`,
+      '他手机上会出现座位让他点，选好的人会显示在这一行，也会记进整局记录。',
+      '另外两个按钮：“发信息”打开记事本写一句话发给他；“要他发动”让他在手机上打字回复，比如猜角色。',
+    ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
+    done: () => !!lastChoose(chooserSeat()), skipLabel: '帮我做' },
+    { targets: ['rightPanel'], title: '看他的回应', lines: () => [
+      `看${seatLabel(chooserSeat())}那一行的状态：他手机上一显示出来，就变成“已读，正在选”；选好了变成“选了几号”。`,
+      '玩家点的顺序会照原样给你，有些能力顺序有用。',
+      '演示玩家几秒后就会选好，选好自动进入下一步。',
+    ], prepare: () => {
+      ensureRolesSent(); ensureStarted(); closePanels(); expandSheet()
+      const seat = chooserSeat()
+      // 跳过了上一步的话，替说书人发一个
+      window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, 2, `${game().playersAssignedCharacters[seat]?.name ?? ''}：请选择 2 名玩家`) }, 1300)
+    }, done: () => !!lastChoose(chooserSeat())?.picks, skipLabel: '下一步' },
+    { targets: ['rightPanel', 'notepad.panel'], title: '把结果发给他', lines: () => [
+      `在${seatLabel(chooserSeat())}那一行点“发信息”，会打开记事本，下面已经选好发给他。`,
+      '用词块拼好结果，比如“是”或者“不是”，点“发送”，他手机上就会显示这句话。',
+      '发出去的会记进整局记录，他看过了会显示“已读”。',
+    ], prepare: () => { ensureStarted(); closePanels(); expandSheet() }, interactive: true,
+    done: () => {
+      const seat = chooserSeat()
+      const ask = lastChoose(seat)
+      return host().messages.some((m) => m.seat === seat && m.kind === 'text' && (!ask || m.sentAt >= ask.sentAt))
+    }, skipLabel: '下一步', autoMini: 'notepad.panel' },
+    { targets: ['toasts'], title: '玩家私信', lines: [
+      '玩家可以随时在手机上私信你、申请发动能力或者申请私聊。',
+      '来了会在屏幕顶上出现一条通知，不挡你操作，可以点“回复”，也可以等一会儿。同一个人连发的会合并成一条。',
+      '没回的都在“说书人联机”面板的“玩家私信”里。',
+    ], prepare: () => {
+      ensureStarted(); closePanels()
+      const p = game().playersAssignedCharacters
+      const seat = Math.max(0, p.findIndex((c) => c.name === '僧侣'))
+      window.setTimeout(() => demoWhisper(seat, 'text', '我想私聊一下，昨晚的事'), 400)
+    } },
+  ]
+
+  const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: '结束、复盘和离开', lines: [
+    '一局打完，在齿轮面板里点“结束游戏”选胜利方，每个人的手机上都会显示谁赢谁输，还能看整局的时间线。',
+    '下一局开房间时可以接着用这个房间，玩家不用重新输房间号。',
+    '齿轮面板里的“存档”能看到所有局，可以载入继续，也能看复盘、让 AI 生成复盘长图。',
+    `${compact ? '左上角' : '左下角'}的 ✕ 回到开始页。点错了就点屏幕底部的“撤销”。教程到这里结束，祝你带局顺利。`,
+  ], prepare: () => closePanels() }
+
+  const intro = byTitle('带你完整走一局')
+  const steps: TourStep[] = []
+  for (const s of base) {
+    if (s.title === '给玩家看信息：打开记事本') { steps.push(...night); continue }
+    if (s.title === '给玩家看信息：拼一句话') continue
+    if (s.title === '存档、复盘和离开') { steps.push(end); continue }
+    steps.push(s)
+    if (s.title === '恶魔伪装') steps.push(...openPanel)
+  }
+  if (intro) {
+    intro.lines = [
+      '这是一个用《暗流涌动》开的 8 人演示局：玩家用手机接收夜里的信息，不用闭眼。从配版、开房间、发角色一直走到夜里。',
+      '演示不会存档，也不会影响你的上一局，随时可以点“退出教程”。',
+      `有“照着做”的步骤，请直接在圈出来的地方操作；不想动手就点“帮我做”。${compact ? '说明卡片挡住了可以拖开。' : ''}`,
+    ]
+  }
+  const wake = byTitle('首夜：按顺序唤醒')
+  if (wake) {
+    wake.lines = [
+      compact ? '底部的流程面板按顺序列出今晚要唤醒的角色和该说的话，点标题栏可以收起和拉起。' : '右边按顺序列出今晚要唤醒的角色和该说的话，已死亡的会标出来。',
+      '玩家不用闭眼，你照着顺序一个一个把信息发到他的手机上就行。',
+      `现在${compact ? '点一下' : '双击'}列表里的一项，表示轮到他了，会记进整局记录。`,
+    ]
+    const prepare = wake.prepare
+    wake.prepare = () => { ensureRolesSent(); prepare?.() }
+  }
+  const day = byTitle('天亮')
+  if (day && Array.isArray(day.lines)) day.lines = [...day.lines, '夜里死的人不会马上显示在玩家手机上，天亮后才同步；白天的死亡马上同步。']
+  const killed = byTitle('夜里有人死了')
+  if (killed && Array.isArray(killed.lines)) killed.lines = [...killed.lines, '新的一晚开始时，上一晚没回的选人、发动能力会从玩家手机上自动收回。']
   return steps
 }
 

@@ -11,6 +11,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, messageStatus, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperLabel } from '../net/host'
 import type { RoomMessage, Whisper } from '../net/protocol'
 import { relayURL } from '../net/relay'
+import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 
 /** 玩家打开的网址 */
@@ -42,6 +43,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const error = useHost((s) => s.error)
   const dealt = useHost((s) => s.dealt)
   const players = useGame((s) => s.playersAssignedCharacters)
+  const demo = useNav((s) => s.demo)
   const [dealing, setDealing] = useState(false)
   /** 正在看哪个座位的往来记录（-1 是没在看） */
   const [historySeat, setHistorySeat] = useState(-1)
@@ -93,17 +95,21 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 </div>
               </STRow>
             ) : null}
-            <div>
+            <div data-tour="room.open" style={{ alignSelf: 'flex-start' }}>
               <STChoice selected={!prev} disabled={status === 'connecting' || players.length === 0} onClick={() => { void openRoom() }}>
                 <span style={rounded(17, 800)}>{status === 'connecting' ? '正在开房间…' : prev ? '开一个新房间' : '开房间'}</span>
               </STChoice>
             </div>
             {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>先在齿轮面板里定好玩家人数</div> : null}
+            {/* 教程的演示局里就不用提教程了 */}
+            {demo ? null : (
+              <div style={{ ...rounded(14), opacity: 0.6 }}>第一次用？开始页底部的“新手教程”选“玩家用手机接收信息”，可以先用演示玩家走一遍。</div>
+            )}
           </STSection>
         ) : (
           <>
             <STSection title="房间号">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <div data-tour="room.code" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <div style={{ ...mono(compact ? 44 : 56, 900), letterSpacing: 8 }}>{code}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
                   <span style={{ ...rounded(15, 700) }}>
@@ -124,7 +130,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <STSection title="座位">
               {seats.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有座位</div> : null}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div data-tour="room.seats" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {seats.map((s, i) => {
                   const c = players[i]
                   const chip: React.CSSProperties = {
@@ -180,7 +186,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <STSection title="角色">
               <STRow title="把角色发到玩家手机" hint="分好角色后发一次。中途角色变了（比如舞蛇人和恶魔换了角色），可以单独重新发。">
-                <div>
+                <div data-tour="room.deal" style={{ alignSelf: 'flex-start' }}>
                   <STChoice selected={false} disabled={players.some((p) => !p.name) || joined === 0} onClick={() => setDealing(true)}>
                     <span style={rounded(16, 800)}>发角色…</span>
                   </STChoice>
@@ -336,7 +342,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
+    <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title="发角色" onClose={onClose} />
       <div style={{ ...rounded(15), opacity: 0.7 }}>右边是玩家手机上会看到的角色。可以点“发”只发给一个人，也可以在最下面全部发。</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>

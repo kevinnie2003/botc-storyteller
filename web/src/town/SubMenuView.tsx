@@ -8,9 +8,10 @@ import { useCompact } from '../ui/compact'
 import { changedRoleSeats, useHost } from '../net/host'
 import { confirmEndGame, winnerText } from '../online/endGame'
 
-function Row({ title, icon, onClick }: { title: string; icon: string; onClick: () => void }) {
+function Row({ title, icon, onClick, tour }: { title: string; icon: string; onClick: () => void; tour?: string }) {
   return (
     <button
+      data-tour={tour}
       onClick={onClick}
       style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', color: 'var(--ink)', width: '100%', textAlign: 'left' }}
     >
@@ -118,7 +119,7 @@ export function SubMenuView() {
           icon={hideTeamColors ? 'eye' : 'eye.slash'}
           onClick={() => settings().set('hideTeamColors', !hideTeamColors)}
         />
-        <Row title={roomCode ? `说书人联机 · ${roomCode}${unread ? ` · ${unread}条私信` : ''}${changed ? ` · ${changed}人角色变了` : ''}` : '说书人联机'} icon="person.2" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
+        <Row title={roomCode ? `说书人联机 · ${roomCode}${unread ? ` · ${unread}条私信` : ''}${changed ? ` · ${changed}人角色变了` : ''}` : '说书人联机'} icon="person.2" tour="gear.room" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
         <Row title="存档" icon="tray.full" onClick={() => setGame({ showMenu: false, showArchive: true })} />
         <Row title="设置" icon="gearshape" onClick={() => setGame({ showMenu: false, showSettings: true })} />
       </div>
