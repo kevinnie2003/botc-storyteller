@@ -10,10 +10,13 @@ import { setMobileUI } from '../mobile/uiStore'
 import { openRoom, roleInfo, sendChoose, sendRoles, useHost } from '../net/host'
 import { demoSeatAll, demoWhisper } from '../net/demoRoom'
 
-/** 演示局用的 8 个角色（暗流涌动 8 人：5 镇民、1 外来者、1 爪牙、1 恶魔） */
+/**
+ * 演示局用的 8 张牌（暗流涌动 8 人：5 镇民、1 外来者、1 爪牙、1 恶魔）。
+ * 不配酒鬼：没人会拿到酒鬼牌（是拿着镇民牌挂“是酒鬼”），演示里用不着讲这个
+ */
 function demoRoster(): Character[] {
   const { playableCharacters } = game()
-  const wanted = ['共情者', '占卜师', '酒鬼', '投毒者', '洗衣妇', '小恶魔', '送葬者', '僧侣']
+  const wanted = ['共情者', '占卜师', '管家', '投毒者', '洗衣妇', '小恶魔', '送葬者', '僧侣']
   const seats = wanted.map((n) => playableCharacters.find((c) => c.name === n)).filter((c): c is Character => !!c)
   for (const c of playableCharacters) {
     if (seats.length >= 8) break
@@ -166,7 +169,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['deal.seats', 'deal.cards'], title: '抽卡：第一位玩家', lines: [
       '双击右边列表里的“1号”，选中他。',
       '然后让 1 号长按一张牌，牌会翻开，显示他的角色。看完把 iPad 传给下一位。',
-      '长按列表里的号码，可以提前给这个座位指定一张牌，比如想让酒鬼坐某个位置。',
+      '长按列表里的号码，可以提前给这个座位指定一张牌，比如想让恶魔坐在某个位置。',
     ], prepare: () => openSetup(12, true), interactive: true, done: () => (players()[0]?.name ?? '') !== '' },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: '抽卡：其他玩家', lines: [
       '其他人照样：双击号码，再长按一张牌。号码后面变成 ✓ 就是抽好了。',
@@ -330,18 +333,15 @@ function rolesAllSent(): boolean {
   return !!room && room.seats.length === n && room.seats.every((s, i) => s.taken && messages.some((m) => m.seat === i && m.kind === 'role'))
 }
 
-/** 跳过发角色时补发：酒鬼手机上显示一个不在场的镇民 */
+/** 跳过发角色时补发：每个人手机上显示他拿的那张牌 */
 function ensureRolesSent() {
   ensureSeated()
   window.setTimeout(() => {
     if (rolesAllSent()) return
     const s = game()
-    const inPlay = new Set(s.playersAssignedCharacters.map((c) => c.name))
-    const cover = s.notPresentedGoodCharacters.find((c) => c.name && c.team === 'townsfolk')
-      ?? s.playableCharacters.find((c) => c.team === 'townsfolk' && !inPlay.has(c.name))
     const { messages } = host()
     const list = s.playersAssignedCharacters
-      .map((c, seat) => ({ seat, role: roleInfo(c.name === '酒鬼' && cover ? cover : c), actual: c.name }))
+      .map((c, seat) => ({ seat, role: roleInfo(c), actual: c.name }))
       .filter(({ seat }) => !messages.some((m) => m.seat === seat && m.kind === 'role'))
     sendRoles(list)
   }, 1100)
@@ -386,7 +386,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
     { targets: ['room.deal', 'room.dealPage'], title: '发角色', lines: [
       '分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。',
-      '点“发角色…”，右边是玩家手机上会看到的角色：酒鬼默认显示成一个不在场的镇民，也可以改。',
+      '点“发角色…”，右边是玩家手机上会看到的角色，默认就是他拿的那张牌，也可以改。',
       '点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。',
     ], prepare: () => { ensureSeated(); openRoomPanel('room.deal') }, interactive: true, done: rolesAllSent, skipLabel: '帮我发', autoMini: 'room.dealPage' },
   ]
