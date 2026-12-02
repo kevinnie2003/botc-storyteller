@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { STChoice, rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { safeInsets, useCompact } from '../ui/compact'
+import { clearToasts } from '../ui/Toasts'
 
 export type Corner = 'topLeading' | 'topTrailing' | 'bottomLeading' | 'bottomTrailing'
 
@@ -35,15 +36,18 @@ export interface TourStep {
 
 interface Rect { x: number; y: number; w: number; h: number }
 
-/** 元素有没有被别的东西整个盖住（比如手机上全屏的草稿盖住了夜晚顺序）：取几个点看最上面是不是它自己 */
+/**
+ * 元素有没有被别的东西整个盖住（比如手机上全屏的草稿盖住了夜晚顺序）：取几个点看最上面是不是它自己。
+ * 说明卡片不算，看卡片下面是什么：卡片会跟着圈出来的地方挪，算上它的话圈和卡片会来回跳
+ */
 function covered(el: HTMLElement, r: DOMRect): boolean {
   const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
   return points.every(([fx, fy]) => {
     const x = r.left + r.width * fx; const y = r.top + r.height * fy
     if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false
-    const hit = document.elementFromPoint(x, y)
-    // 说明卡片、系统提示框不算盖住
-    return !!hit && !el.contains(hit) && !hit.closest('[data-tour-card], [data-alert-host]')
+    const hit = document.elementsFromPoint(x, y).find((e) => !e.closest('[data-tour-card]'))
+    // 系统提示框不算盖住
+    return !!hit && !el.contains(hit) && !hit.closest('[data-alert-host]')
   })
 }
 
@@ -109,6 +113,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
 
   const go = useCallback((to: number) => {
     if (to < 0 || to >= steps.length) return
+    // 换步骤时收起顶上的通知条（演示玩家的私信），免得挡着下一步
+    clearToasts()
     steps[to].prepare?.()
     doneAtEntry.current = true
     // prepare 改的状态要等一下才生效，再看条件
@@ -164,8 +170,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     const allowed = (e: Event) => {
       const target = e.target as Node | null
       if (target && cardRef.current?.contains(target)) return true
-      // 弹出的系统提示框（ui/Alert）在遮罩上面，总能点
-      if (target instanceof Element && target.closest('[data-alert-host]')) return true
+      // 弹出的系统提示框（ui/Alert）和顶上的通知条在遮罩上面，总能点（通知条能关掉，不会一直挡着）
+      if (target instanceof Element && target.closest('[data-alert-host], [data-tour="toasts"]')) return true
       if (live.current.free) return true
       if (!live.current.interactive) return false
       const p = point(e)
