@@ -57,6 +57,13 @@ export function showToast(t: Toast) {
   timers.set(key, window.setTimeout(() => remove(key), SHOW_MS))
 }
 
+/** 全部收起（新手教程换步骤、退出时用，免得演示玩家的私信一直挡着） */
+export function clearToasts() {
+  for (const key of [...timers.keys()]) window.clearTimeout(timers.get(key))
+  timers.clear()
+  useToasts.setState({ list: [] })
+}
+
 export function ToastHost() {
   const list = useToasts((s) => s.list)
   if (!list.length) return null

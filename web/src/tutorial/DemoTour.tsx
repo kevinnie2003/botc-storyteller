@@ -5,6 +5,7 @@ import { useSettings } from '../settings/store'
 import { setGame } from '../game/store'
 import { TourOverlay } from './TourOverlay'
 import { stopHost, useHost } from '../net/host'
+import { clearToasts } from '../ui/Toasts'
 import { finishDemoState, setupDemo, tourSteps } from './demo'
 
 export function DemoTour() {
@@ -20,6 +21,7 @@ export function DemoTour() {
     finishDemoState()
     // 演示房间（本机模拟的）关掉
     stopHost()
+    clearToasts()
     useHost.setState({ showPanel: false })
     useSettings.getState().set('tutorialSeen', true)
     setGame({ showSetup: false, showNotepad: false, showConversation: false, selectNewReminder: false, selectNewCharacter: false, showMenu: false })
