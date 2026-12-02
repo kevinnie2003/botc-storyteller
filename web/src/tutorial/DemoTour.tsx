@@ -4,6 +4,7 @@ import { useNav } from '../nav'
 import { useSettings } from '../settings/store'
 import { setGame } from '../game/store'
 import { TourOverlay } from './TourOverlay'
+import { stopHost, useHost } from '../net/host'
 import { finishDemoState, setupDemo, tourSteps } from './demo'
 
 export function DemoTour() {
@@ -13,10 +14,13 @@ export function DemoTour() {
     const t = window.setTimeout(() => { setupDemo(); setReady(true) }, 80)
     return () => window.clearTimeout(t)
   }, [])
-  const steps = useMemo(() => tourSteps(), [])
+  const steps = useMemo(() => tourSteps(useNav.getState().demoMode), [])
   if (!ready) return null
   const finish = () => {
     finishDemoState()
+    // 演示房间（本机模拟的）关掉
+    stopHost()
+    useHost.setState({ showPanel: false })
     useSettings.getState().set('tutorialSeen', true)
     setGame({ showSetup: false, showNotepad: false, showConversation: false, selectNewReminder: false, selectNewCharacter: false, showMenu: false })
     useNav.setState({ viewNumber: 0, demo: false })

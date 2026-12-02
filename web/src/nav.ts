@@ -11,6 +11,8 @@ export interface AppNav {
   playJSON: Record<string, unknown>[]
   /** 新手教程的演示小镇：不存档，界面上盖一层教程 */
   demo: boolean
+  /** 新手教程走哪条路线：hold 是入夜后一一唤醒、举设备给玩家看；phone 是玩家用手机接收信息 */
+  demoMode: 'hold' | 'phone'
 }
 
-export const useNav = create<AppNav>(() => ({ viewNumber: 0, loadLast: false, playJSON: [], demo: false }))
+export const useNav = create<AppNav>(() => ({ viewNumber: 0, loadLast: false, playJSON: [], demo: false, demoMode: 'hold' }))

@@ -12,7 +12,8 @@ export interface TourStep {
   /** 要圈出来的位置，可以圈好几个；空的话说明卡片放在屏幕中间 */
   targets?: string[]
   title: string
-  lines: string[]
+  /** 说明文字；要用到当时的座位号、角色时写成函数，显示时再算 */
+  lines: string[] | (() => string[])
   /** 进入这一步前把演示小镇调成需要的样子 */
   prepare?: () => void
   /** 圈出来的地方可以真的点 */
@@ -28,16 +29,30 @@ export interface TourStep {
   cardCorner?: Corner
   /** 手机上说明卡片停在哪（不填就自己挑挡得最少的位置） */
   phoneCard?: 'top' | 'middle' | 'bottom'
+  /** 手机上这个标记的元素出现时（比如全屏的草稿、记事本），说明卡片自动收成一行，免得挡住 */
+  autoMini?: string
 }
 
 interface Rect { x: number; y: number; w: number; h: number }
+
+/** 元素有没有被别的东西整个盖住（比如手机上全屏的草稿盖住了夜晚顺序）：取几个点看最上面是不是它自己 */
+function covered(el: HTMLElement, r: DOMRect): boolean {
+  const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
+  return points.every(([fx, fy]) => {
+    const x = r.left + r.width * fx; const y = r.top + r.height * fy
+    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false
+    const hit = document.elementFromPoint(x, y)
+    // 说明卡片、系统提示框不算盖住
+    return !!hit && !el.contains(hit) && !hit.closest('[data-tour-card], [data-alert-host]')
+  })
+}
 
 /** 找第一个看得见的标记元素 */
 function measure(id: string): Rect | null {
   const els = document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)
   for (const el of els) {
     const r = el.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0) return { x: r.left - 8, y: r.top - 8, w: r.width + 16, h: r.height + 16 }
+    if (r.width > 0 && r.height > 0 && !covered(el, r)) return { x: r.left - 8, y: r.top - 8, w: r.width + 16, h: r.height + 16 }
   }
   return null
 }
@@ -47,7 +62,9 @@ const CARD_H = 330
 const M = 20
 
 /** 说明卡片放在圈出来的地方旁边；放不下就挑和圈出来的地方重叠最少的角落 */
-function cardCenter(rects: Rect[], W: number, H: number): { x: number; y: number } {
+/** cardH 是说明卡片实际量出来的高度（字多的步骤比默认高） */
+function cardCenter(rects: Rect[], W: number, H: number, cardH = CARD_H): { x: number; y: number } {
+  const CARD_H = Math.min(cardH, H - 2 * M)
   if (!rects.length) return { x: W / 2, y: H / 2 }
   const minX = Math.min(...rects.map((r) => r.x)); const maxX = Math.max(...rects.map((r) => r.x + r.w))
   const minY = Math.min(...rects.map((r) => r.y)); const maxY = Math.max(...rects.map((r) => r.y + r.h))
@@ -117,7 +134,9 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
   // 跟着界面动画一直量位置
   useLayoutEffect(() => {
     let raf = 0
+    let autoMinied = false
     const tick = () => {
+      if (step.autoMini && !autoMinied && measure(step.autoMini)) { autoMinied = true; setMini(true) }
       const next = (step.targets ?? []).map(measure).filter((r): r is Rect => !!r)
       setRects((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
       setSize((prev) => (prev.w === window.innerWidth && prev.h === window.innerHeight ? prev : { w: window.innerWidth, h: window.innerHeight }))
@@ -127,7 +146,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [step])
+  }, [step, compact])
 
   // 拦住圈出来的地方以外的点击和滑动：讲解的一步全部拦住，动手的一步只放行圈出来的地方。说明卡片总能点
   const cardRef = useRef<HTMLDivElement>(null)
@@ -171,11 +190,6 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     return () => types.forEach((t) => window.removeEventListener(t, block, { capture: true }))
   }, [])
 
-  const holes = rects.map((r) => {
-    const rr = 14
-    return `M${r.x + rr},${r.y} h${r.w - 2 * rr} a${rr},${rr} 0 0 1 ${rr},${rr} v${r.h - 2 * rr} a${rr},${rr} 0 0 1 -${rr},${rr} h-${r.w - 2 * rr} a${rr},${rr} 0 0 1 -${rr},-${rr} v-${r.h - 2 * rr} a${rr},${rr} 0 0 1 ${rr},-${rr} z`
-  }).join(' ')
-  const path = `M0,0 H${size.w} V${size.h} H0 Z ${holes}`
   const last = index === steps.length - 1
 
   let cardStyle: React.CSSProperties
@@ -195,6 +209,9 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
       : [lo, hi, ...rects.flatMap((r) => [clamp(r.y + r.h + 8), clamp(r.y - ch - 8)])]
     const y = candidates.reduce((best, c) => (covered(c) < covered(best) ? c : best), candidates[0])
     cardStyle = { position: 'absolute', left: 10, right: 10, top: y, transition: 'top .3s ease' }
+  } else if (mini) {
+    // iPad 上收起时放到左上角，不挡中间的面板
+    cardStyle = { position: 'absolute', top: 16, left: 16, width: 240 }
   } else if (step.cardCorner) {
     const c = step.cardCorner
     cardStyle = {
@@ -203,7 +220,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
       [c.endsWith('Leading') ? 'left' : 'right']: M,
     }
   } else {
-    const p = cardCenter(rects, size.w, size.h)
+    const p = cardCenter(rects, size.w, size.h, cardH)
     cardStyle = { position: 'absolute', left: p.x, top: p.y, transform: 'translate(-50%, -50%)', transition: 'left .35s ease, top .35s ease' }
   }
 
@@ -212,14 +229,22 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
       <svg width={size.w} height={size.h} style={{ position: 'absolute', inset: 0 }}>
         {/* 遮罩：圈出来的地方挖空。动手的一步，挖空的地方能点到下面；讲解的一步全部拦住 */}
         {/* 遮罩只负责画；哪里能点由下面的 blockOutside 判断（Safari 对挖空的路径判断点击不可靠） */}
-        <path d={path} fillRule="evenodd" fill={`rgba(0,0,0,${step.interactive ? 0.45 : 0.55})`} />
+        {/* 用 mask 挖空：圈出来的地方重叠时也是挖空的（evenodd 会把重叠的部分又盖上） */}
+        <defs>
+          <mask id="tour-holes">
+            <rect width={size.w} height={size.h} fill="white" />
+            {rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={14} fill="black" />)}
+          </mask>
+        </defs>
+        <rect width={size.w} height={size.h} mask="url(#tour-holes)" fill={`rgba(0,0,0,${step.interactive ? 0.45 : 0.55})`} />
         {rects.map((r, i) => (
           <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={14} fill="none" stroke="var(--fabled)" strokeWidth={4} />
         ))}
       </svg>
       <div
         ref={cardRef}
-        style={{ ...cardStyle, width: compact ? undefined : CARD_W, marginLeft: drag.x, marginTop: drag.y, pointerEvents: 'auto' }}
+        data-tour-card
+        style={{ ...cardStyle, width: compact ? undefined : mini ? 240 : CARD_W, marginLeft: drag.x, marginTop: drag.y, pointerEvents: 'auto' }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button')) return
           dragStart.current = { px: e.clientX, py: e.clientY, x: drag.x, y: drag.y }
@@ -239,18 +264,18 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
             <span style={{ ...rounded(14, 700), opacity: 0.5 }}>{index + 1} / {steps.length}</span>
             <span style={{ opacity: 0.35, marginLeft: 6 }}><SFIcon name="arrow.up.and.down.and.arrow.left.and.right" size={12} weight="bold" /></span>
             <span style={{ flex: 1 }} />
-            {compact && mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>退出教程</button>}
-            {compact ? (
+            {mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>退出教程</button>}
+            {compact || step.autoMini ? (
               <button onClick={() => setMini(!mini)} style={{ ...rounded(14, 800), marginLeft: 14, display: 'flex', alignItems: 'center', gap: 2, padding: '4px 0' }}>
                 {mini ? '展开' : '收起'}
                 <SFIcon name={mini ? 'chevron.down' : 'chevron.up'} size={14} weight="bold" />
               </button>
             ) : null}
           </div>
-          {compact && mini ? <div style={{ ...rounded(16, 900), marginTop: -4 }}>{step.title}</div> : <>
+          {mini ? <div style={{ ...rounded(16, 900), marginTop: -4 }}>{step.title}</div> : <>
           <div style={rounded(compact ? 19 : 24, 900)}>{step.title}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 5 : 8 }}>
-            {step.lines.map((line, i) => <div key={i} style={{ ...rounded(compact ? 15 : 17), lineHeight: 'calc(1.2em + 3px)' /* .lineSpacing(3) */ }}>{line}</div>)}
+            {(typeof step.lines === 'function' ? step.lines() : step.lines).map((line, i) => <div key={i} style={{ ...rounded(compact ? 15 : 17), lineHeight: 'calc(1.2em + 3px)' /* .lineSpacing(3) */ }}>{line}</div>)}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
             <span style={{ flex: 1 }} />

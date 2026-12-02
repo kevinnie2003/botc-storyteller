@@ -18,7 +18,8 @@
 - `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
   - `index.html` 是说书人页，`online/index.html` 是玩家联机页（多页面打包，见 `vite.config.ts`）。
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
-  - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知。
+  - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
+  - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。
   - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。
   - `src/ai/` AI 功能（配版、顾问、复盘）。
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。

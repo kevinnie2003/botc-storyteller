@@ -133,6 +133,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} width="min(calc(100vw - 48px), 600px)" height="min(calc(100vh - 48px), 720px)">
       <div
+        data-tour="draft.sheet"
         onPointerDown={(e) => e.stopPropagation()}
         style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: 14 }}
       >
