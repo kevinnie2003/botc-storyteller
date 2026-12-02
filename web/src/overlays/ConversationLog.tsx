@@ -39,6 +39,30 @@ function PlayerCharacterBox({ playerCharacter, playerTeam }: { playerCharacter: 
   )
 }
 
+/**
+ * 一名玩家：座位号加角色合成一个标签“2 | 占卜师”，比原版分开的号码圈加角色框省地方。
+ * num 为空或者是说书人时只显示角色
+ */
+function Who({ num, name, team }: { num?: number; name: string; team: number }) {
+  const z = useSize()
+  const hasNum = num !== undefined && num < 21
+  if (!hasNum) return <PlayerCharacterBox playerCharacter={name} playerTeam={team} />
+  return (
+    <span style={{ padding: '0 2px', flexShrink: 0 }}>
+      <span style={{
+        ...rounded(z.font, 600), color: 'var(--goodTextBg)', height: z.circle, borderRadius: 10,
+        background: teamIdColor(team), display: 'flex', alignItems: 'center', whiteSpace: 'nowrap',
+      }}>
+        <span style={{
+          ...rounded(z.font, 800), padding: `0 ${z.boxPad - 1}px 0 ${z.boxPad + 1}px`, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
+          borderRight: '1.5px solid color-mix(in srgb, var(--goodTextBg) 55%, transparent)',
+        }}>{num}</span>
+        <span style={{ padding: `0 ${z.boxPad + 1}px 0 ${z.boxPad - 1}px` }}>{name}</span>
+      </span>
+    </span>
+  )
+}
+
 /** HStack + .frame(maxWidth: .infinity, alignment: ...)；手机上放不下就换行 */
 const row = (z: LogSize, justify: 'flex-start' | 'center' | 'flex-end', extra?: React.CSSProperties): React.CSSProperties => ({
   display: 'flex', alignItems: 'center', justifyContent: justify, gap: 8, width: '100%',
@@ -125,12 +149,10 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 1:
       return (
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
-          <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
-          <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+          <Who num={entry.messager} name={char0} team={team0} />
           <div style={boxed(z)}>
             <TagText prefix="获得标签: " message={entry.message} team={team1} />
-            {nums.length > 0 && nums[0] >= 0 ? <PlayerNumberCircle playerNumber={nums[0] + 1} playerTeam={team1} /> : null}
-            <PlayerCharacterBox playerCharacter={char1} playerTeam={team1} />
+            <Who num={nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined} name={char1} team={team1} />
           </div>
         </div>
       )
@@ -151,8 +173,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       // 说话这一行不换行，让气泡自己变窄折行
       return isPlayer ? (
         <div style={row(z, 'flex-start', { padding: '3px 0', flexWrap: 'nowrap' })}>
-          <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
-          <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+          <Who num={entry.messager} name={char0} team={team0} />
           {bubble}
         </div>
       ) : (
@@ -165,21 +186,11 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 4:
       return (
         <Banded line={2} inner={z.band} outer={5} wrap>
-          {entry.messager < 21 ? (
-            <>
-              <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
-              {word('号玩家')}
-            </>
-          ) : null}
-          <PlayerCharacterBox playerCharacter={entry.characterName} playerTeam={team0} />
-          {word('提名了')}
-          {team1 !== 5 ? (
-            <>
-              <PlayerNumberCircle playerNumber={nums[1] ?? 0} playerTeam={team1} />
-              {word('号玩家')}
-            </>
-          ) : null}
-          <PlayerCharacterBox playerCharacter={char1} playerTeam={team1} />
+          <Who num={entry.messager} name={entry.characterName} team={team0} />
+          {/* 被提名的是旅行者（阵营 4）就是要流放他 */}
+          {word(team1 === 4 ? '要流放' : '提名了')}
+          {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
+          <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
         </Banded>
       )
     case 5:
@@ -188,8 +199,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
           {word('投票结果: ')}
           {nums.map((n, i) => (
             <span key={i} style={{ display: 'contents' }}>
-              {n < 21 ? <PlayerNumberCircle playerNumber={n} playerTeam={teams[i] ?? 5} /> : null}
-              <PlayerCharacterBox playerCharacter={chars[i] ?? ''} playerTeam={teams[i] ?? 5} />
+              <Who num={n} name={chars[i] ?? ''} team={teams[i] ?? 5} />
               {i < nums.length - 1 ? word(', ') : null}
             </span>
           ))}
@@ -200,8 +210,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       return (
         <Banded line={2} inner={z.band} outer={5}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <PlayerNumberCircle playerNumber={nums[0] ?? 0} playerTeam={team0} />
-            <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+            <Who num={nums[0] ?? 0} name={char0} team={team0} />
             {entry.type === 6 ? word(deathKind ?? '死亡', 700, systemRed) : word('复活', 700, systemGreen)}
           </span>
         </Banded>
@@ -247,8 +256,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 15:
       return (
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
-          <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
-          <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+          <Who num={entry.messager} name={char0} team={team0} />
           <div style={boxed(z)}>
             <TagText prefix={entry.type === 14 ? '失去标签: ' : '倒置标签: '} message={entry.message} team={team1} />
             <PlayerCharacterBox playerCharacter={char1} playerTeam={team1} />
@@ -265,8 +273,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <Banded line={3} inner="5px 0" outer={15}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, ...(z.wrap ? { flexWrap: 'wrap', justifyContent: 'center' } : null) }}>
             <TagText prefix={prefix} message={entry.message} team={team0} />
-            {nums.length > 0 && nums[0] >= 0 ? <PlayerNumberCircle playerNumber={nums[0] + 1} playerTeam={team0} /> : null}
-            <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+            <Who num={nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined} name={char0} team={team0} />
           </span>
         </Banded>
       )
