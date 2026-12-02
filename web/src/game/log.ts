@@ -12,10 +12,13 @@ export interface LogParams {
   playerNumbers?: number[]
   playerCharacters?: string[]
   playerTeams?: number[]
+  /** 提名时被提名的是旅行者（见 GameLogEntry.exile） */
+  exile?: boolean
 }
 
 function toText(p: Required<Omit<LogParams, 'audioURL'>>): string {
   const { message, messager, type, characterName, playerNumbers: n, playerCharacters: c } = p
+  if (type === 4 && p.exile) return `${messager}号玩家 ${characterName} 要流放 ${n[1]} 号玩家 ${c[1]}`
   switch (type) {
     case 0: return `${messager}号玩家 获得角色 ${c[0]}`
     case 1: return `${messager}号玩家 ${c[0]} 获得标签 ${message}，来源为：${n[0] >= 0 ? `${n[0] + 1} ` : ''}${c[1]}`
@@ -55,9 +58,10 @@ export function makeLog(p: LogParams): GameLogEntry {
   }
   return {
     ...full,
+    ...(p.exile ? { exile: true } : null),
     id: uuid(),
     timestamp: Date.now(),
     audioURL: p.audioURL ?? '',
-    logText: toText(full),
+    logText: toText({ ...full, exile: p.exile ?? false }),
   }
 }

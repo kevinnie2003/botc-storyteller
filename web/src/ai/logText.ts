@@ -5,10 +5,7 @@
 // - 白天黑夜带编号：第1夜、第1天、第2夜……
 // - 白天被提名、票数最多的那个人死了，标成“被处决”；被提名的是旅行者就标“被流放”
 import type { GameLogEntry } from '../game/types'
-import { deathKinds, STORYTELLER_SEAT, voteText } from '../game/deaths'
-
-/** 记录里阵营的数字：4 是旅行者 */
-const TRAVELER_TEAM = 4
+import { deathKinds, isExile, STORYTELLER_SEAT, voteText } from '../game/deaths'
 
 /** 记录里的一个人：座位号加角色名，说书人写“说书人” */
 function who(num: number | undefined, character: string | undefined): string {
@@ -47,7 +44,7 @@ export function aiLogLines(logs: GameLogEntry[]): string[] {
         lines.push(`${who(e.messager, e.messager >= STORYTELLER_SEAT ? '' : e.characterName)}：${e.message}`)
         break
       case 4: {
-        const traveler = (e.playerTeams ?? [])[1] === TRAVELER_TEAM
+        const traveler = isExile(e)
         lines.push(`${who(n[0] ?? e.messager, c[0] ?? e.characterName)} ${traveler ? '要流放' : '提名了'} ${who(n[1] ?? STORYTELLER_SEAT, c[1])}`)
         break
       }

@@ -8,6 +8,11 @@ const TRAVELER_TEAM = 4
 
 export type DeathKind = '被处决' | '被流放'
 
+/** 这次提名（type 4）是不是流放旅行者：新记录看 exile（包括挂“是学徒”这类标记的），以前的记录只能看被提名者的牌是不是旅行者 */
+export function isExile(e: GameLogEntry): boolean {
+  return e.exile === true || (e.playerTeams ?? [])[1] === TRAVELER_TEAM
+}
+
 /** 一次投票的票数：负票减一，其余（玩家、说书人票、额外的票）每项加一 */
 export function voteCount(e: GameLogEntry): number {
   const chars = e.playerCharacters ?? []
@@ -42,7 +47,7 @@ export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
     switch (e.type) {
       case 9: case 11: isDay = false; today = []; break
       case 10: isDay = true; today = []; break
-      case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: (e.playerTeams ?? [])[1] === TRAVELER_TEAM }); break
+      case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: isExile(e) }); break
       case 5: { const last = today.at(-1); if (last) last.votes = voteCount(e); break }
       case 6: {
         if (!isDay || !today.length) break

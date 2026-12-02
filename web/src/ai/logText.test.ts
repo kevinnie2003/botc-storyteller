@@ -64,6 +64,13 @@ describe('aiLogLines：给 AI 看的整局记录', () => {
     expect(lines.slice(1)).toEqual(['2号 僧侣 要流放 8号 替罪羊', '投票：1号 洗衣妇、2号 僧侣（共 2 票）', '8号 替罪羊 被流放'])
   })
 
+  it('拿着镇民牌、挂着“是学徒”的也是“要流放”“被流放”（提名时记下 exile）', () => {
+    const exile = makeLog({ message: '', messager: 2, type: 4, characterName: '僧侣', playerNumbers: [2, 6], playerCharacters: ['僧侣', '厨师'], playerTeams: [0, 0], exile: true })
+    expect(exile.logText).toBe('2号玩家 僧侣 要流放 6 号玩家 厨师')
+    const lines = aiLogLines([day, exile, vote([[1, '洗衣妇'], [2, '僧侣']]), death(6, '厨师')])
+    expect(lines.slice(1)).toEqual(['2号 僧侣 要流放 6号 厨师', '投票：1号 洗衣妇、2号 僧侣（共 2 票）', '6号 厨师 被流放'])
+  })
+
   it('说书人可以被提名，也可以提名（无神论者这类局）', () => {
     const lines = aiLogLines([day, nominate(3, '无神论者', 21, '说书人'), vote([[3, '无神论者'], [4, '厨师']]), nominate(21, '说书人', 3, '无神论者'), vote([])])
     expect(lines.slice(1)).toEqual([

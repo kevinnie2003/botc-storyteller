@@ -2,7 +2,7 @@
 // 以及 SaveConversation.swift 里存长图用的 ConversationLogViewFixed（fixed = true）
 import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
-import { deathKinds, type DeathKind } from '../game/deaths'
+import { deathKinds, isExile, type DeathKind } from '../game/deaths'
 import { teamIdColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { edgeBorder, stroke, systemGreen, systemRed } from './common'
@@ -187,8 +187,8 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       return (
         <Banded line={2} inner={z.band} outer={5} wrap>
           <Who num={entry.messager} name={entry.characterName} team={team0} />
-          {/* 被提名的是旅行者（阵营 4）就是要流放他 */}
-          {word(team1 === 4 ? '要流放' : '提名了')}
+          {/* 被提名的是旅行者（包括挂“是学徒”这类标记的）就是要流放他 */}
+          {word(isExile(entry) ? '要流放' : '提名了')}
           {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
           <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
         </Banded>
