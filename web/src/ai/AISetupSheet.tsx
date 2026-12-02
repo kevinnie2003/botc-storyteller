@@ -15,11 +15,15 @@ interface AIBagPlan {
   bag: Character[]
   unknownNames: string[]
   reasoning: string
+  /** AI 自己数的：强信息位、每晚信息位、首夜信息位、错误信息来源、邪恶玩家各几个 */
+  tally: string
   postDraw: string[]
 }
 
 const wishChips = ['两边都有强信息位', '军团局（恶魔都是军团）', '疯子局（外来者有疯子，放两张恶魔牌）', '适合新手', '混乱一点，多些醉酒中毒']
 const teams = ['townsfolk', 'outsider', 'minion', 'demon']
+/** 自检那一行：AI 自己数的强信息位、错误信息来源这些，比说明淡一点 */
+const tallyColor = 'color-mix(in srgb, var(--ink) 65%, transparent)'
 
 export function AISetupSheet({ open, onClose, playableCharacters, playerCount, onApply }: {
   open: boolean
@@ -66,13 +70,14 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
         '正在写出配版…',
         setProgress,
       )
-      const result: AIBagPlan = { bag: [], unknownNames: [], reasoning: '', postDraw: [] }
+      const result: AIBagPlan = { bag: [], unknownNames: [], reasoning: '', tally: '', postDraw: [] }
       for (const name of strings(object.bag)) {
         const character = candidates.find((c) => c.name === name)
         if (character) result.bag.push(character)
         else result.unknownNames.push(name)
       }
       result.reasoning = str(object.reasoning)
+      result.tally = str(object.tally)
       result.postDraw = strings(object.post_draw)
       if (result.bag.length === 0) throw new AIError('badFormat', '没有给出任何剧本里的角色')
       setPlan(result)
@@ -124,6 +129,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
                     {`注意：这些名字不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
                   </div>
                 ) : null}
+                {plan.tally !== '' ? <div style={{ ...rounded(14), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}
                 {plan.reasoning !== '' ? <div style={{ ...rounded(15), paddingTop: 4, whiteSpace: 'pre-wrap' }}>{plan.reasoning}</div> : null}
                 {plan.postDraw.length > 0 ? (
                   <>
@@ -191,6 +197,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
                   {`注意：这些名字不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
                 </div>
               ) : null}
+              {plan.tally !== '' ? <div style={{ ...rounded(15), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}
               {plan.reasoning !== '' ? <div style={{ ...rounded(16), paddingTop: 4, whiteSpace: 'pre-wrap' }}>{plan.reasoning}</div> : null}
               {plan.postDraw.length > 0 ? (
                 <>

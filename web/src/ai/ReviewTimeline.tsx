@@ -55,7 +55,10 @@ export const ReviewBuilder = {
         return detail === '' ? `${who} 被唤醒` : `${who}：${detail}`
       }
       case 3:
-        return entry.message
+        // 记录里只有说的内容（“私信：……”“选了 3号、5号”），前面加上是谁说的
+        return entry.messager >= 1 && entry.messager < STORYTELLER_SEAT
+          ? `${entry.messager}号 ${entry.characterName}：${entry.message}`
+          : `说书人：${entry.message}`
       case 4: {
         // 说书人（21）可以被提名，也可以提名（无神论者这类局）
         const who = (num: number, name: string) => (num >= STORYTELLER_SEAT ? '说书人' : `${num}号玩家 ${name}`)
