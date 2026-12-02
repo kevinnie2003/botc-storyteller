@@ -181,20 +181,21 @@ await step('play out the game', async () => {
     say(4, '我是管家，昨晚选了 6号当主人'); nominate(1, 4, [1, 2, 3, 5, 6]); await wait(); a.toggleAlive(4); await wait()
     // 第 3 夜：恶魔杀了共情者
     a.goNight(); await wait(); a.toggleAlive(2); await wait(); a.goDay(); await wait()
-    say(6, '我是送葬者，昨天被处决的是管家'); nominate(6, 3, [1, 6]); await wait(); a.toggleAlive(3); await wait()
-    // 第 4 夜：恶魔杀了送葬者，只剩 2号和恶魔
-    a.goNight(); await wait(); a.toggleAlive(6); await wait()
+    // 投毒者前一晚毒的是别人，占卜师这次拿到真信息；白天处决恶魔，善良获胜（大部分对局都是这样在白天结束）
+    say(6, '我是送葬者，昨天被处决的是管家'); say(1, '我是占卜师，昨晚查了 6号和7号，有恶魔')
+    nominate(1, 5, [0, 1, 6]); await wait(); a.toggleAlive(5); await wait()
   })
   await st.waitForTimeout(800)
 })
 await step('end game', async () => {
   await st.evaluate(async () => { const e = await import('/src/online/endGame.ts'); e.confirmEndGame() })
   await st.waitForTimeout(500); await st.locator('button', { hasText: /^结束游戏$/ }).last().click(); await st.waitForTimeout(500)
-  await st.getByText('邪恶阵营胜利', { exact: true }).click()
+  await st.getByText('善良阵营胜利', { exact: true }).click()
   // 时间线滚到最后，看得到最后几天和“游戏结束”
   const toEnd = (pg) => pg.evaluate(() => { for (const el of document.querySelectorAll('div')) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight } })
-  await pB.waitForTimeout(900); await toEnd(pB); await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-win.png' })
-  await toEnd(pA); await pA.waitForTimeout(300); await snap(pA, { path: D + 'p-lose.png' })
+  // 2号占卜师赢了（有礼炮），6号小恶魔输了
+  await pA.waitForTimeout(900); await toEnd(pA); await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-win.png' })
+  await toEnd(pB); await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-lose.png' })
   await st.waitForTimeout(800); await toEnd(st); await st.waitForTimeout(300); await snap(st, { path: D + 'ipad-review.png' })
 })
 bots.forEach((b) => b.close())
