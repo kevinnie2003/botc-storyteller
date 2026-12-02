@@ -207,7 +207,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
     </div>
   )
 
-  /** 只给一个座位发角色：默认发他现在的角色（酒鬼默认显示成镇民），也可以去发角色页面换一个 */
+  /** 只给一个座位发角色：默认发他现在的角色，也可以去发角色页面换一个 */
   function dealOne(seat: number) {
     const actual = players[seat]
     const shown = defaultRoleFor(seat)
@@ -292,7 +292,7 @@ function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
   )
 }
 
-/** 一个座位默认显示的角色：真实角色没变就沿用上次发的，变了或者没发过就用他现在的角色（酒鬼显示成镇民） */
+/** 一个座位默认显示的角色：真实角色没变就沿用上次发的，变了或者没发过就用他现在的角色 */
 function defaultRoleFor(seat: number): Character {
   const s = game()
   const actual = s.playersAssignedCharacters[seat]
@@ -303,14 +303,8 @@ function defaultRoleFor(seat: number): Character {
     const found = last && (all.find((c) => c.name === last.name) ?? s.playersAssignedCharacters.find((c) => c.name === last.name))
     if (found) return found
   }
-  const used = new Set([...s.playersAssignedCharacters, ...s.notPresentedGoodCharacters].map((c) => c.name))
-  return defaultShown(actual, s.playableCharacters, used)
-}
-
-/** 酒鬼默认显示成一个不在场、也不是恶魔伪装的镇民，其他人显示自己的角色 */
-function defaultShown(c: Character, all: Character[], used: Set<string>): Character {
-  if (c.name !== '酒鬼') return c
-  return all.find((x) => x.team === 'townsfolk' && !used.has(x.name)) ?? c
+  // 每个人显示他拿的那张牌。酒鬼、提线木偶这类没人拿着那张牌，拿的就是自己以为的角色（挂着“是酒鬼”）
+  return actual
 }
 
 function DealRoles({ onClose }: { onClose: () => void }) {
