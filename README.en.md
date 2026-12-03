@@ -124,7 +124,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 ### My stats
 
 - Players who sign in before taking a seat get each game recorded in "My stats" when it ends: character, result, nominations, votes and whether they survived. The end screen also shows the achievements earned that game.
-- The account page shows win rate, streaks, teams and characters, AI recap MVPs, who you play with, your Storyteller record and 40+ achievements, and you can open any game to see its recap again.
+- The account page shows win rate, streaks, teams and characters, AI recap MVPs, who you play with, your Storyteller record and achievements, and you can open any game to see its recap again.
 
 ![My stats](docs/images/en/stats.jpg)
 
