@@ -8,6 +8,8 @@ import type { SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { uploadFinal } from '../net/host'
 import { t } from '../i18n'
+import { stopTimersAtEnd } from '../town/timer'
+import { settings } from '../settings/store'
 
 export const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
 
@@ -61,6 +63,8 @@ async function finish(winner: Winner) {
     playerCharacters: [t('说书人')], playerTeams: [5],
   })
   setGame((s) => ({ gameWinner: winner, allLogs: [...s.allLogs, log], showMenu: false }))
+  // 游戏结束了，计时都停下（玩家手机上同步的计时也跟着停）
+  stopTimersAtEnd(log.timestamp, settings().countdownSeconds)
   // 复盘页从存档里读，先存好
   const data = makeSaveData()
   if (data.gameID !== 'demo') {

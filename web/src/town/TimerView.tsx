@@ -1,7 +1,7 @@
 // 游戏时长、白天/夜晚时长、计时器（可倒计时）。对应 iPad 版 SubViews/timer/TimerView.swift
 import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
-import { bumpTimer, restoreTimer, timerState } from './timer'
+import { bumpTimer, restoreTimer, stopTimersAtEnd, timerClock, timerState } from './timer'
 import { useSettings, settings } from '../settings/store'
 import { usePress } from '../ui/gestures'
 import { alertInputValue, showAlert } from '../ui/Alert'
@@ -36,6 +36,14 @@ const section: React.CSSProperties = {
   flex: '1 1 0', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0, /* 两个 Text 之间 SwiftUI 默认不留空 */
 }
 
+/** 读进来的是已经结束的一局（比如以前存的、结束后刷新）：计时停在最后一条记录（“游戏结束”）那一刻 */
+function endIfWon() {
+  const s = game()
+  if (!s.gameWinner || timerState.endedAt) return
+  const last = s.allLogs.reduce((m, l) => Math.max(m, l.timestamp || 0), 0)
+  stopTimersAtEnd(last || Date.now(), settings().countdownSeconds)
+}
+
 export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   const gameState = useGame((s) => s.gameState)
   const countdownSeconds = useSettings((s) => s.countdownSeconds)
@@ -43,6 +51,9 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   // 和 Swift 里的 @State 一样，用 ref 存，靠每秒一次的 now 刷新
   const [now, setNow] = useState(() => Date.now())
   const st = { current: timerState }
+  // 游戏结束后所有时长都停在结束那一刻（online/endGame.ts 里记下），计时器也不能再点
+  const ended = !!timerState.endedAt
+  const clock = timerClock(now)
   const [timeUp, setTimeUp] = useState(false)
   const [flash, setFlash] = useState(false)
   const [, force] = useState(0)
@@ -78,10 +89,12 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     if (timerState.gameID === gameID) return
     // 页面刷新过（比如切到别的程序回来、点了“继续游戏”）：接着这一局存下的时间算
     if (restoreTimer(gameID)) {
+      endIfWon()
       bumpTimer()
       return
     }
     timerState.gameID = gameID
+    timerState.endedAt = 0
     timerState.phaseState = gs
     const startedAt = Date.now()
     if (gs !== 0) {
@@ -91,6 +104,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     }
     timerState.timerStopped = true
     timerState.previousTimerElapsed = 0
+    endIfWon()
     bumpTimer()
   }, [])
 
@@ -175,8 +189,9 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
 
   const press = usePress({
     // 双击归零
-    onDoubleTap: () => resetTimer(),
+    onDoubleTap: () => { if (!timerState.endedAt) resetTimer() },
     onTap: () => {
+      if (timerState.endedAt) return
       if (timeUpRef.current) {
         // 时间到了，点一下归零
         resetTimer()
@@ -195,7 +210,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
       rerender()
     },
     // 长按计时器那一栏：选倒计时
-    onLongPress: () => { if (pressInCountdown.current) openPicker() },
+    onLongPress: () => { if (pressInCountdown.current && !timerState.endedAt) openPicker() },
     longPressSeconds: 0.5,
   })
 
@@ -209,18 +224,18 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
         {night || gameState === 2 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span style={small}>{t('本局')}</span>
-            <span style={num}>{short((now - st.current.gameStartTime) / 1000)}</span>
+            <span style={num}>{short((clock - st.current.gameStartTime) / 1000)}</span>
           </div>
         ) : null}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <span style={small}>{night ? t('夜晚') : gameState === 2 ? t('白天') : t('游戏')}</span>
-          <span style={num}>{gameState === 0 ? '00:00' : short((now - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
+          <span style={num}>{gameState === 0 ? '00:00' : short((clock - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
         </div>
         <div
           {...press}
           ref={countdownRef}
           onPointerDownCapture={() => { pressInCountdown.current = true }}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: ended ? 'default' : 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
         >
           <span style={small}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</span>
           <span style={{
@@ -235,22 +250,22 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     <div
       {...press}
       onPointerDownCapture={() => { pressInCountdown.current = false }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: 'pointer' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: ended ? 'default' : 'pointer' }}
     >
       <div style={section}>
         <FitText text={t('游戏时长')} fontSize={20} minScale={0.6} style={fitTitle} />
-        <div style={time}>{gameState === 0 ? '00:00:00' : formatted((now - st.current.gameStartTime) / 1000)}</div>
+        <div style={time}>{gameState === 0 ? '00:00:00' : formatted((clock - st.current.gameStartTime) / 1000)}</div>
       </div>
       <div style={section}>
         {night ? (
           <>
             <FitText text={t('夜晚时长')} fontSize={20} minScale={0.6} style={fitTitle} />
-            <div style={time}>{formatted((now - st.current.nightTimeStart) / 1000)}</div>
+            <div style={time}>{formatted((clock - st.current.nightTimeStart) / 1000)}</div>
           </>
         ) : gameState === 2 ? (
           <>
             <FitText text={t('白天时长')} fontSize={20} minScale={0.6} style={fitTitle} />
-            <div style={time}>{formatted((now - st.current.dayTimeStart) / 1000)}</div>
+            <div style={time}>{formatted((clock - st.current.dayTimeStart) / 1000)}</div>
           </>
         ) : null}
       </div>

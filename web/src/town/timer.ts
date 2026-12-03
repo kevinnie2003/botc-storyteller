@@ -14,6 +14,8 @@ export const timerState = {
   timerStopped: true,
   /** 白天/夜晚时长算的是哪个阶段（gameState）；刷新后读档时阶段没变，就不重新开始算 */
   phaseState: -1,
+  /** 说书人点了结束游戏的时刻（0 是还没结束）：之后游戏时长、白天/夜晚时长、计时器都停在这一刻 */
+  endedAt: 0,
 }
 
 /**
@@ -32,7 +34,7 @@ export function restoreTimer(gameID: string): boolean {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<typeof timerState> | null
     if (!saved || saved.gameID !== gameID || !gameID) return false
-    Object.assign(timerState, saved)
+    Object.assign(timerState, { endedAt: 0 }, saved)
     return true
   } catch { return false }
 }
@@ -48,4 +50,17 @@ export const bumpTimer = () => {
 export function timerElapsedNow(at = Date.now()): number {
   const t = timerState
   return t.timerStopped ? t.previousTimerElapsed : t.previousTimerElapsed + Math.ceil((at - t.timerTimeStart) / 1000)
+}
+
+/** 算时长用的“现在”：游戏结束了就是结束那一刻，不再往上走 */
+export const timerClock = (now = Date.now()) => timerState.endedAt || now
+
+/** 游戏结束：所有计时停在这一刻（计时器在走就暂停，倒计时不超过总时长） */
+export function stopTimersAtEnd(at = Date.now(), countdown = 0) {
+  if (timerState.endedAt) return
+  const elapsed = timerElapsedNow(at)
+  timerState.previousTimerElapsed = countdown > 0 ? Math.min(elapsed, countdown) : elapsed
+  timerState.timerStopped = true
+  timerState.endedAt = at
+  bumpTimer()
 }

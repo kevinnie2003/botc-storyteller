@@ -12,7 +12,7 @@ import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
-import { timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
+import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
 import { getSubscription } from './push'
 import { DEMO_CODE, startDemoSocket } from './demoRoom'
@@ -214,7 +214,8 @@ function timerReport(): TimerReport | null {
   const s = game()
   if (s.gameState === 0) return null
   const night = isNight(s.gameState)
-  const now = Date.now()
+  // 游戏结束后停在结束那一刻
+  const now = timerClock()
   return {
     gameElapsed: now - timerState.gameStartTime,
     phaseElapsed: now - (night ? timerState.nightTimeStart : timerState.dayTimeStart),
