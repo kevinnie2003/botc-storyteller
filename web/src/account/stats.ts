@@ -1,4 +1,5 @@
 // 玩家战绩的统计（纯函数，测试在 stats.test.ts）
+import { t } from '../i18n'
 import type { PlayRecord } from '../net/protocol'
 
 export interface Tally { games: number; wins: number }
@@ -24,7 +25,7 @@ export function playStats(plays: PlayRecord[]): PlayStats {
     add(s, p.win)
     add(p.evil ? s.evil : s.good, p.win)
     if (p.playName) scripts.add(p.playName)
-    const name = p.role || '未知角色'
+    const name = p.role || t('未知角色')
     const r = roles.get(name) ?? { role: name, evil: p.evil, games: 0, wins: 0 }
     add(r, p.win)
     roles.set(name, r)

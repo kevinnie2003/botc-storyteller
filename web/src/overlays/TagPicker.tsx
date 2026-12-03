@@ -14,6 +14,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
 import { MenuPicker, OverlayLayer, panelHeight, stroke, systemBlue } from './common'
+import { t } from '../i18n'
 
 const getImageURL = (name: string, characters: Character[]) => characters.find((c) => c.name === name)?.imageURL ?? ''
 
@@ -71,7 +72,7 @@ function confirm(remindersWithSource: Reminder[]) {
       addLog = entry.id
     }
     setGame({ playersStates: states, allLogs: logs })
-    registerUndo(`已给 ${target + 1} 号加上“${selected.effect}”`, () => {
+    registerUndo(t('已给 {n} 号加上“{effect}”', { n: target + 1, effect: selected.effect }), () => {
       setGame((st) => {
         if (target >= st.playersStates.length) return {}
         const list = st.playersStates[target]
@@ -89,14 +90,14 @@ function confirm(remindersWithSource: Reminder[]) {
     const logs = [...s.allLogs]
     if (s.gameState !== 0) {
       const entry = makeLog({
-        message: `${selected.effect}`, messager: -20, source: selected.from, type: 16, characterName: '全局',
+        message: `${selected.effect}`, messager: -20, source: selected.from, type: 16, characterName: '全局', // i18n-ignore 记录的字段是数据
         playerNumbers: [selected.playerId], playerCharacters: [selected.from], playerTeams: [selected.team],
       })
       logs.push(entry)
       addLog = entry.id
     }
     setGame({ globalStates: [...s.globalStates, selected], allLogs: logs })
-    registerUndo(`已加上全局标签“${selected.effect}”`, () => {
+    registerUndo(t('已加上全局标签“{effect}”', { effect: selected.effect }), () => {
       setGame((st) => {
         let i = -1
         for (let k = st.globalStates.length - 1; k >= 0; k--) if (reminderId(st.globalStates[k]) === id) { i = k; break }
@@ -134,7 +135,7 @@ function TagView() {
     if (newTagName === '') return
     const isPlayer = newTagSource >= 0 && newTagSource < players.length
     const r = makeReminder(
-      isPlayer ? players[newTagSource].name : '说书人',
+      isPlayer ? players[newTagSource].name : '说书人', // i18n-ignore 标签来源是数据
       newTagName,
       isPlayer ? team2Int(players[newTagSource].team) : 5,
       newTagSource >= players.length,
@@ -150,15 +151,15 @@ function TagView() {
   }
 
   const sourceOptions = [
-    ...players.map((p, i) => ({ value: i, label: `${i + 1}号 ${p.name}` })),
-    { value: players.length, label: '说书人' },
+    ...players.map((p, i) => ({ value: i, label: `${t('{n}号', { n: i + 1 })} ${p.name}` })),
+    { value: players.length, label: t('说书人') },
   ]
 
   if (compact) {
     // 手机版：全屏一页，标签可以滚，确认、返回固定在底下
     const close = () => setGame({ selectNewReminder: false })
     return (
-      <MobilePage title={target >= 0 ? `为${target + 1}号玩家选择标记` : '为全局添加标记'} zIndex={112} onClose={close} scroll={false}>
+      <MobilePage title={target >= 0 ? t('为{n}号玩家选择标记', { n: target + 1 }) : t('为全局添加标记')} zIndex={112} onClose={close} scroll={false}>
         <div data-tour="tag.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '14px 12px' }}>
@@ -178,19 +179,19 @@ function TagView() {
                   color: 'var(--ink)', ...rounded(15, 700), ...stroke(3, 22),
                 }}
               >
-                <SFIcon name="plus" size={20} weight="bold" />自定义
+                <SFIcon name="plus" size={20} weight="bold" />{t('自定义')}
               </button>
             </div>
           </div>
           <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px 12px', borderTop: '3px solid var(--ink)' }}>
             <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>
               {selectedReminderIndex >= 0 && selectedReminderIndex < remindersWithSource.length
-                ? `已选：${remindersWithSource[selectedReminderIndex].effect}`
-                : '点一个标签选中，再点确认'}
+                ? t('已选：{effect}', { effect: remindersWithSource[selectedReminderIndex].effect })
+                : t('点一个标签选中，再点确认')}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={close} style={{ ...phoneButton, flex: '1 1 0' }}>返回</button>
-              <button onClick={() => confirm(remindersWithSource)} style={{ ...phoneButton, flex: '2 1 0', background: 'var(--ink)', color: 'var(--mainbg)' }}>确认</button>
+              <button onClick={close} style={{ ...phoneButton, flex: '1 1 0' }}>{t('返回')}</button>
+              <button onClick={() => confirm(remindersWithSource)} style={{ ...phoneButton, flex: '2 1 0', background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('确认')}</button>
             </div>
           </div>
         </div>
@@ -204,13 +205,13 @@ function TagView() {
               width: '100%', maxWidth: 360, background: 'var(--paper)', padding: 18, display: 'flex',
               flexDirection: 'column', gap: 14, ...stroke(3, 20),
             }}>
-              <div style={{ ...rounded(19, 900) }}>新标签</div>
+              <div style={{ ...rounded(19, 900) }}>{t('新标签')}</div>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ ...rounded(15, 700) }}>标签名字</span>
+                <span style={{ ...rounded(15, 700) }}>{t('标签名字')}</span>
                 <input
                   autoFocus
                   value={newTagName}
-                  placeholder="输入标签名字"
+                  placeholder={t('输入标签名字')}
                   onChange={(e) => setNewTagName(e.target.value)}
                   style={{
                     // 16 号以上 iOS 不会自动放大
@@ -220,12 +221,12 @@ function TagView() {
                 />
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ ...rounded(15, 700), whiteSpace: 'nowrap' }}>标签来源</span>
+                <span style={{ ...rounded(15, 700), whiteSpace: 'nowrap' }}>{t('标签来源')}</span>
                 <MenuPicker options={sourceOptions} value={newTagSource} onChange={setNewTagSource} tint={systemBlue} style={{ flex: 1, justifyContent: 'flex-end', minHeight: 44 }} />
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button onClick={() => setShowTagEditor(false)} style={{ ...phoneButton, flex: '1 1 0' }}>取消</button>
-                <button onClick={addCustomTag} disabled={newTagName === ''} style={{ ...phoneButton, flex: '1 1 0', background: 'var(--ink)', color: 'var(--paper)', opacity: newTagName === '' ? 0.4 : 1 }}>确认</button>
+                <button onClick={() => setShowTagEditor(false)} style={{ ...phoneButton, flex: '1 1 0' }}>{t('取消')}</button>
+                <button onClick={addCustomTag} disabled={newTagName === ''} style={{ ...phoneButton, flex: '1 1 0', background: 'var(--ink)', color: 'var(--paper)', opacity: newTagName === '' ? 0.4 : 1 }}>{t('确认')}</button>
               </div>
             </div>
           </div>
@@ -249,7 +250,7 @@ function TagView() {
       >
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
           <div style={{ ...rounded(25, 700), paddingTop: 25, textAlign: 'center', width: '100%' }}>
-            {target >= 0 ? `为${target + 1}号玩家选择标记` : '为全局添加标记'}
+            {target >= 0 ? t('为{n}号玩家选择标记', { n: target + 1 }) : t('为全局添加标记')}
           </div>
           <div style={{
             display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 15, rowGap: 8,
@@ -277,10 +278,10 @@ function TagView() {
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
           <div style={{ padding: '20px 30px' }}>
-            <button onClick={() => confirm(remindersWithSource)} style={smallButton(20)}>确认</button>
+            <button onClick={() => confirm(remindersWithSource)} style={smallButton(20)}>{t('确认')}</button>
           </div>
           <div style={{ padding: '20px 30px' }}>
-            <button onClick={() => setGame({ selectNewReminder: false })} style={smallButton(20)}>返回</button>
+            <button onClick={() => setGame({ selectNewReminder: false })} style={smallButton(20)}>{t('返回')}</button>
           </div>
         </div>
       </div>
@@ -296,11 +297,11 @@ function TagView() {
           }}>
             <div style={{ flex: 1 }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>标签名字： </span>
+              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>{t('标签名字：')}</span>
               <input
                 autoFocus
                 value={newTagName}
-                placeholder="输入标签名字"
+                placeholder={t('输入标签名字')}
                 onChange={(e) => setNewTagName(e.target.value)}
                 style={{
                   flex: 1, minWidth: 0, fontSize: 17, background: 'transparent', border: 'none', outline: 'none', padding: 0,
@@ -309,13 +310,13 @@ function TagView() {
               />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>标签来源： </span>
+              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>{t('标签来源：')}</span>
               <MenuPicker options={sourceOptions} value={newTagSource} onChange={setNewTagSource} tint={systemBlue} style={{ flex: 1 }} />
             </div>
             <div style={{ flex: 1 }} />
             <div style={{ display: 'flex', justifyContent: 'center', gap: 8, paddingBottom: 10 }}>
-              <button onClick={addCustomTag} style={smallButton(15)}>确认</button>
-              <button onClick={() => setShowTagEditor(false)} style={smallButton(15)}>取消</button>
+              <button onClick={addCustomTag} style={smallButton(15)}>{t('确认')}</button>
+              <button onClick={() => setShowTagEditor(false)} style={smallButton(15)}>{t('取消')}</button>
             </div>
           </div>
         </div>

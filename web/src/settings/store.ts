@@ -1,11 +1,19 @@
 // 设置，对应 iPad 版 AppSettings 以及几个 @AppStorage；存在浏览器 localStorage，键名和 iPad 版一致
 import { create } from 'zustand'
+import { isEnglish } from '../i18n'
 
-export const defaultNotepadTags: string[] = [
-  '你是', '他是', '是', '活着', '死亡', '邪恶', '善良',
-  '镇民', '外来者', '爪牙', '旅行者', '恶魔', '中毒', '醉酒', '你被', '洗脑',
-  '使用能力吗', '共边', '不共边', '左边', '右边', '不能说', '不可以', '不建议', '请选择', '选择', '?',
-]
+/** 记事本常用词的默认值。英文界面给一套英文的；用户存过的（settings.notepadTags）照旧，不改 */
+export const defaultNotepadTags: string[] = isEnglish
+  ? [
+    'You are', 'They are', 'Is', 'Alive', 'Dead', 'Evil', 'Good',
+    'Townsfolk', 'Outsider', 'Minion', 'Traveller', 'Demon', 'Poisoned', 'Drunk', 'You were', 'Mad',
+    'Use your ability?', 'Neighbours', 'Not neighbours', 'Left', 'Right', "Can't say", 'Not allowed', 'Not advised', 'Please choose', 'Choose', '?',
+  ]
+  : [
+    '你是', '他是', '是', '活着', '死亡', '邪恶', '善良', // i18n-ignore 中文界面的默认常用词
+    '镇民', '外来者', '爪牙', '旅行者', '恶魔', '中毒', '醉酒', '你被', '洗脑', // i18n-ignore
+    '使用能力吗', '共边', '不共边', '左边', '右边', '不能说', '不可以', '不建议', '请选择', '选择', '?', // i18n-ignore
+  ]
 
 function read<T>(key: string, fallback: T): T {
   try {

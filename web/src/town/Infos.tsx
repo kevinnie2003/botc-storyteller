@@ -2,19 +2,21 @@
 import { useGame } from '../game/store'
 import { teamCounts } from '../game/builtins'
 import { mono, rounded } from '../ui/kit'
+import { teamShortName } from '../game/teams'
+import { t } from '../i18n'
 
 const label: React.CSSProperties = { ...rounded(15, 600), lineHeight: 1.2 }
 const n = (v: number | string) => <span style={mono(15, 700)}>{v}</span>
-const t = (text: string, color: string) => <span style={{ ...rounded(15, 600), color }}>{text}</span>
+const chip = (text: string, color: string) => <span style={{ ...rounded(15, 600), color }}>{text}</span>
 
 function Counts({ c }: { c: number[] }) {
   return (
     <span style={{ whiteSpace: 'nowrap', lineHeight: 1.2 }}>
-      {n(c[0])}{t(' 民 ', 'var(--townsfolk)')}
-      {n(c[1])}{t(' 外 ', 'var(--outsider)')}
-      {n(c[2])}{t(' 爪 ', 'var(--minionInk)')}
-      {n(c[3])}{t(' 恶' + (c[4] > 0 ? ' ' : ''), 'var(--demonInk)')}
-      {c[4] > 0 ? n(c[4]) : null}{c[4] > 0 ? t(' 旅', 'var(--traveler)') : null}
+      {n(c[0])}{chip(` ${teamShortName('townsfolk')} `, 'var(--townsfolk)')}
+      {n(c[1])}{chip(` ${teamShortName('outsider')} `, 'var(--outsider)')}
+      {n(c[2])}{chip(` ${teamShortName('minion')} `, 'var(--minionInk)')}
+      {n(c[3])}{chip(` ${teamShortName('demon')}${c[4] > 0 ? ' ' : ''}`, 'var(--demonInk)')}
+      {c[4] > 0 ? n(c[4]) : null}{c[4] > 0 ? chip(` ${teamShortName('traveler')}`, 'var(--traveler)') : null}
     </span>
   )
 }
@@ -36,13 +38,13 @@ export function PlayInfo() {
 export function TeamInfo() {
   const playerCount = useGame((s) => s.playerCount)
   if (playerCount < 5) {
-    return <div style={{ ...mono(15, 600), lineHeight: 1.2, textAlign: 'right', width: '100%' }}>人数太少，当前有{playerCount}名玩家</div>
+    return <div style={{ ...mono(15, 600), lineHeight: 1.2, textAlign: 'right', width: '100%' }}>{t('人数太少，当前有{n}名玩家', { n: playerCount })}</div>
   }
   if (playerCount > 20) return <div />
   const c = teamCounts[playerCount] ?? [0, 0, 0, 0, 0]
   return (
     <div style={row}>
-      <span style={label}>应有： </span>
+      <span style={label}>{t('应有： ')}</span>
       <div style={{ flex: 1 }} />
       <Counts c={c} />
     </div>
@@ -55,7 +57,7 @@ export function TeamActualInfo() {
   const count = (team: string) => players.filter((p) => p.team === team).length
   return (
     <div style={row}>
-      <span style={label}>实有： </span>
+      <span style={label}>{t('实有： ')}</span>
       <div style={{ flex: 1 }} />
       <Counts c={[count('townsfolk'), count('outsider'), count('minion'), count('demon'), count('traveler')]} />
     </div>
@@ -68,9 +70,9 @@ export function SurvivorInfo() {
   if (playerCount < 5) return <div />
   return (
     <div style={{ ...row, ...mono(15, 600), lineHeight: 1.2 }}>
-      <span>玩家: {playerCount}</span>
+      <span>{t('玩家: {n}', { n: playerCount })}</span>
       <div style={{ flex: 1 }} />
-      <span>存活: {aliveCount}</span>
+      <span>{t('存活: {n}', { n: aliveCount })}</span>
     </div>
   )
 }

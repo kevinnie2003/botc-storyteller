@@ -5,7 +5,9 @@ import { Sheet } from '../ui/Sheet'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { aiErrorText, AIError } from './client'
-import { setupSystem, setupUser, standardCounts, teamCN, withHouseRules } from './prompts'
+import { setupSystem, setupUser, withHouseRules } from './prompts'
+import { teamCounts } from '../game/builtins'
+import { t } from '../i18n'
 import {
   AIChip, AIFlow, AIPanelHeader, AIPillButton, AIProgressLine, AITextField, aiCompactPadding, aiPanelStyle, aiRequestJSON, strings, str,
   keyboardMargins, useKeyboardInset,
@@ -20,8 +22,16 @@ interface AIBagPlan {
   postDraw: string[]
 }
 
-const wishChips = ['两边都有强信息位', '军团局（恶魔都是军团）', '疯子局（外来者有疯子，放两张恶魔牌）', '适合新手', '混乱一点，多些醉酒中毒']
+const wishChips = [t('两边都有强信息位'), t('军团局（恶魔都是军团）'), t('疯子局（外来者有疯子，放两张恶魔牌）'), t('适合新手'), t('混乱一点，多些醉酒中毒')]
 const teams = ['townsfolk', 'outsider', 'minion', 'demon']
+const teamLabel = (team: string): string =>
+  ({ townsfolk: t('镇民'), outsider: t('外来者'), minion: t('爪牙'), demon: t('恶魔') } as Record<string, string>)[team] ?? team
+
+/** 标准配置（界面上显示的，提示词里用的是 prompts.ts 的 standardCounts） */
+function standardCountsText(playerCount: number): string {
+  const c = teamCounts[Math.min(Math.max(playerCount, 5), 15)] ?? [0, 0, 0, 0, 0]
+  return t('镇民 {a}、外来者 {b}、爪牙 {c}、恶魔 {d}', { a: c[0], b: c[1], c: c[2], d: c[3] })
+}
 /** 自检那一行：AI 自己数的强信息位、错误信息来源这些，比说明淡一点 */
 const tallyColor = 'color-mix(in srgb, var(--ink) 65%, transparent)'
 
@@ -59,7 +69,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
   const generate = async () => {
     setBusy(true)
     setStartedAt(Date.now())
-    setProgress('正在思考…')
+    setProgress(t('正在思考…'))
     setErrorText('')
     setPlan(null)
     const candidates = playableCharacters.filter((c) => teams.includes(c.team))
@@ -67,7 +77,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
       const object = await aiRequestJSON(
         withHouseRules(setupSystem),
         setupUser(candidates, playerCount, wish),
-        '正在写出配版…',
+        t('正在写出配版…'),
         setProgress,
       )
       const result: AIBagPlan = { bag: [], unknownNames: [], reasoning: '', tally: '', postDraw: [] }
@@ -79,7 +89,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
       result.reasoning = str(object.reasoning)
       result.tally = str(object.tally)
       result.postDraw = strings(object.post_draw)
-      if (result.bag.length === 0) throw new AIError('badFormat', '没有给出任何剧本里的角色')
+      if (result.bag.length === 0) throw new AIError('badFormat', t('没有给出任何剧本里的角色'))
       setPlan(result)
     } catch (e) {
       setErrorText(aiErrorText(e))
@@ -91,24 +101,24 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
     // 手机上整页一起滚，不再分出里面的滚动区
     return (
       <div style={{ ...aiPanelStyle(10, aiCompactPadding), ...keyboardMargins(keyboard) }}>
-        <AIPanelHeader title="AI 配版" onClose={onClose} />
+        <AIPanelHeader title={t('AI 配版')} onClose={onClose} />
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
-          <div style={rounded(15, 600)}>{`${playerCount} 名玩家，需要 ${cardsNeeded} 张牌。标准配置：${standardCounts(playerCount)}`}</div>
-          <AITextField value={wish} onChange={setWish} placeholder="对这局配版的诉求（可不填）" maxLines={4} style={{ flex: 'none' }} />
+          <div style={rounded(15, 600)}>{t('{players} 名玩家，需要 {cards} 张牌。标准配置：{counts}', { players: playerCount, cards: cardsNeeded, counts: standardCountsText(playerCount) })}</div>
+          <AITextField value={wish} onChange={setWish} placeholder={t('对这局配版的诉求（可不填）')} maxLines={4} style={{ flex: 'none' }} />
           <AIFlow>
             {wishChips.map((chip) => (
-              <AIChip key={chip} text={chip} onClick={() => setWish((w) => (w === '' ? chip : w + '；' + chip))} />
+              <AIChip key={chip} text={chip} onClick={() => setWish((w) => (w === '' ? chip : w + t('；') + chip))} />
             ))}
           </AIFlow>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <AIPillButton
-              text={busy ? '配版中…' : plan === null ? '生成配版' : '重新生成'}
+              text={busy ? t('配版中…') : plan === null ? t('生成配版') : t('重新生成')}
               filled
               onClick={generate}
               disabled={busy || playerCount < 5}
             />
             {busy ? <AIProgressLine since={startedAt} text={progress} /> : null}
-            {playerCount < 5 ? <span style={{ ...rounded(14), color: 'var(--ai-red)' }}>至少需要 5 名玩家</span> : null}
+            {playerCount < 5 ? <span style={{ ...rounded(14), color: 'var(--ai-red)' }}>{t('至少需要 5 名玩家')}</span> : null}
           </div>
           {errorText !== '' ? <div className="ai-select-text" style={{ ...rounded(15), color: 'var(--ai-red)' }}>{errorText}</div> : null}
           {plan !== null ? (
@@ -117,30 +127,30 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
                 {teams.map((team) => {
                   const names = plan.bag.filter((c) => c.team === team).map((c) => c.name)
                   if (names.length === 0) return null
-                  return <div key={team} style={rounded(16, 600)}>{`${teamCN(team)} ${names.length} 张：${names.join('、')}`}</div>
+                  return <div key={team} style={rounded(16, 600)}>{t('{team} {n} 张：{names}', { team: teamLabel(team), n: names.length, names: names.join(t('、')) })}</div>
                 })}
                 {plan.bag.length !== cardsNeeded ? (
                   <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>
-                    {`AI 给了 ${plan.bag.length} 张牌，需要 ${cardsNeeded} 张，应用后请手动调整。`}
+                    {t('AI 给了 {n} 张牌，需要 {need} 张，应用后请手动调整。', { n: plan.bag.length, need: cardsNeeded })}
                   </div>
                 ) : null}
                 {plan.unknownNames.length > 0 ? (
                   <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>
-                    {`不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
+                    {t('不在剧本里，已忽略：{names}', { names: plan.unknownNames.join(t('、')) })}
                   </div>
                 ) : null}
-                {plan.tally !== '' ? <div style={{ ...rounded(14), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}
+                {plan.tally !== '' ? <div style={{ ...rounded(14), color: tallyColor }}>{t('自检：{tally}', { tally: plan.tally })}</div> : null}
                 {plan.reasoning !== '' ? <div style={{ ...rounded(15), paddingTop: 4, whiteSpace: 'pre-wrap' }}>{plan.reasoning}</div> : null}
                 {plan.postDraw.length > 0 ? (
                   <>
-                    <div style={{ ...rounded(15, 700), paddingTop: 4 }}>抽完卡之后要做的事：</div>
+                    <div style={{ ...rounded(15, 700), paddingTop: 4 }}>{t('抽完卡之后要做的事：')}</div>
                     {plan.postDraw.map((line, i) => <div key={i} style={rounded(15)}>{`${i + 1}. ${line}`}</div>)}
                   </>
                 ) : null}
               </div>
               <div>
                 <AIPillButton
-                  text="应用到配版，去检查"
+                  text={t('应用到配版，去检查')}
                   filled
                   onClick={() => {
                     const notes = plan.postDraw.join('\n')
@@ -159,23 +169,23 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
 
   return (
     <div style={aiPanelStyle(12)}>
-      <AIPanelHeader title="AI 配版" onClose={onClose} />
-      <div style={rounded(16, 600)}>{`${playerCount} 名玩家，需要 ${cardsNeeded} 张牌。标准配置：${standardCounts(playerCount)}`}</div>
-      <AITextField value={wish} onChange={setWish} placeholder="对这局配版的诉求（可不填）" maxLines={4} style={{ flex: 'none' }} />
+      <AIPanelHeader title={t('AI 配版')} onClose={onClose} />
+      <div style={rounded(16, 600)}>{t('{players} 名玩家，需要 {cards} 张牌。标准配置：{counts}', { players: playerCount, cards: cardsNeeded, counts: standardCountsText(playerCount) })}</div>
+      <AITextField value={wish} onChange={setWish} placeholder={t('对这局配版的诉求（可不填）')} maxLines={4} style={{ flex: 'none' }} />
       <AIFlow>
         {wishChips.map((chip) => (
-          <AIChip key={chip} text={chip} onClick={() => setWish((w) => (w === '' ? chip : w + '；' + chip))} />
+          <AIChip key={chip} text={chip} onClick={() => setWish((w) => (w === '' ? chip : w + t('；') + chip))} />
         ))}
       </AIFlow>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <AIPillButton
-          text={busy ? '配版中…' : plan === null ? '生成配版' : '重新生成'}
+          text={busy ? t('配版中…') : plan === null ? t('生成配版') : t('重新生成')}
           filled
           onClick={generate}
           disabled={busy || playerCount < 5}
         />
         {busy ? <AIProgressLine since={startedAt} text={progress} /> : null}
-        {playerCount < 5 ? <span style={{ ...rounded(15), color: 'var(--ai-red)' }}>至少需要 5 名玩家</span> : null}
+        {playerCount < 5 ? <span style={{ ...rounded(15), color: 'var(--ai-red)' }}>{t('至少需要 5 名玩家')}</span> : null}
       </div>
       {errorText !== '' ? <div className="ai-select-text" style={{ ...rounded(15), color: 'var(--ai-red)' }}>{errorText}</div> : null}
       {plan !== null ? (
@@ -185,23 +195,23 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
               {teams.map((team) => {
                 const names = plan.bag.filter((c) => c.team === team).map((c) => c.name)
                 if (names.length === 0) return null
-                return <div key={team} style={rounded(17, 600)}>{`${teamCN(team)} ${names.length} 张：${names.join('、')}`}</div>
+                return <div key={team} style={rounded(17, 600)}>{t('{team} {n} 张：{names}', { team: teamLabel(team), n: names.length, names: names.join(t('、')) })}</div>
               })}
               {plan.bag.length !== cardsNeeded ? (
                 <div style={{ ...rounded(15, 700), color: 'var(--ai-red)' }}>
-                  {`AI 给了 ${plan.bag.length} 张牌，需要 ${cardsNeeded} 张，应用后请手动调整。`}
+                  {t('AI 给了 {n} 张牌，需要 {need} 张，应用后请手动调整。', { n: plan.bag.length, need: cardsNeeded })}
                 </div>
               ) : null}
               {plan.unknownNames.length > 0 ? (
                 <div style={{ ...rounded(15, 700), color: 'var(--ai-red)' }}>
-                  {`不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
+                  {t('不在剧本里，已忽略：{names}', { names: plan.unknownNames.join(t('、')) })}
                 </div>
               ) : null}
-              {plan.tally !== '' ? <div style={{ ...rounded(15), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}
+              {plan.tally !== '' ? <div style={{ ...rounded(15), color: tallyColor }}>{t('自检：{tally}', { tally: plan.tally })}</div> : null}
               {plan.reasoning !== '' ? <div style={{ ...rounded(16), paddingTop: 4, whiteSpace: 'pre-wrap' }}>{plan.reasoning}</div> : null}
               {plan.postDraw.length > 0 ? (
                 <>
-                  <div style={{ ...rounded(16, 700), paddingTop: 4 }}>抽完卡之后要做的事：</div>
+                  <div style={{ ...rounded(16, 700), paddingTop: 4 }}>{t('抽完卡之后要做的事：')}</div>
                   {plan.postDraw.map((line, i) => <div key={i} style={rounded(16)}>{`${i + 1}. ${line}`}</div>)}
                 </>
               ) : null}
@@ -209,7 +219,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
           </div>
           <div>
             <AIPillButton
-              text="应用到配版，去检查"
+              text={t('应用到配版，去检查')}
               filled
               onClick={() => {
                 const notes = plan.postDraw.join('\n')

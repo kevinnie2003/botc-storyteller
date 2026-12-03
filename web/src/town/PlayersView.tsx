@@ -11,6 +11,7 @@ import { mono, rounded } from '../ui/kit'
 import { PlayerCard } from './PlayerCard'
 import { CircleTownView } from './CircleTownView'
 import { useCompact } from '../ui/compact'
+import { isEnglish, t } from '../i18n'
 
 function GlobalChip({ reminder, reminderIndex, compact = false }: { reminder: Reminder; reminderIndex: number; compact?: boolean }) {
   const characters = useGame((s) => s.characters)
@@ -72,11 +73,11 @@ function GlobalTags() {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 6 : 8, padding: compact ? '6px 12px' : '11px 26px', width: 'max-content', minWidth: '100%' }}>
         {compact ? (
-          <div style={{ ...mono(15, 900), lineHeight: 1.1, flexShrink: 0, width: 32, textAlign: 'center' }}>全局标签</div>
+          <div style={{ ...mono(15, 900), lineHeight: 1.1, flexShrink: 0, width: isEnglish ? undefined : 32, textAlign: 'center' }}>{t('全局')}<br />{t('标签')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginRight: 10, flexShrink: 0 }}>
-            <div style={{ ...mono(25, 900), lineHeight: 1.2, marginBottom: -5 }}>全局</div>
-            <div style={{ ...mono(25, 900), lineHeight: 1.2 }}>标签</div>
+            <div style={{ ...mono(25, 900), lineHeight: 1.2, marginBottom: -5 }}>{t('全局')}</div>
+            <div style={{ ...mono(25, 900), lineHeight: 1.2 }}>{t('标签')}</div>
           </div>
         )}
         <div style={{ width: compact ? 3 : 4, alignSelf: 'stretch', background: 'var(--ink)', margin: compact ? '0 4px' : '0 10px', flexShrink: 0 }} />

@@ -8,6 +8,7 @@ import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
 import { SFIcon } from '../ui/SFIcon'
 import { OverlayLayer, panelHeight, stroke } from './common'
+import { t } from '../i18n'
 
 export function FabledSelection() {
   const show = useGame((s) => s.showFabledCharactersSelection)
@@ -69,10 +70,10 @@ function FabledSelectionView() {
         overflowY: 'auto', overflowX: 'hidden', ...stroke(3, 20),
       }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div style={{ ...mono(30, 700), paddingTop: 20 }}>选择传说角色</div>
-          {header('剧本传奇角色')}
+          <div style={{ ...mono(30, 700), paddingTop: 20 }}>{t('选择传说角色')}</div>
+          {header(t('剧本传奇角色'))}
           {fabledInPlay.map(card)}
-          {header('官方传奇角色')}
+          {header(t('官方传奇角色'))}
           {official.map(card)}
         </div>
       </div>
@@ -109,7 +110,7 @@ function PhoneFabledSelection({ fabledInPlay, official, selectedNames, pick }: {
             <span style={{ ...mono(17, 700), flex: 1, minWidth: 0 }}>{c.name}</span>
             {added ? (
               <span style={{ ...rounded(13, 800), display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-                <SFIcon name="checkmark" size={14} weight="bold" />已加
+                <SFIcon name="checkmark" size={14} weight="bold" />{t('已加')}
               </span>
             ) : null}
           </span>
@@ -120,15 +121,15 @@ function PhoneFabledSelection({ fabledInPlay, official, selectedNames, pick }: {
   }
   return (
     <MobilePage
-      title="选择传说角色"
+      title={t('选择传说角色')}
       zIndex={116}
       onClose={() => setGame({ showFabledCharactersSelection: false })}
       bodyStyle={{ padding: '4px 12px calc(20px + env(safe-area-inset-bottom))', gap: 8 }}
     >
-      {header('剧本传奇角色')}
-      {fabledInPlay.length === 0 ? <div style={{ ...rounded(14, 600), opacity: 0.55, padding: '0 4px' }}>这个剧本没有传奇角色</div> : null}
+      {header(t('剧本传奇角色'))}
+      {fabledInPlay.length === 0 ? <div style={{ ...rounded(14, 600), opacity: 0.55, padding: '0 4px' }}>{t('这个剧本没有传奇角色')}</div> : null}
       {fabledInPlay.map(card)}
-      {header('官方传奇角色')}
+      {header(t('官方传奇角色'))}
       {official.map(card)}
     </MobilePage>
   )

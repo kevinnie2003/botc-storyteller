@@ -11,6 +11,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { MobilePage } from '../mobile/MobilePage'
 import { SendBar } from '../online/SendBar'
 import { OverlayLayer, edgeBorder, panelHeight, stroke } from './common'
+import { t } from '../i18n'
 
 export function Notepad() {
   const show = useGame((s) => s.showNotepad)
@@ -58,10 +59,10 @@ function NotepadView() {
     if (game().predefinedTags.length === 0 && notepadTags.length > 0) setGame({ predefinedTags: [...notepadTags] })
   }, [notepadTags])
 
-  const withPlayerInfo = players.flatMap((p, i) => [`${i + 1}号`, p.name])
+  const withPlayerInfo = players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name])
   const assigned = new Set(players.map((p) => p.name))
   const withCharacterInfo = playable.map((c) => c.name).filter((n) => !assigned.has(n))
-  const add = (w: string) => setNoteText((t) => `${t}${w} `)
+  const add = (w: string) => setNoteText((text) => `${text}${w} `)
 
   const save = () => {
     const tags = [...game().predefinedTags, noteText]
@@ -88,13 +89,13 @@ function NotepadView() {
       color: 'var(--ink)', background: 'transparent', ...stroke(2.5, 14),
     })
     return (
-      <MobilePage title="记事本" zIndex={113} scroll={false} onClose={() => setGame({ showNotepad: false })}>
+      <MobilePage title={t('记事本')} zIndex={113} scroll={false} onClose={() => setGame({ showNotepad: false })}>
         <div data-tour="notepad.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {/* 上面是大字，字多了自己滚 */}
           <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', padding: '12px 16px' }}>
             <PlainTextArea
               value={noteText}
-              placeholder="输入信息"
+              placeholder={t('输入信息')}
               onChange={setNoteText}
               style={{
                 ...rounded(36, 700), textAlign: 'center', width: '100%', margin: 'auto 0', color: 'var(--ink)',
@@ -131,9 +132,9 @@ function NotepadView() {
             <div style={{ boxShadow: edgeBorder(3, ['top']) }}><SendBar text={noteText} compact /></div>
           </Collapse>
           <div style={{ display: 'flex', gap: 8, padding: '10px 12px', flexShrink: 0 }}>
-            <button style={btn()} onClick={() => setShowPredefinedTags((v) => !v)}>{showPredefinedTags ? '收起' : '预设'}</button>
-            <button style={btn()} onClick={() => setNoteText('')}>清空</button>
-            <button style={btn()} onClick={save}>保存</button>
+            <button style={btn()} onClick={() => setShowPredefinedTags((v) => !v)}>{showPredefinedTags ? t('收起') : t('预设')}</button>
+            <button style={btn()} onClick={() => setNoteText('')}>{t('清空')}</button>
+            <button style={btn()} onClick={save}>{t('保存')}</button>
           </div>
         </div>
       </MobilePage>
@@ -173,7 +174,7 @@ function NotepadView() {
             <div style={{ flex: 1 }} />
             <PlainTextArea
               value={noteText}
-              placeholder="输入信息"
+              placeholder={t('输入信息')}
               onChange={setNoteText}
               style={{
                 ...rounded(50, 700), textAlign: 'center', width: '100%', maxHeight: '100%',
@@ -185,9 +186,9 @@ function NotepadView() {
           </div>
           <Collapse open={showPredefinedTags} seconds={0.5}><SendBar text={noteText} compact={false} /></Collapse>
           <div style={{ display: 'flex' }}>
-            {bottomButton(showPredefinedTags ? '收起' : '预设', () => setShowPredefinedTags((v) => !v), ['trailing'])}
-            {bottomButton('清空', () => setNoteText(''), ['leading', 'trailing'])}
-            {bottomButton('保存', save, ['leading'])}
+            {bottomButton(showPredefinedTags ? t('收起') : t('预设'), () => setShowPredefinedTags((v) => !v), ['trailing'])}
+            {bottomButton(t('清空'), () => setNoteText(''), ['leading', 'trailing'])}
+            {bottomButton(t('保存'), save, ['leading'])}
           </div>
         </div>
       </div>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>说书人 · 隐私政策</title>
+<title>说书人 · 隐私政策 · Privacy policy</title>
 <style>
   :root { color-scheme: light dark; --ink: #1d1b19; --bg: #f6f1e6; --dim: #6b6560; }
   @media (prefers-color-scheme: dark) { :root { --ink: #ece6da; --bg: #1d1b19; --dim: #a8a197; } }
@@ -14,10 +14,12 @@
   p, li { margin: 6px 0; }
   .dim { color: var(--dim); font-size: 14px; }
   a { color: inherit; }
+  #en { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--dim); }
 </style>
 </head>
 <body>
 <main>
+  <p class="dim"><a href="#en">English</a></p>
   <h1>隐私政策</h1>
   <p class="dim">适用于“说书人”网页和“说书人联机”玩家页面。更新于 2026 年 12 月。</p>
 
@@ -41,6 +43,32 @@
   <p>有问题可以在 <a href="https://github.com/kevinnie2003/botc-storyteller/issues">GitHub</a> 上留言。</p>
 
   <p class="dim"><a href="./">返回说书人</a></p>
+
+  <section id="en" lang="en">
+    <h1>Privacy policy</h1>
+    <p class="dim">Applies to the Storyteller web page and the online play player page. Updated December 2026.</p>
+
+    <h2>Without signing in</h2>
+    <p>Saves, settings and AI keys are stored only in your browser and are never uploaded. When you open an online room, messages in the room are forwarded through our relay server. Rooms unused for a day are deleted automatically.</p>
+
+    <h2>Signing in with Google</h2>
+    <p>We get only two things from Google: your Google account's permanent ID (to recognize you) and your name on Google (used as your username the first time you sign in, and you can change it later). We never get your password, and we do not store your email.</p>
+    <p>After you sign in, our server stores:</p>
+    <ul>
+      <li>your username;</li>
+      <li>your saves and AI recaps as a Storyteller (to sync them between devices);</li>
+      <li>your character, team and result for each game as a player (for "My stats").</li>
+    </ul>
+    <p>AI keys are never uploaded. This data is stored on Cloudflare's servers and used only for the features above. It is never sold or shared with anyone, and never used for ads.</p>
+
+    <h2>Deletion</h2>
+    <p>Tap "Delete account" on the account page to immediately delete your account and all your saves, recaps and stats on the server. This cannot be undone. Saves stored locally in your browser are not affected.</p>
+
+    <h2>Contact</h2>
+    <p>For questions, leave a message on <a href="https://github.com/kevinnie2003/botc-storyteller/issues">GitHub</a>.</p>
+
+    <p class="dim"><a href="./">Back to Storyteller</a></p>
+  </section>
 </main>
 </body>
 </html>

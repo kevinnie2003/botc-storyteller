@@ -3,9 +3,13 @@
 // 规则照着中转（relay/src/index.ts）来：新的一晚收回上一晚没回的、魔典每个座位只留最新一份
 import type { ClientMessage, RoomInfo, RoomMessage, ServerMessage, Whisper, WhisperKind } from './protocol'
 import type { SocketStatus } from './relay'
+import { isEnglish, t } from '../i18n'
 
 export const DEMO_CODE = 'DEMO'
-const NAMES = ['阿明', '小红', '老王', '大刘', '小周', '阿杰', '小雨', '老陈', '阿芳', '小李', '老张', '小美', '阿强', '小新', '老赵', '阿伟', '小玲', '老孙', '阿乐', '小月']
+// 演示玩家的名字：中文界面用中文名，英文界面用英文名
+const NAMES = isEnglish
+  ? ['Alex', 'Beth', 'Chris', 'Dana', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivan', 'Jo', 'Kai', 'Lena', 'Max', 'Nia', 'Owen', 'Pia', 'Quinn', 'Ray', 'Sam', 'Tess']
+  : ['阿明', '小红', '老王', '大刘', '小周', '阿杰', '小雨', '老陈', '阿芳', '小李', '老张', '小美', '阿强', '小新', '老赵', '阿伟', '小玲', '老孙', '阿乐', '小月'] // i18n-ignore 中文界面用的中文名
 
 interface Seat { taken: boolean; name: string }
 
@@ -77,7 +81,7 @@ export class DemoSocket {
         }
         x.picks = picks
       } else if (x.kind === 'ask') {
-        x.reply = `我选 ${((x.seat + 2) % n) + 1}号`
+        x.reply = t('我选 {n}号', { n: ((x.seat + 2) % n) + 1 })
       }
       x.readAt = Date.now()
       this.pushHost()
@@ -166,7 +170,7 @@ export class DemoSocket {
 
   stop() {
     this.stopped = true
-    this.timers.forEach((t) => window.clearTimeout(t))
+    this.timers.forEach((timer) => window.clearTimeout(timer))
     this.timers = []
     if (current === this) current = null
   }

@@ -2,6 +2,7 @@
 // iPhone 要先“添加到主屏幕”、从主屏幕打开才能收；安卓和电脑的浏览器直接就能收
 import { relayURL } from './relay'
 import type { PushSub } from './protocol'
+import { t } from '../i18n'
 
 export type PushState =
   /** 这个浏览器不支持 */
@@ -39,7 +40,7 @@ let keyCache: Uint8Array | null = null
 async function publicKey(): Promise<Uint8Array> {
   if (keyCache) return keyCache
   const res = await fetch(`${relayURL()}/push-key`)
-  if (!res.ok) throw new Error('联机服务没有开通知功能')
+  if (!res.ok) throw new Error(t('联机服务没有开通知功能'))
   const { key } = await res.json() as { key: string }
   const bin = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4))
   keyCache = Uint8Array.from(bin, (c) => c.charCodeAt(0))

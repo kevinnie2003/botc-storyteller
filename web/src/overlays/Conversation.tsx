@@ -13,6 +13,7 @@ import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { ConversationLogView } from './ConversationLog'
 import { MenuPicker, OverlayLayer, panelHeight, stroke, systemGreen } from './common'
 import { renderToPng, saveImages, timestampName } from './exportImage'
+import { t } from '../i18n'
 
 export function Conversation() {
   const show = useGame((s) => s.showConversation)
@@ -22,7 +23,7 @@ export function Conversation() {
 /** 每 40 条画一张图，宽 width */
 export async function exportGameLog(width: number, playersAssignedCharacters: Character[], allLogs: GameLogEntry[]) {
   const images: { name: string; dataUrl: string }[] = []
-  const stamp = timestampName('整局记录').replace(/\.png$/, '')
+  const stamp = timestampName(t('整局记录')).replace(/\.png$/, '')
   for (let start = 0; start < allLogs.length; start += 40) {
     const end = Math.min(start + 40, allLogs.length) - 1
     const dataUrl = await renderToPng(
@@ -58,23 +59,23 @@ function ConversationView() {
 
   useEffect(() => {
     if (!exportedMessage) return
-    const t = window.setTimeout(() => setExportedMessage(''), 3000)
-    return () => window.clearTimeout(t)
+    const id = window.setTimeout(() => setExportedMessage(''), 3000)
+    return () => window.clearTimeout(id)
   }, [exportedMessage])
 
   const askExport = () => showAlert({
-    title: '把整局记录存成长图吗？',
-    message: '把全部记录画成一张长图，存进相册。',
+    title: t('把整局记录存成长图吗？'),
+    message: t('把全部记录画成一张长图，存进相册。'),
     buttons: [
-      { label: '取消', role: 'cancel' },
+      { label: t('取消'), role: 'cancel' },
       {
-        label: '保存',
+        label: t('保存'),
         action: () => {
           const s = game()
           exportGameLog(1000, s.playersAssignedCharacters, s.allLogs)
             .then((r) => {
-              if (r === 'shared') setExportedMessage('已存进相册')
-              else if (r === 'downloaded') setExportedMessage('已下载')
+              if (r === 'shared') setExportedMessage(t('已存进相册'))
+              else if (r === 'downloaded') setExportedMessage(t('已下载'))
             })
             .catch(() => setExportedMessage(''))
         },
@@ -85,7 +86,7 @@ function ConversationView() {
   const send = () => {
     if (inputText === '') return
     const isPlayer = currentSelection < players.length
-    const name = isPlayer ? players[currentSelection].name : '说书人'
+    const name = isPlayer ? players[currentSelection].name : '说书人' // i18n-ignore 记录的字段是数据
     setGame((s) => ({
       allLogs: [...s.allLogs, makeLog({
         message: inputText, messager: isPlayer ? currentSelection + 1 : 21, source: '', type: 3, characterName: name,
@@ -96,18 +97,18 @@ function ConversationView() {
   }
 
   const options = [
-    ...players.map((p, i) => ({ value: i, label: `${i + 1}号 ${p.name}` })),
-    { value: players.length, label: '说书人' },
+    ...players.map((p, i) => ({ value: i, label: `${t('{n}号', { n: i + 1 })} ${p.name}` })),
+    { value: players.length, label: t('说书人') },
   ]
 
   if (compact) {
     return (
       <MobilePage
-        title="整局记录"
+        title={t('整局记录')}
         zIndex={114}
         scroll={false}
         onClose={() => setGame({ showConversation: false })}
-        right={<span data-tour="log.export" style={{ display: 'flex' }}><HeaderButton icon="square.and.arrow.down" label="长图" onClick={askExport} /></span>}
+        right={<span data-tour="log.export" style={{ display: 'flex' }}><HeaderButton icon="square.and.arrow.down" label={t('长图')} onClick={askExport} /></span>}
       >
         <div data-tour="log.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
           {exportedMessage ? (
@@ -130,7 +131,7 @@ function ConversationView() {
             <PlainTextArea
               singleLine
               value={inputText}
-              placeholder="输入聊天内容"
+              placeholder={t('输入聊天内容')}
               enterKeyHint="send"
               onChange={setInputText}
               onEnter={send}
@@ -140,7 +141,7 @@ function ConversationView() {
               }}
             />
             <button
-              aria-label="发送"
+              aria-label={t('发送')}
               onClick={send}
               disabled={inputText === ''}
               style={{
@@ -167,7 +168,7 @@ function ConversationView() {
       >
         {/* 顶栏：整局记录存成长图 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' }}>
-          <div style={rounded(22, 900)}>整局记录</div>
+          <div style={rounded(22, 900)}>{t('整局记录')}</div>
           <div style={{ flex: 1 }} />
           {exportedMessage ? <div style={{ ...rounded(16, 600), color: systemGreen }}>{exportedMessage}</div> : null}
           <button
@@ -179,7 +180,7 @@ function ConversationView() {
             }}
           >
             <SFIcon name="square.and.arrow.down" size={19} weight="bold" />
-            <span>存成长图</span>
+            <span>{t('存成长图')}</span>
           </button>
         </div>
 
@@ -198,7 +199,7 @@ function ConversationView() {
           <PlainTextArea
             singleLine
             value={inputText}
-            placeholder="输入聊天内容"
+            placeholder={t('输入聊天内容')}
             onChange={setInputText}
             onEnter={() => (document.activeElement as HTMLElement | null)?.blur()}
             style={{
@@ -207,7 +208,7 @@ function ConversationView() {
             }}
           />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', padding: '0 5px', ...stroke(2, 5) }}>
-            <button onClick={send} style={{ ...rounded(20, 600), color: 'var(--ink)', padding: 10 }}>发送</button>
+            <button onClick={send} style={{ ...rounded(20, 600), color: 'var(--ink)', padding: 10 }}>{t('发送')}</button>
           </div>
         </div>
       </div>

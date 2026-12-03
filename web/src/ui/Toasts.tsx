@@ -4,6 +4,7 @@
 import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
+import { t } from '../i18n'
 
 export interface Toast {
   id: string
@@ -36,19 +37,19 @@ const timers = new Map<string, number>()
 const remove = (key: string) => {
   window.clearTimeout(timers.get(key))
   timers.delete(key)
-  useToasts.setState((s) => ({ list: s.list.filter((t) => t.key !== key) }))
+  useToasts.setState((s) => ({ list: s.list.filter((x) => x.key !== key) }))
 }
 
-export function showToast(t: Toast) {
-  const key = t.group ?? t.id
+export function showToast(item: Toast) {
+  const key = item.group ?? item.id
   useToasts.setState((s) => {
     const prev = s.list.find((x) => x.key === key)
     const merged: Shown = prev
       ? {
-        ...t, key, count: prev.count + 1,
-        markRead: () => { prev.markRead?.(); t.markRead?.() },
+        ...item, key, count: prev.count + 1,
+        markRead: () => { prev.markRead?.(); item.markRead?.() },
       }
-      : { ...t, key, count: 1 }
+      : { ...item, key, count: 1 }
     // 新的（或者刚合并的）放最上面
     return { list: [merged, ...s.list.filter((x) => x.key !== key)].slice(0, MAX_KEPT) }
   })
@@ -74,32 +75,32 @@ export function ToastHost() {
       position: 'fixed', top: 'max(8px, env(safe-area-inset-top))', left: 0, right: 0, zIndex: 2900, pointerEvents: 'none',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 8px',
     }}>
-      {shown.map((t) => (
-        <div key={t.key} style={{
+      {shown.map((item) => (
+        <div key={item.key} style={{
           pointerEvents: 'auto', width: 'min(100%, 440px)', display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
           border: '2.5px solid var(--ink)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
         }}>
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
             <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {t.count > 1 && t.titleFor ? t.titleFor(t.count) : t.title}
+              {item.count > 1 && item.titleFor ? item.titleFor(item.count) : item.title}
             </div>
-            {t.message ? (
+            {item.message ? (
               <div style={{
                 ...rounded(14, 600), opacity: 0.8, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                 wordBreak: 'break-word',
-              }}>{t.message}</div>
+              }}>{item.message}</div>
             ) : null}
           </div>
-          {t.onReply ? (
+          {item.onReply ? (
             <button
-              onClick={() => { remove(t.key); t.markRead?.(); t.onReply?.() }}
+              onClick={() => { remove(item.key); item.markRead?.(); item.onReply?.() }}
               style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}
-            >回复</button>
+            >{t('回复')}</button>
           ) : null}
           <button
-            aria-label="关掉"
-            onClick={() => { remove(t.key); t.markRead?.() }}
+            aria-label={t('关掉')}
+            onClick={() => { remove(item.key); item.markRead?.() }}
             style={{ ...rounded(18, 900), width: 30, height: 30, borderRadius: '50%', border: '2px solid var(--ink)', flexShrink: 0, lineHeight: 1 }}
           >×</button>
         </div>
@@ -107,7 +108,7 @@ export function ToastHost() {
       {hidden > 0 ? (
         <div style={{
           ...rounded(13, 800), padding: '4px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', opacity: 0.9,
-        }}>还有 {hidden} 条，在联机面板里</div>
+        }}>{t('还有 {n} 条，在联机面板里', { n: hidden })}</div>
       ) : null}
     </div>,
     document.body,

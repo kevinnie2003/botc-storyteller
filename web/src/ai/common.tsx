@@ -9,10 +9,11 @@ import { CloseButton } from '../mobile/MobilePage'
 import { AISettings, aiSaveFailedReply, useAISettings } from './providers'
 import { AIError, aiExtractJSON, aiSendStreaming, chatMessage, type AIChatMessage } from './client'
 import { AISettingsView } from './AISettingsView'
+import { t } from '../i18n'
 
 /** AI 思考阶段的进度文字。模型的思考摘要多是英文夹着角色名，截出来是半句半句的，对说书人没用，只显示在思考 */
 export function aiThinkingTail(_thinking: string): string {
-  return '正在思考…'
+  return t('正在思考…')
 }
 
 /** 请求一个 JSON 对象；回复解析失败时自动再要一次，并把出错的原文存下来方便排查 */
@@ -26,7 +27,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
       effort: 'high',
       onThinking: (thought) => progress(aiThinkingTail(thought)),
       onProgress: (partial) => {
-        if (partial !== '') progress(attempt === 0 ? writingLabel : '格式有误，正在重写…')
+        if (partial !== '') progress(attempt === 0 ? writingLabel : t('格式有误，正在重写…'))
       },
     })
     const object = aiExtractJSON(reply)
@@ -36,11 +37,11 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
     messages = [
       chatMessage('user', user),
       chatMessage('assistant', reply),
-      chatMessage('user', '你上面的回复不是合法的 JSON，程序无法读取。请把同样的内容重新输出成一个合法的 JSON 对象：只输出 JSON 本身，不要任何说明文字和代码块标记，字符串里不要出现英文双引号。'),
+      chatMessage('user', '你上面的回复不是合法的 JSON，程序无法读取。请把同样的内容重新输出成一个合法的 JSON 对象：只输出 JSON 本身，不要任何说明文字和代码块标记，字符串里不要出现英文双引号。'), // i18n-ignore 发给 AI 的话
     ]
-    progress('格式有误，正在重写…')
+    progress(t('格式有误，正在重写…'))
   }
-  throw new AIError('badFormat', '模型连续两次没有返回合法的 JSON，请点重新生成')
+  throw new AIError('badFormat', t('模型连续两次没有返回合法的 JSON，请点重新生成'))
 }
 
 export const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -109,12 +110,12 @@ export function AIPanelHeader({ title, onClose }: { title: string; onClose: () =
             ...rounded(13), color: configured ? 'var(--ai-secondary)' : 'var(--ai-red)',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>
-            {configured ? `${p.name} · ${AISettings.model(p)}` : '未配置 AI'}
+            {configured ? `${p.name} · ${AISettings.model(p)}` : t('未配置 AI')}
           </div>
         </div>
         <button
           onClick={() => setShowSettings(true)}
-          aria-label="AI 设置"
+          aria-label={t('AI 设置')}
           style={{
             width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -135,12 +136,12 @@ export function AIPanelHeader({ title, onClose }: { title: string; onClose: () =
         ...rounded(14), color: configured ? 'var(--ai-secondary)' : 'var(--ai-red)',
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
       }}>
-        {configured ? `${p.name} · ${AISettings.model(p)}` : '未配置 AI'}
+        {configured ? `${p.name} · ${AISettings.model(p)}` : t('未配置 AI')}
       </div>
-      <button onClick={() => setShowSettings(true)} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label="AI 设置">
+      <button onClick={() => setShowSettings(true)} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label={t('AI 设置')}>
         <SFIcon name="gearshape" size={24} weight="bold" />
       </button>
-      <button onClick={onClose} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label="关闭">
+      <button onClick={onClose} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label={t('关闭')}>
         <SFIcon name="xmark.circle" size={24} weight="bold" />
       </button>
       <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
@@ -205,15 +206,15 @@ export function Spinner({ size = 20 }: { size?: number }) {
 export function AIProgressLine({ since, text }: { since: number; text: string }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
   const seconds = Math.max(0, Math.floor((now - since) / 1000))
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <Spinner />
       <span style={{ ...rounded(15, 600), color: 'var(--ai-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {`${text}（${seconds} 秒）`}
+        {t('{text}（{seconds} 秒）', { text, seconds })}
       </span>
     </div>
   )
@@ -318,7 +319,7 @@ function parseInline(text: string, depth: number): React.ReactNode[] {
   const out: React.ReactNode[] = []
   if (depth > 4) return [text]
   // 依次匹配：代码、链接、加粗、删除线、斜体
-  const re = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|__(?=\S)([\s\S]+?)(?<=\S)__(?![\p{L}\p{N}])|~~(?=\S)([\s\S]+?)(?<=\S)~~|\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*/gu
+  const re = /\x60([^\x60\n]+)\x60|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|__(?=\S)([\s\S]+?)(?<=\S)__(?![\p{L}\p{N}])|~~(?=\S)([\s\S]+?)(?<=\S)~~|\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*/gu
   let last = 0
   let m: RegExpExecArray | null
   let k = 0

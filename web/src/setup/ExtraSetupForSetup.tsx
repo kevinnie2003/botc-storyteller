@@ -9,6 +9,7 @@ import { boxButton } from './cards'
 import { setSelectionState, useSetupFlow } from './flowState'
 import { MobileBar } from './MobileBar'
 import { barButton } from './mobileStyles'
+import { t } from '../i18n'
 
 /**
  * status、extra 只在手机上用：手机上这一栏变成底部操作条，
@@ -34,7 +35,7 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
               border: '2.5px solid var(--ink)', color: 'var(--ink)', ...rounded(14, 800), whiteSpace: 'nowrap',
             }}
           >
-            <span>设置调整 {adjust.length}</span>
+            <span>{t('设置调整')} {adjust.length}</span>
             <SFIcon name={showAdjust ? 'chevron.down' : 'chevron.up'} size={14} weight="bold" />
           </button>
         ) : null}
@@ -56,8 +57,8 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
         ) : null}
         buttonsTour="setup.panelButtons"
       >
-        <button style={barButton()} onClick={back}>返回</button>
-        <button style={barButton(!extra)} onClick={confirm}>确认</button>
+        <button style={barButton()} onClick={back}>{t('返回')}</button>
+        <button style={barButton(!extra)} onClick={confirm}>{t('确认')}</button>
         {extra}
       </MobileBar>
     )
@@ -72,7 +73,7 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
         borderRadius: 10, outline: '3px solid var(--ink)', outlineOffset: -1.5,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
       }}>
-        <div style={{ ...rounded(25, 700), paddingTop: 10, flexShrink: 0 }}>设置调整</div>
+        <div style={{ ...rounded(25, 700), paddingTop: 10, flexShrink: 0 }}>{t('设置调整')}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 20, width: '100%', flexShrink: 0 }}>
           {playableCharacters.map((c) => c.setup ? (
             <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px' }}>
@@ -86,9 +87,9 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
         </div>
       </div>
       <div data-tour="setup.panelButtons" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-        <button style={btn} onClick={back}>返回</button>
-        <button style={btn} onClick={confirm}>确认</button>
-        <button style={btn} onClick={() => setGame({ showSetup: false })}>退出</button>
+        <button style={btn} onClick={back}>{t('返回')}</button>
+        <button style={btn} onClick={confirm}>{t('确认')}</button>
+        <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
       </div>
     </div>
   )

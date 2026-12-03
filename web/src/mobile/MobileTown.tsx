@@ -14,11 +14,12 @@ import { VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
 import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
-import { phaseLabel } from '../game/phase'
+import { phaseLabel, phaseText } from '../game/phase'
+import { t } from '../i18n'
 
 /** 第几天、第几夜 */
 function usePhaseLabel() {
-  return useGame((s) => phaseLabel(s.gameState, s.allLogs))
+  return phaseText(useGame((s) => phaseLabel(s.gameState, s.allLogs)))
 }
 
 function IconButton({ icon, onClick, color, label, tour, filled }: {
@@ -55,10 +56,10 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const awake = useGame((s) => s.currentlyAwakePlayerIndex)
   const awakeName = useGame((s) => (s.currentlyAwakePlayerIndex >= 0 ? s.playersAssignedCharacters[s.currentlyAwakePlayerIndex]?.name ?? '' : ''))
   const kind = gameState === 0 ? 'setup' : gameState === 1 || gameState === 3 ? 'order' : 'voting'
-  const title = kind === 'setup' ? '设置调整' : kind === 'order' ? '夜晚顺序' : '提名投票'
+  const title = kind === 'setup' ? t('设置调整') : kind === 'order' ? t('夜晚顺序') : t('提名投票')
   const hint = kind === 'order'
-    ? (awake >= 0 && awakeName ? `当前：${awake + 1}号 ${awakeName}` : '点一行标成当前唤醒')
-    : kind === 'voting' ? '提名、投票、处决' : '会改配版的角色'
+    ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : t('点一行标成当前唤醒'))
+    : kind === 'voting' ? t('提名、投票、处决') : t('会改配版的角色')
   return (
     <div
       data-tour="rightPanel"
@@ -91,10 +92,10 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
 
 function TabBar({ onTown, onInfo }: { onTown: () => void; onInfo: () => void }) {
   const items: { icon: string; label: string; tour: string; onClick: () => void }[] = [
-    { icon: 'person.2', label: '小镇', tour: 'mobile.town', onClick: onTown },
-    { icon: 'info.circle', label: '信息', tour: 'mobile.info', onClick: onInfo },
-    { icon: 'rectangle.and.pencil.and.ellipsis', label: '记事本', tour: 'menu.notepad', onClick: () => setGame({ showNotepad: true }) },
-    { icon: 'list.bullet.clipboard', label: '记录', tour: 'menu.log', onClick: () => setGame({ showConversation: true }) },
+    { icon: 'person.2', label: t('小镇'), tour: 'mobile.town', onClick: onTown },
+    { icon: 'info.circle', label: t('信息'), tour: 'mobile.info', onClick: onInfo },
+    { icon: 'rectangle.and.pencil.and.ellipsis', label: t('记事本'), tour: 'menu.notepad', onClick: () => setGame({ showNotepad: true }) },
+    { icon: 'list.bullet.clipboard', label: t('记录'), tour: 'menu.log', onClick: () => setGame({ showConversation: true }) },
     { icon: 'sparkles', label: 'AI', tour: 'menu.ai', onClick: () => setGame({ showAIAdvisor: true }) },
   ]
   return (
@@ -145,12 +146,12 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', paddingTop: 'env(safe-area-inset-top)' }}>
       {/* 顶栏：退出、剧本名和第几天、齿轮 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 4px', flexShrink: 0, background: 'var(--mainbg)' }}>
-        <IconButton icon="x.circle" label="离开小镇" color="#ff3b30" onClick={onExit} tour="menu.exit" />
+        <IconButton icon="x.circle" label={t('离开小镇')} color="#ff3b30" onClick={onExit} tour="menu.exit" />
         <div style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.2 }}>
-          <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || '说书人'}</div>
+          <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || t('说书人')}</div>
           <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{phase}</div>
         </div>
-        <IconButton icon="gearshape" label="齿轮面板" onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
+        <IconButton icon="gearshape" label={t('齿轮面板')} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
       </div>
 
       {/* 状态条：昼夜切换、存活、计时 */}
@@ -160,16 +161,16 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       }}>
         <div style={{ display: 'flex', borderRadius: 10, outline: '2px solid var(--ink)', outlineOffset: -1, overflow: 'hidden', flexShrink: 0 }}>
           <button
-            data-tour="menu.moon" aria-label="入夜" onClick={goNight}
+            data-tour="menu.moon" aria-label={t('入夜')} onClick={goNight}
             style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--ink)' : 'transparent', color: night ? 'var(--mainbg)' : 'var(--ink)' }}
           ><SFIcon name={night ? 'moon.fill' : 'moon'} size={22} /></button>
           <button
-            data-tour="menu.sun" aria-label="天亮" onClick={goDay}
+            data-tour="menu.sun" aria-label={t('天亮')} onClick={goDay}
             style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--ink)' : 'transparent', color: gameState === 2 ? 'var(--mainbg)' : 'var(--ink)' }}
           ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={22} /></button>
         </div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1 }}>
-          <span style={{ ...rounded(12, 700), opacity: 0.6 }}>存活</span>
+          <span style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('存活')}</span>
           <span style={mono(16, 800)}>{aliveCount}/{playerCount}</span>
         </div>
         <div data-tour="timer"><TimerView compact /></div>
@@ -186,10 +187,10 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
           {gameState === 0 ? (
             <div data-tour="setup.buttons" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16 }}>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button style={setupButton} onClick={() => setGame({ showSetup: true })}>说书人配版</button>
-                <button style={setupButton} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>AI配版</button>
+                <button style={setupButton} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
+                <button style={setupButton} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI配版')}</button>
               </div>
-              <button style={setupButton} onClick={() => setGame({ showAIPostDraw: true })}>AI补完配版</button>
+              <button style={setupButton} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI补完配版')}</button>
             </div>
           ) : null}
         </div>

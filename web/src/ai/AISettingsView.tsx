@@ -9,6 +9,7 @@ import { STChoice, STPageHeader, STRow, STSection, rounded } from '../ui/kit'
 import { AISettings, aiProviders, useAISettings, type AIConfig } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
 import { keyboardMargins, useKeyboardInset } from './common'
+import { t } from '../i18n'
 
 export function AISettingsView({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -57,7 +58,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
     AISettings.setModel(model, p)
     AISettings.setBaseURL(baseURL === p.defaultBaseURL ? '' : baseURL, p)
     if (!AISettings.setAPIKey(apiKey, p)) {
-      setStatus('API Key 保存到浏览器失败')
+      setStatus(t('API Key 保存到浏览器失败'))
       setStatusOK(false)
     }
   }
@@ -67,7 +68,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
     try {
       const list = await aiListModels(currentConfig())
       setFetchedModels([...list].sort())
-      setStatus(`获取到 ${list.length} 个模型`)
+      setStatus(t('获取到 {n} 个模型', { n: list.length }))
       setStatusOK(true)
     } catch (e) {
       setStatus(aiErrorText(e))
@@ -82,9 +83,9 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
     save()
     try {
       const reply = await aiSend({
-        system: '', messages: [chatMessage('user', '请只回复“连接成功”这四个字。')], maxTokens: 2000, config: currentConfig(),
+        system: '', messages: [chatMessage('user', t('请只回复“连接成功”这四个字。'))], maxTokens: 2000, config: currentConfig(),
       })
-      setStatus(`连接成功，模型回复：${Array.from(reply).slice(0, 40).join('')}`)
+      setStatus(t('连接成功，模型回复：{reply}', { reply: Array.from(reply).slice(0, 40).join('') }))
       setStatusOK(true)
     } catch (e) {
       setStatus(aiErrorText(e))
@@ -99,12 +100,12 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
       // 手机上留白小一些，弹键盘时整页让开
       ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '12px 16px 0', gap: 12, color: 'var(--ink)', ...keyboardMargins(keyboard) }
       : { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '28px 28px 0', gap: 18, color: 'var(--ink)' }}>
-      <STPageHeader title="AI 设置" onClose={() => { save(); onClose() }} />
+      <STPageHeader title={t('AI 设置')} onClose={() => { save(); onClose() }} />
       <div className="scroll-hidden" style={compact
         ? { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 24 }
         : { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 28, paddingBottom: 30 }}>
-        <STSection title="提供商">
-          <STRow title="用哪家的 AI" hint={provider.note}>
+        <STSection title={t('提供商')}>
+          <STRow title={t('用哪家的 AI')} hint={provider.note}>
             <Select
               value={providerID}
               options={aiProviders.map((p) => [p.id, p.name])}
@@ -118,11 +119,11 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
         </STSection>
 
         <STSection title="API Key">
-          <STRow title="粘贴你自己的 Key" hint="Key 只存在这个浏览器里，请求直接发给你选的提供商。">
+          <STRow title={t('粘贴你自己的 Key')} hint={t('Key 只存在这个浏览器里，请求直接发给你选的提供商。')}>
             <input
               style={field}
               type="password"
-              placeholder="粘贴 API Key"
+              placeholder={t('粘贴 API Key')}
               autoCapitalize="off"
               autoCorrect="off"
               autoComplete="off"
@@ -133,16 +134,16 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
           </STRow>
         </STSection>
 
-        <STSection title="模型">
+        <STSection title={t('模型')}>
           {modelChoices.length > 0 ? (
-            <STRow title="选择模型">
+            <STRow title={t('选择模型')}>
               <Select value={model} options={modelChoices.map((m) => [m, m])} onChange={setModel} />
             </STRow>
           ) : null}
-          <STRow title="或者直接填模型 ID" hint="图片生成剧本需要支持图片输入的模型。">
+          <STRow title={t('或者直接填模型 ID')} hint={t('图片生成剧本需要支持图片输入的模型。')}>
             <input
               style={field}
-              placeholder="模型 ID"
+              placeholder={t('模型 ID')}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
@@ -151,14 +152,14 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
             />
             <div>
               <STChoice selected={false} disabled={busy || apiKey === ''} onClick={fetchModels}>
-                <span style={rounded(17, 700)}>获取模型列表</span>
+                <span style={rounded(17, 700)}>{t('获取模型列表')}</span>
               </STChoice>
             </div>
           </STRow>
         </STSection>
 
-        <STSection title="接口地址">
-          <STRow title="一般不用改" hint="用代理或者自己部署的服务时才需要填。">
+        <STSection title={t('接口地址')}>
+          <STRow title={t('一般不用改')} hint={t('用代理或者自己部署的服务时才需要填。')}>
             <input
               style={field}
               type="url"
@@ -173,18 +174,18 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
             {baseURL !== provider.defaultBaseURL && provider.defaultBaseURL !== '' ? (
               <div>
                 <STChoice selected={false} onClick={() => setBaseURL(provider.defaultBaseURL)}>
-                  <span style={rounded(17, 700)}>恢复默认地址</span>
+                  <span style={rounded(17, 700)}>{t('恢复默认地址')}</span>
                 </STChoice>
               </div>
             ) : null}
           </STRow>
         </STSection>
 
-        <STSection title="测试">
-          <STRow title="发一句话测试连接">
+        <STSection title={t('测试')}>
+          <STRow title={t('发一句话测试连接')}>
             <div>
               <STChoice selected disabled={busy || apiKey === '' || model === ''} onClick={testConnection}>
-                <span style={rounded(17, 700)}>{busy ? '请稍候…' : '测试连接'}</span>
+                <span style={rounded(17, 700)}>{busy ? t('请稍候…') : t('测试连接')}</span>
               </STChoice>
             </div>
             {status !== '' ? (

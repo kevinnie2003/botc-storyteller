@@ -226,6 +226,8 @@ export interface ScriptInfo {
 export interface PushSub {
   endpoint: string
   keys: { p256dh: string; auth: string }
+  /** 这台设备的界面语言，推送的文字照它写（没有就是中文） */
+  lang?: 'zh' | 'en'
 }
 
 // ——— 网页发给中转 ———

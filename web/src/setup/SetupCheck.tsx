@@ -9,13 +9,14 @@ import { ExtraRepeatedCharacterSelection } from './ExtraRepeatedCharacterSelecti
 import { ExtraSetupForSetup } from './ExtraSetupForSetup'
 import { setFlow, setSelectionState, teamNames, useSetupFlow } from './flowState'
 import { barButton, phoneHint, phoneScroll } from './mobileStyles'
+import { t } from '../i18n'
 
 const sections: [string, string, string, number][] = [
   // 恶魔那行 iPad 版就是“恶魔， 应选”，逗号后面多一个空格
-  ['demon', 'var(--demon)', '恶魔， 应选', 1],
-  ['minion', 'var(--minion)', '爪牙，应选', 2],
-  ['outsider', 'var(--outsider)', '外来者，应选', 3],
-  ['townsfolk', 'var(--townsfolk)', '镇民，应选', 4],
+  ['demon', 'var(--demon)', t('恶魔， 应选'), 1],
+  ['minion', 'var(--minion)', t('爪牙，应选'), 2],
+  ['outsider', 'var(--outsider)', t('外来者，应选'), 3],
+  ['townsfolk', 'var(--townsfolk)', t('镇民，应选'), 4],
 ]
 
 const cardWrap = (selected: boolean): React.CSSProperties => ({
@@ -64,13 +65,13 @@ export function SetupCheck() {
           <ExtraRepeatedCharacterSelection shown={extra.shown} onClose={() => setShowExtraCharacterSelection(false)} />
         ) : null}
         <div data-tour="setup.check" className="scroll-hidden" style={phoneScroll}>
-          <div style={phoneHint}>点牌选中，再点一下去掉。按各阵营的应选张数选够，再点“玩家开抽”</div>
+          <div style={phoneHint}>{t('点牌选中，再点一下去掉。按各阵营的应选张数选够，再点“玩家开抽”')}</div>
           {sections.map(([team, color, , countIndex], i) => {
             const picked = deck.filter((c, index) => c.team === team && cardSelected[index]).length
             return (
               <div key={team} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {phoneHeading(color, `${teamNames[i]}，应选 ${teamCount[countIndex]} 张`, (
-                  <span style={{ ...rounded(14, 800), opacity: 0.65, flexShrink: 0 }}>已选 {picked}</span>
+                {phoneHeading(color, t('{team}，应选 {n} 张', { team: teamNames[i], n: teamCount[countIndex] }), (
+                  <span style={{ ...rounded(14, 800), opacity: 0.65, flexShrink: 0 }}>{t('已选 {n}', { n: picked })}</span>
                 ))}
                 <CardGrid target={79} style={{ padding: 2 }}>
                   {deck.map((c, index) => c.team === team ? (
@@ -83,7 +84,7 @@ export function SetupCheck() {
             )
           })}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {phoneHeading('var(--ink)', '添加重复角色')}
+            {phoneHeading('var(--ink)', t('添加重复角色'))}
             <CardGrid target={79} style={{ padding: 2 }}>
               {extraRepeatedCharacters.map((c, index) => (
                 <div key={index} onClick={() => toggleExtra(index)} style={{ width: 200, height: 300, ...cardWrap(extraRepeatedCardSelected[index]) }}>
@@ -92,7 +93,7 @@ export function SetupCheck() {
               ))}
               <button
                 key="add"
-                aria-label="添加重复角色"
+                aria-label={t('添加重复角色')}
                 onClick={() => setShowExtraCharacterSelection(true)}
                 style={{
                   width: 200, height: 300, borderRadius: 24, border: '8px dashed var(--ink)',
@@ -105,8 +106,8 @@ export function SetupCheck() {
           </div>
         </div>
         <ExtraSetupForSetup
-          status={`已选 ${total} / ${playerCount} 张`}
-          extra={<button data-tour="setup.deal" style={barButton(true)} onClick={() => setSelectionState(12)}>玩家开抽</button>}
+          status={t('已选 {n} / {total} 张', { n: total, total: playerCount })}
+          extra={<button data-tour="setup.deal" style={barButton(true)} onClick={() => setSelectionState(12)}>{t('玩家开抽')}</button>}
         />
       </div>
     )
@@ -119,13 +120,13 @@ export function SetupCheck() {
       ) : null}
       <div data-tour="setup.check" style={{ height: '100%', padding: '0 10px' }}>
         <div style={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div style={{ ...rounded(50, 700), padding: '20px 0', flexShrink: 0 }}>请检查配置，已选 {total} 张</div>
+          <div style={{ ...rounded(50, 700), padding: '20px 0', flexShrink: 0 }}>{t('请检查配置，已选 {n} 张', { n: total })}</div>
           {sections.map(([team, color, title, countIndex]) => (
             <div key={team} style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%', flexShrink: 0,
               paddingBottom: team === 'townsfolk' ? 0 : 20,
             }}>
-              <div style={heading}>{title} {teamCount[countIndex]} 张</div>
+              <div style={heading}>{title} {t('{n} 张', { n: teamCount[countIndex] })}</div>
               <HFlow>
                 {deck.map((c, index) => c.team === team ? (
                   <div key={index} style={{ padding: '20px 25px' }} onClick={() => toggle(index)}>
@@ -138,7 +139,7 @@ export function SetupCheck() {
             </div>
           ))}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%', flexShrink: 0, paddingBottom: 20 }}>
-            <div style={heading}>添加重复角色</div>
+            <div style={heading}>{t('添加重复角色')}</div>
             <HFlow>
               {extraRepeatedCharacters.map((c, index) => (
                 <div key={index} style={{ padding: '20px 25px' }} onClick={() => toggleExtra(index)}>
@@ -165,7 +166,7 @@ export function SetupCheck() {
                 ...rounded(20, 700), color: 'var(--ink)', padding: '17.5px 0', width: 153, marginTop: 30,
                 background: 'var(--mainbg)', borderRadius: 30, border: '3px solid var(--ink)', whiteSpace: 'nowrap',
               }}
-            >玩家开抽</button>
+            >{t('玩家开抽')}</button>
           </div>
         </div>
       </div>

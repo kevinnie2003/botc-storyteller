@@ -6,6 +6,7 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { phoneHint } from './mobileStyles'
 import { setFlow, teamNames, useSetupFlow } from './flowState'
+import { t } from '../i18n'
 
 export function SetupCount({ stage }: { stage: number }) {
   const playerCount = useGame((s) => s.playerCount)
@@ -28,22 +29,22 @@ export function SetupCount({ stage }: { stage: number }) {
     }
     return (
       <div data-tour="setup.count" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center', padding: '0 20px' }}>
-        <div style={rounded(28, 900)}>选择{teamName}数量</div>
-        <div style={{ ...rounded(18, 700), opacity: 0.7 }}>应有 {teamCount[teamIndex + 1]} 个{teamName}</div>
+        <div style={rounded(28, 900)}>{t('选择{team}数量', { team: teamName })}</div>
+        <div style={{ ...rounded(18, 700), opacity: 0.7 }}>{t('应有 {n} 个{team}', { n: teamCount[teamIndex + 1], team: teamName })}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '14px 0' }}>
-          <button aria-label="减一" style={round} onClick={() => change(-1)}><SFIcon name="minus" size={30} weight="bold" /></button>
+          <button aria-label={t('减一')} style={round} onClick={() => change(-1)}><SFIcon name="minus" size={30} weight="bold" /></button>
           <div style={{ ...rounded(64, 900), minWidth: 90 }}>{selectedTeamCounts[teamIndex]}</div>
-          <button aria-label="加一" style={round} onClick={() => change(1)}><SFIcon name="plus" size={30} weight="bold" /></button>
+          <button aria-label={t('加一')} style={round} onClick={() => change(1)}><SFIcon name="plus" size={30} weight="bold" /></button>
         </div>
-        <div style={phoneHint}>只在玩家盲选时用到，不需要就直接点“确认”</div>
+        <div style={phoneHint}>{t('只在玩家盲选时用到，不需要就直接点“确认”')}</div>
       </div>
     )
   }
   const big: React.CSSProperties = { ...rounded(40, 700), color: 'var(--ink)', padding: '10px 20px' }
   return (
     <div data-tour="setup.count" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <div style={rounded(35, 700)}>选择 {teamName} 数量</div>
-      <div style={{ ...rounded(30, 700), paddingTop: 20 }}>(应有 {teamCount[teamIndex + 1]} 个 {teamName})</div>
+      <div style={rounded(35, 700)}>{t('选择{team}数量', { team: teamName })}</div>
+      <div style={{ ...rounded(30, 700), paddingTop: 20 }}>({t('应有 {n} 个{team}', { n: teamCount[teamIndex + 1], team: teamName })})</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button style={big} onClick={() => change(-1)}>-</button>
         <div style={big}>{selectedTeamCounts[teamIndex]}</div>

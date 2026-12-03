@@ -4,6 +4,7 @@ import { useGame } from '../game/store'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { lastMessageFor, messageStatus, sendText, useHost } from '../net/host'
+import { t } from '../i18n'
 
 export function SendBar({ text, compact }: { text: string; compact: boolean }) {
   const online = useHost((s) => s.status === 'online')
@@ -22,8 +23,11 @@ export function SendBar({ text, compact }: { text: string; compact: boolean }) {
   // 只看这一晚（这个阶段）发的
   const last = target >= 0 ? lastMessageFor(messages, target, room?.phase ?? '') : undefined
   const status = target < 0 ? ''
-    : !seats[target]?.taken ? '这个座位还没人入座'
-    : last ? `上一条（${last.kind === 'text' ? last.text : last.kind === 'choose' ? '选人' : last.kind === 'ask' ? '发动能力' : last.kind === 'grimoire' ? '魔典' : '角色'}）：${messageStatus(last)}` : ''
+    : !seats[target]?.taken ? t('这个座位还没人入座')
+    : last ? t('上一条（{what}）：{status}', {
+      what: last.kind === 'text' ? last.text : last.kind === 'choose' ? t('选人') : last.kind === 'ask' ? t('发动能力') : last.kind === 'grimoire' ? t('魔典') : t('角色'),
+      status: messageStatus(last),
+    }) : ''
   const empty = text.trim() === ''
 
   return (
@@ -32,15 +36,15 @@ export function SendBar({ text, compact }: { text: string; compact: boolean }) {
       borderTop: compact ? undefined : '3px solid var(--ink)',
     }}>
       <SFIcon name="paperplane.fill" size={18} />
-      <span style={rounded(16, 800)}>发到</span>
+      <span style={rounded(16, 800)}>{t('发到')}</span>
       <select
         value={target}
         onChange={(e) => setTarget(Number(e.target.value))}
         style={{ ...rounded(16, 800), padding: '7px 8px', borderRadius: 10, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', minWidth: 0, maxWidth: compact ? 150 : 220 }}
       >
-        <option value={-1}>选座位</option>
+        <option value={-1}>{t('选座位')}</option>
         {players.map((c, i) => (
-          <option key={i} value={i}>{`${i + 1}号 ${c.name}${seats[i]?.taken ? (seats[i].online ? '' : '（掉线）') : '（没入座）'}`}</option>
+          <option key={i} value={i}>{`${t('{n}号', { n: i + 1 })} ${c.name}${seats[i]?.taken ? (seats[i].online ? '' : t('（掉线）')) : t('（没入座）')}`}</option>
         ))}
       </select>
       <span style={{ ...rounded(14, 600), opacity: 0.65, flex: 1, minWidth: 60, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</span>
@@ -51,7 +55,7 @@ export function SendBar({ text, compact }: { text: string; compact: boolean }) {
           ...rounded(16, 900), padding: '8px 16px', borderRadius: 12, background: 'var(--ink)', color: 'var(--mainbg)',
           opacity: empty || target < 0 || !seats[target]?.taken ? 0.35 : 1,
         }}
-      >发送</button>
+      >{t('发送')}</button>
     </div>
   )
 }

@@ -24,6 +24,7 @@
   - `src/ai/` AI 功能（配版、顾问、复盘）。
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
+  - `src/i18n/` 中英文界面（见下面“中英文”一节）。`src/game/officialRoles.en.json` 是英文官方角色库，`scripts/build-official-roles.mjs` 生成。
 - `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用 Google 账号登录（`src/google.ts` 验证 Google 的 ID token，客户端 ID 在 `wrangler.jsonc` 的 vars 和 `web/src/net/account.ts` 里，Google Cloud 项目叫 storyteller-login），`Accounts` 全站一个存用户和登录口令（只存哈希），`UserData` 每个用户一个存他的存档、AI 复盘和战绩，都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
 - `docs/images/`：README 用的图；`docs/icon/` 图标的 SVG 源文件；`tools/readme-images/` 生成 README 图的脚本。
 
@@ -46,9 +47,19 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
 
+## 中英文
+
+- 界面跟系统语言（首选语言是中文就中文，否则英文），账号页里可以改（跟随系统、中文、English），存在 localStorage 的 `Language`，换了刷新页面。玩家页跟玩家自己的手机。
+- 写法：界面文字照旧写中文，包一层 `t('中文')`（`src/i18n/index.ts`），英文写在 `src/i18n/en/*.ts`，键就是中文原文。带变量写 `t('{n}号', { n })`，英文单复数写 `{n:game|games}`。日期用 `locale`。
+- 新加或改了界面文字，跑 `cd web && node scripts/i18n-check.mjs` 查漏翻（缺英文、没包 t() 的中文都要清零，故意不翻的行尾写 `// i18n-ignore`）。
+- 不翻的：剧本 JSON（角色名、能力照剧本显示，老外有英文 JSON），`ai/prompts.ts` 和 `ai/knowledge.ts`（提示词保持中文，英文模式下 `client.ts` 让 AI 用英文回答），`game/builtins.ts`。存下来或拿来比较的值（投票的“负”“正”、消息状态等）不翻，只在显示时翻。
+- 英文官方剧本里官方角色只写 id（`"washerwoman"`），读剧本时从英文官方角色库补全（`game/officialRoles.ts`）。数据来自 TPI 给社区工具作者公开的 botc-release 仓库 `resources/data`，按 Community Created Content Policy 使用（非商用，要显示 CCC 标志）。
+- 规则里认角色不要写 `c.name === '某角色'`，用 `rules.ts` 的 `cardIs` / `seatIs` / `isRoleName`，传中文名，英文名和官方 id 也认（表在 `ROLES`）；“是某某”标记英文写 `Is The Drunk`，“善良”“邪恶”标记英文是 Good / Evil。
+- 中转只写中文的错误文字，网页用 `t(message)` 翻译（`en/relay.ts`）；推送文字按订阅时那台设备的语言（`PushSub.lang`）。
+
 ## 不要碰的东西
 
-- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*`、`AccountToken` / `AccountUser`（登录口令和用户）等。改了会让用户以前的存档、设置和登录读不到。
+- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*`、`AccountToken` / `AccountUser`（登录口令和用户）、`Language`（界面语言）等。改了会让用户以前的存档、设置和登录读不到。
 - 账号的数据（用户、存档、战绩）在 Cloudflare 的 Durable Objects 里，`relay/wrangler.jsonc` 的 migrations 只能往后加，不要改或删已有的（会丢数据）。
 - 不要替用户点 AI 生成、AI 发送这类按钮，会花用户的 API 额度；也不要读取、填写或打印用户的 API Key。测试结束游戏时，确认浏览器里没设 AI Key 再跑。
 - `test-assets/` 里的剧本图是别人的美术作品，不提交。

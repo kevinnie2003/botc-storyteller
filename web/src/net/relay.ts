@@ -1,5 +1,6 @@
 // 连联机中转（relay/）：开房间的 HTTP 请求，加上一条会自动重连的 WebSocket
 import type { ClientMessage, RoomInfo, ServerMessage } from './protocol'
+import { t } from '../i18n'
 
 /**
  * 中转服务的地址：构建时用 VITE_RELAY_URL；本机开发时用同一台电脑的 8787 端口（relay 的 npm run dev）
@@ -18,7 +19,7 @@ export class RelayError extends Error {}
 
 const need = () => {
   const url = relayURL()
-  if (!url) throw new RelayError('联机服务还没有设置好')
+  if (!url) throw new RelayError(t('联机服务还没有设置好'))
   return url
 }
 
@@ -28,10 +29,10 @@ export async function createRoom(seats: number): Promise<{ code: string; hostTok
     res = await fetch(`${need()}/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seats }) })
   } catch (e) {
     if (e instanceof RelayError) throw e
-    throw new RelayError('连不上联机服务，请检查网络')
+    throw new RelayError(t('连不上联机服务，请检查网络'))
   }
   const body = await res.json().catch(() => ({})) as { code?: string; hostToken?: string; error?: string }
-  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ?? '开房间失败')
+  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ? t(body.error) : t('开房间失败'))
   return { code: body.code, hostToken: body.hostToken }
 }
 
@@ -41,10 +42,10 @@ export async function fetchRoom(code: string): Promise<RoomInfo | null> {
     res = await fetch(`${need()}/rooms/${encodeURIComponent(code)}`)
   } catch (e) {
     if (e instanceof RelayError) throw e
-    throw new RelayError('连不上联机服务，请检查网络')
+    throw new RelayError(t('连不上联机服务，请检查网络'))
   }
   if (res.status === 404) return null
-  if (!res.ok) throw new RelayError('读取房间失败')
+  if (!res.ok) throw new RelayError(t('读取房间失败'))
   return await res.json() as RoomInfo
 }
 

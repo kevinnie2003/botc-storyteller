@@ -7,6 +7,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { changedRoleSeats, useHost } from '../net/host'
 import { confirmEndGame, winnerText } from '../online/endGame'
+import { t } from '../i18n'
 
 function Row({ title, icon, onClick, tour }: { title: string; icon: string; onClick: () => void; tour?: string }) {
   return (
@@ -64,7 +65,7 @@ export function SubMenuView() {
         transformOrigin: 'bottom left', animation: 'st-submenu-in .2s ease-in-out',
       }}>
         <div data-tour="gear.players" style={{ display: 'flex', alignItems: 'center', padding: '8px 8px 8px 0', color: 'var(--ink)' }}>
-          <span style={{ ...rounded(18, 700), paddingLeft: 14, lineHeight: 1.2 }}>玩家</span>
+          <span style={{ ...rounded(18, 700), paddingLeft: 14, lineHeight: 1.2 }}>{t('玩家')}</span>
           <div style={{ flex: 1 }} />
           <button onClick={removeLastPlayer} disabled={!canRemove} style={stepButton(!canRemove)}>
             <SFIcon name="minus" size={30} weight="black" />
@@ -77,7 +78,7 @@ export function SubMenuView() {
         {gameState === 0 ? (
           <>
             <Divider />
-            <Row title="随机分配角色" icon="shuffle" onClick={randomAssign} />
+            <Row title={t('随机分配角色')} icon="shuffle" onClick={randomAssign} />
             <button
               data-tour="gear.start"
               onClick={startGame}
@@ -89,14 +90,14 @@ export function SubMenuView() {
                 background: 'var(--ink)', borderRadius: 10,
               }}>
                 <span style={{ width: 24, display: 'flex', justifyContent: 'center' }}><SFIcon name="play.fill" size={20} weight="bold" /></span>
-                <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>开始游戏</span>
+                <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>{t('开始游戏')}</span>
               </div>
             </button>
           </>
         ) : winner ? (
           <>
             <Divider />
-            <Row title={`已结束 · ${winnerText(winner)} · 看复盘`} icon="flag.fill" onClick={() => setGame({ showMenu: false, showEndReview: true })} />
+            <Row title={t('已结束 · {winner} · 看复盘', { winner: winnerText(winner) })} icon="flag.fill" onClick={() => setGame({ showMenu: false, showEndReview: true })} />
           </>
         ) : (
           <>
@@ -108,20 +109,20 @@ export function SubMenuView() {
                 borderRadius: 10, outline: '2.5px solid var(--warningRed)', outlineOffset: -1.25,
               }}>
                 <span style={{ width: 24, display: 'flex', justifyContent: 'center' }}><SFIcon name="flag.fill" size={20} weight="bold" /></span>
-                <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>结束游戏</span>
+                <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>{t('结束游戏')}</span>
               </div>
             </button>
           </>
         )}
         <Divider />
         <Row
-          title={hideTeamColors ? '显示阵营颜色' : '隐藏阵营颜色'}
+          title={hideTeamColors ? t('显示阵营颜色') : t('隐藏阵营颜色')}
           icon={hideTeamColors ? 'eye' : 'eye.slash'}
           onClick={() => settings().set('hideTeamColors', !hideTeamColors)}
         />
-        <Row title={roomCode ? `说书人联机 · ${roomCode}${unread ? ` · ${unread}条私信` : ''}${changed ? ` · ${changed}人角色变了` : ''}` : '说书人联机'} icon="person.2" tour="gear.room" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
-        <Row title="存档" icon="tray.full" onClick={() => setGame({ showMenu: false, showArchive: true })} />
-        <Row title="设置" icon="gearshape" onClick={() => setGame({ showMenu: false, showSettings: true })} />
+        <Row title={roomCode ? `${t('说书人联机')} · ${roomCode}${unread ? ` · ${t('{n}条私信', { n: unread })}` : ''}${changed ? ` · ${t('{n}人角色变了', { n: changed })}` : ''}` : t('说书人联机')} icon="person.2" tour="gear.room" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
+        <Row title={t('存档')} icon="tray.full" onClick={() => setGame({ showMenu: false, showArchive: true })} />
+        <Row title={t('设置')} icon="gearshape" onClick={() => setGame({ showMenu: false, showSettings: true })} />
       </div>
     </>
   )

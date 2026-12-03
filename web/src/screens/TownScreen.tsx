@@ -41,6 +41,7 @@ import { RoomPanel } from '../online/RoomPanel'
 import { ReviewView } from '../ai/ReviewView'
 import { sendFinal } from '../online/endGame'
 import { resumeHost, stopHost } from '../net/host'
+import { t } from '../i18n'
 
 /**
  * iPad Pro 11 寸横屏（iPadOS 26）的状态栏和底部横条留出的位置，界面和 iPad 上一样不顶到上下边。
@@ -72,7 +73,7 @@ function Layer({ z, children }: { z: number; children: React.ReactNode }) {
 }
 
 const setupButton = (width: number, marginLeft = 0): React.CSSProperties => ({
-  ...rounded(20, 700), lineHeight: '24px', color: 'var(--ink)', width, padding: '19px 0', marginLeft,
+  ...rounded(20, 700), lineHeight: '24px', color: 'var(--ink)', minWidth: width, padding: '19px 16px', marginLeft, whiteSpace: 'nowrap',
   // 描边是 overlay，压在边上不占位置（按钮高 62，不是 68）
   background: 'var(--mainbg)', borderRadius: 30, outline: '3px solid var(--ink)', outlineOffset: -1.5, textAlign: 'center', flexShrink: 0,
 })
@@ -91,14 +92,14 @@ function prefetchImages(urls: string[]) {
   }
 }
 
-const errorAlert = (message: string) => showAlert({ title: '错误', message, buttons: [{ label: '确定' }] })
+const errorAlert = (message: string) => showAlert({ title: t('错误'), message, buttons: [{ label: t('确定') }] })
 
 /** 载入另一局：先保存当前这一局，再重新打开小镇 */
 async function loadArchive(id: string) {
   saveGame()
   const data = await archiveLoad(id)
   if (!data) {
-    errorAlert('读取存档失败。')
+    errorAlert(t('读取存档失败。'))
     return
   }
   useNav.setState({ loadLast: true, viewNumber: 0 })
@@ -111,11 +112,11 @@ async function loadArchive(id: string) {
 
 function confirmExit() {
   showAlert({
-    title: '确定离开当前城镇吗？',
-    message: shouldArchive(makeSaveData()) ? '这一局已经存进存档，可以在存档里载入' : '还没分好角色，这个城镇不会保存',
+    title: t('确定离开当前城镇吗？'),
+    message: shouldArchive(makeSaveData()) ? t('这一局已经存进存档，可以在存档里载入') : t('还没分好角色，这个城镇不会保存'),
     buttons: [
-      { label: '取消', role: 'cancel' },
-      { label: '确定', role: 'destructive', action: () => { useSettings.getState().set('gameIsNight', false); useNav.setState({ viewNumber: 0, demo: false }) } },
+      { label: t('取消'), role: 'cancel' },
+      { label: t('确定'), role: 'destructive', action: () => { useSettings.getState().set('gameIsNight', false); useNav.setState({ viewNumber: 0, demo: false }) } },
     ],
   })
 }
@@ -144,7 +145,7 @@ function initTown() {
     const raw = (() => { try { return localStorage.getItem('SavedGameState') } catch { return null } })()
     const data = loadLastGame()
     if (data) applySaveData(data)
-    else errorAlert(raw ? '读取存档失败。' : '没有找到存档。')
+    else errorAlert(raw ? t('读取存档失败。') : t('没有找到存档。'))
   }
 }
 
@@ -207,7 +208,7 @@ export function TownScreen() {
     window.addEventListener('pagehide', saveGame)
     return () => {
       unsub()
-      timers.forEach((t) => window.clearTimeout(t))
+      timers.forEach((id) => window.clearTimeout(id))
       window.clearInterval(minute)
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', saveGame)
@@ -246,9 +247,9 @@ export function TownScreen() {
               {/* 教程圈的是这一排按钮本身的宽度（iPad 上 tutorialAnchor 在 .frame(maxWidth:) 之前），不是整行 */}
               {gameState === 0 ? (
                 <div data-tour="setup.buttons" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 30 }}>
-                  <button style={setupButton(150)} onClick={() => setGame({ showSetup: true })}>说书人配版</button>
-                  <button style={setupButton(130, 20)} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>AI配版</button>
-                  <button style={setupButton(170, 20)} onClick={() => setGame({ showAIPostDraw: true })}>AI补完配版</button>
+                  <button style={setupButton(150)} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
+                  <button style={setupButton(130, 20)} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI配版')}</button>
+                  <button style={setupButton(170, 20)} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI补完配版')}</button>
                 </div>
               ) : null}
             </div>

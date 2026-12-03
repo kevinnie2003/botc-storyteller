@@ -6,11 +6,14 @@ import { teamColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { CachedImage } from '../ui/CachedImage'
+import { t } from '../i18n'
 
 /** 时间线里的一段：游戏开始前、第几夜、第几天 */
 interface ReviewSegment {
   id: number
   title: string
+  /** 游戏开始前那一段（标题是“开局”） */
+  isStart: boolean
   isNight: boolean
   entries: GameLogEntry[]
 }
@@ -18,7 +21,7 @@ interface ReviewSegment {
 export const ReviewBuilder = {
   segments(logs: GameLogEntry[]): ReviewSegment[] {
     let n = 0
-    const result: ReviewSegment[] = [{ id: n++, title: '开局', isNight: false, entries: [] }]
+    const result: ReviewSegment[] = [{ id: n++, title: t('开局'), isStart: true, isNight: false, entries: [] }]
     let day = 0
     let night = 0
     for (const entry of logs) {
@@ -27,21 +30,21 @@ export const ReviewBuilder = {
           continue
         case 9:
           night = 1
-          result.push({ id: n++, title: '第 1 夜', isNight: true, entries: [] })
+          result.push({ id: n++, title: t('第 {n} 夜', { n: 1 }), isStart: false, isNight: true, entries: [] })
           break
         case 10:
           day += 1
-          result.push({ id: n++, title: `第 ${day} 天`, isNight: false, entries: [] })
+          result.push({ id: n++, title: t('第 {n} 天', { n: day }), isStart: false, isNight: false, entries: [] })
           break
         case 11:
           night += 1
-          result.push({ id: n++, title: `第 ${night} 夜`, isNight: true, entries: [] })
+          result.push({ id: n++, title: t('第 {n} 夜', { n: night }), isStart: false, isNight: true, entries: [] })
           break
         default:
           result[result.length - 1].entries.push(entry)
       }
     }
-    return result.filter((s) => s.entries.length > 0 || s.title !== '开局')
+    return result.filter((s) => s.entries.length > 0 || !s.isStart)
   },
 
   /** 一条记录的显示文字，去掉原记录里的分隔线；kinds 是 deathKinds(整局记录)，用来写“被处决”“被流放” */
@@ -50,26 +53,33 @@ export const ReviewBuilder = {
     const c = entry.playerCharacters ?? []
     switch (entry.type) {
       case 2: {
-        const who = entry.messager > 0 ? `${entry.messager} 号 ${entry.characterName}` : entry.characterName
+        const who = entry.messager > 0 ? t('{seat}号 {character}', { seat: entry.messager, character: entry.characterName }) : entry.characterName
         const detail = entry.message.trim()
-        return detail === '' ? `${who} 被唤醒` : `${who}：${detail}`
+        return detail === '' ? t('{who} 被唤醒', { who }) : t('{who}：{detail}', { who, detail })
       }
       case 3:
         // 记录里只有说的内容（“私信：……”“选了 3号、5号”），前面加上是谁说的
         return entry.messager >= 1 && entry.messager < STORYTELLER_SEAT
-          ? `${entry.messager}号 ${entry.characterName}：${entry.message}`
-          : `说书人：${entry.message}`
+          ? t('{who}：{detail}', { who: t('{seat}号 {character}', { seat: entry.messager, character: entry.characterName }), detail: entry.message })
+          : t('{who}：{detail}', { who: t('说书人'), detail: entry.message })
       case 4: {
         // 说书人（21）可以被提名，也可以提名（无神论者这类局）
-        const who = (num: number, name: string) => (num >= STORYTELLER_SEAT ? '说书人' : `${num}号玩家 ${name}`)
+        const who = (num: number, name: string) => (num >= STORYTELLER_SEAT ? t('说书人') : t('{seat}号玩家 {character}', { seat: num, character: name }))
         const traveler = isExile(entry)
-        return `${who(n[0] ?? entry.messager, c[0] ?? entry.characterName)} ${traveler ? '要流放' : '提名了'} ${who(n[1] ?? STORYTELLER_SEAT, c[1] ?? '')}`
+        const a = who(n[0] ?? entry.messager, c[0] ?? entry.characterName)
+        const b = who(n[1] ?? STORYTELLER_SEAT, c[1] ?? '')
+        return traveler ? t('{a} 要流放 {b}', { a, b }) : t('{a} 提名了 {b}', { a, b })
       }
       case 5:
         // 记录自带的文字里投票是空的
         return voteText(entry)
-      case 6:
-        return `${entry.messager}号玩家 ${entry.characterName} ${kinds?.get(entry.id) ?? '死亡'}`
+      case 6: {
+        const who = t('{seat}号玩家 {character}', { seat: entry.messager, character: entry.characterName })
+        const kind = kinds?.get(entry.id)
+        if (kind === '被处决') return t('{who} 被处决', { who }) // i18n-ignore DeathKind 是数据值
+        if (kind === '被流放') return t('{who} 被流放', { who }) // i18n-ignore DeathKind 是数据值
+        return t('{who} 死亡', { who })
+      }
       default:
         return entry.logText.split('\n').filter((l) => !l.startsWith('====')).join(' ').replace(/^[ \t]+|[ \t]+$/g, '')
     }
@@ -128,11 +138,11 @@ export function ReviewTimeline({ game }: { game: GameSaveData }) {
                 color: segment.isNight ? 'var(--paper)' : 'var(--ink)', background: segment.isNight ? 'var(--ink)' : 'var(--paper)',
                 padding: '4px 11px', borderRadius: 999, border: '2px solid var(--ink)',
               }}>
-                <SFIcon name={segment.isNight ? 'moon.fill' : segment.title === '开局' ? 'flag.fill' : 'sun.max.fill'} size={17} weight="black" />
+                <SFIcon name={segment.isNight ? 'moon.fill' : segment.isStart ? 'flag.fill' : 'sun.max.fill'} size={17} weight="black" />
                 <span>{segment.title}</span>
               </div>
               {segment.entries.length === 0 ? (
-                <div style={{ ...rounded(14), color: dim(40), paddingLeft: 8 }}>没有记录</div>
+                <div style={{ ...rounded(14), color: dim(40), paddingLeft: 8 }}>{t('没有记录')}</div>
               ) : null}
               {segment.entries.map((entry: GameLogEntry) => (
                 <div
@@ -162,7 +172,7 @@ export function EndedBadge({ winner, size = 14 }: { winner?: string; size?: numb
       background: winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)',
     }}>
       <SFIcon name="flag.fill" size={size - 1} weight="black" />
-      {`已结束 · ${winner === 'evil' ? '邪恶' : '善良'}阵营胜利`}
+      {winner === 'evil' ? t('已结束 · 邪恶阵营胜利') : t('已结束 · 善良阵营胜利')}
     </span>
   )
 }

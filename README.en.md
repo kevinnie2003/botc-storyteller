@@ -1,0 +1,192 @@
+<p align="center">
+  <img src="docs/images/icon.png" width="128" alt="Storyteller icon" />
+</p>
+
+<h1 align="center">Storyteller</h1>
+
+<p align="center">A grimoire for Storytellers running Blood on the Clocktower in person: load a script, build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Online play turned on, night info goes straight to players' phones.</p>
+
+<p align="center">
+  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>Open Storyteller</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://kevinnie2003.github.io/botc-storyteller/online/"><b>Player page</b></a>
+  &nbsp;·&nbsp;
+  <a href="README.md">中文</a>
+</p>
+
+![Grimoire](docs/images/grimoire.jpg)
+
+## Getting started
+
+### Open it
+
+Open the link above in a browser on a phone, tablet or computer. Nothing to install. In Safari, tap Share → Add to Home Screen to open it full screen like an app. After the first visit it also works offline.
+
+The app follows your system language. To switch, go to Settings → Account → Language (System, 中文, English). The player page follows each player's own phone.
+
+![Start screen](docs/images/start.jpg)
+
+### First time
+
+Tap **Tutorial** at the bottom of the start screen and pick how you run nights: wake players one by one and hold the device up to them, or send info to their phones so nobody has to close their eyes. The tutorial opens an 8-player Trouble Brewing demo and walks you from setup and the bag draw into the first night. The phone route also opens a room with demo players so you can try dealing characters and sending info. The demo is never saved and you can leave at any time.
+
+### Running a game
+
+1. **Load a script**: upload a script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
+2. **Player count**: tap the gear and use + − to set the number of players.
+3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
+4. **Deal characters**: hand the tablet around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
+5. **Start the game**: once everyone has a character, tap "Start game" in the gear panel to begin the first night.
+6. **Night**: wake characters in night order. Show info by building a sentence in the notepad, or send it to the player's phone.
+7. **Day**: tap the sun for dawn, then nominate, vote and execute. Tap a seat number to mark death or revive.
+8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
+
+![Night order](docs/images/night.jpg)
+
+### On a phone
+
+Phones get their own layout: cards on top, the night order or voting panel below, and a bottom bar with Town, Info, Notepad, Log and AI. Tap a character name to read its ability. When a notepad sentence is ready, tap "Hide" to leave only large text you can hold up to a player.
+
+![Storytelling on a phone](docs/images/phone.jpg)
+
+### Gestures
+
+- Pop-up panels (character picker, reminders, notepad, game log and so on): double-tap outside the panel to close it.
+- Reminders on a card: double-tap to remove, long press for 1 second to flip upside down.
+- Timer: tap to pause or resume, double-tap to reset, long press to set a countdown.
+- Mistakes: tap "Undo" when it appears at the bottom of the screen.
+
+## Online play
+
+Everyone still sits together, but nobody closes their eyes at night and the Storyteller doesn't walk around: info goes to players' phones, which also keeps it from leaking to the table. Nominations and votes still happen in person.
+
+### Open a room and join
+
+1. In the gear panel choose "Online play" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
+2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
+3. Reuse the room for the next game: in the room panel choose "Same seats" or "Everyone picks again", and players don't need to enter the code again.
+
+![Online play](docs/images/online.jpg)
+
+### At night
+
+- Each row of the night order has these buttons:
+  - **Send info**: build a sentence in the notepad and send it. When the player taps "Got it" you see it as seen.
+  - **Let them choose**: the player taps seat numbers on their phone (nicknames are shown under each number). Multiple picks arrive in the order they tapped.
+  - **Ask to use ability**: the player types their choice, for example a Gambler's guess.
+  - **Send Grimoire**: on the Spy and Widow rows. They see the whole Grimoire as it is right now: every character, who is dead, reminders and Demon bluffs. If you want to hide or fake something, change the Grimoire first. They can scroll if it doesn't fit. It can be viewed once, is taken back when they tap "Done", and also at dawn.
+- First-night Minion and Demon info is pre-written from the current Grimoire, and you can edit it before sending:
+  - Minions learn the Demon and each other, the Demon learns the Minions and 3 bluffs.
+  - The Marionette gets no Minion info, and the Demon learns who the Marionette is.
+  - The Lunatic is not the Demon: Minions only learn the real Demon, and the real Demon learns who the Lunatic is. The Lunatic also gets Demon info in the same format, with real Minions filled in and bluffs left for you (it can't be sent until you fill them).
+  - An Alchemist holding a Minion token and marked "Is The Alchemist" is good, as is a Minion marked Good: they get no Minion info and the Demon doesn't see them.
+  - With the Poppy Grower in play, Minions and Demon don't learn each other, and the Demon only learns the bluffs.
+  - With the Magician in play, the Magician is mixed into what Minions and the Demon see, sorted by seat, so nobody can tell who it is.
+- Tap a player's nickname in the room panel to see everything between you and them this game: what you sent, who they chose, what they replied and messaged, grouped by night. Handy when you're making up info for a drunk or poisoned player.
+- If the network drops when you tap send, a banner says the message wasn't sent. Send it again once you're back online.
+
+![First-night info](docs/images/draft.jpg)
+
+### On a player's phone
+
+- Long press to see your character; it shows once the bar fills and hides when you let go. After the game starts there is a lock next to it, so nothing shows by accident.
+- Players can always see the player list (nicknames, who is dead, who has used their dead vote), every character on the script with abilities and night order, and the info they've received. Night deaths only update after the Storyteller calls dawn. Nobody can see who else is online, so nobody can guess who is awake.
+- The Storyteller's timers show too: game length, the current day or night, and any count-up or countdown the Storyteller starts.
+- "Message Storyteller" sends the Storyteller a private message. When an ability needs a decision, the Storyteller asks. Messages show as a banner at the top of the Storyteller's screen without blocking anything; they can reply right away or later in the room panel, and everything goes into the game log.
+- "Notes" is a notepad for who claimed what. It saves on the player's own phone as they type.
+
+![Receiving info](docs/images/player-night.jpg)
+
+![Notes](docs/images/player-day.jpg)
+
+### Characters
+
+- After setup, tap "Deal characters" in the room panel ("Send all to phones" sends everyone theirs). For characters like the Drunk you can change what the player is shown.
+- If someone's character changes later (for example the Snake Charmer swaps with the Demon), their seat shows "Character changed", and "Deal" on that seat sends only to them.
+- On iPhone, if a player moves from Safari to the Home Screen app, they can take their seat back with the same nickname.
+
+### Notifications
+
+- If a player turns notifications on, their phone shows "The Storyteller nudged you" when you need them, even in another app.
+- The Storyteller can turn on notifications in the room panel to hear about player messages and replies.
+- No notification while the page is open, so a buzzing phone never gives away who is awake. Notifications never include the content.
+- On Android and computers just tap "Turn on". On iPhone and iPad, add the page to the Home Screen in Safari first and open it from there.
+
+### Ending the game
+
+- Tap "End game" in the gear panel, confirm, and choose the winning team. This can't be undone.
+- Each player's phone shows whether they won or lost, with 30 seconds of fireworks for the winners.
+- Who counts as evil: Minions and Demons, unless marked Good. Everyone else (including the Lunatic and an Alchemist marked "Is The Alchemist") is good unless marked Evil. The Marionette is evil. If someone's team differs from their token, mark them Good or Evil during setup and the result will be right.
+- Everyone's phone shows the game timeline afterwards. If the Storyteller has AI set up, an AI recap is generated and shown on every phone when it's ready.
+
+![End and recap](docs/images/ending.jpg)
+
+## AI features
+
+AI uses your own API key: Settings → AI, then choose a provider and enter your key and model. Supported: Claude, DeepSeek, OpenAI, Gemini, Qwen, Kimi, Zhipu, OpenRouter and any OpenAI-compatible API. In the browser, Claude or OpenRouter work best; some providers don't allow calls straight from a web page. The key is stored only in this browser and never uploaded anywhere else. Everything except AI works without a key. In English mode the AI answers in English.
+
+- **AI setup**: suggests a bag and the reasoning for the script and player count. After the draw, AI can also fill in what the Storyteller decides, such as the Drunk, the red herring and Demon bluffs.
+- **Script from a photo**: photograph a script sheet and AI turns it into script JSON.
+- **AI Storyteller advisor**: ask anything mid-game, such as "give the Savant two statements" or "how should I run tonight", and AI answers using the Grimoire and the game log.
+- **AI recap**: a long recap image with key turns, key info, how each team played and an MVP. Save it or share it. The winning team you choose at the end goes into the recap.
+- House rules written in Settings are followed by every AI feature.
+
+## All features
+
+**Before the game**
+- Load script JSON (official Script Tool scripts and full-data JSON, and messy files where possible), or build one from a photo with AI.
+- Storyteller setup: team counts by player count, characters that change the setup like [+1 Outsider], and duplicate characters.
+- Bag draw, Storyteller assignment, or random assignment.
+- From the start screen: new game, continue the last game, or open a saved game.
+
+**Town and Grimoire**
+- Player cards show seat number, character, ability and reminders, in a grid or around a table, with adjustable cards per row and text size.
+- Reminders, global reminders and flipped reminders, each showing which character it came from.
+- Death and revival, dead votes, adding and removing players, Travellers, Fabled, Demon bluffs.
+- Jinx hints: jinxes between characters in play, plus abilities that affect nominations, votes and executions.
+- Hide team colors so players can't glance at the screen.
+- Most actions can be undone.
+
+**Night and day**
+- First-night and other-night wake order with only characters in play, and a prompt for each step.
+- Notepad: build sentences quickly from word tiles ("You are", "They are", seat numbers, character names and so on). Tiles can be edited in Settings.
+- Nominations and votes: count from any seat, see when a majority is reached, then execute.
+- Travellers: a Traveller token, or another token marked "Is the ..." for a Traveller, counts as a Traveller for exile. Dying from an exile (majority vote) means no dead vote; dying at night or for other reasons during the day keeps it.
+- Timers: game length, current day or night, and a countdown timer that flashes red at zero.
+
+**Log, saves and recaps**
+- The whole game is logged automatically, and you can add what a player said. Save the log as an image.
+- Games are saved automatically once characters are dealt, and can be loaded any time.
+- Export all saves (including AI recaps and settings, never the AI key) and import them on a new phone, browser or address.
+- Sign in with Google (Settings → Account): Storyteller saves and AI recaps sync to the cloud so you can carry on from another device; as a player, sign in before taking a seat and your character and result are recorded in "My stats". Everything works without signing in, and you can delete your account any time.
+- The recap page lists the whole game by setup, night and day, and marks the winner of finished games.
+
+**Settings**
+- Appearance: light, dark, or follow day and night.
+- Card layout, how deaths are toggled, default player count, notepad tiles, AI provider and house rules.
+- Language: System, 中文 or English.
+- Character icons are cached on the device so they show offline; clear the cache in Settings.
+
+## Development
+
+- `web/`: the web app, published to the link above on every push to main. See [web/README.md](web/README.md).
+- `relay/`: the Online play relay on Cloudflare Workers. See [relay/README.md](relay/README.md).
+
+## Credits
+
+Based on [storytellerplus](https://github.com/txstc55/storytellerplus) (an iPad app) by [txstc55](https://github.com/txstc55). The web version started as a one-to-one port of that app, and the Grimoire, night order, voting and logging all come from the original author. Thank you. The original app's TestFlight is [here](https://testflight.apple.com/join/4YpHAZGE).
+
+The earlier web repository was [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus); its old address redirects here.
+
+English character data and icons come from the resources The Pandemonium Institute publishes for community toolmakers ([botc-release](https://github.com/ThePandemoniumInstitute/botc-release)), used under the [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
+
+<img src="docs/images/ccc-sleeve.png" width="160" alt="Community Created Content" />
+
+Licensed under [CC BY-NC 4.0](LICENSE), like the original project: share and adapt with attribution, no commercial use.
+
+## Disclaimer
+
+- This is an unofficial fan-made tool. It is not affiliated with, endorsed, sponsored or approved by Blood on the Clocktower or The Pandemonium Institute.
+- It is for personal, non-commercial use, to help in-person games run smoothly.
+- Game names, images, characters and related material belong to their respective owners.
+- The app ships the English character text from TPI's public toolmaker resources so official scripts can load. Character images are loaded from their original sources at runtime and cached on the device for offline use; the app does not redistribute them. Screenshots in this README are for illustration only.

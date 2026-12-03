@@ -8,11 +8,13 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, messageStatus, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperLabel } from '../net/host'
+import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, messageStatus, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperText } from '../net/host'
 import type { RoomMessage, Whisper } from '../net/protocol'
 import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
+import { t } from '../i18n'
+import { phaseText } from '../game/phase'
 
 /** 玩家打开的网址 */
 export function playerURL(code?: string): string {
@@ -48,7 +50,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   /** 正在看哪个座位的往来记录（-1 是没在看） */
   const [historySeat, setHistorySeat] = useState(-1)
   const changed = new Set(changedRoleSeats(dealt, players, room))
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   // 上一局的房间还在的话，这一局可以接着用
   const [prev, setPrev] = useState('')
   useEffect(() => {
@@ -58,17 +60,18 @@ function RoomContent({ onClose }: { onClose: () => void }) {
     return () => { alive = false }
   }, [code])
 
-  const copy = () => {
-    void navigator.clipboard?.writeText(playerURL(code)).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+  const copy = (what: 'code' | 'link') => {
+    if (!code) return
+    void navigator.clipboard?.writeText(what === 'code' ? code : playerURL(code)).then(() => {
+      setCopied(what)
+      window.setTimeout(() => setCopied(null), 1500)
     }).catch(() => {})
   }
 
   const confirmClose = () => showAlert({
-    title: '关掉房间？',
-    message: '所有玩家会被移出房间，重新开房间后要输入新的房间号。',
-    buttons: [{ label: '取消', role: 'cancel' }, { label: '关掉', role: 'destructive', action: closeRoom }],
+    title: t('关掉房间？'),
+    message: t('所有玩家会被移出房间，重新开房间后要输入新的房间号。'),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关掉'), role: 'destructive', action: closeRoom }],
   })
 
   const seats = room?.seats ?? []
@@ -76,60 +79,63 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
-      <STPageHeader title="说书人联机" onClose={onClose} />
+      <STPageHeader title={t('说书人联机')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {!code ? (
-          <STSection title="线下联机">
-            <STRow title="夜里用手机发信息" hint="玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。" />
-            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>联机服务未配置，暂时无法使用</div> : null}
+          <STSection title={t('线下联机')}>
+            <STRow title={t('夜里用手机发信息')} hint={t('玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。')} />
+            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {prev ? (
-              <STRow title={`接着用上一局的房间 ${prev}`} hint="玩家不用重新输房间号，上一局的信息和结果会清空。换了座位或人数变了，就让大家重新选座位。">
+              <STRow title={t('接着用上一局的房间 {code}', { code: prev })} hint={t('玩家不用重新输房间号，上一局的信息和结果会清空。换了座位或人数变了，就让大家重新选座位。')}>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <STChoice selected disabled={players.length === 0} onClick={() => reuseRoom(false)}>
-                    <span style={rounded(16, 800)}>座位不变</span>
+                    <span style={rounded(16, 800)}>{t('座位不变')}</span>
                   </STChoice>
                   <STChoice selected={false} disabled={players.length === 0} onClick={() => reuseRoom(true)}>
-                    <span style={rounded(16, 800)}>大家重新选座位</span>
+                    <span style={rounded(16, 800)}>{t('大家重新选座位')}</span>
                   </STChoice>
                 </div>
               </STRow>
             ) : null}
             <div data-tour="room.open" style={{ alignSelf: 'flex-start' }}>
               <STChoice selected={!prev} disabled={status === 'connecting' || players.length === 0} onClick={() => { void openRoom() }}>
-                <span style={rounded(17, 800)}>{status === 'connecting' ? '正在开房间…' : prev ? '开一个新房间' : '开房间'}</span>
+                <span style={rounded(17, 800)}>{status === 'connecting' ? t('正在开房间…') : prev ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
-            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>先在齿轮面板里定好玩家人数</div> : null}
+            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先在齿轮面板里定好玩家人数')}</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
-              <div style={{ ...rounded(14), opacity: 0.6 }}>第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。</div>
+              <div style={{ ...rounded(14), opacity: 0.6 }}>{t('第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。')}</div>
             )}
           </STSection>
         ) : (
           <>
-            <STSection title="房间号">
+            <STSection title={t('房间号')}>
               <div data-tour="room.code" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <div style={{ ...mono(compact ? 44 : 56, 900), letterSpacing: 8 }}>{code}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
                   <span style={{ ...rounded(15, 700) }}>
                     <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 6, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
-                    {status === 'online' ? `已连接 · ${joined}/${seats.length} 人入座` : '正在重连…'}
+                    {status === 'online' ? t('已连接 · {joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
                   </span>
-                  <span style={{ ...rounded(15), opacity: 0.7, wordBreak: 'break-all' }}>玩家打开 {playerURL()} ，输入房间号</span>
+                  <span style={{ ...rounded(15), opacity: 0.7, wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: playerURL() })}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <STChoice selected={false} onClick={copy}>
-                  <span style={rounded(16, 800)}>{copied ? '已复制' : '复制带房间号的链接'}</span>
+                <STChoice selected={false} onClick={() => copy('code')}>
+                  <span style={rounded(16, 800)}>{copied === 'code' ? t('已复制') : t('复制房间号')}</span>
+                </STChoice>
+                <STChoice selected={false} onClick={() => copy('link')}>
+                  <span style={rounded(16, 800)}>{copied === 'link' ? t('已复制') : t('复制带房间号的链接')}</span>
                 </STChoice>
               </div>
             </STSection>
 
             <HostPush />
 
-            <STSection title="座位">
-              {seats.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有座位</div> : null}
+            <STSection title={t('座位')}>
+              {seats.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有座位')}</div> : null}
               <div data-tour="room.seats" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {seats.map((s, i) => {
                   const c = players[i]
@@ -151,29 +157,29 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                       >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', ...rounded(16, 800) }}>
                           {s.taken ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} /> : null}
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || '已入座' : '空座位'}</span>
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || t('已入座') : t('空座位')}</span>
                           {s.taken ? <SFIcon name="chevron.right" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
                         </span>
                         <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <span style={{ opacity: 0.6 }}>{c?.name || '还没分角色'}</span>
-                          {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · 角色变了</span> : null}
+                          <span style={{ opacity: 0.6 }}>{c?.name || t('还没分角色')}</span>
+                          {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · {t('角色变了')}</span> : null}
                         </span>
                       </button>
                       {s.taken ? (
                         <span style={{ display: 'flex', gap: compact ? 5 : 6, flexShrink: 0 }}>
-                          <button onClick={() => replyTo(i)} style={chip}>私聊</button>
+                          <button onClick={() => replyTo(i)} style={chip}>{t('私聊')}</button>
                           <button
                             onClick={() => dealOne(i)}
                             disabled={!c?.name}
                             style={{ ...chip, opacity: c?.name ? 1 : 0.35, ...(changed.has(i) ? { borderColor: 'var(--warningRed)', color: 'var(--warningRed)' } : {}) }}
-                          >发角色</button>
+                          >{t('发角色##单个座位')}</button>
                           <button
                             onClick={() => showAlert({
-                              title: `把 ${i + 1}号${s.name ? ` ${s.name}` : ''} 移出座位？`, message: '这个玩家要重新选座位。坐错位置时用。',
-                              buttons: [{ label: '取消', role: 'cancel' }, { label: '移除', role: 'destructive', action: () => kickSeat(i) }],
+                              title: s.name ? t('把 {n}号 {name} 移出座位？', { n: i + 1, name: s.name }) : t('把 {n}号 移出座位？', { n: i + 1 }), message: t('这个玩家要重新选座位。坐错位置时用。'),
+                              buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSeat(i) }],
                             })}
                             style={chip}
-                          >移除</button>
+                          >{t('移除')}</button>
                         </span>
                       ) : null}
                     </div>
@@ -184,11 +190,11 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <Whispers />
 
-            <STSection title="角色">
-              <STRow title="把角色发到玩家手机" hint="分好角色后发一次。中途换了角色（比如舞蛇人和恶魔交换），可以单独重发。">
+            <STSection title={t('角色')}>
+              <STRow title={t('把角色发到玩家手机')} hint={t('分好角色后发一次。中途换了角色（比如舞蛇人和恶魔交换），可以单独重发。')}>
                 <div data-tour="room.deal" style={{ alignSelf: 'flex-start' }}>
                   <STChoice selected={false} disabled={players.some((p) => !p.name) || joined === 0} onClick={() => setDealing(true)}>
-                    <span style={rounded(16, 800)}>发角色…</span>
+                    <span style={rounded(16, 800)}>{t('发角色…')}</span>
                   </STChoice>
                 </div>
               </STRow>
@@ -196,7 +202,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <div>
               <STChoice selected={false} onClick={confirmClose} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
-                <span style={rounded(16, 800)}>关掉房间</span>
+                <span style={rounded(16, 800)}>{t('关掉房间')}</span>
               </STChoice>
             </div>
           </>
@@ -212,13 +218,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
     const actual = players[seat]
     const shown = defaultRoleFor(seat)
     showAlert({
-      title: `把角色发给 ${seat + 1}号？`,
-      message: shown.name === actual.name ? `他的手机上会显示：${shown.name}` : `真实是${actual.name}，他的手机上会显示：${shown.name}`,
+      title: t('把角色发给 {n}号？', { n: seat + 1 }),
+      message: shown.name === actual.name ? t('他的手机上会显示：{name}', { name: shown.name }) : t('真实是{actual}，他的手机上会显示：{name}', { actual: actual.name, name: shown.name }),
       sheet: true,
       buttons: [
-        { label: `发：${shown.name}`, action: () => { sendRoles([{ seat, role: roleInfo(shown), actual: actual.name }]) } },
-        { label: '换成别的角色…', action: () => setDealing(true) },
-        { label: '取消', role: 'cancel' },
+        { label: t('发：{name}', { name: shown.name }), action: () => { sendRoles([{ seat, role: roleInfo(shown), actual: actual.name }]) } },
+        { label: t('换成别的角色…'), action: () => setDealing(true) },
+        { label: t('取消'), role: 'cancel' },
       ],
     })
   }
@@ -238,17 +244,17 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
   const lines: HistoryLine[] = []
   for (const m of messages) {
     if (m.seat !== seat) continue
-    const text = m.kind === 'role' ? `发角色：${m.role?.name ?? ''}`
-      : m.kind === 'choose' ? `让他选 ${m.count ?? 1} 人${m.text ? `：${m.text}` : ''}`
-      : m.kind === 'ask' ? `要他发动：${m.text}`
-      : m.kind === 'grimoire' ? '发魔典'
+    const text = m.kind === 'role' ? t('发角色：{name}', { name: m.role?.name ?? '' })
+      : m.kind === 'choose' ? (m.text ? t('让他选 {n} 人：{text}', { n: m.count ?? 1, text: m.text }) : t('让他选 {n} 人', { n: m.count ?? 1 }))
+      : m.kind === 'ask' ? t('要他发动：{text}', { text: m.text })
+      : m.kind === 'grimoire' ? t('发魔典')
       : m.text
-    const note = m.cancelled ? '已收回' : messageStatus(m)
+    const note = m.cancelled ? t('已收回') : messageStatus(m)
     lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
-    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: `${whisperLabel[w.kind]}${w.text ? `：${w.text}` : ''}`, note: w.readAt ? '' : '未读' })
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: whisperText(w), note: w.readAt ? '' : t('未读') })
   }
   return lines.sort((a, b) => a.at - b.at)
 }
@@ -269,13 +275,13 @@ function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
   }
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
-      <STPageHeader title={`${seat + 1}号${nickname ? ` ${nickname}` : ''}`} onClose={onClose} />
-      <div style={{ ...rounded(15, 700), opacity: 0.6, marginTop: -8 }}>{character ? `${character} · ` : ''}这一局的往来记录</div>
+      <STPageHeader title={`${t('{n}号', { n: seat + 1 })}${nickname ? ` ${nickname}` : ''}`} onClose={onClose} />
+      <div style={{ ...rounded(15, 700), opacity: 0.6, marginTop: -8 }}>{character ? `${character} · ` : ''}{t('这一局的往来记录')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 30 }}>
-        {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有往来</div> : null}
+        {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
           <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ ...rounded(14, 900), opacity: 0.55 }}>{g.phase || '开局前'}</div>
+            <div style={{ ...rounded(14, 900), opacity: 0.55 }}>{g.phase ? phaseText(g.phase) : t('开局前')}</div>
             {g.lines.map((l, i) => (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
                 <div style={{
@@ -324,7 +330,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
     const list = players.map((_, seat) => entry(seat)).filter(({ seat }) => room?.seats[seat]?.taken)
     if (sendRoles(list)) {
       onClose()
-      showAlert({ title: '角色已发出', message: `已发给 ${list.length} 名入座的玩家。之后入座的人可以单独发。`, buttons: [{ label: '好' }] })
+      showAlert({ title: t('角色已发出'), message: t('已发给 {n} 名入座的玩家。之后入座的人可以单独发。', { n: list.length }), buttons: [{ label: t('好') }] })
     }
   }
   const [flash, setFlash] = useState(-1)
@@ -337,17 +343,17 @@ function DealRoles({ onClose }: { onClose: () => void }) {
 
   return (
     <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
-      <STPageHeader title="发角色" onClose={onClose} />
-      <div style={{ ...rounded(15), opacity: 0.7 }}>右边是玩家手机上显示的角色。</div>
+      <STPageHeader title={t('发角色')} onClose={onClose} />
+      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('右边是玩家手机上显示的角色。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {players.map((c, i) => {
           const s = byName.get(shown[i])
           const taken = room?.seats[i]?.taken
           const last = lastRoleFor(messages, i)
-          const state = !taken ? '没入座' : flash === i ? '已发出' : changed.has(i) ? '角色变了' : last ? `已发：${last.name}` : '还没发'
+          const state = !taken ? t('没入座') : flash === i ? t('已发出') : changed.has(i) ? t('角色变了') : last ? t('已发：{name}', { name: last.name }) : t('还没发')
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
-              <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{i + 1}号</span>
+              <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{t('{n}号', { n: i + 1 })}</span>
               <span style={{ width: 72, flexShrink: 0, display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
                 <span style={{ ...rounded(16, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                 {taken && room?.seats[i]?.name ? (
@@ -368,7 +374,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
                   disabled={!taken}
                   onClick={() => sendOne(i)}
                   style={{ ...rounded(14, 800), padding: '5px 14px', borderRadius: 999, border: '2px solid var(--ink)', ...(changed.has(i) ? { borderColor: 'var(--warningRed)', color: 'var(--warningRed)' } : {}) }}
-                >发</button>
+                >{t('发')}</button>
                 <span style={{ ...rounded(11, 700), opacity: 0.7, whiteSpace: 'nowrap', maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', color: changed.has(i) ? 'var(--warningRed)' : undefined }}>{state}</span>
               </div>
             </div>
@@ -377,7 +383,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
       </div>
       <div style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <STChoice selected onClick={sendAll} style={{ width: '100%' }}>
-          <span style={rounded(18, 900)}>全部发到玩家手机</span>
+          <span style={rounded(18, 900)}>{t('全部发到玩家手机')}</span>
         </STChoice>
       </div>
     </div>
@@ -392,10 +398,10 @@ function Whispers() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const unread = whispers.filter((w) => !w.readAt).map((w) => w.id)
   return (
-    <STSection title="玩家私信">
-      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有私信</div> : null}
+    <STSection title={t('玩家私信')}>
+      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有私信')}</div> : null}
       {unread.length ? (
-        <div><STChoice selected={false} onClick={() => markWhispersRead(unread)}><span style={rounded(15, 800)}>全部标为已读</span></STChoice></div>
+        <div><STChoice selected={false} onClick={() => markWhispersRead(unread)}><span style={rounded(15, 800)}>{t('全部标为已读')}</span></STChoice></div>
       ) : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {[...whispers].reverse().slice(0, 30).map((w) => (
@@ -406,16 +412,16 @@ function Whispers() {
             }}>{w.seat + 1}</span>
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ ...rounded(13, 700), opacity: 0.6 }}>
-                {[seatNames[w.seat], players[w.seat]?.name, w.phase, w.readAt ? '已读' : '未读'].filter(Boolean).join(' · ')}
+                {[seatNames[w.seat], players[w.seat]?.name, w.phase && phaseText(w.phase), w.readAt ? t('已读') : t('未读')].filter(Boolean).join(' · ')}
               </span>
               <span style={{ ...rounded(16, w.readAt ? 600 : 900), whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {`${whisperLabel[w.kind]}${w.text ? `：${w.text}` : ''}`}
+                {whisperText(w)}
               </span>
             </div>
             <button
               onClick={() => { markWhispersRead([w.id]); replyTo(w.seat) }}
               style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}
-            >回复</button>
+            >{t('回复')}</button>
           </div>
         ))}
       </div>
@@ -430,18 +436,18 @@ function HostPush() {
   const enable = async () => {
     const next = await askPermission()
     setState(next)
-    if (next === 'granted') setNote((await syncHostPush()) ? '' : '没开成，等一下再试')
+    if (next === 'granted') setNote((await syncHostPush()) ? '' : t('没开成，等一下再试'))
   }
-  const hint = state === 'granted' ? '已开启。你不在看这个页面时，玩家私信、回复会弹通知。'
-    : state === 'denied' ? '通知已关闭，可以在系统设置里为这个网页打开。'
-    : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开才能收通知。'
-    : state === 'unsupported' ? '这个浏览器收不了通知。'
-    : '切到别的 app 时，玩家私信、回复也会提醒你。'
+  const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
+    : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
+    : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开才能收通知。')
+    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : t('切到别的 app 时，玩家私信、回复也会提醒你。')
   return (
-    <STSection title="通知">
-      <STRow title="有玩家找你时提醒" hint={hint}>
+    <STSection title={t('通知')}>
+      <STRow title={t('有玩家找你时提醒')} hint={hint}>
         {state === 'default' ? (
-          <div><STChoice selected onClick={() => { void enable() }}><span style={rounded(16, 800)}>开启通知</span></STChoice></div>
+          <div><STChoice selected onClick={() => { void enable() }}><span style={rounded(16, 800)}>{t('开启通知')}</span></STChoice></div>
         ) : null}
         {note ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{note}</div> : null}
       </STRow>

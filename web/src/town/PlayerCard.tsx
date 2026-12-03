@@ -12,6 +12,7 @@ import { FitText } from './FitText'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { useSeatNickname } from '../net/host'
+import { t } from '../i18n'
 
 const mainColor = (team: string, hide: boolean) => {
   if (hide && isPlayerTeam(team)) return 'var(--neutralTeam)'
@@ -148,7 +149,7 @@ function CompactPlayerCard({ index }: { index: number }) {
         {/* 手机上卡片不写能力，点角色名弹出来看 */}
         <div
           data-tour={first ? 'card.name' : undefined}
-          onClick={() => { if (character.name) showAlert({ title: `${index + 1}号${nickname ? ` ${nickname}` : ''} ${character.name}`, message: character.ability || '这个角色没有能力描述', buttons: [{ label: '知道了' }] }) }}
+          onClick={() => { if (character.name) showAlert({ title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name}`, message: character.ability || t('这个角色没有能力描述'), buttons: [{ label: t('知道了') }] }) }}
           style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: character.name ? 'pointer' : undefined }}
         >
           <FitText

@@ -1,6 +1,7 @@
 // 设置、存档、开始页共用的小组件，对应 iPad 版 Settings/STStyle.swift
 import { SFIcon } from './SFIcon'
 import { useCompact } from './compact'
+import { t } from '../i18n'
 
 /**
  * iPad 上 .rounded / .monospaced 的 .semibold 遇到汉字时，实际画出来只有苹方 Medium 那么粗
@@ -181,7 +182,7 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
   )
 }
 
-export function STPageHeader({ title, onClose, closeLabel = '完成' }: { title: string; onClose: () => void; closeLabel?: string }) {
+export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { title: string; onClose: () => void; closeLabel?: string }) {
   const compact = useCompact()
   if (compact) {
     return (

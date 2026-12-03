@@ -1,6 +1,7 @@
 // 存档导出导入的文件格式和合并规则（纯函数，测试在 backupFile.test.ts；读写浏览器存储在 backup.ts）。
 // 换网址（比如搬到自己的域名）时，浏览器里的存档不会跟过去，要在旧网址导出、新网址导入。
 import type { GameSaveData } from './types'
+import { t } from '../i18n'
 
 export const BACKUP_APP = 'botc-storyteller'
 export const BACKUP_VERSION = 1
@@ -33,10 +34,10 @@ export function isExportedPref(key: string): boolean {
 /** 读导入的文件；不是说书人的存档文件就报错，错误信息直接给用户看 */
 export function parseBackup(text: string): BackupFile {
   let v: unknown
-  try { v = JSON.parse(text) } catch { throw new Error('这不是说书人导出的存档文件。') }
+  try { v = JSON.parse(text) } catch { throw new Error(t('这不是说书人导出的存档文件。')) }
   const b = v as Partial<BackupFile> | null
-  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.games)) throw new Error('这不是说书人导出的存档文件。')
-  if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) throw new Error('这个存档文件是新版本导出的，请先刷新页面更新到最新版再导入。')
+  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.games)) throw new Error(t('这不是说书人导出的存档文件。'))
+  if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) throw new Error(t('这个存档文件是新版本导出的，请先刷新页面更新到最新版再导入。'))
   const games = b.games.filter((g): g is [string, BackupGame] =>
     Array.isArray(g) && typeof g[0] === 'string' && !!g[1] && typeof g[1].savedAt === 'number' && !!g[1].data && Array.isArray(g[1].data.playersAssignedCharacters))
   const recaps = (Array.isArray(b.recaps) ? b.recaps : []).filter((r): r is [string, unknown] => Array.isArray(r) && typeof r[0] === 'string')
@@ -77,5 +78,5 @@ export function planMerge(
 /** 导出的文件名：说书人存档-2026-12-02.json */
 export function backupFileName(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `说书人存档-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`
+  return t('说书人存档-{date}.json', { date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` })
 }

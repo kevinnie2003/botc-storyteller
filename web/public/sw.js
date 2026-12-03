@@ -9,7 +9,7 @@ const SCOPE = new URL('./', self.location.href).href
 const INDEX_URL = SCOPE
 
 // 开局要用的固定文件
-const SHELL_FILES = ['', 'index.html', 'manifest.webmanifest', 'icon.png', 'card_back.png', 'demo-trouble-brewing.json']
+const SHELL_FILES = ['', 'index.html', 'manifest.webmanifest', 'icon.png', 'card_back.png', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -194,7 +194,9 @@ function withTimeout(promise, ms) {
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }
-  event.waitUntil(self.registration.showNotification(data.title || '有玩家在找你', {
+  // 中转发来的标题已经按说书人的语言写好；没有标题时按系统语言（service worker 用不了 i18n）
+  const zh = (self.navigator?.language || '').toLowerCase().startsWith('zh')
+  event.waitUntil(self.registration.showNotification(data.title || (zh ? '有玩家在找你' : 'A player is looking for you'), {
     body: data.body ?? '',
     tag: 'storyteller-host',
     renotify: true,

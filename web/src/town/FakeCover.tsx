@@ -4,6 +4,7 @@ import { defaultCharacter } from '../game/types'
 import { openCharacterSelection } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
+import { t } from '../i18n'
 
 export function FakeCover() {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
@@ -11,7 +12,7 @@ export function FakeCover() {
   const names = new Set(assigned.map((c) => c.name))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <div style={{ ...rounded(20, 700), color: 'var(--ink)', lineHeight: 1.2 }}>恶魔伪装</div>
+      <div style={{ ...rounded(20, 700), color: 'var(--ink)', lineHeight: 1.2 }}>{t('恶魔伪装')}</div>
       {[0, 1, 2].map((index) => {
         const character = index < bluffs.length ? bluffs[index] : defaultCharacter
         return (

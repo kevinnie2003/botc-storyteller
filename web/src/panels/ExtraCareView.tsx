@@ -7,9 +7,10 @@ import { isPlayerTeam } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
-import { needsCareForBeingNominated, needsCareForNomination } from './care'
+import { needsCareForBeingNominated, needsCareForExecution, needsCareForNomination, needsCareForVoting } from './care'
 import { IconTextRow, ScrollColumn, SlideSwitch, TabCell } from './common'
 import { edgeBorder } from './style'
+import { t } from '../i18n'
 
 const fade = 'opacity .3s ease-in-out'
 
@@ -34,7 +35,7 @@ function CareList({ needsCare }: { needsCare: (c: Character) => boolean }) {
         <IconTextRow
           key={index}
           imageURL={character.imageURL}
-          title={`${index + 1}号   ${character.name}`}
+          title={`${t('{n}号', { n: index + 1 })}   ${character.name}`}
           text={character.ability}
           style={{ opacity: index >= playersIsAlive.length ? 0.5 : (playersIsAlive[index] ? 1 : 0.5), transition: fade }}
         />
@@ -43,8 +44,6 @@ function CareList({ needsCare }: { needsCare: (c: Character) => boolean }) {
   )
 }
 
-const needsCareForVoting = (c: Character) => c.ability.includes('投票')
-const needsCareForExecution = (c: Character) => c.ability.includes('处决')
 
 function circleBg(team: string, hideTeamColors: boolean) {
   if (hideTeamColors && isPlayerTeam(team)) return 'var(--neutralTeam)'
@@ -153,15 +152,15 @@ export function ExtraCareView() {
       background: 'var(--mainbg)', lineHeight: 1.2,
     }}>
       <div style={{ display: 'flex' }}>
-        <TabCell title="相克" active={selectedView === 0} border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])} onTap={() => setSelectedView(0)} />
-        <TabCell title="提名" active={selectedView === 1} border={edgeBorder([3, ['bottom']], [1.5, ['trailing', 'leading']])} onTap={() => setSelectedView(1)} />
-        <TabCell title="被提" active={selectedView === 2} border={edgeBorder([3, ['bottom']], [1.5, ['leading']])} onTap={() => setSelectedView(2)} />
+        <TabCell title={t('相克##能力分类')} active={selectedView === 0} border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])} onTap={() => setSelectedView(0)} />
+        <TabCell title={t('提名##能力分类')} active={selectedView === 1} border={edgeBorder([3, ['bottom']], [1.5, ['trailing', 'leading']])} onTap={() => setSelectedView(1)} />
+        <TabCell title={t('被提##能力分类')} active={selectedView === 2} border={edgeBorder([3, ['bottom']], [1.5, ['leading']])} onTap={() => setSelectedView(2)} />
       </div>
       <SlideSwitch value={selectedView}>{content}</SlideSwitch>
       <div style={{ display: 'flex' }}>
-        <TabCell title="投票" active={selectedView === 3} border={edgeBorder([3, ['top']], [1.5, ['trailing']])} onTap={() => setSelectedView(3)} />
-        <TabCell title="处决" active={selectedView === 4} border={edgeBorder([3, ['top']], [1.5, ['leading', 'trailing']])} onTap={() => setSelectedView(4)} />
-        <TabCell title="圆桌" active={selectedView === 5} border={edgeBorder([3, ['top']], [1.5, ['leading']])} onTap={() => setSelectedView(5)} />
+        <TabCell title={t('投票##能力分类')} active={selectedView === 3} border={edgeBorder([3, ['top']], [1.5, ['trailing']])} onTap={() => setSelectedView(3)} />
+        <TabCell title={t('处决##能力分类')} active={selectedView === 4} border={edgeBorder([3, ['top']], [1.5, ['leading', 'trailing']])} onTap={() => setSelectedView(4)} />
+        <TabCell title={t('圆桌##能力分类')} active={selectedView === 5} border={edgeBorder([3, ['top']], [1.5, ['leading']])} onTap={() => setSelectedView(5)} />
       </div>
     </div>
   )

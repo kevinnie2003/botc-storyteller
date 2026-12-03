@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CachedImage } from '../ui/CachedImage'
 import { mono, rounded } from '../ui/kit'
 import './panels.css'
+import { isEnglish } from '../i18n'
 
 /** 一排平分宽度的页签里的一格（文字变淡，边线不变淡） */
 export function TabCell({ title, active, border, onTap, font = 'mono' }: {
@@ -20,9 +21,11 @@ export function TabCell({ title, active, border, onTap, font = 'mono' }: {
         cursor: onTap ? 'pointer' : undefined,
       }}
     >
+      {/* 英文比两个汉字长，用小一点的圆体，放不下就省略 */}
       <span style={{
-        ...(font === 'mono' ? mono(20, 700) : rounded(20, 700)),
+        ...(isEnglish ? rounded(15, 800) : font === 'mono' ? mono(20, 700) : rounded(20, 700)),
         opacity: active ? 1 : 0.5, transition: 'opacity .3s ease-in-out', display: 'inline-block',
+        ...(isEnglish ? { maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' } : null),
       }}>{title}</span>
     </div>
   )

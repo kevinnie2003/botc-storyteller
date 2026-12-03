@@ -1,6 +1,46 @@
 // 游戏规则里的判断，写成不碰界面、不碰 store 的纯函数，方便测试（见 rules.test.ts）。
 // 规则的约定写在仓库的 CLAUDE.md“游戏规则上的约定”一节
 import type { Character, Reminder } from './types'
+import { normalizeRoleId } from './officialRoles'
+import { t } from '../i18n'
+
+/**
+ * 规则里要认的角色。中文剧本按中文名认（中文剧本的 id 是“1_22”这种），英文剧本按官方 id 或英文名认。
+ * 调用时一律传中文名，比如 seatIs(c, states, '疯子')
+ */
+const ROLES: Record<string, [id: string, english: string]> = {
+  酒鬼: ['drunk', 'Drunk'], // i18n-ignore
+  疯子: ['lunatic', 'Lunatic'], // i18n-ignore
+  提线木偶: ['marionette', 'Marionette'], // i18n-ignore
+  炼金术师: ['alchemist', 'Alchemist'], // i18n-ignore
+  罂粟种植者: ['poppygrower', 'Poppy Grower'], // i18n-ignore
+  魔术师: ['magician', 'Magician'], // i18n-ignore
+  间谍: ['spy', 'Spy'], // i18n-ignore
+  寡妇: ['widow', 'Widow'], // i18n-ignore
+  僧侣: ['monk', 'Monk'], // i18n-ignore
+}
+
+/** 这个角色的各种叫法：中文名，加上英文名 */
+const namesOf = (name: string) => (ROLES[name] ? [name, ROLES[name][1]] : [name])
+
+/** 这个名字是不是这个角色（中文名或英文名） */
+export const isRoleName = (name: string, role: string) => namesOf(role).includes(name)
+
+/** 这张牌是不是这个角色（只看牌，不看标记） */
+export function cardIs(c: Character | undefined, name: string): boolean {
+  if (!c) return false
+  if (namesOf(name).includes(c.name)) return true
+  const role = ROLES[name]
+  return !!role && normalizeRoleId(c.id) === role[0]
+}
+
+/** 标记写的是不是“是某某”（中文“是酒鬼”，英文 "Is The Drunk" / "Is Drunk"），是的话返回某某 */
+export function isMarkerTarget(effect: string): string | null {
+  const zh = /^是(.+)$/.exec(effect.trim()) // i18n-ignore
+  if (zh) return zh[1]
+  const en = /^is (?:the |a |an )?(.+)$/i.exec(effect.trim())
+  return en ? en[1] : null
+}
 
 /**
  * 这个座位“是不是”某个角色。两种记法都认：
@@ -8,8 +48,14 @@ import type { Character, Reminder } from './types'
  * - 拿着别的牌，挂着“是某某”标记：可以是那个角色自己的标记，也可以是说书人自己加的“是某某”
  */
 export function seatIs(c: Character | undefined, states: Reminder[] | undefined, name: string): boolean {
-  if (c?.name === name) return true
-  return (states ?? []).some((r) => r.effect === `是${name}` || (r.from === name && r.effect.includes(name)))
+  if (cardIs(c, name)) return true
+  const names = namesOf(name)
+  const lower = names.map((n) => n.toLowerCase())
+  return (states ?? []).some((r) => {
+    const target = isMarkerTarget(r.effect)
+    if (target && lower.includes(target.toLowerCase())) return true
+    return names.includes(r.from) && names.some((n) => r.effect.includes(n))
+  })
 }
 
 /**
@@ -17,15 +63,20 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
  * 否则就是手里的牌。“是恶魔”这类不是角色名的标记不算
  */
 export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>): string {
+  const byLower = new Map([...roleNames].map((n) => [n.toLowerCase(), n]))
   for (const r of states ?? []) {
-    const m = /^是(.+)$/.exec(r.effect)
-    if (m && roleNames.has(m[1]) && m[1] !== c?.name) return m[1]
+    const target = isMarkerTarget(r.effect)
+    const name = target ? byLower.get(target.toLowerCase()) : undefined
+    if (name && name !== c?.name) return name
   }
   return c?.name ?? ''
 }
 
-/** 挂着含这个词的标记，比如“善良”“邪恶” */
-const marked = (states: Reminder[] | undefined, word: string) => (states ?? []).some((r) => r.effect.includes(word))
+/** 挂着“善良”或“邪恶”标记（英文是 Good / Evil） */
+const marked = (states: Reminder[] | undefined, word: '善良' | '邪恶') => { // i18n-ignore
+  const en = new RegExp(`\\b${word === '善良' ? 'good' : 'evil'}\\b`, 'i') // i18n-ignore
+  return (states ?? []).some((r) => r.effect.includes(word) || en.test(r.effect))
+}
 
 /**
  * 这个座位最后算不算邪恶：
@@ -60,13 +111,13 @@ export interface FirstNightDraft {
 }
 
 /** 疯子那条信息里留给说书人填的伪装：后面是空的，没填就不让发（见 hasBlankLine） */
-export const LUNATIC_BLUFFS = '不在场的角色：'
+export const LUNATIC_BLUFFS = t('不在场的角色：')
 
 /** 有一行写到冒号就没了（比如疯子的伪装还没填） */
 export const hasBlankLine = (text: string) => text.split('\n').some((l) => /[：:]\s*$/.test(l))
 
 const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
-const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
+const seatsText = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
 
 /**
  * 首夜的爪牙信息（kind = 'minion'）和恶魔信息（kind = 'demon'），按场上情况预先写好：
@@ -79,8 +130,8 @@ const seatsText = (list: number[]) => list.map((i) => `${i + 1}号`).join('、')
  * - 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
  * - 魔术师在场：爪牙看到的恶魔、恶魔看到的爪牙里都多一个魔术师（按座位号排，看不出是谁）
  */
-export function firstNightInfo(kind: 'minion' | 'demon', t: FirstNightTable): FirstNightDraft {
-  const { players, states, alive, bluffs } = t
+export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable): FirstNightDraft {
+  const { players, states, alive, bluffs } = table
   const is = (i: number, name: string) => seatIs(players[i], states[i], name)
   const seats = players.map((_, i) => i)
   const marionettes = seats.filter((i) => is(i, '提线木偶'))
@@ -92,33 +143,34 @@ export function firstNightInfo(kind: 'minion' | 'demon', t: FirstNightTable): Fi
   const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
   const minions = seats.filter((i) => (players[i].team === 'minion' || marionettes.includes(i)) && !alchemists.includes(i) && !goodMinions.includes(i))
   const awake = minions.filter((i) => !marionettes.includes(i))
-  const poppy = seats.some((i) => players[i].name === '罂粟种植者' && alive[i] !== false)
+  const poppy = seats.some((i) => cardIs(players[i], '罂粟种植者') && alive[i] !== false)
   const magicians = seats.filter((i) => is(i, '魔术师'))
-  const minionsText = sorted([...minions, ...magicians]).map((i) => `${i + 1}号${marionettes.includes(i) ? '（提线木偶）' : ''}`).join('、')
-  const bluffText = `不在场的角色：${bluffs.map((c) => c.name).filter(Boolean).join('、') || '（还没选恶魔伪装）'}`
+  const minionsText = sorted([...minions, ...magicians]).map((i) => t('{n}号', { n: i + 1 }) + (marionettes.includes(i) ? t('（提线木偶）') : '')).join(t('、'))
+  const bluffText = LUNATIC_BLUFFS + (bluffs.map((c) => c.name).filter(Boolean).join(t('、')) || t('（还没选恶魔伪装）'))
   // 真恶魔得知谁是疯子（这是疯子的能力，罂粟种植者在场也照样得知）
-  const lunaticText = lunatics.length ? `疯子：${seatsText(lunatics)}` : ''
+  const lunaticText = lunatics.length ? t('疯子：{seats}', { seats: seatsText(lunatics) }) : ''
   const lines = (...list: string[]) => list.filter(Boolean).join('\n')
   const items = kind === 'minion'
     ? (poppy ? [] : awake.map((seat) => ({
       seat,
-      text: `恶魔是 ${seatsText(sorted([...demons, ...magicians]))}${awake.length > 1 ? `\n你的爪牙同伴：${seatsText(awake.filter((m) => m !== seat))}` : ''}`,
+      text: t('恶魔是 {seats}', { seats: seatsText(sorted([...demons, ...magicians])) })
+        + (awake.length > 1 ? '\n' + t('你的爪牙同伴：{seats}', { seats: seatsText(awake.filter((m) => m !== seat)) }) : ''),
     })))
     : [
-      ...demons.map((seat) => ({ seat, text: lines(poppy ? '' : `你的爪牙：${minionsText || '没有'}`, lunaticText, bluffText) })),
+      ...demons.map((seat) => ({ seat, text: lines(poppy ? '' : t('你的爪牙：{seats}', { seats: minionsText || t('没有') }), lunaticText, bluffText) })),
       // 疯子以为自己是恶魔：格式和真恶魔一样，爪牙先写真爪牙（说书人可以改），伪装留给说书人填（一般和真恶魔的不一样）
-      ...lunatics.map((seat) => ({ seat, text: lines(poppy ? '' : `你的爪牙：${seatsText(sorted(minions)) || '没有'}`, LUNATIC_BLUFFS) })),
+      ...lunatics.map((seat) => ({ seat, text: lines(poppy ? '' : t('你的爪牙：{seats}', { seats: seatsText(sorted(minions)) || t('没有') }), LUNATIC_BLUFFS) })),
     ]
-  const notMinion = (list: number[]) => (kind === 'minion' ? '，不会收到爪牙信息' : `，恶魔不会看到${list.length > 1 ? '他们' : '他'}`)
+  const notMinion = (list: number[]) => (kind === 'minion' ? t('，不会收到爪牙信息') : list.length > 1 ? t('，恶魔不会看到他们') : t('，恶魔不会看到他'))
   const notes = [
-    marionettes.length ? `提线木偶（${seatsText(marionettes)}）以为自己是好人，不会收到爪牙信息${kind === 'demon' && !poppy ? '，恶魔会看到他是提线木偶' : ''}。` : '',
+    marionettes.length ? t('提线木偶（{seats}）以为自己是好人，不会收到爪牙信息', { seats: seatsText(marionettes) }) + (kind === 'demon' && !poppy ? t('，恶魔会看到他是提线木偶') : '') + t('。') : '',
     lunatics.length ? (kind === 'minion'
-      ? `疯子（${seatsText(lunatics)}）不算恶魔，爪牙只会得知真恶魔。`
-      : `疯子（${seatsText(lunatics)}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。`) : '',
-    alchemists.length ? `炼金术师（${seatsText(alchemists)}）是善良的，没算进爪牙${notMinion(alchemists)}。` : '',
-    goodMinions.length ? `${seatsText(goodMinions)}挂着“善良”，没算进爪牙${notMinion(goodMinions)}。` : '',
-    poppy && kind === 'demon' ? '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。' : '',
-    magicians.length && !poppy ? `魔术师（${seatsText(magicians)}）已经混进去了，按座位号排，看不出谁是魔术师。` : '',
+      ? t('疯子（{seats}）不算恶魔，爪牙只会得知真恶魔。', { seats: seatsText(lunatics) })
+      : t('疯子（{seats}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。', { seats: seatsText(lunatics) })) : '',
+    alchemists.length ? t('炼金术师（{seats}）是善良的，没算进爪牙', { seats: seatsText(alchemists) }) + notMinion(alchemists) + t('。') : '',
+    goodMinions.length ? t('{seats}挂着“善良”，没算进爪牙', { seats: seatsText(goodMinions) }) + notMinion(goodMinions) + t('。') : '',
+    poppy && kind === 'demon' ? t('罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。') : '',
+    magicians.length && !poppy ? t('魔术师（{seats}）已经混进去了，按座位号排，看不出谁是魔术师。', { seats: seatsText(magicians) }) : '',
   ].filter(Boolean)
   return { items, notes, poppy }
 }

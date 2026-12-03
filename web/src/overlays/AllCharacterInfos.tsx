@@ -10,6 +10,7 @@ import { useCompact } from '../ui/compact'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { OverlayLayer, SAFE_BOTTOM, SAFE_TOP, Spinner } from './common'
 import { preloadImages, renderToPng, saveImages, timestampName } from './exportImage'
+import { isEnglish, t } from '../i18n'
 
 type ExportImages = Record<string, string> | null
 
@@ -38,10 +39,19 @@ function CharacterInfoCard({ character, color, exportImages }: { character: Char
   )
 }
 
-function CharacterRoleTitle({ letters, color, collapsed }: { letters: string[]; color: string; collapsed: boolean }) {
+function CharacterRoleTitle({ label, color, collapsed }: { label: string; color: string; collapsed: boolean }) {
   // iPad 上在 ScrollView 里时，两栏角色的 layoutPriority 更高，竖排标题被挤成 0 宽看不见（只剩 8 的间距）；
   // 存成长图时（fixedSize）才显示出来
   if (collapsed) return <div style={{ width: 0, flexShrink: 0 }} />
+  // 英文一个字母一行太长，整个词竖着转过来写
+  if (isEnglish) {
+    return (
+      <div style={{ padding: '16px 0', flexShrink: 0 }}>
+        <div style={{ ...rounded(30, 900), color, lineHeight: 1.2, writingMode: 'vertical-rl', whiteSpace: 'nowrap' }}>{label}</div>
+      </div>
+    )
+  }
+  const letters = [...label]
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0 }}>
       <div style={{ height: 8 }} />
@@ -51,8 +61,8 @@ function CharacterRoleTitle({ letters, color, collapsed }: { letters: string[]; 
   )
 }
 
-function CharacterRoleSection({ letters, characters, color, exportImages }: {
-  letters: string[]
+function CharacterRoleSection({ label, characters, color, exportImages }: {
+  label: string
   characters: Character[]
   color: string
   exportImages: ExportImages
@@ -71,7 +81,7 @@ function CharacterRoleSection({ letters, characters, color, exportImages }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <CharacterRoleTitle letters={letters} color={color} collapsed={!exportImages} />
+        <CharacterRoleTitle label={label} color={color} collapsed={!exportImages} />
         {characters.length === 1 ? column(characters) : (
           <>
             {column(characters.slice(0, middle))}
@@ -86,17 +96,18 @@ function CharacterRoleSection({ letters, characters, color, exportImages }: {
   )
 }
 
-function NightOrderColumn({ top, bottom, orders, exportImages }: {
-  top: string
-  bottom: string
+function NightOrderColumn({ label, orders, exportImages }: {
+  /** “首个夜晚”：中文前两个字一行、后两个字一行，英文按空格分两行 */
+  label: string
   orders: OrderInfo[]
   exportImages: ExportImages
 }) {
+  const [top, bottom] = isEnglish ? label.split(' ') : [label.slice(0, 2), label.slice(2)]
   return (
     <div style={{ width: 50, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
       <div style={{ height: 200, flexShrink: 0 }} />
-      <div style={{ ...rounded(20, 900), marginBottom: -5 }}>{top}</div>
-      <div style={rounded(20, 900)}>{bottom}</div>
+      <div style={{ ...rounded(isEnglish ? 17 : 20, 900), marginBottom: -5 }}>{top}</div>
+      <div style={rounded(isEnglish ? 17 : 20, 900)}>{bottom}</div>
       {orders.map((o, i) => (
         <CharacterDisplayImage key={i} url={o.imageURL} size={40} exportImages={exportImages} />
       ))}
@@ -130,24 +141,24 @@ function LayoutContent({ data, exportImages }: { data: LayoutData; exportImages:
   const { playableCharacters: playable, travelersInPlay, fabledInPlay } = data
   const travelerNames = travelersInPlay.map((c) => c.name)
   const { first, other } = nightOrders(playable)
-  const sections: [string[], Character[], string][] = [
-    [['镇', '民'], playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
-    [['外', '来', '者'], playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
-    [['爪', '牙'], playable.filter((c) => c.team === 'minion'), 'var(--minion)'],
-    [['恶', '魔'], playable.filter((c) => c.team === 'demon'), 'var(--demon)'],
-    [['剧', '本', '传', '奇', '角', '色'], fabledInPlay, 'var(--fabled)'],
-    [['剧', '本', '旅', '行', '者'], travelersInPlay, 'var(--traveler)'],
-    [['官', '方', '旅', '行', '者'], playable.filter((c) => c.team === 'traveler' && !travelerNames.includes(c.name)), 'var(--traveler)'],
+  const sections: [string, Character[], string][] = [
+    [t('镇民'), playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
+    [t('外来者'), playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
+    [t('爪牙'), playable.filter((c) => c.team === 'minion'), 'var(--minion)'],
+    [t('恶魔'), playable.filter((c) => c.team === 'demon'), 'var(--demon)'],
+    [t('剧本传奇角色'), fabledInPlay, 'var(--fabled)'],
+    [t('剧本旅行者'), travelersInPlay, 'var(--traveler)'],
+    [t('官方旅行者'), playable.filter((c) => c.team === 'traveler' && !travelerNames.includes(c.name)), 'var(--traveler)'],
   ]
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, width: 900, color: 'var(--ink)' }}>
-      <NightOrderColumn top="首个" bottom="夜晚" orders={first} exportImages={exportImages} />
+      <NightOrderColumn label={t('首个夜晚')} orders={first} exportImages={exportImages} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {sections.map(([letters, chars, color], i) => (
-          <CharacterRoleSection key={i} letters={letters} characters={chars} color={color} exportImages={exportImages} />
+        {sections.map(([label, chars, color], i) => (
+          <CharacterRoleSection key={i} label={label} characters={chars} color={color} exportImages={exportImages} />
         ))}
       </div>
-      <NightOrderColumn top="其他" bottom="夜晚" orders={other} exportImages={exportImages} />
+      <NightOrderColumn label={t('其他夜晚')} orders={other} exportImages={exportImages} />
     </div>
   )
 }
@@ -222,7 +233,7 @@ export async function saveCharacterInfosImage(data: LayoutData, playName: string
       </div>,
       960,
     )
-    await saveImages([{ name: timestampName(playName ? `角色能力-${playName}` : '角色能力'), dataUrl }])
+    await saveImages([{ name: timestampName(playName ? `${t('角色能力')}-${playName}` : t('角色能力')), dataUrl }])
   } catch (e) {
     console.error('Failed to render all character infos image.', e)
   }
@@ -240,13 +251,13 @@ export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }:
   const travelerNames = travelersInPlay.map((c) => c.name)
   const { first, other } = nightOrders(playable)
   const sections: [string, Character[], string][] = [
-    ['镇民', playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
-    ['外来者', playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
-    ['爪牙', playable.filter((c) => c.team === 'minion'), 'var(--minion)'],
-    ['恶魔', playable.filter((c) => c.team === 'demon'), 'var(--demon)'],
-    ['剧本传奇角色', fabledInPlay, 'var(--fabled)'],
-    ['剧本旅行者', travelersInPlay, 'var(--traveler)'],
-    ['官方旅行者', playable.filter((c) => c.team === 'traveler' && !travelerNames.includes(c.name)), 'var(--traveler)'],
+    [t('镇民'), playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
+    [t('外来者'), playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
+    [t('爪牙'), playable.filter((c) => c.team === 'minion'), 'var(--minion)'],
+    [t('恶魔'), playable.filter((c) => c.team === 'demon'), 'var(--demon)'],
+    [t('剧本传奇角色'), fabledInPlay, 'var(--fabled)'],
+    [t('剧本旅行者'), travelersInPlay, 'var(--traveler)'],
+    [t('官方旅行者'), playable.filter((c) => c.team === 'traveler' && !travelerNames.includes(c.name)), 'var(--traveler)'],
   ]
   const orderRow = (label: string, orders: OrderInfo[]) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -258,18 +269,18 @@ export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }:
   )
   return (
     <MobilePage
-      title="全部角色能力"
+      title={t('全部角色能力')}
       zIndex={115}
       onClose={onClose}
-      right={<HeaderButton icon="square.and.arrow.down" label={isSavingImage ? '存图中' : '存图'} onClick={onSave} disabled={isSavingImage} />}
+      right={<HeaderButton icon="square.and.arrow.down" label={isSavingImage ? t('存图中') : t('存图')} onClick={onSave} disabled={isSavingImage} />}
       bodyStyle={{ padding: '12px 12px calc(24px + env(safe-area-inset-bottom))', gap: 14 }}
     >
       <div style={{
         display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', background: 'var(--paper)',
         borderRadius: 14, outline: '3px solid var(--ink)', outlineOffset: -1.5,
       }}>
-        {orderRow('首个夜晚', first)}
-        {orderRow('其他夜晚', other)}
+        {orderRow(t('首个夜晚'), first)}
+        {orderRow(t('其他夜晚'), other)}
       </div>
       {sections.map(([title, chars, color]) => (chars.length === 0 ? null : (
         <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

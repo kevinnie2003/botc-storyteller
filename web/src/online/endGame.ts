@@ -7,8 +7,9 @@ import type { RecapData } from '../ai/RecapPoster'
 import type { SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { uploadFinal } from '../net/host'
+import { t } from '../i18n'
 
-export const winnerText = (w: string) => (w === 'evil' ? '邪恶阵营胜利' : '善良阵营胜利')
+export const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
 
 /** 每个座位赢没赢（谁算邪恶见 game/rules.ts 的 isEvil） */
 export function seatResults(winner: Winner): boolean[] {
@@ -26,32 +27,32 @@ export function seatRoles(): SeatRole[] {
 /** 齿轮面板里的“结束游戏”：先确认，再选胜利方 */
 export function confirmEndGame() {
   showAlert({
-    title: '结束游戏？',
-    message: '结束后无法撤销。下一步选择胜利方。',
+    title: t('结束游戏？'),
+    message: t('结束后无法撤销。下一步选择胜利方。'),
     buttons: [
-      { label: '取消', role: 'cancel' },
-      { label: '结束游戏', role: 'destructive', action: chooseWinner },
+      { label: t('取消'), role: 'cancel' },
+      { label: t('结束游戏'), role: 'destructive', action: chooseWinner },
     ],
   })
 }
 
 function chooseWinner() {
   showAlert({
-    title: '哪一方胜利？',
-    message: '所有玩家会收到输赢结果，然后打开复盘。',
+    title: t('哪一方胜利？'),
+    message: t('所有玩家会收到输赢结果，然后打开复盘。'),
     sheet: true,
     buttons: [
-      { label: '善良阵营胜利', action: () => { void finish('good') } },
-      { label: '邪恶阵营胜利', action: () => { void finish('evil') } },
-      { label: '取消', role: 'cancel' },
+      { label: t('善良阵营胜利'), action: () => { void finish('good') } },
+      { label: t('邪恶阵营胜利'), action: () => { void finish('evil') } },
+      { label: t('取消'), role: 'cancel' },
     ],
   })
 }
 
 async function finish(winner: Winner) {
   const log = makeLog({
-    message: `游戏结束：${winnerText(winner)}`, messager: 21, type: 3, characterName: '说书人',
-    playerCharacters: ['说书人'], playerTeams: [5],
+    message: t('游戏结束：{winner}', { winner: winnerText(winner) }), messager: 21, type: 3, characterName: t('说书人'),
+    playerCharacters: [t('说书人')], playerTeams: [5],
   })
   setGame((s) => ({ gameWinner: winner, allLogs: [...s.allLogs, log], showMenu: false }))
   // 复盘页从存档里读，先存好

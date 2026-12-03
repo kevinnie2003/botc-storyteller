@@ -12,6 +12,7 @@ import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { ReviewView } from '../ai/ReviewView'
 import { archiveDelete, archiveList, type ArchiveEntry } from '../game/persistence'
+import { isEnglish, locale, t } from '../i18n'
 
 /** 用一圈小圆点画出这一局的座位：实心是活着，空心带叉是死了 */
 export function SeatRing({ alive, size = 76 }: { alive: boolean[]; size?: number }) {
@@ -62,7 +63,7 @@ function BackupBar({ count }: { count: number }) {
       const b = await makeBackup()
       downloadBlob(new Blob([JSON.stringify(b)], { type: 'application/json' }), backupFileName())
     } catch (e) {
-      showAlert({ title: '导出失败', message: (e as Error).message, buttons: [{ label: '好' }] })
+      showAlert({ title: t('导出失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
     }
     setBusy(false)
   }
@@ -72,30 +73,30 @@ function BackupBar({ count }: { count: number }) {
     try {
       b = parseBackup(await file.text())
     } catch (e) {
-      showAlert({ title: '无法导入', message: (e as Error).message, buttons: [{ label: '好' }] })
+      showAlert({ title: t('无法导入'), message: (e as Error).message, buttons: [{ label: t('好') }] })
       return
     }
     showAlert({
-      title: `导入 ${b.games.length} 局存档？`,
-      message: '已有的局会保留，同一局保留较新的那份。设置会被文件里的覆盖；文件里没有 AI Key，需要重新填。导入后页面会刷新。',
+      title: t('导入 {n} 局存档？', { n: b.games.length }),
+      message: t('已有的局会保留，同一局保留较新的那份。设置会被文件里的覆盖；文件里没有 AI Key，需要重新填。导入后页面会刷新。'),
       buttons: [
-        { label: '取消', role: 'cancel' },
+        { label: t('取消'), role: 'cancel' },
         {
-          label: '导入', action: () => {
+          label: t('导入'), action: () => {
             setBusy(true)
             void restoreBackup(b).then((r) => {
               setBusy(false)
-              const parts = [`导入了 ${r.games} 局存档`]
-              if (r.recaps) parts.push(`${r.recaps} 份 AI 复盘`)
-              if (r.keptLocal) parts.push(`${r.keptLocal} 局本机已有，没有覆盖`)
+              const parts = [t('导入了 {n} 局存档', { n: r.games })]
+              if (r.recaps) parts.push(t('{n} 份 AI 复盘', { n: r.recaps }))
+              if (r.keptLocal) parts.push(t('{n} 局本机已有，没有覆盖', { n: r.keptLocal }))
               showAlert({
-                title: '导入完成',
-                message: `${parts.join('，')}。`,
-                buttons: [{ label: '好', action: () => location.reload() }],
+                title: t('导入完成'),
+                message: `${parts.join(t('，'))}${t('。')}`,
+                buttons: [{ label: t('好'), action: () => location.reload() }],
               })
             }).catch((e: Error) => {
               setBusy(false)
-              showAlert({ title: '导入失败', message: e.message, buttons: [{ label: '好' }] })
+              showAlert({ title: t('导入失败'), message: e.message, buttons: [{ label: t('好') }] })
             })
           },
         },
@@ -106,10 +107,10 @@ function BackupBar({ count }: { count: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <button style={chip} disabled={busy} onClick={() => { void exportAll() }}>
-        <SFIcon name="square.and.arrow.up" size={15} weight="bold" />导出全部存档{count ? `（${count} 局）` : ''}
+        <SFIcon name="square.and.arrow.up" size={15} weight="bold" />{count ? t('导出全部存档（{n} 局）', { n: count }) : t('导出全部存档')}
       </button>
       <button style={chip} disabled={busy} onClick={() => fileRef.current?.click()}>
-        <SFIcon name="square.and.arrow.down" size={15} weight="bold" />导入存档
+        <SFIcon name="square.and.arrow.down" size={15} weight="bold" />{t('导入存档')}
       </button>
       <input
         ref={fileRef}
@@ -124,28 +125,29 @@ function BackupBar({ count }: { count: number }) {
       />
       <span style={{ ...rounded(13), opacity: 0.6, flexBasis: '100%' }}>
         {user
-          ? syncing ? '正在同步…' : syncError ? `同步失败：${syncError}` : `已登录 ${user.username}，存档自动同步`
-          : '换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。'}
+          ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : t('已登录 {name}，存档自动同步', { name: user.username })
+          : t('换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。')}
       </span>
     </div>
   )
 }
 
 function stageText(entry: ArchiveEntry): string {
-  if (entry.winner === 'good' || entry.winner === 'evil') return `已结束，${entry.winner === 'evil' ? '邪恶' : '善良'}阵营胜利`
+  if (entry.winner === 'good' || entry.winner === 'evil') return entry.winner === 'evil' ? t('已结束，邪恶阵营胜利') : t('已结束，善良阵营胜利')
   switch (entry.gameState) {
-    case 1: return '首夜'
-    case 2: return `第 ${Math.max(entry.dayCount, 1)} 天白天`
-    case 3: return `第 ${entry.dayCount + 1} 夜`
-    default: return '配版中'
+    case 1: return t('首夜')
+    case 2: return t('第 {n} 天白天', { n: Math.max(entry.dayCount, 1) })
+    case 3: return t('第 {n} 夜', { n: entry.dayCount + 1 })
+    default: return t('配版中')
   }
 }
 
-/** 和 iPad 上 zh_CN 的 .month().day().hour().minute() 一样：11月27日 14:05 */
+/** 和 iPad 上的 .month().day().hour().minute() 一样：中文是 11月27日 14:05，英文是 Nov 27, 14:05 */
 function savedAtText(ms: number): string {
   const d = new Date(ms)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  if (isEnglish) return d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}` // i18n-ignore 中文的日期格式
 }
 
 export function ArchiveView({ open, onClose, currentGameID, onLoad }: {
@@ -181,17 +183,17 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
   useEffect(() => { void syncNow() }, [])
 
   const confirmDelete = (entry: ArchiveEntry) => showAlert({
-    title: `删除“${entry.playName}”的存档吗？`,
-    message: '删除后无法恢复。',
+    title: t('删除“{name}”的存档吗？', { name: entry.playName || t('无名剧本') }),
+    message: t('删除后无法恢复。'),
     buttons: [
-      { label: '取消', role: 'cancel' },
-      { label: '删除', role: 'destructive', action: () => { void archiveDelete(entry.id).then(reload) } },
+      { label: t('取消'), role: 'cancel' },
+      { label: t('删除'), role: 'destructive', action: () => { void archiveDelete(entry.id).then(reload) } },
     ],
   })
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : 28, display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
-      <STPageHeader title="游戏存档" onClose={onClose} />
+      <STPageHeader title={t('游戏存档')} onClose={onClose} />
       <BackupBar count={entries.length} />
       {entries.length === 0 ? (
         <div style={{
@@ -199,8 +201,8 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
           visibility: loaded ? 'visible' : 'hidden',
         }}>
           <SFIcon name="tray" size={44} weight="bold" />
-          <div style={rounded(22, 900)}>还没有存档</div>
-          <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>分好角色之后会自动保存</div>
+          <div style={rounded(22, 900)}>{t('还没有存档')}</div>
+          <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('分好角色之后会自动保存')}</div>
         </div>
       ) : (
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: compact ? 'hidden' : undefined }}>
@@ -222,27 +224,27 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
                     <SeatRing alive={entry.alive} size={compact ? 64 : undefined} />
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ ...rounded(compact ? 20 : 22, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {entry.playName || '无名剧本'}
+                        {entry.playName || t('无名剧本')}
                       </div>
-                      <div style={rounded(compact ? 15 : 16, 600)}>{entry.playerCount} 人，还剩 {entry.aliveCount} 人活着</div>
+                      <div style={rounded(compact ? 15 : 16, 600)}>{t('{n} 人，还剩 {alive} 人活着', { n: entry.playerCount, alive: entry.aliveCount })}</div>
                       <div style={{ ...rounded(compact ? 14 : 15), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>
-                        {stageText(entry)}，{savedAtText(entry.savedAt)} 保存
+                        {t('{stage}，{time} 保存', { stage: stageText(entry), time: savedAtText(entry.savedAt) })}
                       </div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <STChoice selected={false} onClick={() => setReviewing(entry)}>
-                      <span style={rounded(17, 700)}>复盘</span>
+                      <span style={rounded(17, 700)}>{t('复盘')}</span>
                     </STChoice>
                     {isCurrent ? (
-                      <span style={{ ...rounded(17, 700), padding: '10px 0', color: 'color-mix(in srgb, var(--ink) 50%, transparent)' }}>{entry.winner ? '当前这一局' : '正在进行'}</span>
+                      <span style={{ ...rounded(17, 700), padding: '10px 0', color: 'color-mix(in srgb, var(--ink) 50%, transparent)' }}>{entry.winner ? t('当前这一局') : t('正在进行')}</span>
                     ) : (
                       <>
                         <STChoice selected onClick={() => { onClose(); onLoad(entry.id) }}>
-                          <span style={rounded(17, 700)}>载入这一局</span>
+                          <span style={rounded(17, 700)}>{t('载入这一局')}</span>
                         </STChoice>
                         <div style={{ flex: 1 }} />
-                        <button onClick={() => confirmDelete(entry)} style={{ padding: 10, color: 'var(--demonInk)' }} aria-label="删除">
+                        <button onClick={() => confirmDelete(entry)} style={{ padding: 10, color: 'var(--demonInk)' }} aria-label={t('删除')}>
                           <SFIcon name="trash" size={18} weight="bold" />
                         </button>
                       </>

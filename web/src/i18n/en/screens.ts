@@ -1,0 +1,108 @@
+// 开始页、小镇（screens/）和盖在小镇上的面板（overlays/）：选角色、选标签、记事本、整局记录、全部角色能力、传奇角色、存长图
+export default {
+  // 开始页
+  '新手教程': 'Tutorial',
+  '开始游戏': 'Start game',
+  '设置': 'Settings',
+  '我是玩家，加入房间': 'I\'m a player, join a room',
+  '新的一局': 'New game',
+  '上传剧本 JSON': 'Upload script JSON',
+  '用图片生成剧本': 'Script from a photo',
+  '接着玩': 'Continue',
+  '继续上一局': 'Resume last game',
+  '打开存档': 'Open saved games',
+
+  // 小镇
+  '错误': 'Error',
+  '读取存档失败。': 'Could not load the saved game.',
+  '没有找到存档。': 'No saved game found.',
+  '确定离开当前城镇吗？': 'Leave this town?',
+  '这一局已经存进存档，可以在存档里载入': 'This game is saved. You can load it again from saved games.',
+  '还没分好角色，这个城镇不会保存': 'Characters are not dealt yet, so this town will not be saved.',
+  '说书人配版': 'Storyteller setup',
+  'AI配版': 'AI setup',
+  'AI补完配版': 'AI finish setup',
+
+  // 选角色
+  '剧本旅行者': 'Script Travellers',
+  '官方旅行者': 'Official Travellers',
+  '已把{n} 号换成{name}': 'Changed #{n} to {name}',
+  '已把恶魔伪装换成{name}': 'Changed a Demon bluff to {name}',
+  '恶魔伪装 {n}': 'Demon bluff {n}',
+  '为{n}号选角色': 'Character for #{n}',
+
+  // 选标签
+  '已给 {n} 号加上“{effect}”': 'Added "{effect}" to #{n}',
+  '已加上全局标签“{effect}”': 'Added global reminder "{effect}"',
+  '为{n}号玩家选择标记': 'Choose a reminder for #{n}',
+  '为全局添加标记': 'Add a global reminder',
+  '自定义': 'Custom',
+  '已选：{effect}': 'Selected: {effect}',
+  '点一个标签选中，再点确认': 'Tap a reminder, then Confirm',
+  '返回': 'Back',
+  '确认': 'Confirm',
+  '新标签': 'New reminder',
+  '标签名字': 'Reminder text',
+  '输入标签名字': 'Reminder text',
+  '标签来源': 'From',
+  '标签名字：': 'Text:',
+  '标签来源：': 'From:',
+
+  // 记事本
+  '记事本': 'Notepad',
+  '输入信息': 'Type here',
+  '收起': 'Hide',
+  '预设': 'Presets',
+
+  // 整局记录
+  '整局记录': 'Game log',
+  '把整局记录存成长图吗？': 'Save the game log as an image?',
+  '把全部记录画成一张长图，存进相册。': 'Draws the whole log as one long image and saves it to your photos.',
+  '已存进相册': 'Saved to photos',
+  '已下载': 'Downloaded',
+  '长图': 'Image',
+  '存成长图': 'Save as image',
+  '输入聊天内容': 'Type a message',
+  '说': 'ST',
+  '，来源为：': ', from ',
+  '获得角色:': 'Gets character:',
+  '获得标签:': 'Gets reminder:',
+  '失去标签:': 'Loses reminder:',
+  '倒置标签:': 'Flips reminder:',
+  '全局获得标签:': 'Global reminder added:',
+  '全局失去标签:': 'Global reminder removed:',
+  '全局倒置标签:': 'Global reminder flipped:',
+  '被唤醒了': 'wakes',
+  '要流放': 'calls for the exile of',
+  '提名了': 'nominates',
+  '投票结果:': 'Votes:',
+  '死亡': 'Died',
+  '死亡##投票分组': 'Dead',
+  '被处决': 'Executed',
+  '被流放': 'Exiled',
+  '复活': 'Revived',
+  '进入游戏': 'Joins the game',
+  '游戏开始': 'Game starts',
+  '进入第{n}个夜晚': 'Night {n}',
+  '进入第{n}个白天': 'Day {n}',
+  '恶魔得知伪装:': 'Demon learns bluff:',
+
+  // 全部角色能力
+  '首个夜晚': 'First night',
+  '其他夜晚': 'Other nights',
+  '剧本传奇角色': 'Script Fabled',
+  '角色能力': 'Character abilities',
+  '全部角色能力': 'All abilities',
+  '存图中': 'Saving…',
+  '存图': 'Save image',
+
+  // 传奇角色
+  '选择传说角色': 'Choose Fabled',
+  '官方传奇角色': 'Official Fabled',
+  '已加': 'Added',
+  '这个剧本没有传奇角色': 'This script has no Fabled',
+
+  // 存长图
+  '长图画好了': 'Image ready',
+  '一共 {n} 张。': '{n:image|images} in total.',
+} satisfies Record<string, string>
