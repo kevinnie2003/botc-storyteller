@@ -1,5 +1,6 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
-import { exports } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
+import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { AuthResult, ClientMessage, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
@@ -317,6 +318,14 @@ describe('玩家战绩', () => {
     expect(plays[0].perf).toMatchObject({ nominations: 1, votes: 1, votedOut: 1, votedDemon: 1, days: 1, nights: 1 })
     expect(plays[0].perf?.death).toBeUndefined()
     expect(plays[0].mvp).toEqual(['win'])
+    // 2 个人 1 个活着，1 票刚好够：关键一票；游戏结束时活着 1 个
+    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 2 })
+    // 旧版本算的表现（没有 v）：读的时候从存下的复盘重算
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
+      state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0 } }))
+    })
+    const again = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 2 })
   })
 
   it('退出登录（发 null）以后不再记', async () => {
@@ -349,8 +358,19 @@ describe('说书人战绩', () => {
     await call('/me/games/h3', { method: 'DELETE', token: alice.token })
     const hosted = (await call<{ id: string }[]>('/me/hosted', { token: alice.token })).body
     expect(hosted).toEqual([
-      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2 },
-      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2 },
+      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, v: 2 },
+      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, v: 2 },
     ])
+  })
+  it('旧版本的摘要读的时候重算', async () => {
+    const alice = await register()
+    const data = JSON.stringify({ gameID: 'x', playName: '暗流涌动', winner: 'good', playersIsAlive: [true, false, true], playersAssignedCharacters: [{}, {}, {}], allLogs: [] })
+    await call('/me/games/h1', { method: 'PUT', token: alice.token, body: { savedAt: 10, data } })
+    // 改成旧版本（没有 v、没有 aliveEnd）的摘要
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
+      state.storage.sql.exec('UPDATE game_summaries SET json = ?', JSON.stringify({ id: 'h1', savedAt: 10, playName: '暗流涌动', players: 3, winner: 'good', days: 0, nights: 0 }))
+    })
+    const hosted = (await call<{ aliveEnd?: number; v?: number }[]>('/me/hosted', { token: alice.token })).body
+    expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: 2 })
   })
 })
