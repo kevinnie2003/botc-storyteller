@@ -1,4 +1,5 @@
 // 玩家这边的联机：用房间号连上，选座位，收说书人的信息，回复已读和选择
+import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { FinalInfo, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
@@ -91,19 +92,22 @@ function onMessage(msg: ServerMessage) {
     case 'kicked':
       seatToken = ''
       writeSaved(null)
-      set({ seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? '新的一局开始了，请重新选座位' : '说书人把你移出了座位，请重新选座位' })
+      set({ seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
       return
-    case 'error':
+    case 'error': {
+      // 中转写的是中文，这里翻译；“几号已经有人了”带座位号，按 code 认
+      const error = msg.code === 'seat-taken' && lastClaim >= 0 ? t('{n}号已经有人了', { n: lastClaim + 1 }) : t(msg.message)
       if (msg.code === 'bad-token') {
         seatToken = ''
         writeSaved(null)
-        set({ seat: -1, inbox: [], sent: [], error: msg.message })
+        set({ seat: -1, inbox: [], sent: [], error })
       } else if (msg.code === 'no-room' || msg.code === 'closed') {
         leaveRoom()
-        set({ error: msg.message })
+        set({ error })
       } else {
-        set({ error: msg.message })
+        set({ error })
       }
+    }
   }
 }
 
@@ -122,7 +126,11 @@ export function joinRoom(code: string) {
   )
 }
 
+/** 最后点的座位（中转说“几号已经有人了”时用） */
+let lastClaim = -1
+
 export function claimSeat(seat: number, name: string) {
+  lastClaim = seat
   set({ error: '' })
   socket?.send({ type: 'claim', seat, name })
 }
@@ -153,7 +161,7 @@ export async function syncPush(): Promise<boolean> {
   try {
     const sub = await getSubscription()
     if (!sub) return false
-    return !!socket?.send({ type: 'push', sub })
+    return !!socket?.send({ type: 'push', sub: { ...sub, lang } })
   } catch (e) {
     console.warn('push', e)
     return false

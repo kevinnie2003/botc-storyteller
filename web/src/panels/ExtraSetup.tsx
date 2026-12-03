@@ -3,6 +3,7 @@ import { useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { ScrollColumn } from './common'
+import { t } from '../i18n'
 
 export function ExtraSetup() {
   const playableCharacters = useGame((s) => s.playableCharacters)
@@ -12,7 +13,7 @@ export function ExtraSetup() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
       <ScrollColumn>
-        <div style={{ ...rounded(25, 700), paddingTop: 10 }}>设置调整</div>
+        <div style={{ ...rounded(25, 700), paddingTop: 10 }}>{t('设置调整')}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', paddingBottom: 20 }}>
           {playableCharacters.filter((c) => c.setup).map((c) => (
             <div key={c.id} style={{

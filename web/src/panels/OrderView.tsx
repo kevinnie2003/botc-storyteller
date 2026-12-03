@@ -11,6 +11,7 @@ import { ScrollColumn, TabCell } from './common'
 import { edgeBorder } from './style'
 import { useCompact } from '../ui/compact'
 import { OrderActions } from '../online/OrderActions'
+import { t } from '../i18n'
 
 const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
 // 提示文字收 0.3 字距：iPad 上 15 号字的汉字约 14.7 宽（系统字体的 tracking），一行能多排一个字
@@ -30,13 +31,13 @@ function NightRow({ info, isAlive, opacity, scale }: { info: OrderInfo; isAlive:
   // 手机上点一下就标成当前唤醒的角色（大屏是双击）
   const compact = useCompact()
   const press = usePress(compact ? { onTap: () => wake(info) } : { onDoubleTap: () => wake(info) })
-  const idText = info.playerID >= 0 ? `${info.playerID + 1}号` : info.playerID <= -4 ? '不在场' : ''
+  const idText = info.playerID >= 0 ? t('{n}号', { n: info.playerID + 1 }) : info.playerID <= -4 ? t('不在场') : ''
   return (
     <div {...press} style={{ width: '100%', opacity, transform: `scale(${scale})`, transition: ease }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 0' }}>
         <CachedImage url={info.imageURL} size={40} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-          <div style={{ ...rounded(20, 700), whiteSpace: 'pre-wrap' }}>{`${idText}${isAlive ? '' : '  已死亡'}  ${info.characterName}`}</div>
+          <div style={{ ...rounded(20, 700), whiteSpace: 'pre-wrap' }}>{`${idText}${isAlive ? '' : `  ${t('已死亡')}`}  ${info.characterName}`}</div>
           <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
           {/* 说书人联机：开着房间时，发信息、让他选 */}
           <OrderActions info={info} />
@@ -59,7 +60,7 @@ function IdleRow({ info, isAlive, awake }: { info: OrderInfo; isAlive: boolean; 
         opacity: awake ? 1 : 0.5, transform: `scale(${awake ? 1 : 0.95})`, transition: ease,
       }}>
         <div style={{ ...rounded(20, 700), whiteSpace: 'pre-wrap' }}>
-          {`${info.playerID >= 0 ? `${info.playerID + 1}号${isAlive ? '' : '  已死亡'}` : '不在场'}  ${info.characterName}`}
+          {`${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })}${isAlive ? '' : `  ${t('已死亡')}`}` : t('不在场')}  ${info.characterName}`}
         </div>
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
       </div>
@@ -105,12 +106,12 @@ export function OrderView() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', width: '100%', lineHeight: 1.2 }}>
       <div style={{ display: 'flex' }}>
         <TabCell
-          title="第一晚" font="rounded" active={firstNightOrder}
+          title={t('第一晚')} font="rounded" active={firstNightOrder}
           border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])}
           onTap={() => set({ currentlyAwakePlayerIndex: -666, firstNightOrder: true })}
         />
         <TabCell
-          title="其他晚" font="rounded" active={!firstNightOrder}
+          title={t('其他晚')} font="rounded" active={!firstNightOrder}
           border={edgeBorder([3, ['bottom']], [1.5, ['leading']])}
           onTap={() => set({ currentlyAwakePlayerIndex: -666, firstNightOrder: false })}
         />
@@ -129,7 +130,7 @@ export function OrderView() {
           )
         })}
         <Bar />
-        <div style={rounded(20, 700)}>不需要唤醒</div>
+        <div style={rounded(20, 700)}>{t('不需要唤醒')}</div>
         <Bar />
         {sortedNightOtherCharacters.map((info, index) => (
           <IdleRow key={index} info={info} isAlive={aliveOf(info.playerID)} awake={info.playerID === currentlyAwakePlayerIndex} />

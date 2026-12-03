@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
+import { t } from '../i18n'
 
 export function MobilePage({ title, onClose, zIndex = 100, right, children, scroll = true, background = 'var(--mainbg)', bodyStyle }: {
   title: React.ReactNode
@@ -58,7 +59,7 @@ export function MobileHeader({ title, onClose, right }: { title: React.ReactNode
 export function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button
-      aria-label="关闭"
+      aria-label={t('关闭')}
       onClick={onClick}
       style={{
         width: 38, height: 38, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,

@@ -8,6 +8,7 @@ import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { MobileBar } from './MobileBar'
 import { barButton, phoneHint } from './mobileStyles'
+import { t } from '../i18n'
 
 function SpecialCareCharacterCard({ character }: { character: Character }) {
   return (
@@ -83,19 +84,19 @@ export function SpecialCare({ shown, merged, selectedCardIndices, specialCarePla
     if (!shown) return null
     return (
       <MobilePage
-        title={`为${currentSelectingPlayerIndex + 1}号提前选角色`}
+        title={t('为{n}号提前选角色', { n: currentSelectingPlayerIndex + 1 })}
         onClose={onClose}
         zIndex={118}
         scroll={false}
         bodyStyle={{ paddingBottom: 0 }}
       >
         <div className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 4px 20px' }}>
-          <div style={{ ...phoneHint, padding: '0 10px 6px' }}>点一张牌指定给这个座位，再点一下取消。变淡的牌已被抽走或指定</div>
+          <div style={{ ...phoneHint, padding: '0 10px 6px' }}>{t('点一张牌指定给这个座位，再点一下取消。变淡的牌已被抽走或指定')}</div>
           {list}
         </div>
         <MobileBar>
-          <button style={barButton()} onClick={onClose}>返回</button>
-          <button style={barButton(true)} onClick={onClose}>确认</button>
+          <button style={barButton()} onClick={onClose}>{t('返回')}</button>
+          <button style={barButton(true)} onClick={onClose}>{t('确认')}</button>
         </MobileBar>
       </MobilePage>
     )
@@ -118,12 +119,12 @@ export function SpecialCare({ shown, merged, selectedCardIndices, specialCarePla
         background: 'var(--mainbg)', borderRadius: 20, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden',
       }}>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ ...rounded(25, 700), padding: '25px 0', textAlign: 'center', flexShrink: 0 }}>为{currentSelectingPlayerIndex + 1}号玩家提前选择角色</div>
+          <div style={{ ...rounded(25, 700), padding: '25px 0', textAlign: 'center', flexShrink: 0 }}>{t('为{n}号玩家提前选择角色', { n: currentSelectingPlayerIndex + 1 })}</div>
           {list}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-          <button style={btn} onClick={onClose}>确认</button>
-          <button style={btn} onClick={onClose}>返回</button>
+          <button style={btn} onClick={onClose}>{t('确认')}</button>
+          <button style={btn} onClick={onClose}>{t('返回')}</button>
         </div>
       </div>
     </div>

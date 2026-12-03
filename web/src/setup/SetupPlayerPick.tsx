@@ -12,6 +12,7 @@ import { setFlow, setSelectionState, shuffled, useSetupFlow } from './flowState'
 import { MobileBar } from './MobileBar'
 import { barButton, phoneHint } from './mobileStyles'
 import { SpecialCare } from './SpecialCare'
+import { t } from '../i18n'
 
 const ease = '.3s ease-in-out'
 const spring = '.35s cubic-bezier(.25,.9,.35,1)'
@@ -57,7 +58,7 @@ function SeatRow({ index, chosen, rowRef, onDoubleTap, onLongPress }: {
   return (
     <div ref={rowRef} style={{ position: 'relative', padding: '10px 10px' }}>
       <div {...press} style={{ display: 'flex', alignItems: 'center', transform: 'scale(.95)', cursor: 'pointer' }}>
-        <div style={{ ...rounded(35, 700), padding: '5px 0 5px 20px' }}>{index + 1}号</div>
+        <div style={{ ...rounded(35, 700), padding: '5px 0 5px 20px' }}>{t('{n}号', { n: index + 1 })}</div>
         <div style={{ flex: 1 }} />
         <div style={{ padding: '5px 20px 5px 0' }}>
           <SFIcon name={chosen ? 'checkmark' : 'xmark'} size={40} weight="semibold" />
@@ -83,7 +84,7 @@ function SeatChip({ index, chosen, current, onDoubleTap, onLongPress }: {
       background: current ? 'var(--ink)' : 'var(--mainbg)', color: current ? 'var(--mainbg)' : 'var(--ink)',
       transition: `background ${ease}, color ${ease}`,
     }}>
-      <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap' }}>{index + 1}号</span>
+      <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap' }}>{t('{n}号', { n: index + 1 })}</span>
       <span style={{ display: 'flex', opacity: chosen ? 1 : 0.45 }}>
         <SFIcon name={chosen ? 'checkmark' : 'xmark'} size={15} weight="bold" />
       </span>
@@ -127,7 +128,7 @@ export function SetupPlayerPick() {
     if (!(cur !== -1 && choices[cur] === -1 && !selectedCardIndices.has(index))) return
     const m = [...merged]
     const sc = new Map(specialCarePlayerChoices)
-    const swap = (a: number, b: number) => { const t = m[a]; m[a] = m[b]; m[b] = t }
+    const swap = (a: number, b: number) => { const tmp = m[a]; m[a] = m[b]; m[b] = tmp }
     const keyWithValue = (v: number, except?: number) => [...sc.entries()].find(([k, val]) => val === v && k !== except)?.[0]
     const chosen = sc.get(cur)
     // 先看这个座位是不是提前定过角色（-1 是定了又取消，当作没定）
@@ -199,7 +200,7 @@ export function SetupPlayerPick() {
           />
         ) : null}
         <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px 10px', background: 'var(--mainbg)', borderBottom: '2px solid var(--ink)' }}>
-          <div style={phoneHint}>双击号码选中座位，再让这位玩家长按一张牌查看角色。长按号码可以预先指定角色</div>
+          <div style={phoneHint}>{t('双击号码选中座位，再让这位玩家长按一张牌查看角色。长按号码可以预先指定角色')}</div>
           <div data-tour="deal.seats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', gap: 6 }}>
             {playersAssignedCharacters.map((_, index) => (
               <SeatChip
@@ -228,11 +229,13 @@ export function SetupPlayerPick() {
           </CardGrid>
         </div>
         <MobileBar
-          status={currentSelectingPlayerIndex !== -1 ? `${currentSelectingPlayerIndex + 1}号在抽 · 已抽 ${dealt} / ${playerChoices.length}` : `已抽 ${dealt} / ${playerChoices.length}，先双击一个号码`}
+          status={currentSelectingPlayerIndex !== -1
+            ? t('{n}号在抽 · 已抽 {dealt} / {total}', { n: currentSelectingPlayerIndex + 1, dealt, total: playerChoices.length })
+            : t('已抽 {dealt} / {total}，先双击一个号码', { dealt, total: playerChoices.length })}
           buttonsTour="deal.buttons"
         >
-          <button style={barButton()} onClick={back}>返回</button>
-          <button style={barButton(true)} onClick={() => setGame({ showSetup: false })}>确认</button>
+          <button style={barButton()} onClick={back}>{t('返回')}</button>
+          <button style={barButton(true)} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>
         </MobileBar>
       </div>
     )
@@ -293,9 +296,9 @@ export function SetupPlayerPick() {
             </div>
           </div>
           <div data-tour="deal.buttons" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-            <button style={btn} onClick={back}>返回</button>
-            <button style={btn} onClick={() => setGame({ showSetup: false })}>确认</button>
-            <button style={btn} onClick={() => setGame({ showSetup: false })}>退出</button>
+            <button style={btn} onClick={back}>{t('返回')}</button>
+            <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>
+            <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
           </div>
         </div>
       </div>

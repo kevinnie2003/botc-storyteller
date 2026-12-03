@@ -1,0 +1,146 @@
+// 魔典本身：小镇、卡片、齿轮面板、计时器、夜晚顺序、提名投票、相克提示、手机布局、整局记录的文字、撤销
+export default {
+  // 撤销、确认死亡
+  '{n} 号已复活': '#{n} revived',
+  '{n} 号已死亡': '#{n} died',
+  '让 {n} 号死亡吗？': 'Mark #{n} as dead?',
+  '让 {n} 号复活吗？': 'Revive #{n}?',
+  '已删除{n} 号的标签“{effect}”': 'Removed "{effect}" from #{n}',
+  '已删除全局标签“{effect}”': 'Removed global reminder "{effect}"',
+  '已倒置“{effect}”': 'Flipped "{effect}"',
+  '已倒置全局标签“{effect}”': 'Flipped global reminder "{effect}"',
+  '已删除 {n} 号': 'Removed #{n}',
+  '已加入 {n} 号': 'Added #{n}',
+  '撤销': 'Undo',
+
+  // 存档文件
+  '说书人存档-{date}.json': 'storyteller-saves-{date}.json',
+
+  // 整局记录（写进存档的文字）
+  '{n}号玩家 {name} 要流放 {m} 号玩家 {target}': 'Player {n} {name} calls to exile player {m} {target}',
+  '{n}号玩家 获得角色 {role}': 'Player {n} gets character {role}',
+  '{n}号玩家 {name} 获得标签 {tag}，来源为：{from}': 'Player {n} {name} gets reminder {tag}, from: {from}',
+  '{name} 被唤醒了': '{name} wakes',
+  '{n}号玩家 {name} 被唤醒了': 'Player {n} {name} wakes',
+  '{n}号玩家： {text}': 'Player {n}: {text}',
+  '{n}号玩家 {name} 提名了 {m} 号玩家 {target}': 'Player {n} {name} nominates player {m} {target}',
+  '{n}号玩家 {name} 死亡': 'Player {n} {name} dies',
+  '{n}号玩家 加入游戏': 'Player {n} joins the game',
+  '游戏开始了': 'Game started',
+  '第一晚开始了': 'First night',
+  '白天开始了': 'Day starts',
+  '晚上开始了': 'Night starts',
+  '{n}号玩家 {name} 复活': 'Player {n} {name} revived',
+  '恶魔得知伪装: {role}': 'Demon bluff: {role}',
+  '{n}号玩家 {name} 失去标签 {tag}，来源为：{from}': 'Player {n} {name} loses reminder {tag}, from: {from}',
+  '{n}号玩家 {name} 倒置标签 {tag}，来源为：{from}': 'Player {n} {name} flips reminder {tag}, from: {from}',
+  '添加全局标签：{tag}，来源为：{from}': 'Global reminder added: {tag}, from: {from}',
+  '去除全局标签：{tag}，来源为：{from}': 'Global reminder removed: {tag}, from: {from}',
+  '全局标签倒置：{tag}，来源为：{from}': 'Global reminder flipped: {tag}, from: {from}',
+  '投票：{list}（共 {n} 票）': 'Votes: {list} ({n} total)',
+  '没有人投': 'nobody',
+  '负票': 'minus one vote',
+  '额外的一票': 'one extra vote',
+
+  // 阶段
+  '配版': 'Setup',
+  '第一夜': 'Night 1',
+  '第{n}天': 'Day {n}',
+  '第{n}夜': 'Night {n}',
+
+  // 隐藏阵营颜色时卡片上、人数信息里的阵营简写
+  '民': 'T',
+  '外': 'O',
+  '爪': 'M',
+  '恶': 'D',
+  '旅': 'Tr',
+
+  // 小镇、卡片、局势信息
+  '未分配': 'Unassigned',
+  '人存活，共 {n} 人': 'alive of {n}',
+  '人数太少，当前有{n}名玩家': 'Too few players ({n})',
+  '应有： ': 'Expected: ',
+  '实有： ': 'Actual: ',
+  '玩家: {n}': 'Players: {n}',
+  '存活: {n}': 'Alive: {n}',
+  '这个角色没有能力描述': 'This character has no ability text',
+  '全局': 'Global',
+  '标签': 'Reminders',
+
+  // 齿轮面板
+  '玩家': 'Players',
+  '随机分配角色': 'Random characters',
+  '已结束 · {winner} · 看复盘': 'Ended · {winner} · Recap',
+  '显示阵营颜色': 'Show team colors',
+  '隐藏阵营颜色': 'Hide team colors',
+  '{n}条私信': '{n:message|messages}',
+  '{n}人角色变了': '{n:role changed|roles changed}',
+  '存档': 'Saves',
+
+  // 计时器
+  '选好倒计时会直接开始。点一下暂停或继续，点两下归零': 'A countdown starts right away. Tap to pause or resume, double-tap to reset.',
+  '归零': 'Reset',
+  '正计时': 'Count up',
+  '倒计时 {n} 分钟': 'Countdown {n} min',
+  '自定义时长…': 'Custom…',
+  '倒计时多久？': 'Countdown length?',
+  '输入分钟数，可以带小数': 'Minutes, decimals allowed',
+  '分钟，比如 1.5': 'Minutes, for example 1.5',
+  '游戏': 'Game',
+  '游戏时长': 'Game time',
+  '夜晚时长': 'Night time',
+  '白天时长': 'Day time',
+
+  // 夜晚顺序
+  '不在场': 'Not in play',
+  '第一晚': 'First night',
+  '其他晚': 'Other nights',
+  '不需要唤醒': 'Does not wake',
+
+  // 相克和提示
+  '相克': 'Jinxes',
+  '被提': 'Nominee',
+
+  // 提名投票
+  '选择提名者': 'Choose nominator',
+  '选择被提名者': 'Choose nominee',
+  '未提名': 'Has not nominated',
+  '已提名': 'Has nominated',
+  '未被提': 'Not nominated yet',
+  '已被提': 'Already nominated',
+  '{a}流放{b}，{n}票过半': '{a} exiles {b}, {n} is a majority',
+  '{a}提{b}，{n}票过半': '{a} nominates {b}, {n} is a majority',
+  '从{n}号开始投票，当前{m}票': 'Voting starts at #{n}, {m:vote|votes} now',
+  '存活': 'Alive',
+  '无票': 'No vote',
+  '特殊': 'Special',
+  '票': '+1',
+  '{a}流放{b}': '{a} exiles {b}',
+  '{a}提名{b}': '{a} nominates {b}',
+
+  // 手机布局
+  '信息': 'Info',
+  '点选': 'Tap',
+  '加传奇角色': 'Add Fabled',
+  '还没有传奇角色': 'No Fabled yet',
+  '双击删除': 'Double-tap to remove',
+  '相克和提示': 'Jinxes and hints',
+  '夜晚顺序': 'Night order',
+  '提名投票': 'Nominations',
+  '当前：{n}号 {name}': 'Now: #{n} {name}',
+  '点一行标成当前唤醒': 'Tap a row to mark who is awake',
+  '提名、投票、处决': 'Nominate, vote, execute',
+  '会改配版的角色': 'Characters that change setup',
+  '小镇': 'Town',
+  '离开小镇': 'Leave town',
+  '齿轮面板': 'Gear menu',
+
+  // 通知条
+  '还有 {n} 条，在联机面板里': '{n} more in the online panel',
+  '相克##能力分类': 'Jinxes',
+  '提名##能力分类': 'Nominate',
+  '被提##能力分类': 'Nominee',
+  '投票##能力分类': 'Vote',
+  '处决##能力分类': 'Execute',
+  '圆桌##能力分类': 'Seating',
+} satisfies Record<string, string>

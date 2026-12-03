@@ -2,6 +2,7 @@
 // 接口在中转上，见 relay/src/accountRoutes.ts
 import { create } from 'zustand'
 import { relayURL } from './relay'
+import { t } from '../i18n'
 import type { AccountUser, AuthResult, PlayRecord } from './protocol'
 
 const TOKEN_KEY = 'AccountToken'
@@ -46,7 +47,7 @@ export const accountAvailable = () => !!relayURL()
 /** 调账号接口；出错时抛出可以直接给用户看的错误 */
 export async function accountAPI<T>(path: string, init: { method?: string; body?: unknown; raw?: string } = {}): Promise<T> {
   const base = relayURL()
-  if (!base) throw new Error('联机服务未配置，暂时无法使用账号')
+  if (!base) throw new Error(t('联机服务未配置，暂时无法使用账号'))
   const token = accountToken()
   let res: Response
   try {
@@ -56,16 +57,19 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
       body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     })
   } catch {
-    throw new Error('网络连接失败，请稍后再试')
+    throw new Error(t('网络连接失败，请稍后再试'))
   }
   if (res.status === 401 && path.startsWith('/me')) {
     clearSession()
-    throw new Error('登录过期了，请重新登录')
+    throw new Error(t('登录过期了，请重新登录'))
   }
   const text = await res.text()
   let data: unknown = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
-  if (!res.ok) throw new Error((data as { error?: string } | null)?.error || `出错了（${res.status}）`)
+  if (!res.ok) {
+    const error = (data as { error?: string } | null)?.error
+    throw new Error(error ? t(error) : t('出错了（{status}）', { status: res.status }))
+  }
   return data as T
 }
 

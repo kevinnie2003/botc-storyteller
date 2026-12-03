@@ -10,6 +10,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { usePress } from '../ui/gestures'
 import { rounded } from '../ui/kit'
 import { FitText } from './FitText'
+import { t } from '../i18n'
 
 function SeatReminder({ index, i, reminder }: { index: number; i: number; reminder: Reminder }) {
   const hide = useSettings((s) => s.hideTeamColors)
@@ -73,7 +74,7 @@ function CircleSeat({ index, width, isSelected, onSelect }: {
           transform: isSelected ? 'scale(1.12)' : undefined, transition: 'transform .15s',
         }}
       >
-        <FitText text={character.name === '' ? '未分配' : character.name} fontSize={15} minScale={0.6} style={{ ...rounded(15, 700), lineHeight: 1.2 }} />
+        <FitText text={character.name === '' ? t('未分配') : character.name} fontSize={15} minScale={0.6} style={{ ...rounded(15, 700), lineHeight: 1.2 }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
         {reminders.map((r, i) => <SeatReminder key={`${i}-${r.from}-${r.effect}`} index={index} i={i} reminder={r} />)}
@@ -128,7 +129,7 @@ function CenterPanel({ seat, count, width, onClose }: { seat: number | null; cou
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <CachedImage url={character.imageURL} size={44} grayscale={hide} />
           <FitText
-            text={`${seat + 1} 号 ${character.name === '' ? '未分配' : character.name}`}
+            text={`${t('{n}号', { n: seat + 1 })} ${character.name === '' ? t('未分配') : character.name}`}
             fontSize={22}
             minScale={0.6}
             style={{ ...rounded(22, 900), lineHeight: 1.2, flex: 1 }}
@@ -146,7 +147,7 @@ function CenterPanel({ seat, count, width, onClose }: { seat: number | null; cou
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
       <div style={{ ...rounded(54, 900), lineHeight: 1.2 }}>{aliveCount}</div>
-      <div style={{ ...rounded(17, 600), opacity: 0.6 }}>人存活，共 {count} 人</div>
+      <div style={{ ...rounded(17, 600), opacity: 0.6 }}>{t('人存活，共 {n} 人', { n: count })}</div>
     </div>
   )
 }

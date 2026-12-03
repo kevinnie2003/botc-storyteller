@@ -1,4 +1,5 @@
 // 说书人这边的联机房间：开房间、自动重连、跟着小镇同步座位数和昼夜、发信息、把玩家的回复记进整局记录
+import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
@@ -74,11 +75,11 @@ function seatName(seat: number): string {
 function who(seat: number): string {
   const nick = useHost.getState().room?.seats[seat]?.name ?? ''
   const role = seatName(seat)
-  return `${seat + 1}号${nick ? ` ${nick}` : ''}${role ? ` · ${role}` : ''}`
+  return `${t('{n}号', { n: seat + 1 })}${nick ? ` ${nick}` : ''}${role ? ` · ${role}` : ''}`
 }
 
 /** 玩家选的人，按玩家点的顺序写（有些能力里顺序有用） */
-const picksText = (picks: number[]) => picks.map((p) => `${p + 1}号`).join('、') || '没有人'
+const picksText = (picks: number[]) => picks.map((p) => t('{n}号', { n: p + 1 })).join(t('、')) || t('没有人')
 
 /** 玩家已读、选了人：记进整局记录 */
 function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
@@ -90,7 +91,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
       logs.push(makeLog({
-        message: m.reply ? `发动能力：${m.reply}` : '这次不发动能力',
+        message: m.reply ? t('发动能力：{reply}', { reply: m.reply }) : t('这次不发动能力'),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
@@ -98,8 +99,8 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const reply = m.reply
       showToast({
         id: `reply-${m.id}`,
-        title: `${who(m.seat)} ${reply ? '回复了' : '这次不发动'}`,
-        message: reply || '他选择这次不发动能力',
+        title: reply ? t('{who} 回复了', { who: who(m.seat) }) : t('{who} 这次不发动', { who: who(m.seat) }),
+        message: reply || t('他选择这次不发动能力'),
         onReply: () => replyTo(m.seat),
       })
     }
@@ -107,7 +108,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
       logs.push(makeLog({
-        message: `选了 ${picksText(m.picks)}`,
+        message: t('选了 {picks}', { picks: picksText(m.picks) }),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
@@ -116,7 +117,10 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
   if (logs.length) setGame((s) => ({ allLogs: [...s.allLogs, ...logs] }))
 }
 
-export const whisperLabel = { ability: '申请发动能力', talk: '申请私聊', text: '私信' } as const
+export const whisperLabel: Record<Whisper['kind'], string> = { ability: t('申请发动能力'), talk: t('申请私聊'), text: t('私信') }
+
+/** 一条私信写成一行：“申请发动能力：……” */
+export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind])
 
 /** 打开记事本，发到某个座位 */
 export function replyTo(seat: number) {
@@ -145,7 +149,7 @@ function announceWhispers(next: Whisper[]) {
     allLogs: [...s.allLogs, ...fresh.map((w) => {
       const name = players[w.seat]?.name ?? ''
       return makeLog({
-        message: `${whisperLabel[w.kind]}${w.text ? `：${w.text}` : ''}`,
+        message: whisperText(w),
         messager: w.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[w.seat]?.team ?? '')],
       })
@@ -157,9 +161,9 @@ function announceWhispers(next: Whisper[]) {
     showToast({
       id: `whisper-${w.id}`,
       group: `whisper-seat-${w.seat}`,
-      title: `${who(w.seat)}：${whisperLabel[w.kind]}`,
-      titleFor: (n) => `${who(w.seat)}：${n} 条私信`,
-      message: w.text || (w.kind === 'talk' ? '他想单独和你说话' : w.kind === 'ability' ? '他想发动能力' : ''),
+      title: t('{label}：{text}', { label: who(w.seat), text: whisperLabel[w.kind] }),
+      titleFor: (n) => t('{who}：{n} 条私信', { who: who(w.seat), n }),
+      message: w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => replyTo(w.seat),
       markRead: () => markWhispersRead([w.id]),
     })
@@ -189,9 +193,9 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
-        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : '房间已过期，请重新开一个' })
+        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : t('房间已过期，请重新开一个') })
       } else {
-        set({ error: msg.message })
+        set({ error: t(msg.message) })
       }
   }
 }
@@ -288,7 +292,7 @@ export async function syncHostPush(): Promise<boolean> {
   try {
     const sub = await getSubscription()
     if (!sub) return false
-    return !!socket?.send({ type: 'push', sub })
+    return !!socket?.send({ type: 'push', sub: { ...sub, lang } })
   } catch (e) {
     console.warn('push', e)
     return false
@@ -367,9 +371,9 @@ function userSend(msg: ClientMessage): boolean {
   showToast({
     id: `send-failed-${Date.now()}`,
     group: 'send-failed',
-    title: '网络连接失败，消息未发出',
-    titleFor: (n) => `网络连接失败，${n} 条消息未发出`,
-    message: '正在重新连接，恢复后请重新发送。',
+    title: t('网络连接失败，消息未发出'),
+    titleFor: (n) => t('网络连接失败，{n} 条消息未发出', { n }),
+    message: t('正在重新连接，恢复后请重新发送。'),
   })
   return false
 }
@@ -401,7 +405,7 @@ type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'phase'>
 /** 发给一个或几个人（算一步） */
 function sendStep(targets: Outgoing | Outgoing[]): boolean {
   const step = uuid()
-  const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((t) => ({ ...t, step }))
+  const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((x) => ({ ...x, step }))
   return userSend({ type: 'send', messages: list })
 }
 
@@ -416,8 +420,8 @@ export function sendTexts(items: { seat: number; text: string }[]): boolean {
 function logSent(seat: number, text: string) {
   setGame((s) => ({
     allLogs: [...s.allLogs, makeLog({
-      message: `发给${seat + 1}号：${text}`, messager: 21, type: 3, characterName: '说书人',
-      playerCharacters: ['说书人'], playerTeams: [5],
+      message: t('发给{n}号：{text}', { n: seat + 1, text }), messager: 21, type: 3, characterName: t('说书人'),
+      playerCharacters: [t('说书人')], playerTeams: [5],
     })],
   }))
 }
@@ -430,21 +434,21 @@ export function sendText(seat: number, text: string): boolean {
 
 export function sendChoose(seat: number, count: number, prompt: string): boolean {
   const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, count })
-  if (ok) logSent(seat, `请选 ${count} 名玩家`)
+  if (ok) logSent(seat, t('请选 {n} 名玩家', { n: count }))
   return ok
 }
 
 /** 要他发动能力：玩家在手机上打字回复 */
 export function sendAsk(seat: number, prompt: string): boolean {
   const ok = sendStep({ id: uuid(), seat, kind: 'ask', text: prompt })
-  if (ok) logSent(seat, `请发动能力：${prompt}`)
+  if (ok) logSent(seat, t('请发动能力：{prompt}', { prompt }))
   return ok
 }
 
 /** 给间谍、寡妇看魔典：发的是此刻魔典的数据。只能看一次：玩家看完、发了新的一份或者天亮，中转都会收回 */
 export function sendGrimoire(seat: number): boolean {
   const ok = sendStep({ id: uuid(), seat, kind: 'grimoire', text: '', grimoire: grimoireSnapshot(game()) })
-  if (ok) logSent(seat, '魔典')
+  if (ok) logSent(seat, t('魔典'))
   return ok
 }
 
@@ -467,12 +471,12 @@ export function sendRoles(roles: { seat: number; role: RoleInfo; actual: string 
     // 一次发给好几个人只记一条，免得整局记录里一长串
     if (roles.length === 1) {
       const r = roles[0]
-      logSent(r.seat, r.role.name === r.actual ? `角色：${r.role.name}` : `角色：${r.role.name}（真实是${r.actual}）`)
+      logSent(r.seat, r.role.name === r.actual ? t('角色：{name}', { name: r.role.name }) : t('角色：{name}（真实是{actual}）', { name: r.role.name, actual: r.actual }))
     } else {
       setGame((s) => ({
         allLogs: [...s.allLogs, makeLog({
-          message: `把角色发到了 ${roles.length} 名玩家的手机${roles.filter((r) => r.role.name !== r.actual).map((r) => `，${r.seat + 1}号看到的是${r.role.name}（真实是${r.actual}）`).join('')}`, messager: 21, type: 3, characterName: '说书人',
-          playerCharacters: ['说书人'], playerTeams: [5],
+          message: t('把角色发到了 {n} 名玩家的手机', { n: roles.length }) + roles.filter((r) => r.role.name !== r.actual).map((r) => t('，{n}号看到的是{name}（真实是{actual}）', { n: r.seat + 1, name: r.role.name, actual: r.actual })).join(''),
+          messager: 21, type: 3, characterName: t('说书人'), playerCharacters: [t('说书人')], playerTeams: [5],
         })],
       }))
     }
@@ -497,10 +501,10 @@ export function changedRoleSeats(dealt: Record<number, string>, players: Charact
 /** 说书人这边看到的一条的状态：未读、已读（正在选/正在写）、选了谁、回复了什么 */
 export function messageStatus(m: RoomMessage): string {
   // 玩家手机上一显示出来就算已读，不用他点什么
-  if (m.kind === 'choose') return m.picks ? `选了 ${picksText(m.picks)}` : m.seenAt ? '已读，正在选' : '未读'
-  if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? `回复：${m.reply}` : '这次不发动') : m.seenAt ? '已读，正在写' : '未读'
-  if (m.kind === 'grimoire') return m.readAt ? '看完魔典了' : m.seenAt ? '已读，正在看魔典' : '未读'
-  return m.readAt || m.seenAt ? '已读' : '未读'
+  if (m.kind === 'choose') return m.picks ? t('选了 {picks}', { picks: picksText(m.picks) }) : m.seenAt ? t('已读，正在选') : t('未读')
+  if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? t('回复：{reply}', { reply: m.reply }) : t('这次不发动')) : m.seenAt ? t('已读，正在写') : t('未读')
+  if (m.kind === 'grimoire') return m.readAt ? t('看完魔典了') : m.seenAt ? t('已读，正在看魔典') : t('未读')
+  return m.readAt || m.seenAt ? t('已读') : t('未读')
 }
 
 /**

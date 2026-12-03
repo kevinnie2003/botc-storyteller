@@ -6,6 +6,10 @@ import { deathKinds, isExile, type DeathKind } from '../game/deaths'
 import { teamIdColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { edgeBorder, stroke, systemGreen, systemRed } from './common'
+import { t } from '../i18n'
+
+/** 记录里存的说书人名字是中文（数据），显示时换成当前语言 */
+const shownName = (name: string) => (name === '说书人' ? t('说书人') : name) // i18n-ignore 比较的是存下来的数据
 
 /** 字号和圆圈大小：默认是 iPad 的，手机上整体缩小、一行放不下就换行 */
 interface LogSize { font: number; circle: number; boxPad: number; boxed: number; band: number; big: number; mid: number; wrap: boolean }
@@ -22,7 +26,7 @@ function PlayerNumberCircle({ playerNumber, playerTeam }: { playerNumber: number
       <span style={{
         ...rounded(z.font, 600), color: 'var(--goodTextBg)', width: z.circle, height: z.circle, borderRadius: '50%',
         background: teamIdColor(playerTeam), display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>{isPlayer ? playerNumber : '说'}</span>
+      }}>{isPlayer ? playerNumber : t('说')}</span>
     </span>
   )
 }
@@ -34,7 +38,7 @@ function PlayerCharacterBox({ playerCharacter, playerTeam }: { playerCharacter: 
       <span style={{
         ...rounded(z.font, 600), color: 'var(--goodTextBg)', padding: `0 ${z.boxPad}px`, height: z.circle, borderRadius: 10,
         background: teamIdColor(playerTeam), display: 'flex', alignItems: 'center', whiteSpace: 'nowrap',
-      }}>{playerCharacter}</span>
+      }}>{shownName(playerCharacter)}</span>
     </span>
   )
 }
@@ -57,7 +61,7 @@ function Who({ num, name, team }: { num?: number; name: string; team: number }) 
           ...rounded(z.font, 800), padding: `0 ${z.boxPad - 1}px 0 ${z.boxPad + 1}px`, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
           borderRight: '1.5px solid color-mix(in srgb, var(--goodTextBg) 55%, transparent)',
         }}>{num}</span>
-        <span style={{ padding: `0 ${z.boxPad + 1}px 0 ${z.boxPad - 1}px` }}>{name}</span>
+        <span style={{ padding: `0 ${z.boxPad + 1}px 0 ${z.boxPad - 1}px` }}>{shownName(name)}</span>
       </span>
     </span>
   )
@@ -111,7 +115,7 @@ function TagText({ prefix, message, team }: { prefix: string; message: string; t
   const z = useSize()
   return (
     <span style={{ ...rounded(z.font, 600), color: 'var(--ink)' }}>
-      {prefix}<span style={{ color: teamIdColor(team) }}>{message}</span>，来源为：
+      {prefix}<span style={{ color: teamIdColor(team) }}>{message}</span>{t('，来源为：')}
     </span>
   )
 }
@@ -141,7 +145,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
           <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
           <div style={boxed(z)}>
-            <span style={{ ...t20(600), whiteSpace: 'pre' }}>获得角色: </span>
+            <span style={{ ...t20(600), whiteSpace: 'pre' }}>{t('获得角色:')} </span>
             <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
           </div>
         </div>
@@ -151,7 +155,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
           <Who num={entry.messager} name={char0} team={team0} />
           <div style={boxed(z)}>
-            <TagText prefix="获得标签: " message={entry.message} team={team1} />
+            <TagText prefix={`${t('获得标签:')} `} message={entry.message} team={team1} />
             <Who num={nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined} name={char1} team={team1} />
           </div>
         </div>
@@ -161,7 +165,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <Banded line={2} inner={z.band} outer={entry.messager < 0 ? 5 : 10}>
           {entry.messager < 0 ? null : <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />}
           <PlayerCharacterBox playerCharacter={entry.characterName} playerTeam={team0} />
-          {word('被唤醒了')}
+          {word(t('被唤醒了'))}
         </Banded>
       )
     case 3: {
@@ -188,7 +192,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <Banded line={2} inner={z.band} outer={5} wrap>
           <Who num={entry.messager} name={entry.characterName} team={team0} />
           {/* 被提名的是旅行者（包括挂“是学徒”这类标记的）就是要流放他 */}
-          {word(isExile(entry) ? '要流放' : '提名了')}
+          {word(isExile(entry) ? t('要流放') : t('提名了'))}
           {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
           <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
         </Banded>
@@ -196,7 +200,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 5:
       return (
         <Banded line={2} inner={z.band} outer={5} wrap>
-          {word('投票结果: ')}
+          {word(`${t('投票结果:')} `)}
           {nums.map((n, i) => (
             <span key={i} style={{ display: 'contents' }}>
               <Who num={n} name={chars[i] ?? ''} team={teams[i] ?? 5} />
@@ -211,7 +215,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <Banded line={2} inner={z.band} outer={5}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Who num={nums[0] ?? 0} name={char0} team={team0} />
-            {entry.type === 6 ? word(deathKind ?? '死亡', 700, systemRed) : word('复活', 700, systemGreen)}
+            {entry.type === 6 ? word(deathKind ? t(deathKind) : t('死亡'), 700, systemRed) : word(t('复活'), 700, systemGreen)}
           </span>
         </Banded>
       )
@@ -225,7 +229,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
             }}>{nums[0] ?? ''}</span>
           </span>
           <div style={{ display: 'flex', gap: 2 }}>
-            <span style={{ ...t20(700), ...boxed(z, z.circle), display: 'flex' }}>进入游戏</span>
+            <span style={{ ...t20(700), ...boxed(z, z.circle), display: 'flex' }}>{t('进入游戏')}</span>
           </div>
         </div>
       )
@@ -233,10 +237,10 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 9:
     case 10:
     case 11: {
-      let text = '游戏开始'
-      if (entry.type === 9) text = '进入第1个夜晚'
-      if (entry.type === 10) text = `进入第${allLogs.slice(0, index + 1).filter((l) => l.type === 10).length}个白天`
-      if (entry.type === 11) text = `进入第${allLogs.slice(0, index + 1).filter((l) => l.type === 11).length + 1}个夜晚`
+      let text = t('游戏开始')
+      if (entry.type === 9) text = t('进入第{n}个夜晚', { n: 1 })
+      if (entry.type === 10) text = t('进入第{n}个白天', { n: allLogs.slice(0, index + 1).filter((l) => l.type === 10).length })
+      if (entry.type === 11) text = t('进入第{n}个夜晚', { n: allLogs.slice(0, index + 1).filter((l) => l.type === 11).length + 1 })
       return (
         <Banded line={3} inner={0} outer={15}>
           <span style={{ ...rounded(z.big, 900), padding: '10px 2px' }}>{text}</span>
@@ -247,7 +251,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       return (
         <Banded line={3} inner={0} outer={10}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <span style={{ ...rounded(z.mid, 700), padding: '10px 2px', whiteSpace: 'pre' }}>恶魔得知伪装: </span>
+            <span style={{ ...rounded(z.mid, 700), padding: '10px 2px', whiteSpace: 'pre' }}>{t('恶魔得知伪装:')} </span>
             <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
           </span>
         </Banded>
@@ -258,7 +262,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
           <Who num={entry.messager} name={char0} team={team0} />
           <div style={boxed(z)}>
-            <TagText prefix={entry.type === 14 ? '失去标签: ' : '倒置标签: '} message={entry.message} team={team1} />
+            <TagText prefix={`${entry.type === 14 ? t('失去标签:') : t('倒置标签:')} `} message={entry.message} team={team1} />
             <PlayerCharacterBox playerCharacter={char1} playerTeam={team1} />
           </div>
         </div>
@@ -268,7 +272,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 18: {
       // 存长图的版本没有画全局标签
       if (fixed) return null
-      const prefix = entry.type === 16 ? '全局获得标签: ' : entry.type === 17 ? '全局失去标签: ' : '全局倒置标签: '
+      const prefix = `${entry.type === 16 ? t('全局获得标签:') : entry.type === 17 ? t('全局失去标签:') : t('全局倒置标签:')} `
       return (
         <Banded line={3} inner="5px 0" outer={15}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, ...(z.wrap ? { flexWrap: 'wrap', justifyContent: 'center' } : null) }}>

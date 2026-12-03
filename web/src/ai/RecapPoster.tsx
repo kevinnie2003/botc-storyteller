@@ -7,6 +7,7 @@ import { snapshotBlob } from '../ui/snapshot'
 import type { GameSaveData } from '../game/types'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { t } from '../i18n'
 
 export interface RecapTurningPoint { when: string; text: string }
 export interface RecapKeyInfo { player: string; info: string; effect: string; inferred: boolean }
@@ -79,7 +80,7 @@ export function recapFrom(object: Record<string, unknown>): RecapData {
     if (!d || typeof d.info !== 'string') return []
     const inferred = typeof d.inferred === 'boolean'
       ? d.inferred
-      : typeof d.inferred === 'string' ? (d.inferred === 'true' || d.inferred.includes('推')) : true
+      : typeof d.inferred === 'string' ? (d.inferred === 'true' || d.inferred.includes('推') || /infer/i.test(d.inferred)) : true // i18n-ignore 认模型写的“推测”
     return [{ player: s(d.player), info: d.info, effect: s(d.effect), inferred }]
   })
   return r
@@ -158,10 +159,21 @@ function nameSize(name: string, columns: number): number {
 
 const text = (size: number, weight: number | string = 400): React.CSSProperties => ({ ...rounded(size, weight), whiteSpace: 'pre-wrap', wordBreak: 'break-word' })
 
+/**
+ * 复盘里的胜利方是善良吗（null 是没定）。提示词要模型填“善良/邪恶/未知”，说书人判定的也存成中文；
+ * 英文界面时模型可能写成 Good / Evil，两种都认
+ */
+export function recapWinnerIsGood(winner: string): boolean | null {
+  if (winner.includes('善') || /good/i.test(winner)) return true // i18n-ignore 认存下的中文值
+  if (winner.includes('邪') || winner.includes('恶') || /evil/i.test(winner)) return false // i18n-ignore 认存下的中文值
+  return null
+}
+
+/** 关键转折的时间是不是夜里（“第2夜”或 "Night 2"） */
+const isNightLabel = (when: string) => when.includes('夜') || /night/i.test(when) // i18n-ignore 认模型写的中文时间
+
 export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap: RecapData; icons: Record<string, string | null> }) {
-  const winnerIsGood: boolean | null = recap.winner.includes('善')
-    ? true
-    : recap.winner.includes('邪') || recap.winner.includes('恶') ? false : null
+  const winnerIsGood = recapWinnerIsGood(recap.winner)
   const dayCount = game.allLogs.filter((l) => l.type === 10).length
   const seats = game.playersAssignedCharacters
   const columns = Math.min(Math.max(seats.length, 1), 8)
@@ -173,13 +185,13 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
       {/* 标题 */}
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
-          <div style={text(44, 900)}>{game.playName === '' ? '无名剧本' : game.playName}</div>
-          <div style={{ ...text(18, 600), color: black(0.6) }}>{`${seats.length} 人局 · ${dayCount} 天 · 存活 ${game.aliveCount} 人`}</div>
+          <div style={text(44, 900)}>{game.playName === '' ? t('无名剧本') : game.playName}</div>
+          <div style={{ ...text(18, 600), color: black(0.6) }}>{t('{players} 人局 · {days} 天 · 存活 {alive} 人', { players: seats.length, days: dayCount, alive: game.aliveCount })}</div>
         </div>
         <div style={{
           ...rounded(24, 900), color: GOOD, padding: '12px 20px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
           background: winnerIsGood === null ? '#000' : winnerIsGood ? TOWNSFOLK : DEMON,
-        }}>{winnerIsGood === null ? '胜负未定' : winnerIsGood ? '善良获胜' : '邪恶获胜'}</div>
+        }}>{winnerIsGood === null ? t('胜负未定') : winnerIsGood ? t('善良获胜') : t('邪恶获胜')}</div>
       </div>
 
       {/* 一句话 */}
@@ -209,7 +221,7 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
                 ...rounded(nameSize(c.name, columns), 700), color: posterTeamColor(c.team),
                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
               }}>{c.name}</div>
-              {!alive ? <div style={{ ...rounded(11, 700), color: black(0.5) }}>死亡</div> : null}
+              {!alive ? <div style={{ ...rounded(11, 700), color: black(0.5) }}>{t('已死亡')}</div> : null}
             </div>
           )
         })}
@@ -217,12 +229,12 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
 
       {/* 关键转折 */}
       {recap.turningPoints.length > 0 ? (
-        <Block title="关键转折">
+        <Block title={t('关键转折')}>
           {recap.turningPoints.map((p, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <span style={{
                 ...rounded(16, 900), color: GOOD, padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
-                background: p.when.includes('夜') ? '#000' : TOWNSFOLK,
+                background: isNightLabel(p.when) ? '#000' : TOWNSFOLK,
               }}>{p.when}</span>
               <div style={{ ...text(18), flex: 1, minWidth: 0 }}>{p.text}</div>
             </div>
@@ -232,7 +244,7 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
 
       {/* 关键信息 */}
       {recap.keyInfo.length > 0 ? (
-        <Block title="关键信息">
+        <Block title={t('关键信息')}>
           {recap.keyInfo.map((item, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -241,7 +253,7 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
                   <span style={{
                     ...rounded(13, 700), color: black(0.55), padding: '2px 8px', borderRadius: 999,
                     border: `1.5px solid ${black(0.4)}`, whiteSpace: 'nowrap',
-                  }}>推测</span>
+                  }}>{t('推测')}</span>
                 ) : null}
               </div>
               <div style={text(18)}>{item.info}</div>
@@ -253,10 +265,10 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
 
       {/* 双方 */}
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 14 }}>
-        <Block title="邪恶方" fill={DEMON} ink={GOOD}>
+        <Block title={t('邪恶方')} fill={DEMON} ink={GOOD}>
           <div style={{ ...text(17), color: GOOD }}>{recap.evil}</div>
         </Block>
-        <Block title="善良方" fill={TOWNSFOLK} ink={GOOD}>
+        <Block title={t('善良方')} fill={TOWNSFOLK} ink={GOOD}>
           <div style={{ ...text(17), color: GOOD }}>{recap.good}</div>
         </Block>
       </div>
@@ -265,17 +277,17 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
       {recap.mvpWinPlayer !== '' || recap.mvpLosePlayer !== '' ? (
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 14 }}>
           {recap.mvpWinPlayer !== '' ? (
-            <MvpCard title={winnerIsGood === null ? '善良方 MVP' : '胜方 MVP'} player={recap.mvpWinPlayer} reason={recap.mvpWinReason} star={FABLED} />
+            <MvpCard title={winnerIsGood === null ? t('善良方 MVP') : t('胜方 MVP')} player={recap.mvpWinPlayer} reason={recap.mvpWinReason} star={FABLED} />
           ) : null}
           {recap.mvpLosePlayer !== '' ? (
-            <MvpCard title={winnerIsGood === null ? '邪恶方 MVP' : '败方 MVP'} player={recap.mvpLosePlayer} reason={recap.mvpLoseReason} star={black(0.35)} />
+            <MvpCard title={winnerIsGood === null ? t('邪恶方 MVP') : t('败方 MVP')} player={recap.mvpLosePlayer} reason={recap.mvpLoseReason} star={black(0.35)} />
           ) : null}
         </div>
       ) : recap.mvpPlayer !== '' ? (
-        <MvpCard title="本局最佳" player={recap.mvpPlayer} reason={recap.mvpReason} star={FABLED} />
+        <MvpCard title={t('本局最佳')} player={recap.mvpPlayer} reason={recap.mvpReason} star={FABLED} />
       ) : null}
 
-      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>说书人 · AI 复盘</div>
+      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>{t('说书人 · AI 复盘')}</div>
     </div>
   )
 }

@@ -3,8 +3,9 @@ import { create } from 'zustand'
 import type { Character } from '../game/types'
 import { game, setGame } from '../game/store'
 import { showAlert } from '../ui/Alert'
+import { t } from '../i18n'
 
-export const teamNames = ['恶魔', '爪牙', '外来者', '镇民']
+export const teamNames = [t('恶魔'), t('爪牙'), t('外来者'), t('镇民')]
 export const teamNameEnglish = ['demon', 'minion', 'outsider', 'townsfolk']
 export const teamColors = ['var(--demon)', 'var(--minion)', 'var(--outsider)', 'var(--townsfolk)']
 
@@ -78,9 +79,9 @@ export function setSelectionState(value: number) {
     const playerCount = game().playerCount
     if (count !== playerCount) {
       showAlert({
-        title: '牌数不对，还不能开抽',
-        message: `抽卡堆现在有 ${count} 张牌，玩家有 ${playerCount} 人。在检查页点牌选中或去掉，让牌数和人数一样再点“玩家开抽”。`,
-        buttons: [{ label: '好', role: 'cancel' }],
+        title: t('牌数不对，还不能开抽'),
+        message: t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。在检查页点牌选中或去掉，让牌数和人数一样再点“玩家开抽”。', { count, players: playerCount }),
+        buttons: [{ label: t('好'), role: 'cancel' }],
       })
       return
     }

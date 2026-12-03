@@ -11,9 +11,13 @@ import { mono } from '../ui/kit'
 import { needsCareForBeingNominated, needsCareForNomination } from './care'
 import { LabeledDivider, ScrollColumn, TabCell } from './common'
 import { circleStroke, edgeBorder } from './style'
+import { isEnglish, t } from '../i18n'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
+
+/** 特殊票的圆圈：21 说书人票，22～24 加一票，25～27 负票。“负”不用 t()：同一个键在战绩里是“负（输了）” */
+const specialVoteLabel = (v: number) => (v === 21 ? t('说') : v < 25 ? t('票') : isEnglish ? '-1' : '负') // i18n-ignore 见上
 const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
 
 function bgColor(team: string, hideTeamColors: boolean) {
@@ -145,7 +149,7 @@ export function VotingView() {
               />
             )
           }
-          return <Seat key={index} label="说" outlined scale={current === STORYTELLER ? 1.2 : 1} onTap={tap} />
+          return <Seat key={index} label={t('说')} outlined scale={current === STORYTELLER ? 1.2 : 1} onTap={tap} />
         })}
       </div>
     )
@@ -174,7 +178,7 @@ export function VotingView() {
     const nameOf = (i: number) => chars[i]?.name ?? ''
     const teamIdOf = (i: number) => team2Int(chars[i]?.team ?? '')
     const votePlayerNumbers = nominationVotes.map((v) => (v < pc ? v + 1 : 21))
-    const votePlayerCharacters = nominationVotes.map((v) => (v < pc ? nameOf(v) : v === 21 ? '说' : v < 25 ? '正' : '负'))
+    const votePlayerCharacters = nominationVotes.map((v) => (v < pc ? nameOf(v) : v === 21 ? '说' : v < 25 ? '正' : '负')) // i18n-ignore 记录里票的标记是数据（deaths.ts 认它）
     const votePlayerTeams = nominationVotes.map((v) => (v < pc ? teamIdOf(v) : 5))
     setNominationPlayerIndex((l) => [...l, nominatorIndex]) // 提名过的人不能再提名
     setExecutionPlayerIndex((l) => [...l, nominatedIndex])
@@ -185,8 +189,8 @@ export function VotingView() {
     const nominatedNum = nominatedIndex < pc ? nominatedIndex + 1 : 21
     const nominatorTeam = nominatorIndex < pc ? teamIdOf(nominatorIndex) : 5
     const nominatedTeam = nominatedIndex < pc ? teamIdOf(nominatedIndex) : 5
-    const nominatorCharacter = nominatorIndex < pc ? nameOf(nominatorIndex) : '说书人'
-    const nominatedCharacter = nominatedIndex < pc ? nameOf(nominatedIndex) : '说书人'
+    const nominatorCharacter = nominatorIndex < pc ? nameOf(nominatorIndex) : t('说书人')
+    const nominatedCharacter = nominatedIndex < pc ? nameOf(nominatedIndex) : t('说书人')
     // 被提名的是旅行者（牌是旅行者，或挂着“是学徒”这类标记）就是流放
     const nomineeTraveler = nominatedIndex >= 0 && nominatedIndex < chars.length && isTravelerSeat(s, nominatedIndex)
     const logs = [
@@ -213,20 +217,20 @@ export function VotingView() {
     body = (
       <>
         <ScrollColumn>
-          <div style={{ ...mono(25, 700), paddingTop: 10 }}>{nominationPhase === 0 ? '选择提名者' : '选择被提名者'}</div>
-          <LabeledDivider title={nominationPhase === 0 ? '未提名' : '未被提'} style={{ padding: '10px 0' }} />
+          <div style={{ ...mono(25, 700), paddingTop: 10 }}>{nominationPhase === 0 ? t('选择提名者') : t('选择被提名者')}</div>
+          <LabeledDivider title={nominationPhase === 0 ? t('未提名') : t('未被提')} style={{ padding: '10px 0' }} />
           {nominationGrid(false)}
-          <LabeledDivider title={nominationPhase === 0 ? '已提名' : '已被提'} style={{ padding: '10px 0' }} />
+          <LabeledDivider title={nominationPhase === 0 ? t('已提名') : t('已被提')} style={{ padding: '10px 0' }} />
           {nominationGrid(true)}
         </ScrollColumn>
         <div style={{ display: 'flex', paddingBottom: 10, justifyContent: 'center' }}>
           {nominationPhase === 0 ? (
-            <ActionButton title="确认" onTap={() => { if (nominatorIndex !== -1) set({ nominationPhase: 1 }) }} />
+            <ActionButton title={t('确认')} onTap={() => { if (nominatorIndex !== -1) set({ nominationPhase: 1 }) }} />
           ) : (
             <>
-              <ActionButton title="返回" style={{ flex: 1 }} onTap={() => set({ nominationPhase: 0 })} />
+              <ActionButton title={t('返回')} style={{ flex: 1 }} onTap={() => set({ nominationPhase: 0 })} />
               <ActionButton
-                title="确认" style={{ flex: 1 }}
+                title={t('确认')} style={{ flex: 1 }}
                 onTap={() => set(nominatedIndex !== -1 ? { nominationPhase: 0, votingPhase: 1 } : { nominationPhase: 0 })}
               />
             </>
@@ -235,8 +239,8 @@ export function VotingView() {
       </>
     )
   } else if (votingPhase === 1) {
-    const nominatorText = nominatorIndex < playerCount ? `${nominatorIndex + 1}` : '说'
-    const nominatedText = nominatedIndex < playerCount ? `${nominatedIndex + 1}` : '说'
+    const nominatorText = nominatorIndex < playerCount ? `${nominatorIndex + 1}` : t('说')
+    const nominatedText = nominatedIndex < playerCount ? `${nominatedIndex + 1}` : t('说')
     const neededVotes = Math.ceil(aliveCount / 2)
     const liveCount = nominationVotes.filter((v) => v < 25).length - nominationVotes.filter((v) => v >= 25).length
     body = (
@@ -244,35 +248,35 @@ export function VotingView() {
         <ScrollColumn>
           <div style={{ ...mono(25, 700), paddingTop: 10, textAlign: 'center' }}>
             {isTravelerNominee
-              ? `${nominatorText}流放${nominatedText}，${Math.ceil(playersAssignedCharacters.length / 2)}票过半`
-              : `${nominatorText}提${nominatedText}，${neededVotes}票过半`}
+              ? t('{a}流放{b}，{n}票过半', { a: nominatorText, b: nominatedText, n: Math.ceil(playersAssignedCharacters.length / 2) })
+              : t('{a}提{b}，{n}票过半', { a: nominatorText, b: nominatedText, n: neededVotes })}
           </div>
           {nominatedIndex >= 0 && nominatedIndex < playerCount && playerCount > 0 ? (
             // 投票从被提名者顺时针的下一位开始；后半句是实时票数，点一个投票的人就变
             <div style={{ ...mono(20, 600), color: 'color-mix(in srgb, var(--ink) 70%, transparent)', textAlign: 'center' }}>
-              {`从${(nominatedIndex + 1) % playerCount + 1}号开始投票，当前${liveCount}票`}
+              {t('从{n}号开始投票，当前{m}票', { n: (nominatedIndex + 1) % playerCount + 1, m: liveCount })}
             </div>
           ) : null}
           {isTravelerNominee ? (
             <>
-              <LabeledDivider title="玩家" />
+              <LabeledDivider title={t('玩家')} />
               <div style={gridStyle}>{seats.map((i) => voteSeat(i, false))}</div>
             </>
           ) : (
             <>
-              <LabeledDivider title="存活" />
+              <LabeledDivider title={t('存活')} />
               <div style={gridStyle}>{seats.filter((i) => playersIsAlive[i]).map((i) => voteSeat(i, true))}</div>
-              <LabeledDivider title="死亡" />
+              <LabeledDivider title={t('死亡##投票分组')} />
               <div style={gridStyle}>{seats.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i]).map((i) => voteSeat(i, true))}</div>
-              <LabeledDivider title="无票" />
+              <LabeledDivider title={t('无票')} />
               <div style={gridStyle}>{seats.filter((i) => !playersIsAlive[i] && !playersHasDeathVote[i]).map((i) => voteSeat(i, true))}</div>
-              <LabeledDivider title="特殊" />
+              <LabeledDivider title={t('特殊')} />
               <div style={{ ...gridStyle, paddingBottom: 20 }}>
                 {Array.from({ length: 7 }, (_, i) => 21 + i).map((v) => {
                   const selected = nominationVotes.includes(v)
                   return (
                     <Seat
-                      key={v} label={v === 21 ? '说' : v < 25 ? '票' : '负'} outlined
+                      key={v} label={specialVoteLabel(v)} outlined
                       scale={selected ? 1.2 : 1} opacity={selected ? 1 : 0.5} onTap={() => toggleVote(v)}
                     />
                   )
@@ -282,7 +286,7 @@ export function VotingView() {
           )}
         </ScrollColumn>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <ActionButton title="投票" onTap={submitVote} />
+          <ActionButton title={t('投票')} onTap={submitVote} />
         </div>
       </>
     )
@@ -296,8 +300,8 @@ export function VotingView() {
           const players = playerCountAtVote[index]
           const totalVotes = voteCount.filter((v) => v < 25).length - voteCount.filter((v) => v >= 25).length
           const nominator = nominationPlayerIndex[index]
-          const nominationText = nominator < 20 ? `${nominator + 1}` : '说书人'
-          const nominatedText = nominee < 20 ? `${nominee + 1}` : '说书人'
+          const nominationText = nominator < 20 ? `${nominator + 1}` : t('说书人')
+          const nominatedText = nominee < 20 ? `${nominee + 1}` : t('说书人')
           const isTraveler = nominee > 20 ? false : (nominee < playersAssignedCharacters.length && isTravelerSeat(useGame.getState(), nominee))
           const over = totalVotes >= alive / 2
           return (
@@ -307,7 +311,7 @@ export function VotingView() {
                 padding: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8,
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-                  <div style={mono(20, 700)}>{`${nominationText}${isTraveler ? '流放' : '提名'}${nominatedText}`}</div>
+                  <div style={mono(20, 700)}>{isTraveler ? t('{a}流放{b}', { a: nominationText, b: nominatedText }) : t('{a}提名{b}', { a: nominationText, b: nominatedText })}</div>
                   <div style={{ flex: 1 }} />
                   <div style={mono(15, 600)}>{`${totalVotes} / ${alive} / ${players}`}</div>
                 </div>
@@ -317,7 +321,7 @@ export function VotingView() {
                       width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       ...mono(15, 600), lineHeight: 1, boxShadow: circleStroke(2),
                     }}>
-                      {voter < 20 ? `${voter + 1}` : voter === 21 ? '说' : voter < 25 ? '票' : '负'}
+                      {voter < 20 ? `${voter + 1}` : specialVoteLabel(voter)}
                     </div>
                   ))}
                 </div>
@@ -334,9 +338,9 @@ export function VotingView() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', width: '100%', lineHeight: 1.2 }}>
       {body}
       <div style={{ display: 'flex' }}>
-        <TabCell title="提名" active={votingPhase === 0} border={edgeBorder([3, ['top']], [1.5, ['trailing']])} onTap={() => set({ votingPhase: 0 })} />
-        <TabCell title="投票" active={votingPhase === 1} border={edgeBorder([3, ['top']], [1.5, ['trailing', 'leading']])} />
-        <TabCell title="处决" active={votingPhase === 2} border={edgeBorder([3, ['top']], [1.5, ['leading']])} onTap={() => set({ votingPhase: 2 })} />
+        <TabCell title={t('提名')} active={votingPhase === 0} border={edgeBorder([3, ['top']], [1.5, ['trailing']])} onTap={() => set({ votingPhase: 0 })} />
+        <TabCell title={t('投票')} active={votingPhase === 1} border={edgeBorder([3, ['top']], [1.5, ['trailing', 'leading']])} />
+        <TabCell title={t('处决')} active={votingPhase === 2} border={edgeBorder([3, ['top']], [1.5, ['leading']])} onTap={() => set({ votingPhase: 2 })} />
       </div>
     </div>
   )

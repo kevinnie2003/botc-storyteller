@@ -14,6 +14,7 @@ import { SetupBlindPick } from './SetupBlindPick'
 import { SetupCheck } from './SetupCheck'
 import { SetupCount } from './SetupCount'
 import { SetupPlayerPick } from './SetupPlayerPick'
+import { t } from '../i18n'
 
 type Kind = 'count' | 'blind' | 'check' | 'pick'
 const kinds: Kind[] = ['count', 'blind', 'check', 'pick']
@@ -41,7 +42,7 @@ function Layer({ visible, children }: { visible: boolean; children: React.ReactN
 function phoneTitle(stage: number) {
   const kind = kindOf(stage)
   const team = teamNames[Math.min(Math.max(Math.floor(stage / 3), 0), 3)]
-  return kind === 'count' ? `${team}数量` : kind === 'blind' ? `${team}盲选` : kind === 'check' ? '检查配置' : '玩家开抽'
+  return kind === 'count' ? t('{team}数量', { team }) : kind === 'blind' ? t('{team}盲选', { team }) : kind === 'check' ? t('检查配置') : t('玩家开抽')
 }
 
 function StagePage({ kind, stage }: { kind: Kind; stage: number }) {
@@ -105,8 +106,8 @@ function SetupStages() {
   const leaving = layers.leaving
   useEffect(() => {
     if (!leaving) return
-    const t = window.setTimeout(() => setLayers((l) => (l.leaving === leaving ? { ...l, leaving: null } : l)), 500)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => setLayers((l) => (l.leaving === leaving ? { ...l, leaving: null } : l)), 500)
+    return () => window.clearTimeout(timer)
   }, [leaving])
 
   return (
@@ -138,8 +139,8 @@ function SetupFlow() {
   useEffect(() => {
     if (!openAIOnAppear.current) return
     setGame({ openAISetupOnAppear: false })
-    const t = window.setTimeout(() => setShowAISetup(true), 600)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => setShowAISetup(true), 600)
+    return () => window.clearTimeout(timer)
   }, [])
 
   const compact = useCompact()
@@ -162,7 +163,7 @@ function SetupFlow() {
           onClose={() => setGame({ showSetup: false })}
           zIndex={117}
           scroll={false}
-          right={stage < 12 ? <HeaderButton icon="sparkles" label="AI配版" onClick={() => setShowAISetup(true)} /> : null}
+          right={stage < 12 ? <HeaderButton icon="sparkles" label={t('AI配版')} onClick={() => setShowAISetup(true)} /> : null}
           bodyStyle={{ paddingBottom: 0, paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
         >
           <div className="dot-bg" style={{ position: 'relative', flex: '1 1 0', minHeight: 0, lineHeight: 1.2 }}>
@@ -195,7 +196,7 @@ function SetupFlow() {
               }}
             >
               <SFIcon name="sparkles" size={20} weight="bold" />
-              <span>AI 配版</span>
+              <span>{t('AI 配版')}</span>
             </button>
           ) : null}
         </div>

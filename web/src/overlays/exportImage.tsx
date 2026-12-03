@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { showAlert } from '../ui/Alert'
 import { iconDataURLs } from '../ui/iconData'
+import { t } from '../i18n'
 
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 /** Safari 的画布最多一千六百多万像素 */
@@ -90,12 +91,12 @@ export async function saveImages(images: { name: string; dataUrl: string }[]): P
     if (first !== 'blocked') return first
     return new Promise<SaveResult>((resolve) => {
       showAlert({
-        title: '长图画好了',
-        message: files.length > 1 ? `一共 ${files.length} 张。` : undefined,
+        title: t('长图画好了'),
+        message: files.length > 1 ? t('一共 {n} 张。', { n: files.length }) : undefined,
         buttons: [
-          { label: '取消', role: 'cancel', action: () => resolve('cancelled') },
+          { label: t('取消'), role: 'cancel', action: () => resolve('cancelled') },
           {
-            label: '保存',
+            label: t('保存'),
             action: () => {
               share(files).then((r) => {
                 if (r === 'blocked') { download(files); resolve('downloaded') } else resolve(r)

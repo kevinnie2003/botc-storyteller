@@ -9,6 +9,7 @@ import { teamCounts } from './builtins'
 import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
+import { t } from '../i18n'
 
 const shuffled = <T,>(a: T[]): T[] => {
   const r = [...a]
@@ -29,7 +30,7 @@ export function toggleAlive(index: number) {
   const hadDeathVote = index < s.playersHasDeathVote.length ? s.playersHasDeathVote[index] : true
   const nowAlive = !s.playersIsAlive[index]
   const entry = makeLog({
-    message: '', messager: index + 1, source: '说书人', type: nowAlive ? 12 : 6, characterName: character.name,
+    message: '', messager: index + 1, source: '说书人', type: nowAlive ? 12 : 6, characterName: character.name, // i18n-ignore 记录里的来源是数据，不显示
     playerNumbers: [index + 1], playerCharacters: [character.name], playerTeams: [team2Int(character.team)],
   })
   setGame((st) => {
@@ -46,7 +47,7 @@ export function toggleAlive(index: number) {
       allLogs: [...st.allLogs, entry],
     }
   })
-  registerUndo(nowAlive ? `${index + 1} 号已复活` : `${index + 1} 号已死亡`, () => {
+  registerUndo(nowAlive ? t('{n} 号已复活', { n: index + 1 }) : t('{n} 号已死亡', { n: index + 1 }), () => {
     setGame((st) => {
       if (index >= st.playersIsAlive.length) return {}
       const alive = [...st.playersIsAlive]
@@ -86,10 +87,10 @@ export function requestToggleAlive(index: number) {
   if (s.gameState === 0 || index >= s.playersIsAlive.length) return
   if (settings().confirmDeath) {
     showAlert({
-      title: s.playersIsAlive[index] ? `让 ${index + 1} 号死亡吗？` : `让 ${index + 1} 号复活吗？`,
+      title: s.playersIsAlive[index] ? t('让 {n} 号死亡吗？', { n: index + 1 }) : t('让 {n} 号复活吗？', { n: index + 1 }),
       buttons: [
-        { label: '取消', role: 'cancel' },
-        { label: '确定', role: 'destructive', action: () => toggleAlive(index) },
+        { label: t('取消'), role: 'cancel' },
+        { label: t('确定'), role: 'destructive', action: () => toggleAlive(index) },
       ],
     })
   } else {
@@ -98,13 +99,13 @@ export function requestToggleAlive(index: number) {
 }
 
 /** 删掉一个标签，写记录，并登记撤销 */
-export function removeReminder(target: ReminderTarget, position: number, logEntry: GameLogEntry, label: string) {
+export function removeReminder(target: ReminderTarget, position: number, logEntry: GameLogEntry, undoMessage: string) {
   const list = getList(target)
   if (position >= list.length) return
   const reminder = list[position]
   setList(target, list.filter((_, i) => i !== position))
   setGame((s) => ({ allLogs: [...s.allLogs, logEntry] }))
-  registerUndo(`已删除${label}“${reminder.effect}”`, () => {
+  registerUndo(undoMessage, () => {
     const now = [...getList(target)]
     now.splice(Math.min(position, now.length), 0, reminder)
     setList(target, now)
@@ -140,7 +141,7 @@ export function removePlayerReminder(index: number, reminderIndex: number) {
     message: `${reminder.effect}`, messager: index + 1, source: reminder.from, type: 14, characterName: character.name,
     playerNumbers: [index + 1], playerCharacters: [character.name, reminder.from], playerTeams: [team2Int(character.team), reminder.team],
   })
-  removeReminder(index, reminderIndex, entry, `${index + 1} 号的标签`)
+  removeReminder(index, reminderIndex, entry, t('已删除{n} 号的标签“{effect}”', { n: index + 1, effect: reminder.effect }))
 }
 
 /** 倒置座位上的一个标签（卡片上长按 1 秒） */
@@ -153,27 +154,27 @@ export function reversePlayerReminder(index: number, reminderIndex: number) {
     message: `${reminder.effect}`, messager: index + 1, source: reminder.from, type: 15, characterName: character.name,
     playerNumbers: [index + 1], playerCharacters: [character.name, reminder.from], playerTeams: [team2Int(character.team), reminder.team],
   })
-  reverseReminder(index, reminderIndex, entry, `已倒置“${reminder.effect}”`)
+  reverseReminder(index, reminderIndex, entry, t('已倒置“{effect}”', { effect: reminder.effect }))
 }
 
 export function removeGlobalReminder(reminderIndex: number) {
   const reminder = game().globalStates[reminderIndex]
   if (!reminder) return
   const entry = makeLog({
-    message: `${reminder.effect}`, messager: -10, source: reminder.from, type: 17, characterName: '全局',
+    message: `${reminder.effect}`, messager: -10, source: reminder.from, type: 17, characterName: '全局', // i18n-ignore 记录的字段是数据
     playerNumbers: [reminder.playerId], playerCharacters: [reminder.from], playerTeams: [reminder.team],
   })
-  removeReminder('global', reminderIndex, entry, '全局标签')
+  removeReminder('global', reminderIndex, entry, t('已删除全局标签“{effect}”', { effect: reminder.effect }))
 }
 
 export function reverseGlobalReminder(reminderIndex: number) {
   const reminder = game().globalStates[reminderIndex]
   if (!reminder) return
   const entry = makeLog({
-    message: `${reminder.effect}`, messager: -10, source: reminder.from, type: 18, characterName: '全局',
+    message: `${reminder.effect}`, messager: -10, source: reminder.from, type: 18, characterName: '全局', // i18n-ignore 记录的字段是数据
     playerNumbers: [reminder.playerId], playerCharacters: [reminder.from], playerTeams: [reminder.team],
   })
-  reverseReminder('global', reminderIndex, entry, `已倒置全局标签“${reminder.effect}”`)
+  reverseReminder('global', reminderIndex, entry, t('已倒置全局标签“{effect}”', { effect: reminder.effect }))
 }
 
 /** 打开标签选择：座位号，-2 是全局标签 */
@@ -194,7 +195,7 @@ export function goNight() {
   setGame({
     gameState: 3,
     firstNightOrder: false,
-    allLogs: [...s.allLogs, makeLog({ message: '夜晚', messager: 0, source: '说书人', type: 11, characterName: '' })],
+    allLogs: [...s.allLogs, makeLog({ message: '夜晚', messager: 0, source: '说书人', type: 11, characterName: '' })], // i18n-ignore 记录的字段是数据
   })
 }
 
@@ -204,7 +205,7 @@ export function goDay() {
   setGame({
     gameState: 2,
     firstNightOrder: false,
-    allLogs: [...s.allLogs, makeLog({ message: '白天', messager: 0, source: '说书人', type: 10, characterName: '' })],
+    allLogs: [...s.allLogs, makeLog({ message: '白天', messager: 0, source: '说书人', type: 10, characterName: '' })], // i18n-ignore 记录的字段是数据
     votingPhase: 0,
     nominationPhase: 0,
   })
@@ -247,7 +248,7 @@ export function removeLastPlayer() {
     allLogs: logs,
     playerCount: Math.max(s.playerCount - 1, 0),
   })
-  registerUndo(`已删除 ${lastIndex + 1} 号`, () => {
+  registerUndo(t('已删除 {n} 号', { n: lastIndex + 1 }), () => {
     setGame((st) => {
       let allLogs = st.allLogs
       if (removedLog) {
@@ -272,7 +273,7 @@ export function addPlayer() {
   if (s.playerCount >= 20) return
   let joinLog: GameLogEntry | null = null
   if (s.gameState !== 0) {
-    joinLog = makeLog({ message: '', messager: s.playerCount + 1, source: '说书人', type: 7, playerNumbers: [s.playerCount + 1] })
+    joinLog = makeLog({ message: '', messager: s.playerCount + 1, source: '说书人', type: 7, playerNumbers: [s.playerCount + 1] }) // i18n-ignore 记录的字段是数据
   }
   setGame({
     aliveCount: s.aliveCount + 1,
@@ -284,7 +285,7 @@ export function addPlayer() {
     playerCount: s.playerCount + 1,
   })
   const added = s.playerCount + 1
-  registerUndo(`已加入 ${added} 号`, () => {
+  registerUndo(t('已加入 {n} 号', { n: added }), () => {
     const st = game()
     // 只在最后一位还是刚加的空位时撤销
     const last = st.playersAssignedCharacters[st.playersAssignedCharacters.length - 1]
@@ -331,7 +332,7 @@ export function startGame() {
   const logs = [...s.allLogs]
   s.playersAssignedCharacters.forEach((character, index) => {
     logs.push(makeLog({
-      message: `获得角色：${character.name}`, messager: index + 1, source: '说书人', type: 0,
+      message: `获得角色：${character.name}`, messager: index + 1, source: '说书人', type: 0, // i18n-ignore 记录的字段是数据
       playerCharacters: [character.name], playerTeams: [team2Int(character.team)],
     }))
     for (const reminder of s.playersStates[index] ?? []) {
@@ -343,11 +344,11 @@ export function startGame() {
   })
   for (const character of s.notPresentedGoodCharacters) {
     if (character.name !== '') {
-      logs.push(makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }))
+      logs.push(makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] })) // i18n-ignore 记录的字段是数据
     }
   }
-  logs.push(makeLog({ message: '游戏开始', messager: 0, source: '说书人', type: 8, characterName: '' }))
-  logs.push(makeLog({ message: '第一夜', messager: 0, source: '说书人', type: 9, characterName: '' }))
+  logs.push(makeLog({ message: '游戏开始', messager: 0, source: '说书人', type: 8, characterName: '' })) // i18n-ignore 记录的字段是数据
+  logs.push(makeLog({ message: '第一夜', messager: 0, source: '说书人', type: 9, characterName: '' })) // i18n-ignore 记录的字段是数据
   setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false })
 }
 

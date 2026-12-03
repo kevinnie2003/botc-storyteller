@@ -3,9 +3,11 @@
 import type { GameState } from '../game/store'
 import type { Character, Reminder } from '../game/types'
 import type { GrimoireInfo, GrimoireReminder } from './protocol'
+import { isRoleName } from '../game/rules'
 
 /** 夜里能看魔典的角色：夜晚顺序里这几行有“发魔典”按钮 */
-export const GRIMOIRE_VIEWERS = ['间谍', '寡妇']
+export const GRIMOIRE_VIEWERS = ['间谍', '寡妇'] // i18n-ignore
+export const isGrimoireViewer = (name: string) => GRIMOIRE_VIEWERS.some((role) => isRoleName(name, role))
 
 const role = (c: Character | undefined) => ({ name: c?.name ?? '', imageURL: c?.imageURL ?? '', team: c?.team ?? '' })
 const reminder = (r: Reminder): GrimoireReminder => ({ from: r.from, effect: r.effect, ...(r.isReversed ? { reversed: true } : {}) })

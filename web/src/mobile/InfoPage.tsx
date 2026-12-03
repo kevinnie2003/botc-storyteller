@@ -9,6 +9,7 @@ import { rounded } from '../ui/kit'
 import { PlayInfo, SurvivorInfo, TeamActualInfo, TeamInfo } from '../town/Infos'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { MobilePage } from './MobilePage'
+import { t } from '../i18n'
 
 const box: React.CSSProperties = {
   background: 'var(--mainbg)', borderRadius: 14, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden',
@@ -33,7 +34,7 @@ function Bluffs() {
             }}
           >
             <CachedImage url={c.imageURL} size={54} />
-            <span style={{ ...rounded(14, 700), lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{c.name || '点选'}</span>
+            <span style={{ ...rounded(14, 700), lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{c.name || t('点选')}</span>
           </button>
         )
       })}
@@ -59,7 +60,7 @@ function Fabled() {
     <div data-tour="fabled" className="scroll-hidden" style={{ ...box, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', overflowX: 'auto' }}>
       {selected.map((c) => <FabledItem key={c.id} character={c} />)}
       <button
-        aria-label="加传奇角色"
+        aria-label={t('加传奇角色')}
         onClick={() => setGame({ showFabledCharactersSelection: true })}
         style={{
           width: 46, height: 46, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,
@@ -68,15 +69,15 @@ function Fabled() {
       >
         <SFIcon name="plus" size={30} weight="bold" />
       </button>
-      {selected.length === 0 ? <span style={{ ...rounded(14, 600), opacity: 0.6 }}>还没有传奇角色</span> : null}
-      {selected.length > 0 ? <span style={{ ...rounded(12, 600), opacity: 0.5, flexShrink: 0 }}>双击删除</span> : null}
+      {selected.length === 0 ? <span style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('还没有传奇角色')}</span> : null}
+      {selected.length > 0 ? <span style={{ ...rounded(12, 600), opacity: 0.5, flexShrink: 0 }}>{t('双击删除')}</span> : null}
     </div>
   )
 }
 
 export function InfoPage({ onClose }: { onClose: () => void }) {
   return (
-    <MobilePage title="信息" onClose={onClose} zIndex={60} bodyStyle={{ padding: '14px 12px calc(20px + env(safe-area-inset-bottom))', gap: 18 }}>
+    <MobilePage title={t('信息')} onClose={onClose} zIndex={60} bodyStyle={{ padding: '14px 12px calc(20px + env(safe-area-inset-bottom))', gap: 18 }}>
       <div data-tour="info" style={{ ...box, display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 14px' }}>
         <PlayInfo />
         <TeamInfo />
@@ -85,17 +86,17 @@ export function InfoPage({ onClose }: { onClose: () => void }) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={heading}>恶魔伪装</div>
+        <div style={heading}>{t('恶魔伪装')}</div>
         <Bluffs />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={heading}>传奇角色</div>
+        <div style={heading}>{t('传奇角色')}</div>
         <Fabled />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={heading}>相克和提示</div>
+        <div style={heading}>{t('相克和提示')}</div>
         <div data-tour="extraCare" style={{ ...box, height: 420, flexShrink: 0 }}>
           <ExtraCareView />
         </div>
@@ -107,7 +108,7 @@ export function InfoPage({ onClose }: { onClose: () => void }) {
         style={{ ...box, display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', color: 'var(--ink)', background: 'var(--paper)' }}
       >
         <SFIcon name="person.2.crop.square.stack" size={24} />
-        <span style={{ ...rounded(17, 800), flex: 1, textAlign: 'left' }}>全部角色能力</span>
+        <span style={{ ...rounded(17, 800), flex: 1, textAlign: 'left' }}>{t('全部角色能力')}</span>
         <SFIcon name="chevron.right" size={20} weight="bold" />
       </button>
     </MobilePage>

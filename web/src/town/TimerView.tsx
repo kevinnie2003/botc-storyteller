@@ -6,23 +6,24 @@ import { useSettings, settings } from '../settings/store'
 import { usePress } from '../ui/gestures'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { mono, rounded } from '../ui/kit'
+import { t } from '../i18n'
 
 /** 和 DateComponentsFormatter（时分秒、补零）一样：0:01:05 */
 function formatted(seconds: number): string {
-  const t = Math.max(0, Math.floor(seconds))
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const s = t % 60
+  const total = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
   // 模拟器里是 00:00:01，小时也补成两位
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
 /** 手机状态条用的短格式：不到一小时只显示分秒（23:05），超过一小时是 1:02:05 */
 function short(seconds: number): string {
-  const t = Math.max(0, Math.floor(seconds))
-  const h = Math.floor(t / 3600)
-  const m = String(Math.floor((t % 3600) / 60)).padStart(2, '0')
-  const s = String(t % 60).padStart(2, '0')
+  const total = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(total / 3600)
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
+  const s = String(total % 60).padStart(2, '0')
   return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`
 }
 
@@ -79,11 +80,11 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     }
     timerState.gameID = gameID
     timerState.phaseState = gs
-    const t = Date.now()
+    const startedAt = Date.now()
     if (gs !== 0) {
-      timerState.gameStartTime = t
-      if (gs === 1 || gs === 3) timerState.nightTimeStart = t
-      else timerState.dayTimeStart = t
+      timerState.gameStartTime = startedAt
+      if (gs === 1 || gs === 3) timerState.nightTimeStart = startedAt
+      else timerState.dayTimeStart = startedAt
     }
     timerState.timerStopped = true
     timerState.previousTimerElapsed = 0
@@ -137,24 +138,24 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
 
   const openPicker = () => {
     showAlert({
-      title: '计时器',
-      message: '选好倒计时会直接开始。点一下暂停或继续，点两下归零',
+      title: t('计时器'),
+      message: t('选好倒计时会直接开始。点一下暂停或继续，点两下归零'),
       sheet: true,
       anchor: countdownRef.current,
       buttons: [
-        { label: '归零', action: () => { resetTimer(); st.current.timerStopped = true; rerender() } },
-        { label: '正计时', action: () => { settings().set('countdownSeconds', 0); resetTimer(); st.current.timerStopped = true; rerender() } },
-        ...[60, 120, 180, 300, 600].map((seconds) => ({ label: `倒计时 ${seconds / 60} 分钟`, action: () => startCountdown(seconds) })),
+        { label: t('归零'), action: () => { resetTimer(); st.current.timerStopped = true; rerender() } },
+        { label: t('正计时'), action: () => { settings().set('countdownSeconds', 0); resetTimer(); st.current.timerStopped = true; rerender() } },
+        ...[60, 120, 180, 300, 600].map((seconds) => ({ label: t('倒计时 {n} 分钟', { n: seconds / 60 }), action: () => startCountdown(seconds) })),
         {
-          label: '自定义时长…',
+          label: t('自定义时长…'),
           action: () => showAlert({
-            title: '倒计时多久？',
-            message: '输入分钟数，可以带小数',
-            input: { placeholder: '分钟，比如 1.5', value: '', inputMode: 'decimal' },
+            title: t('倒计时多久？'),
+            message: t('输入分钟数，可以带小数'),
+            input: { placeholder: t('分钟，比如 1.5'), value: '', inputMode: 'decimal' },
             buttons: [
-              { label: '取消', role: 'cancel' },
+              { label: t('取消'), role: 'cancel' },
               {
-                label: '开始',
+                label: t('开始'),
                 action: () => {
                   const minutes = Number(alertInputValue().replace(/，/g, '.')) || 0
                   const seconds = Math.round(minutes * 60)
@@ -164,7 +165,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
             ],
           }),
         },
-        { label: '取消', role: 'cancel' },
+        { label: t('取消'), role: 'cancel' },
       ],
     })
   }
@@ -199,18 +200,18 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   // 手机版：一行，阶段时长 + 计时器，点、双击、长按和大屏一样
   if (compact) {
     const small: React.CSSProperties = { ...rounded(12, 700), opacity: 0.6, lineHeight: 1.1 }
-    const t: React.CSSProperties = { ...mono(15, 700), lineHeight: 1.2 }
+    const num: React.CSSProperties = { ...mono(15, 700), lineHeight: 1.2 }
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {night || gameState === 2 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <span style={small}>本局</span>
-            <span style={t}>{short((now - st.current.gameStartTime) / 1000)}</span>
+            <span style={small}>{t('本局')}</span>
+            <span style={num}>{short((now - st.current.gameStartTime) / 1000)}</span>
           </div>
         ) : null}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-          <span style={small}>{night ? '夜晚' : gameState === 2 ? '白天' : '游戏'}</span>
-          <span style={t}>{gameState === 0 ? '00:00' : short((now - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
+          <span style={small}>{night ? t('夜晚') : gameState === 2 ? t('白天') : t('游戏')}</span>
+          <span style={num}>{gameState === 0 ? '00:00' : short((now - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
         </div>
         <div
           {...press}
@@ -218,9 +219,9 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
           onPointerDownCapture={() => { pressInCountdown.current = true }}
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
         >
-          <span style={small}>{countdownSeconds > 0 ? '倒计时' : '计时器'}</span>
+          <span style={small}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</span>
           <span style={{
-            ...t, color: timeUp ? '#fff' : 'var(--ink)', borderRadius: 4, padding: '0 2px',
+            ...num, color: timeUp ? '#fff' : 'var(--ink)', borderRadius: 4, padding: '0 2px',
             background: timeUp && flash ? 'var(--demon)' : 'transparent',
           }}>{gameState === 0 ? '00:00' : short(timerDisplay)}</span>
         </div>
@@ -234,24 +235,24 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
       style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: 'pointer' }}
     >
       <div style={section}>
-        <div style={title}>游戏时长</div>
+        <div style={title}>{t('游戏时长')}</div>
         <div style={time}>{gameState === 0 ? '00:00:00' : formatted((now - st.current.gameStartTime) / 1000)}</div>
       </div>
       <div style={section}>
         {night ? (
           <>
-            <div style={title}>夜晚时长</div>
+            <div style={title}>{t('夜晚时长')}</div>
             <div style={time}>{formatted((now - st.current.nightTimeStart) / 1000)}</div>
           </>
         ) : gameState === 2 ? (
           <>
-            <div style={title}>白天时长</div>
+            <div style={title}>{t('白天时长')}</div>
             <div style={time}>{formatted((now - st.current.dayTimeStart) / 1000)}</div>
           </>
         ) : null}
       </div>
       <div ref={countdownRef} style={section} onPointerDownCapture={() => { pressInCountdown.current = true }}>
-        <div style={title}>{countdownSeconds > 0 ? '倒计时' : '计时器'}</div>
+        <div style={title}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</div>
         {gameState === 0 ? (
           <div style={time}>00:00:00</div>
         ) : (

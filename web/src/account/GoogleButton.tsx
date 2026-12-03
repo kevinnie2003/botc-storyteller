@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GOOGLE_CLIENT_ID, googleSignIn } from '../net/account'
 import { rounded } from '../ui/kit'
 import { isDarkNow, useSettings } from '../settings/store'
+import { isEnglish, t } from '../i18n'
 
 interface GoogleIdApi {
   initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup'; auto_select?: boolean }) => void
@@ -23,11 +24,11 @@ function loadGoogle(): Promise<GoogleIdApi> {
     s.async = true
     s.onload = () => {
       const api = window.google?.accounts?.id
-      if (!api) { loading = null; reject(new Error('Google 登录没有加载成功')); return }
+      if (!api) { loading = null; reject(new Error(t('Google 登录没有加载成功'))); return }
       api.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false })
       resolve(api)
     }
-    s.onerror = () => { loading = null; reject(new Error('Google 登录加载失败，请检查网络')) }
+    s.onerror = () => { loading = null; reject(new Error(t('Google 登录加载失败，请检查网络'))) }
     document.head.appendChild(s)
   })
   return loading
@@ -49,7 +50,7 @@ export function GoogleButton() {
     loadGoogle().then((api) => {
       if (!alive || !box.current) return
       box.current.innerHTML = ''
-      api.renderButton(box.current, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh_CN', width: 280 })
+      api.renderButton(box.current, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: isEnglish ? 'en' : 'zh_CN', width: 280 })
     }).catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false; onCredential = null }
   }, [dark])
@@ -57,7 +58,7 @@ export function GoogleButton() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
       <div ref={box} style={{ minHeight: 44, opacity: busy ? 0.4 : 1 }} />
-      {busy ? <div style={{ ...rounded(14, 700) }}>正在登录…</div> : null}
+      {busy ? <div style={{ ...rounded(14, 700) }}>{t('正在登录…')}</div> : null}
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
     </div>
   )

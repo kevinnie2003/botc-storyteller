@@ -409,3 +409,37 @@ describe('真实身份（记战绩用）', () => {
     expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('投毒者', '中毒')], names)).toBe('洗衣妇')
   })
 })
+
+describe('英文剧本：按官方 id 和英文标记认角色', () => {
+  const en = (id: string, name: string, team: string): Character => ({ ...defaultCharacter, id, name, team })
+  const imp = en('imp', 'Imp', 'demon')
+  const poisoner = en('poisoner', 'Poisoner', 'minion')
+  const spy = en('spy', 'Spy', 'minion')
+  const chef = en('chef', 'Chef', 'townsfolk')
+  const washer = en('washerwoman', 'Washerwoman', 'townsfolk')
+  const poppy = en('poppygrower', 'Poppy Grower', 'townsfolk')
+
+  it('拿着镇民牌、挂官方的 "Is The Drunk" 是酒鬼', () => {
+    expect(seatIs(chef, [mark('Drunk', 'Is The Drunk')], '酒鬼')).toBe(true)
+    expect(seatIs(chef, [], '酒鬼')).toBe(false)
+  })
+  it('说书人手写的 "is the lunatic" 也认，大小写不管', () => {
+    expect(seatIs(imp, [stMark('is the lunatic')], '疯子')).toBe(true)
+  })
+  it('提线木偶是邪恶，挂 Good 的爪牙是善良，挂 Evil 的镇民是邪恶', () => {
+    expect(isEvil(chef, [mark('Marionette', 'Is The Marionette')])).toBe(true)
+    expect(isEvil(poisoner, [stMark('Good')])).toBe(false)
+    expect(isEvil(washer, [stMark('Evil')])).toBe(true)
+    expect(isEvil(washer, [])).toBe(false)
+  })
+  it('罂粟种植者按 id 认：爪牙不收信息', () => {
+    expect(firstNightInfo('minion', table([poppy, imp, poisoner, spy])).items).toEqual([])
+  })
+  it('疯子拿着恶魔牌：爪牙只得知真恶魔', () => {
+    const d = firstNightInfo('minion', table([[imp, stMark('Is The Lunatic')], imp, poisoner, chef]))
+    expect(textsBySeat(d)[3]).toBe('恶魔是 2号')
+  })
+  it('战绩里的真实角色认英文标记', () => {
+    expect(trueRoleName(chef, [mark('Drunk', 'Is The Drunk')], new Set(['Chef', 'Drunk']))).toBe('Drunk')
+  })
+})

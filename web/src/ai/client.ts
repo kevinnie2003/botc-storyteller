@@ -2,6 +2,7 @@
 // 网页版的请求直接从浏览器发出：Claude 要带 anthropic-dangerous-direct-browser-access 才允许跨域；
 // 有的提供商根本不允许网页跨域调用，这时 fetch 直接失败，报 network 错误
 import { AISettings, type AIConfig } from './providers'
+import { isEnglish, t } from '../i18n'
 import { uuid } from '../game/uuid'
 
 export interface AIChatMessage {
@@ -31,16 +32,16 @@ export class AIError extends Error {
 
   static describe(kind: AIErrorKind, detail: string, code: number): string {
     switch (kind) {
-      case 'notConfigured': return '还没有配置 AI。请先在 AI 设置里填写 API Key 和模型。'
-      case 'badURL': return '接口地址不正确，请检查 AI 设置。'
+      case 'notConfigured': return t('还没有配置 AI。请先在 AI 设置里填写 API Key 和模型。')
+      case 'badURL': return t('接口地址不正确，请检查 AI 设置。')
       case 'http':
-        if (code === 401 || code === 403) return `API Key 无效或没有权限（${code}）：${detail}`
-        if (code === 429) return `请求太频繁或额度不足（429）：${detail}`
-        return `请求失败（${code}）：${detail}`
-      case 'refusal': return '模型拒绝了这次请求，可以换个说法或换个模型再试。'
-      case 'empty': return '模型没有返回内容，请重试。'
-      case 'truncated': return '模型的回复太长被截断了，请重试或换一个模型。'
-      case 'badFormat': return `模型返回的格式不对：${detail}`
+        if (code === 401 || code === 403) return t('API Key 无效或没有权限（{code}）：{detail}', { code, detail })
+        if (code === 429) return t('请求太频繁或额度不足（429）：{detail}', { detail })
+        return t('请求失败（{code}）：{detail}', { code, detail })
+      case 'refusal': return t('模型拒绝了这次请求，可以换个说法或换个模型再试。')
+      case 'empty': return t('模型没有返回内容，请重试。')
+      case 'truncated': return t('模型的回复太长被截断了，请重试或换一个模型。')
+      case 'badFormat': return t('模型返回的格式不对：{detail}', { detail })
       case 'network': return detail
     }
   }
@@ -84,11 +85,11 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      throw new AIError('network', '网络没有连接，请联网后重试。')
+      throw new AIError('network', t('网络没有连接，请联网后重试。'))
     }
     throw new AIError('network',
-      `连不上 ${url.host}：${cfg.provider.name} 可能不允许从网页直接调用（浏览器的跨域限制），也可能是网络不通。` +
-      '网页版请换一个允许网页调用的提供商（例如 Claude、OpenRouter），或者在 AI 设置里把接口地址换成支持跨域的代理。')
+      t('连不上 {host}：{provider} 可能不允许从网页直接调用（浏览器的跨域限制），也可能是网络不通。', { host: url.host, provider: cfg.provider.name }) +
+      t('网页版请换一个允许网页调用的提供商（例如 Claude、OpenRouter），或者在 AI 设置里把接口地址换成支持跨域的代理。'))
   }
 }
 
@@ -132,6 +133,17 @@ export interface SendOptions {
   config?: AIConfig
 }
 
+/**
+ * 英文界面时，提示词照旧是中文，末尾加一段让 AI 用英文回答（见 i18n/index.ts 的说明）。
+ * JSON 的键和提示词里规定好的固定值不能变，角色名、标记名照剧本里写的用（英文剧本就是英文名）
+ */
+export function systemWithLanguage(system: string): string {
+  if (!isEnglish) return system
+  return `${system}
+
+IMPORTANT: The Storyteller uses this app in English. Write every human-readable part of your answer in English, including text inside JSON values. Keep JSON keys, and any fixed values the instructions above require, exactly as specified. Use character names and reminder names exactly as they are written in the script (the script may be in English). Seats are numbered the same way; write "#3" instead of "3号".` // i18n-ignore 给 AI 的英文说明，举例用了中文写法
+}
+
 /** 发送一次对话，返回模型的文字回复。图片会附在第一条用户消息上。 */
 export async function aiSend(o: SendOptions): Promise<string> {
   const cfg = o.config ?? AISettings.config
@@ -141,7 +153,7 @@ export async function aiSend(o: SendOptions): Promise<string> {
     return await sendOpenAI(cfg, o)
   } catch (e) {
     if (e instanceof AIError && e.kind === 'http' && o.imageJPEG && e.code === 400) {
-      throw new AIError('http', e.detail + '（这个模型可能不支持图片输入，请换一个支持图片的模型）', 400)
+      throw new AIError('http', e.detail + t('（这个模型可能不支持图片输入，请换一个支持图片的模型）'), 400)
     }
     throw e
   }
@@ -155,7 +167,7 @@ export function buildAnthropicRequest(cfg: AIConfig, o: SendOptions & { stream?:
   const body: Record<string, unknown> = o.stream
     ? { model: cfg.model, stream: true, max_tokens: o.maxTokens ?? 32000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
     : { model: cfg.model, max_tokens: o.maxTokens ?? 16000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
-  if (o.system !== '') body.system = o.system
+  if (o.system !== '') body.system = systemWithLanguage(o.system)
   if (o.stream) {
     if (o.effort && official) body.output_config = { effort: o.effort }
     // 让 Claude 把思考过程的摘要也流式发回来，用来显示进度。旧型号不支持这种写法，跳过。
@@ -182,7 +194,7 @@ export function buildOpenAIRequest(cfg: AIConfig, o: SendOptions & { stream?: bo
   const url = cfg.baseURL === '' ? null : makeURL(trimmedBase(cfg.baseURL) + '/chat/completions')
   if (!url) throw new AIError('badURL')
   const msgs: Record<string, unknown>[] = []
-  if (o.system !== '') msgs.push({ role: 'system', content: o.system })
+  if (o.system !== '') msgs.push({ role: 'system', content: systemWithLanguage(o.system) })
   msgs.push(...messagesPayload(o.messages, o.imageJPEG, false))
   const body: Record<string, unknown> = { model: cfg.model, messages: msgs, stream: !!o.stream }
   body[cfg.provider.usesMaxCompletionTokens ? 'max_completion_tokens' : 'max_tokens'] = o.maxTokens ?? (o.stream ? 32000 : 16000)
@@ -323,7 +335,7 @@ export async function aiSendStreaming(o: StreamOptions): Promise<string> {
     let raw = ''
     try { raw = (await resp.text()).slice(0, 20000) } catch { /* 读不出来就算了 */ }
     let message = errorMessage(parseJSON(raw), raw)
-    if (o.imageJPEG && resp.status === 400) message += '（这个模型可能不支持图片输入，请换一个支持图片的模型）'
+    if (o.imageJPEG && resp.status === 400) message += t('（这个模型可能不支持图片输入，请换一个支持图片的模型）')
     throw new AIError('http', message, resp.status)
   }
   if (!resp.body) throw new AIError('empty')
@@ -353,7 +365,7 @@ export async function aiSendStreaming(o: StreamOptions): Promise<string> {
   } catch (e) {
     if (e instanceof AIError) throw e
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new AIError('network', `连接中断了，请重试。（${aiErrorText(e)}）`)
+    throw new AIError('network', t('连接中断了，请重试。（{error}）', { error: aiErrorText(e) }))
   } finally {
     reader.cancel().catch(() => {})
   }
@@ -380,7 +392,7 @@ export async function aiListModels(cfg: AIConfig): Promise<string[]> {
     const list = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : []
     return list.map((m) => m?.id).filter((id): id is string => typeof id === 'string')
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', '请求超时，请检查网络或接口地址。')
+    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', t('请求超时，请检查网络或接口地址。'))
     throw e
   } finally {
     clearTimeout(timer)

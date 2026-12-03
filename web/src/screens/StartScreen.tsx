@@ -1,5 +1,6 @@
 // 开始页，对应 iPad 版 ContentView 里 viewNumber == 0 的部分和 StartChooser
 import { useEffect, useRef, useState } from 'react'
+import { expandOfficialRoles } from '../game/officialRoles'
 import { useNav } from '../nav'
 import { rounded, STBigButton } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -10,6 +11,7 @@ import { AIScriptImport } from '../ai/AIScriptImport'
 import { startTutorial } from '../tutorial'
 import { archiveLoad, loadLastGame, saveLastGame } from '../game/persistence'
 import { setupPWA } from '../pwa'
+import { t } from '../i18n'
 
 setupPWA()
 
@@ -17,7 +19,7 @@ setupPWA()
 function lastGameName(): string {
   const game = loadLastGame()
   if (!game) return ''
-  return game.playName ? game.playName : '无名剧本'
+  return game.playName ? game.playName : t('无名剧本')
 }
 
 /**
@@ -37,7 +39,8 @@ export function parseScriptJSON(text: string): Record<string, unknown>[] | null 
     console.log('Expected a top-level array.')
     return null
   }
-  const dictionaries = root.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x))
+  // 英文官方剧本里官方角色只写 id（"washerwoman"），从英文官方角色库补全
+  const dictionaries = expandOfficialRoles(root).items
   if (dictionaries.length === 0) {
     console.log('No dictionary objects found in array.')
     return null
@@ -116,7 +119,7 @@ export function StartScreen() {
           }}
         >
           <FilledQuestionCircle size={20} />
-          <span>新手教程</span>
+          <span>{t('新手教程')}</span>
         </button>
       </div>
 
@@ -126,11 +129,11 @@ export function StartScreen() {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
         pointerEvents: 'none',
       }}>
-        <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>说书人</div>
-        <STBigButton title="开始游戏" systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
-        <STBigButton title="设置" systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
+        <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>{t('说书人')}</div>
+        <STBigButton title={t('开始游戏')} systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
+        <STBigButton title={t('设置')} systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         {/* 玩家走错了地方：带他去说书人联机 */}
-        <STBigButton title="我是玩家，加入房间" systemImage="person.2.fill" onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
+        <STBigButton title={t('我是玩家，加入房间')} systemImage="person.2.fill" onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
       </div>
 
       {chooser.mounted ? (
@@ -225,28 +228,28 @@ function StartChooser({ lastGameName, onUploadJSON, onImageScript, onContinue, o
         background: 'var(--mainbg)', borderRadius: 22, border: '4px solid var(--ink)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={rounded(22, 900)}>开始游戏</div>
+          <div style={rounded(22, 900)}>{t('开始游戏')}</div>
           <div style={{ flex: 1 }} />
           <button
             onClick={onClose}
             style={{ width: 38, height: 38, margin: '-6px -8px -6px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)' }}
-            aria-label="关闭"
+            aria-label={t('关闭')}
           >
             <SFIcon name="xmark" size={20} weight="black" />
           </button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={title}>新的一局</div>
-          <STBigButton title="上传剧本 JSON" systemImage="doc.fill" filled onClick={onUploadJSON} />
-          <STBigButton title="用图片生成剧本" systemImage="photo.fill" onClick={onImageScript} />
+          <div style={title}>{t('新的一局')}</div>
+          <STBigButton title={t('上传剧本 JSON')} systemImage="doc.fill" filled onClick={onUploadJSON} />
+          <STBigButton title={t('用图片生成剧本')} systemImage="photo.fill" onClick={onImageScript} />
         </div>
         <div style={{ height: 3, background: 'var(--ink)', flexShrink: 0 }} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={title}>接着玩</div>
+          <div style={title}>{t('接着玩')}</div>
           {lastGameName ? (
-            <STBigButton title="继续上一局" subtitle={lastGameName} systemImage="arrow.uturn.backward" filled onClick={onContinue} />
+            <STBigButton title={t('继续上一局')} subtitle={lastGameName} systemImage="arrow.uturn.backward" filled onClick={onContinue} />
           ) : null}
-          <STBigButton title="打开存档" systemImage="tray.full.fill" onClick={onOpenArchive} />
+          <STBigButton title={t('打开存档')} systemImage="tray.full.fill" onClick={onOpenArchive} />
         </div>
       </div>
     )
@@ -257,25 +260,25 @@ function StartChooser({ lastGameName, onUploadJSON, onImageScript, onContinue, o
       background: 'var(--mainbg)', borderRadius: 26, border: '4px solid var(--ink)', overflow: 'hidden',
     }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
-        <div style={rounded(30, 900)}>开始游戏</div>
+        <div style={rounded(30, 900)}>{t('开始游戏')}</div>
         <div style={{ flex: 1 }} />
-        <button onClick={onClose} style={{ padding: 8, color: 'var(--ink)' }} aria-label="关闭">
+        <button onClick={onClose} style={{ padding: 8, color: 'var(--ink)' }} aria-label={t('关闭')}>
           <SFIcon name="xmark" size={20} weight="black" />
         </button>
       </div>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 22 }}>
         <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={columnTitle}>新的一局</div>
-          <STBigButton title="上传剧本 JSON" systemImage="doc.fill" filled onClick={onUploadJSON} />
-          <STBigButton title="用图片生成剧本" systemImage="photo.fill" onClick={onImageScript} />
+          <div style={columnTitle}>{t('新的一局')}</div>
+          <STBigButton title={t('上传剧本 JSON')} systemImage="doc.fill" filled onClick={onUploadJSON} />
+          <STBigButton title={t('用图片生成剧本')} systemImage="photo.fill" onClick={onImageScript} />
         </div>
         <div style={{ width: 3, background: 'var(--ink)', flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={columnTitle}>接着玩</div>
+          <div style={columnTitle}>{t('接着玩')}</div>
           {lastGameName ? (
-            <STBigButton title="继续上一局" subtitle={lastGameName} systemImage="arrow.uturn.backward" filled onClick={onContinue} />
+            <STBigButton title={t('继续上一局')} subtitle={lastGameName} systemImage="arrow.uturn.backward" filled onClick={onContinue} />
           ) : null}
-          <STBigButton title="打开存档" systemImage="tray.full.fill" onClick={onOpenArchive} />
+          <STBigButton title={t('打开存档')} systemImage="tray.full.fill" onClick={onOpenArchive} />
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@
 //   ai.lastBadReply      最近一次解析失败的模型原文，方便排查（对应 iPad 的 ai-last-bad-reply.txt）
 // 值都是原样的字符串，不是 JSON。
 import { create } from 'zustand'
+import { t } from '../i18n'
 
 export type AIAPIStyle = 'anthropic' | 'openAI'
 
@@ -26,55 +27,55 @@ export const aiProviders: AIProvider[] = [
     id: 'anthropic', name: 'Claude (Anthropic)', style: 'anthropic',
     defaultBaseURL: 'https://api.anthropic.com',
     defaultModels: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
-    note: '支持图片。在 platform.claude.com 创建 API Key。',
+    note: t('支持图片。在 platform.claude.com 创建 API Key。'),
   },
   {
     id: 'deepseek', name: 'DeepSeek', style: 'openAI',
     defaultBaseURL: 'https://api.deepseek.com',
     defaultModels: ['deepseek-v4-pro', 'deepseek-flash'],
-    note: '在 platform.deepseek.com 创建 API Key。',
+    note: t('在 platform.deepseek.com 创建 API Key。'),
   },
   {
     id: 'openai', name: 'OpenAI', style: 'openAI',
     defaultBaseURL: 'https://api.openai.com/v1',
     defaultModels: [], usesMaxCompletionTokens: true,
-    note: '填好 Key 后点“获取模型列表”选择模型。',
+    note: t('填好 Key 后点“获取模型列表”选择模型。'),
   },
   {
     id: 'gemini', name: 'Gemini (Google)', style: 'openAI',
     defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModels: [],
-    note: '使用 Google 的 OpenAI 兼容接口。填好 Key 后点“获取模型列表”。',
+    note: t('使用 Google 的 OpenAI 兼容接口。填好 Key 后点“获取模型列表”。'),
   },
   {
-    id: 'qwen', name: '通义千问 (阿里云百炼)', style: 'openAI',
+    id: 'qwen', name: t('通义千问 (阿里云百炼)'), style: 'openAI',
     defaultBaseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     defaultModels: [],
-    note: '填好 Key 后点“获取模型列表”选择模型。',
+    note: t('填好 Key 后点“获取模型列表”选择模型。'),
   },
   {
-    id: 'moonshot', name: 'Kimi (月之暗面)', style: 'openAI',
+    id: 'moonshot', name: t('Kimi (月之暗面)'), style: 'openAI',
     defaultBaseURL: 'https://api.moonshot.cn/v1',
     defaultModels: [],
-    note: '填好 Key 后点“获取模型列表”选择模型。',
+    note: t('填好 Key 后点“获取模型列表”选择模型。'),
   },
   {
-    id: 'zhipu', name: '智谱 GLM', style: 'openAI',
+    id: 'zhipu', name: t('智谱 GLM'), style: 'openAI',
     defaultBaseURL: 'https://open.bigmodel.cn/api/paas/v4',
     defaultModels: [],
-    note: '填好 Key 后手动填写模型 ID。',
+    note: t('填好 Key 后手动填写模型 ID。'),
   },
   {
     id: 'openrouter', name: 'OpenRouter', style: 'openAI',
     defaultBaseURL: 'https://openrouter.ai/api/v1',
     defaultModels: [],
-    note: '可以用一个 Key 访问多家模型。',
+    note: t('可以用一个 Key 访问多家模型。'),
   },
   {
-    id: 'custom', name: '自定义 (OpenAI 兼容)', style: 'openAI',
+    id: 'custom', name: t('自定义 (OpenAI 兼容)'), style: 'openAI',
     defaultBaseURL: '',
     defaultModels: [],
-    note: '任何兼容 OpenAI Chat Completions 的服务，自己填接口地址和模型 ID。',
+    note: t('任何兼容 OpenAI Chat Completions 的服务，自己填接口地址和模型 ID。'),
   },
 ]
 

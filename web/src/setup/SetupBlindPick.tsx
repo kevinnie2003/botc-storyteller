@@ -6,6 +6,7 @@ import { boxButton, CardBack, CardGrid, HFlow } from './cards'
 import { MobileBar } from './MobileBar'
 import { barButton, phoneHint, phoneScroll } from './mobileStyles'
 import { setFlow, setSelectionState, teamColors, teamNameEnglish, teamNames, useSetupFlow } from './flowState'
+import { t } from '../i18n'
 
 export function SetupBlindPick({ stage }: { stage: number }) {
   // 跳到最后一步时这一页还在淡出，阶段号会超过 11，要夹住，不然数组越界
@@ -42,8 +43,8 @@ export function SetupBlindPick({ stage }: { stage: number }) {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <div className="scroll-hidden" style={phoneScroll}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'center' }}>
-            <div style={rounded(22, 900)}>请玩家选择 {selectedTeamCounts[teamIndex]} 张{teamName}卡片</div>
-            <div style={phoneHint}>把手机递给玩家点选背面的牌，再点一下取消。不需要玩家参与就直接点“确认”</div>
+            <div style={rounded(22, 900)}>{t('请玩家选择 {n} 张{team}卡片', { n: selectedTeamCounts[teamIndex], team: teamName })}</div>
+            <div style={phoneHint}>{t('把手机递给玩家点选背面的牌，再点一下取消。不需要玩家参与就直接点“确认”')}</div>
           </div>
           <CardGrid target={110} center data-tour="setup.pickCards" style={{ padding: '6px 4px' }}>
             {deck.map((c, index) => c.team === teamEnglish ? (
@@ -56,9 +57,9 @@ export function SetupBlindPick({ stage }: { stage: number }) {
             ) : null)}
           </CardGrid>
         </div>
-        <MobileBar status={`已选择 ${selectedCount} / ${selectedTeamCounts[teamIndex]} 张${teamName}卡片`} buttonsTour="setup.pickButtons">
-          <button style={barButton()} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>返回</button>
-          <button style={barButton(true)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>确认</button>
+        <MobileBar status={t('已选择 {n} / {total} 张{team}卡片', { n: selectedCount, total: selectedTeamCounts[teamIndex], team: teamName })} buttonsTour="setup.pickButtons">
+          <button style={barButton()} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>{t('返回')}</button>
+          <button style={barButton(true)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>{t('确认')}</button>
         </MobileBar>
       </div>
     )
@@ -70,10 +71,10 @@ export function SetupBlindPick({ stage }: { stage: number }) {
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center',
         width: '100%', padding: '20px 0', flexShrink: 0,
       }}>
-        <div style={rounded(35, 700)}>请玩家选择 {selectedTeamCounts[teamIndex]} 张{teamName}卡片</div>
-        <div style={{ ...rounded(20, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>不需要玩家参与配版就直接点确认</div>
+        <div style={rounded(35, 700)}>{t('请玩家选择 {n} 张{team}卡片', { n: selectedTeamCounts[teamIndex], team: teamName })}</div>
+        <div style={{ ...rounded(20, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('不需要玩家参与配版就直接点确认')}</div>
       </div>
-      <div style={{ ...rounded(30, 700), paddingBottom: 20, flexShrink: 0 }}>已选择 {selectedCount} 张{teamName}卡片</div>
+      <div style={{ ...rounded(30, 700), paddingBottom: 20, flexShrink: 0 }}>{t('已选择 {n} 张{team}卡片', { n: selectedCount, team: teamName })}</div>
       <HFlow center data-tour="setup.pickCards" style={{ flexShrink: 0 }}>
         {deck.map((c, index) => c.team === teamEnglish ? (
           <div key={index} style={{ padding: '40px 50px' }} onClick={() => tap(index)}>
@@ -88,8 +89,8 @@ export function SetupBlindPick({ stage }: { stage: number }) {
       </HFlow>
       {/* iPad 上这里的 Spacer() 在 ScrollView 里不占地方 */}
       <div data-tour="setup.pickButtons" style={{ display: 'flex', gap: 60, marginTop: 40, flexShrink: 0 }}>
-        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>返回</button>
-        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>确认</button>
+        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>{t('返回')}</button>
+        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>{t('确认')}</button>
       </div>
     </div>
   )

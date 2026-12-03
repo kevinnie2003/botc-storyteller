@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/i18n-check.mjs --quiet",
     "preview": "vite preview"
   },
   "dependencies": {

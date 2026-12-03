@@ -13,6 +13,7 @@ import {
   AIChip, AIFlow, AIMarkdown, AIPanelHeader, AIPillButton, AIProgressLine, AITextField, aiCompactPadding, aiPanelStyle, aiThinkingTail,
   keyboardMargins, useKeyboardInset,
 } from './common'
+import { t } from '../i18n'
 
 interface AIChatStore {
   gameID: string
@@ -42,12 +43,12 @@ export function resetAIChat() {
 }
 
 const quickPrompts = [
-  '现在局势偏向哪边？我该怎么平衡？',
-  '今晚的信息怎么给比较好？',
-  '有人醉酒或中毒，给什么假信息合适？',
-  '这局有哪些内容要我自己编？帮我定好',
-  '博学者来问信息，给哪两条？',
-  '今晚恶魔的刀怎么处理比较有戏？',
+  t('现在局势偏向哪边？我该怎么平衡？'),
+  t('今晚的信息怎么给比较好？'),
+  t('有人醉酒或中毒，给什么假信息合适？'),
+  t('这局有哪些内容要我自己编？帮我定好'),
+  t('博学者来问信息，给哪两条？'),
+  t('今晚恶魔的刀怎么处理比较有戏？'),
 ]
 
 export function AIAdvisor({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -93,7 +94,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
     busyRef.current = true
     setBusy(true)
     setStartedAt(Date.now())
-    setProgress('正在思考…')
+    setProgress(t('正在思考…'))
     setStreamingText('')
     const system = withHouseRules(advisorSystem(makeAIContext()))
     try {
@@ -129,10 +130,10 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
 
   const chips = (
     <>
-      <AIChip text="一批博学者信息，我来挑" onClick={() => send(savantBatchPrompt(), '一批博学者信息，我来挑', 'medium')} style={compact ? chipNoWrap : undefined} />
+      <AIChip text={t('一批博学者信息，我来挑')} onClick={() => send(savantBatchPrompt(), t('一批博学者信息，我来挑'), 'medium')} style={compact ? chipNoWrap : undefined} />
       {quickPrompts.map((p) => <AIChip key={p} text={p} onClick={() => send(p)} style={compact ? chipNoWrap : undefined} />)}
       {chat.length > 0 ? (
-        <AIChip text="清空对话" onClick={() => { setChat(() => []); setErrorText('') }} style={compact ? chipNoWrap : undefined} />
+        <AIChip text={t('清空对话')} onClick={() => { setChat(() => []); setErrorText('') }} style={compact ? chipNoWrap : undefined} />
       ) : null}
     </>
   )
@@ -141,11 +142,11 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
     // 手机上：快捷问题排成一行左右滑，输入栏贴着键盘
     return (
       <div style={{ ...aiPanelStyle(10, aiCompactPadding), ...keyboardMargins(keyboard) }}>
-        <AIPanelHeader title="AI 说书" onClose={onClose} />
+        <AIPanelHeader title={t('AI 说书')} onClose={onClose} />
         <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
             {chat.length === 0 ? (
-              <div style={{ ...rounded(15), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和整局记录。</div>
+              <div style={{ ...rounded(15), color: 'var(--ai-secondary)' }}>{t('AI 能看到当前魔典、标记和整局记录。')}</div>
             ) : null}
             {chat.map((m) => {
               const user = m.role === 'user'
@@ -171,8 +172,8 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
           <div style={{ display: 'flex', gap: 8, padding: '0 16px', width: 'max-content' }}>{chips}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
-          <AITextField value={input} onChange={setInput} placeholder="问点什么…" maxLines={4} onSubmit={() => send(input)} />
-          <AIPillButton text="发送" filled onClick={() => send(input)} disabled={busy} />
+          <AITextField value={input} onChange={setInput} placeholder={t('问点什么…')} maxLines={4} onSubmit={() => send(input)} />
+          <AIPillButton text={t('发送')} filled onClick={() => send(input)} disabled={busy} />
         </div>
       </div>
     )
@@ -180,11 +181,11 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
 
   return (
     <div style={aiPanelStyle(12)}>
-      <AIPanelHeader title="AI 说书" onClose={onClose} />
+      <AIPanelHeader title={t('AI 说书')} onClose={onClose} />
       <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '5px 0' }}>
           {chat.length === 0 ? (
-            <div style={{ ...rounded(16), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和整局记录。</div>
+            <div style={{ ...rounded(16), color: 'var(--ai-secondary)' }}>{t('AI 能看到当前魔典、标记和整局记录。')}</div>
           ) : null}
           {chat.map((m) => {
             const user = m.role === 'user'
@@ -211,11 +212,11 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
         <AITextField
           value={input}
           onChange={setInput}
-          placeholder="问点什么，比如：3号博学者来问信息怎么给"
+          placeholder={t('问点什么，比如：3号博学者来问信息怎么给')}
           maxLines={3}
           onSubmit={() => send(input)}
         />
-        <AIPillButton text="发送" filled onClick={() => send(input)} disabled={busy} />
+        <AIPillButton text={t('发送')} filled onClick={() => send(input)} disabled={busy} />
       </div>
     </div>
   )

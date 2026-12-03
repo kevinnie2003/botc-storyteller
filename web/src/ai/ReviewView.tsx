@@ -17,6 +17,7 @@ import { AISettingsView } from './AISettingsView'
 import { AISettings } from './providers'
 import { fetchIcons, iconIsCached, normalizeRecap, recapFrom, renderRecapPoster, type RecapData } from './RecapPoster'
 import { EndedBadge, ReviewBuilder, ReviewTimeline } from './ReviewTimeline'
+import { t } from '../i18n'
 
 export { ReviewBuilder }
 
@@ -124,13 +125,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
     setErrorText('')
     setSavedMessage('')
     setStartedAt(Date.now())
-    setProgress('正在思考…')
+    setProgress(t('正在思考…'))
     try {
-      const object = await aiRequestJSON(withHouseRules(recapSystem), recapUser(ctx), '正在写复盘…', setProgress)
+      const object = await aiRequestJSON(withHouseRules(recapSystem), recapUser(ctx), t('正在写复盘…'), setProgress)
       // 生成时说书人关掉了复盘页也照样存下来、发给玩家
       const result = recapFrom(object)
       // 说书人结束游戏时选了胜利方，就以说书人的为准
-      if (g.winner === 'good' || g.winner === 'evil') result.winner = g.winner === 'evil' ? '邪恶' : '善良'
+      if (g.winner === 'good' || g.winner === 'evil') result.winner = g.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
       setRecap(result)
       await recapSave(gameID, result)
       await recapPosterDelete(gameID)
@@ -142,7 +143,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
     setBusy(false)
   }
 
-  const fileName = () => `${game?.playName || '复盘'}-复盘.png`
+  const fileName = () => t('{name}-复盘.png', { name: game?.playName || t('复盘') })
 
   /** 保存图片：能调系统分享的设备（iPad、手机）弹出分享，里面有“存储图像”；电脑上直接下载 */
   const savePoster = async () => {
@@ -152,28 +153,28 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
     if (touch && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] })
-        setSavedMessage('已保存到相册')
+        setSavedMessage(t('已保存到相册'))
       } catch { /* 取消了 */ }
       return
     }
     downloadBlob(poster, fileName())
-    setSavedMessage('已保存图片')
+    setSavedMessage(t('已保存图片'))
   }
 
   const sharePoster = async () => {
     if (!poster) return
     const file = new File([poster], fileName(), { type: 'image/png' })
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: '复盘' }) } catch { /* 取消了 */ }
+      try { await navigator.share({ files: [file], title: t('复盘') }) } catch { /* 取消了 */ }
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': poster })])
-      setSavedMessage('已复制图片，可以粘贴发送')
+      setSavedMessage(t('已复制图片，可以粘贴发送'))
     } catch {
       downloadBlob(poster, fileName())
-      setSavedMessage('已保存图片')
+      setSavedMessage(t('已保存图片'))
     }
   }
 
@@ -184,16 +185,16 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minWidth: 0 }}>
             <div style={{ ...rounded(22, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {game && game.playName !== '' ? game.playName : '复盘'}
+              {game && game.playName !== '' ? game.playName : t('复盘')}
             </div>
             {game ? (
-              <div style={{ ...rounded(13), color: dim(60) }}>{`${game.playersAssignedCharacters.length} 人，还剩 ${game.aliveCount} 人活着`}</div>
+              <div style={{ ...rounded(13), color: dim(60) }}>{t('{players} 人，还剩 {alive} 人活着', { players: game.playersAssignedCharacters.length, alive: game.aliveCount })}</div>
             ) : null}
             {game ? <EndedBadge winner={game.winner} size={13} /> : null}
           </div>
           <button
             onClick={() => setShowSettings(true)}
-            aria-label="AI 设置"
+            aria-label={t('AI 设置')}
             style={{
               width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -204,12 +205,12 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
           <button
             onClick={onClose}
             style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '0 18px', height: 38, borderRadius: 999, flexShrink: 0 }}
-          >完成</button>
+          >{t('完成')}</button>
         </div>
 
         {game ? (
           <>
-            <STChoiceRow<'timeline' | 'recap'> options={[['timeline', '时间线'], ['recap', 'AI 复盘']]} value={tab} onChange={setTab} />
+            <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
               {tab === 'timeline' ? (
                 <ReviewTimeline game={game} />
@@ -217,17 +218,17 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <STChoice selected={recap === null} onClick={() => { void generate() }} disabled={busy} style={{ opacity: busy ? 0.4 : 1 }}>
-                      <span style={rounded(16, 700)}>{recap === null ? '生成复盘图' : '重新生成'}</span>
+                      <span style={rounded(16, 700)}>{recap === null ? t('生成复盘图') : t('重新生成')}</span>
                     </STChoice>
                     {posterURL !== '' ? (
                       <>
                         <STChoice selected onClick={savePoster}>
-                          <span style={rounded(16, 700)}>保存到相册</span>
+                          <span style={rounded(16, 700)}>{t('保存到相册')}</span>
                         </STChoice>
                         <button
                           onClick={sharePoster}
                           style={{ ...rounded(16, 700), color: 'var(--ink)', padding: '0 16px', minHeight: 40, borderRadius: 14, border: '2.5px solid var(--ink)' }}
-                        >分享</button>
+                        >{t('分享')}</button>
                       </>
                     ) : null}
                   </div>
@@ -238,12 +239,12 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
                     // 长图按屏幕宽度缩放，跟着整页往下滑
                     <img
                       src={posterURL}
-                      alt="复盘长图"
+                      alt={t('复盘长图')}
                       style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }}
                     />
                   ) : !busy && recap === null ? (
                     <div style={{ ...rounded(15), color: dim(45) }}>
-                      让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。
+                      {t('让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。')}
                     </div>
                   ) : null}
                 </>
@@ -251,7 +252,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
             </div>
           </>
         ) : loaded ? (
-          <div style={{ ...rounded(17), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>读取存档失败</div>
+          <div style={{ ...rounded(17), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('读取存档失败')}</div>
         ) : <div style={{ flex: 1 }} />}
         <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
       </div>
@@ -262,16 +263,16 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 26, flex: 1, minHeight: 0, background: 'var(--mainbg)', color: 'var(--ink)' }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-          <div style={rounded(30, 900)}>{game && game.playName !== '' ? game.playName : '复盘'}</div>
+          <div style={rounded(30, 900)}>{game && game.playName !== '' ? game.playName : t('复盘')}</div>
           {game ? (
             <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>
-              {`${game.playersAssignedCharacters.length} 人，还剩 ${game.aliveCount} 人活着`}
+              {t('{players} 人，还剩 {alive} 人活着', { players: game.playersAssignedCharacters.length, alive: game.aliveCount })}
             </div>
           ) : null}
           {game ? <EndedBadge winner={game.winner} size={15} /> : null}
         </div>
         <div style={{ flex: 1 }} />
-        <button onClick={() => setShowSettings(true)} style={{ marginRight: 10, color: 'var(--ink)' }} aria-label="AI 设置">
+        <button onClick={() => setShowSettings(true)} style={{ marginRight: 10, color: 'var(--ink)' }} aria-label={t('AI 设置')}>
           <SFIcon name="gearshape" size={24} weight="bold" />
         </button>
         <div style={{ flexShrink: 0 }}><STPageHeader title="" onClose={onClose} /></div>
@@ -289,11 +290,11 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
                     color: segment.isNight ? 'var(--paper)' : 'var(--ink)', background: segment.isNight ? 'var(--ink)' : 'var(--paper)',
                     padding: '5px 12px', borderRadius: 999, border: '2px solid var(--ink)',
                   }}>
-                    <SFIcon name={segment.isNight ? 'moon.fill' : segment.title === '开局' ? 'flag.fill' : 'sun.max.fill'} size={19} weight="black" />
+                    <SFIcon name={segment.isNight ? 'moon.fill' : segment.isStart ? 'flag.fill' : 'sun.max.fill'} size={19} weight="black" />
                     <span>{segment.title}</span>
                   </div>
                   {segment.entries.length === 0 ? (
-                    <div style={{ ...rounded(15), color: 'color-mix(in srgb, var(--ink) 40%, transparent)', paddingLeft: 12 }}>没有记录</div>
+                    <div style={{ ...rounded(15), color: 'color-mix(in srgb, var(--ink) 40%, transparent)', paddingLeft: 12 }}>{t('没有记录')}</div>
                   ) : null}
                   {segment.entries.map((entry) => (
                     <div
@@ -336,10 +337,10 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={rounded(22, 900)}>AI 复盘</div>
+              <div style={rounded(22, 900)}>{t('AI 复盘')}</div>
               <div style={{ flex: 1 }} />
               <STChoice selected={recap === null} onClick={() => { void generate() }} disabled={busy} style={{ opacity: busy ? 0.4 : 1 }}>
-                <span style={rounded(16, 700)}>{recap === null ? '生成复盘图' : '重新生成'}</span>
+                <span style={rounded(16, 700)}>{recap === null ? t('生成复盘图') : t('重新生成')}</span>
               </STChoice>
             </div>
             {busy ? <AIProgressLine since={startedAt} text={progress} /> : null}
@@ -349,25 +350,25 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
                   <img
                     src={posterURL}
-                    alt="复盘长图"
+                    alt={t('复盘长图')}
                     style={{ width: '100%', display: 'block', borderRadius: 12, border: '2px solid var(--ink)' }}
                   />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <STChoice selected onClick={savePoster}>
-                    <span style={rounded(16, 700)}>保存到相册</span>
+                    <span style={rounded(16, 700)}>{t('保存到相册')}</span>
                   </STChoice>
                   <button
                     onClick={sharePoster}
                     style={{ ...rounded(16, 700), color: 'var(--ink)', padding: '10px 16px', borderRadius: 14, border: '2.5px solid var(--ink)' }}
-                  >分享</button>
+                  >{t('分享')}</button>
                   {savedMessage !== '' ? <span style={{ ...rounded(15, 600), color: 'var(--ai-green)' }}>{savedMessage}</span> : null}
                 </div>
               </>
             ) : !busy && recap === null ? (
               <>
                 <div style={{ ...rounded(15), color: 'color-mix(in srgb, var(--ink) 45%, transparent)' }}>
-                  让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。
+                  {t('让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。')}
                 </div>
                 <div style={{ flex: 1 }} />
               </>
@@ -375,7 +376,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
           </div>
         </div>
       ) : loaded ? (
-        <div style={{ ...rounded(18), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>读取存档失败</div>
+        <div style={{ ...rounded(18), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('读取存档失败')}</div>
       ) : <div style={{ flex: 1 }} />}
       <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
     </div>

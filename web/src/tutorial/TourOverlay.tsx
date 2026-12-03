@@ -6,6 +6,7 @@ import { STChoice, rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { safeInsets, useCompact } from '../ui/compact'
 import { clearToasts } from '../ui/Toasts'
+import { t } from '../i18n'
 
 export type Corner = 'topLeading' | 'topTrailing' | 'bottomLeading' | 'bottomTrailing'
 
@@ -86,11 +87,11 @@ function cardCenter(rects: Rect[], W: number, H: number, cardH = CARD_H): { x: n
     { x: W - CARD_W / 2 - M, y: H - CARD_H / 2 - M },
   ]
   const overlap = (c: { x: number; y: number }) => {
-    const l = c.x - CARD_W / 2; const t = c.y - CARD_H / 2
-    if (l < M / 2 || t < M / 2 || l + CARD_W > W - M / 2 || t + CARD_H > H - M / 2) return Infinity
+    const l = c.x - CARD_W / 2; const top = c.y - CARD_H / 2
+    if (l < M / 2 || top < M / 2 || l + CARD_W > W - M / 2 || top + CARD_H > H - M / 2) return Infinity
     return rects.reduce((sum, r) => {
       const iw = Math.min(l + CARD_W, r.x + r.w) - Math.max(l, r.x)
-      const ih = Math.min(t + CARD_H, r.y + r.h) - Math.max(t, r.y)
+      const ih = Math.min(top + CARD_H, r.y + r.h) - Math.max(top, r.y)
       return sum + (iw > 0 && ih > 0 ? iw * ih : 0)
     }, 0)
   }
@@ -128,13 +129,13 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
 
   // 每 0.3 秒看一次“照着做”的步骤做完没有
   useEffect(() => {
-    const t = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       const done = steps[index].done
       if (!done) return
       if (!done()) doneAtEntry.current = false
       else if (!doneAtEntry.current && index < steps.length - 1) go(index + 1)
     }, 300)
-    return () => window.clearInterval(t)
+    return () => window.clearInterval(timer)
   }, [index, steps, go])
 
   // 跟着界面动画一直量位置
@@ -161,8 +162,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
   useEffect(() => {
     const point = (e: Event): { x: number; y: number } | null => {
       if ('touches' in e) {
-        const t = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0]
-        return t ? { x: t.clientX, y: t.clientY } : null
+        const touch = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0]
+        return touch ? { x: touch.clientX, y: touch.clientY } : null
       }
       const m = e as MouseEvent
       return { x: m.clientX, y: m.clientY }
@@ -192,8 +193,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
       if (e.cancelable) e.preventDefault()
     }
     const types = ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart', 'touchmove', 'touchend', 'wheel']
-    types.forEach((t) => window.addEventListener(t, block, { capture: true, passive: false }))
-    return () => types.forEach((t) => window.removeEventListener(t, block, { capture: true }))
+    types.forEach((type) => window.addEventListener(type, block, { capture: true, passive: false }))
+    return () => types.forEach((type) => window.removeEventListener(type, block, { capture: true }))
   }, [])
 
   const last = index === steps.length - 1
@@ -270,10 +271,10 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
             <span style={{ ...rounded(14, 700), opacity: 0.5 }}>{index + 1} / {steps.length}</span>
             <span style={{ opacity: 0.35, marginLeft: 6 }}><SFIcon name="arrow.up.and.down.and.arrow.left.and.right" size={12} weight="bold" /></span>
             <span style={{ flex: 1 }} />
-            {mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>退出教程</button>}
+            {mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>{t('退出教程')}</button>}
             {compact || step.autoMini ? (
               <button onClick={() => setMini(!mini)} style={{ ...rounded(14, 800), marginLeft: 14, display: 'flex', alignItems: 'center', gap: 2, padding: '4px 0' }}>
-                {mini ? '展开' : '收起'}
+                {mini ? t('展开') : t('收起')}
                 <SFIcon name={mini ? 'chevron.down' : 'chevron.up'} size={14} weight="bold" />
               </button>
             ) : null}
@@ -287,14 +288,14 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
             <span style={{ flex: 1 }} />
             {step.done ? (
               <>
-                <span style={{ ...rounded(13, 600), opacity: 0.5 }}>{compact ? '照着做，做完自动下一步' : '照着做，完成后自动下一步'}</span>
+                <span style={{ ...rounded(13, 600), opacity: 0.5 }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
                 <STChoice selected={false} onClick={() => go(Math.min(index + (step.skipSteps ?? 1), steps.length - 1))}>
-                  <span style={rounded(16, 700)}>{step.skipLabel ?? '帮我做'}</span>
+                  <span style={rounded(16, 700)}>{step.skipLabel ?? t('帮我做')}</span>
                 </STChoice>
               </>
             ) : (
               <STChoice selected onClick={() => (last ? onFinish() : go(index + 1))}>
-                <span style={rounded(16, 700)}>{last ? '完成' : '下一步'}</span>
+                <span style={rounded(16, 700)}>{last ? t('完成') : t('下一步')}</span>
               </STChoice>
             )}
           </div>

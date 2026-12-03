@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { rounded } from './kit'
 import { useCompact } from './compact'
 import { PlainTextArea } from './PlainTextArea'
+import { t } from '../i18n'
 
 export interface AlertButton {
   label: string
@@ -62,7 +63,7 @@ export function AlertHost() {
     return () => window.removeEventListener('keydown', onKey)
   }, [current])
   if (!current) return null
-  const buttons = current.buttons?.length ? current.buttons : [{ label: '好', role: 'cancel' as const }]
+  const buttons = current.buttons?.length ? current.buttons : [{ label: t('好'), role: 'cancel' as const }]
   const press = (b: AlertButton) => { submittedInput = useAlerts.getState().inputValue; close(); b.action?.() }
   const vertical = current.sheet || buttons.length > 2
   // iOS 把取消放在最后（竖排）或者最左（横排）
@@ -187,7 +188,7 @@ function ActionSheet({ spec, buttons, press }: {
   press: (b: AlertButton) => void
 }) {
   const shown = buttons.filter((b) => b.role !== 'cancel')
-  const cancel = buttons.find((b) => b.role === 'cancel') ?? { label: '取消', role: 'cancel' as const }
+  const cancel = buttons.find((b) => b.role === 'cancel') ?? { label: t('取消'), role: 'cancel' as const }
   return (
     <div data-alert-host style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--sheetdim)', animation: 'st-fade .15s ease-out' }}>
       <div style={{ position: 'absolute', inset: 0 }} onClick={() => press(cancel)} />

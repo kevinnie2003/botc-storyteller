@@ -11,6 +11,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
 import { OverlayLayer, panelHeight, stroke } from './common'
+import { t } from '../i18n'
 
 const sameCharacter = (a: Character, b: Character) =>
   (Object.keys(a) as (keyof Character)[]).every((k) => a[k] === b[k])
@@ -34,8 +35,8 @@ function assignWithUndo(character: Character) {
   const logs = [...s.allLogs]
   if (s.gameState !== 0) {
     const entry = slot <= 20
-      ? makeLog({ message: `获得角色：${character.name}`, messager: slot + 1, source: '说书人', type: 0, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] })
-      : makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] })
+      ? makeLog({ message: `获得角色：${character.name}`, messager: slot + 1, source: '说书人', type: 0, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
+      : makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
     logs.push(entry)
     added = entry.id
   }
@@ -43,8 +44,8 @@ function assignWithUndo(character: Character) {
 
   if (!previous || sameCharacter(previous, character)) return
   const old = previous
-  const label = slot > 20 ? '恶魔伪装' : `${slot + 1} 号`
-  registerUndo(`已把${label}换成${character.name}`, () => {
+  const undoLabel = slot > 20 ? t('已把恶魔伪装换成{name}', { name: character.name }) : t('已把{n} 号换成{name}', { n: slot + 1, name: character.name })
+  registerUndo(undoLabel, () => {
     setGame((st) => {
       const next: Partial<typeof st> = {}
       if (slot < st.playersAssignedCharacters.length) {
@@ -76,12 +77,12 @@ function CharacterSelectionView() {
     const travelersName = s.travelers.map((c) => c.name)
     return {
       sections: [
-        ['镇民', playable.filter((c) => c.team === 'townsfolk')],
-        ['外来者', playable.filter((c) => c.team === 'outsider')],
-        ['爪牙', playable.filter((c) => c.team === 'minion')],
-        ['恶魔', playable.filter((c) => c.team === 'demon')],
-        ['剧本旅行者', s.travelers],
-        ['官方旅行者', playable.filter((c) => c.team === 'traveler' && !travelersName.includes(c.name))],
+        [t('镇民'), playable.filter((c) => c.team === 'townsfolk')],
+        [t('外来者'), playable.filter((c) => c.team === 'outsider')],
+        [t('爪牙'), playable.filter((c) => c.team === 'minion')],
+        [t('恶魔'), playable.filter((c) => c.team === 'demon')],
+        [t('剧本旅行者'), s.travelers],
+        [t('官方旅行者'), playable.filter((c) => c.team === 'traveler' && !travelersName.includes(c.name))],
       ] as [string, Character[]][],
       selectedNames: s.playersAssignedCharacters.map((c) => c.name),
     }
@@ -142,7 +143,7 @@ const sectionColors = ['var(--townsfolk)', 'var(--outsider)', 'var(--minion)', '
 
 function PhoneCharacterSelection({ sections, selectedNames }: { sections: [string, Character[]][]; selectedNames: string[] }) {
   const slot = useGame((s) => s.currentSelectedPlayerID)
-  const title = slot > 20 ? `恶魔伪装 ${slot - 20}` : `为${slot + 1}号选角色`
+  const title = slot > 20 ? t('恶魔伪装 {n}', { n: slot - 20 }) : t('为{n}号选角色', { n: slot + 1 })
   return (
     <MobilePage
       title={title}

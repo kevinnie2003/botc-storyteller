@@ -142,7 +142,15 @@ interface RoomData {
 type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; hidden?: boolean }
 
 /** 通知的标题统一是这一句，没有正文，不说是什么事（锁屏上旁边的人也看得到） */
-const PUSH_TEXT = '说书人拍了拍你'
+/** 推送只写这几句，不写内容；按订阅时那台设备的语言写 */
+const PUSH_TEXT = {
+  nudge: { zh: '说书人拍了拍你', en: 'The Storyteller nudged you' },
+  reply: { zh: '有玩家回复了你', en: 'A player replied' },
+  call: { zh: '有玩家在找你', en: 'A player is looking for you' },
+} as const
+const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
+/** 存订阅时只留需要的字段 */
+const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
 
 export class Room extends DurableObject<Env> {
   private data: RoomData | null | undefined
@@ -352,7 +360,7 @@ export class Room extends DurableObject<Env> {
   private notify(data: RoomData, seat: number) {
     const sub = data.seats[seat]?.push
     if (!sub || this.watching(seat) || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
-    const task = sendPush(sub, { title: PUSH_TEXT, body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
+    const task = sendPush(sub, { title: pushText('nudge', sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
       .then(async (gone) => {
         if (gone && data.seats[seat]?.push?.endpoint === sub.endpoint) {
           delete data.seats[seat].push
@@ -364,7 +372,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 玩家找说书人：说书人没在看页面时推送提醒；订阅失效了就删掉 */
-  private notifyHost(data: RoomData, body: string) {
+  private notifyHost(data: RoomData, kind: 'reply' | 'call') {
     const sub = data.hostPush
     if (!sub || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     const watching = this.sockets().some((ws) => {
@@ -372,7 +380,7 @@ export class Room extends DurableObject<Env> {
       return w.role === 'host' && !w.hidden
     })
     if (watching) return
-    const task = sendPush(sub, { title: body, body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
+    const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
       .then(async (gone) => {
         if (gone && data.hostPush?.endpoint === sub.endpoint) {
           delete data.hostPush
@@ -491,7 +499,7 @@ export class Room extends DurableObject<Env> {
         await this.save()
         this.pushInbox(data, who.seat)
         this.pushHost(data)
-        if (msg.type !== 'ack') this.notifyHost(data, '有玩家回复了你')
+        if (msg.type !== 'ack') this.notifyHost(data, 'reply')
         return
       }
 
@@ -505,21 +513,21 @@ export class Room extends DurableObject<Env> {
         await this.save()
         this.pushInbox(data, who.seat)
         this.pushHost(data)
-        this.notifyHost(data, '有玩家在找你')
+        this.notifyHost(data, 'call')
         return
       }
 
       case 'push': {
         const sub = msg.sub
         if (who.role === 'host') {
-          if (sub && pushAllowed(sub)) data.hostPush = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }
+          if (sub && pushAllowed(sub)) data.hostPush = keepSub(sub)
           else delete data.hostPush
           await this.save()
           return
         }
         if (who.role !== 'player') return
         if (sub && pushAllowed(sub)) {
-          data.seats[who.seat].push = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }
+          data.seats[who.seat].push = keepSub(sub)
         } else {
           delete data.seats[who.seat].push
         }
