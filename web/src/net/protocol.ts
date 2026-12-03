@@ -181,6 +181,29 @@ export interface SeatPerf {
   days: number
   nights: number
   minutes?: number
+  /** 算法的版本（net/playMetrics.ts 的 PERF_VERSION）：以前记的旧版本，读战绩时从复盘重算 */
+  v?: number
+  /** 下面这些只有发生了才有（省地方） */
+  /** 被救活了几次 */
+  revived?: number
+  /** 死了以后用死人票投票几次，其中投出恶魔几次 */
+  deadVotes?: number
+  deadVoteDemon?: number
+  /** 投票处决了自己几次 */
+  selfVote?: number
+  /** 自己这一票刚好够处决人（票数正好是活人的一半）几次 */
+  keyVote?: number
+  /** 投票处决了自己阵营的人几次（按游戏结束时的阵营） */
+  votedTeammate?: number
+  /** 游戏结束时还活着几个人 */
+  aliveEnd?: number
+  /** 游戏中途换了几次角色；换成了恶魔 */
+  roleChanges?: number
+  becameDemon?: boolean
+  /** 游戏中途被挂上“善良”或“邪恶”标记（最后一次） */
+  turned?: 'good' | 'evil'
+  /** 开局是恶魔，后来恶魔换成了别人（自杀传位、红唇女郎接手） */
+  passedDemon?: boolean
 }
 
 /** 说书人带的一局（同步上来的存档算出的摘要） */
@@ -194,6 +217,10 @@ export interface HostedGame {
   days: number
   nights: number
   minutes?: number
+  /** 结束时还活着几个人 */
+  aliveEnd?: number
+  /** 算法的版本（HOSTED_VERSION）：旧的读的时候重算 */
+  v?: number
 }
 
 /** 说书人同步存档：本机有哪些局（保存时间）和哪些复盘 */

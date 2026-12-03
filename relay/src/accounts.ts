@@ -5,7 +5,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
-import { hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
+import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 /** 一局存档压缩后最大多少（Durable Object 的一行最多 2MB） */
 const MAX_BLOB = 1_900_000
@@ -187,12 +187,17 @@ export class UserData extends DurableObject<object> {
     this.sql.exec('INSERT OR REPLACE INTO game_summaries (id, json) VALUES (?, ?)', id, JSON.stringify(summary))
   }
 
-  /** 说书人带的局（同步上来的存档）：以前同步的没有摘要，这时补算 */
+  /** 说书人带的局（同步上来的存档）：以前同步的没有摘要、或者是旧版本的摘要，这时补算 */
   async hosted(): Promise<HostedGame[]> {
-    const missing = this.sql.exec<{ id: string; saved_at: number; data: ArrayBuffer }>(
-      'SELECT g.id AS id, g.saved_at AS saved_at, g.data AS data FROM games g LEFT JOIN game_summaries s ON s.id = g.id WHERE g.deleted_at IS NULL AND g.data IS NOT NULL AND s.id IS NULL',
+    const rows = this.sql.exec<{ id: string; saved_at: number; data: ArrayBuffer; json: string | null }>(
+      'SELECT g.id AS id, g.saved_at AS saved_at, g.data AS data, s.json AS json FROM games g LEFT JOIN game_summaries s ON s.id = g.id WHERE g.deleted_at IS NULL AND g.data IS NOT NULL',
     ).toArray()
-    for (const g of missing) this.summarize(g.id, g.saved_at, await gunzip(g.data))
+    const stale = (json: string | null) => {
+      if (json === null) return true
+      const s = JSON.parse(json) as HostedGame | null
+      return !!s && (s.v ?? 1) < HOSTED_VERSION
+    }
+    for (const g of rows) if (stale(g.json)) this.summarize(g.id, g.saved_at, await gunzip(g.data))
     return this.sql.exec<{ json: string }>(
       'SELECT s.json AS json FROM game_summaries s JOIN games g ON g.id = s.id WHERE g.deleted_at IS NULL ORDER BY g.saved_at DESC',
     ).toArray().map((r) => JSON.parse(r.json) as HostedGame | null).filter((x): x is HostedGame => !!x)
@@ -233,8 +238,8 @@ export class UserData extends DurableObject<object> {
     const out: PlayRecord[] = []
     for (const r of rows) {
       let p = JSON.parse(r.json) as PlayRecord
-      // 以前记的没有个人表现、MVP：存了复盘的话从复盘里补算，存回去
-      if (!p.perf && r.has) {
+      // 以前记的没有个人表现、MVP，或者是旧版本算的：存了复盘的话从复盘里重算，存回去
+      if ((p.perf?.v ?? 1) < PERF_VERSION && r.has) {
         const detail = await this.playDetail(p.gameId)
         try {
           const final = JSON.parse(detail ?? 'null') as FinalInfo | null

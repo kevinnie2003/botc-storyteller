@@ -1,7 +1,7 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
 import { useEffect, useState } from 'react'
-import { Armchair, Award, Backpack, BadgeCheck, BookOpen, CalendarDays, Castle, Crosshair, Crown, Drama, Eye, Feather, FlaskConical, Flame, Footprints, Gavel, Gem, Ghost, Handshake, HeartCrack, HeartPulse, Hourglass, Library, LifeBuoy, Medal, Megaphone, Moon, MoonStar, Rocket, Scale, Shapes, Shield, Skull, Sparkles, Star, Sunrise, Swords, Theater, Timer, Trophy, Users, Zap } from 'lucide-react'
+import { Activity, Armchair, ArrowLeftRight, Award, Axe, Baby, Backpack, BadgeCheck, Bell, Bomb, BookOpen, Brain, CalendarClock, CalendarDays, Castle, CloudLightning, Coffee, Crosshair, Crown, Dice3, Drama, Eye, EyeOff, Feather, Flame, FlaskConical, Footprints, Gavel, Gem, Ghost, Hand, Handshake, Heart, HeartCrack, HeartPulse, Hourglass, Key, Lamp, Layers, Library, LifeBuoy, Link2, Medal, Megaphone, Moon, MoonStar, RefreshCw, Rocket, Scale, Shapes, Shield, Shirt, Skull, Sparkles, Sprout, Star, Sun, Sunrise, Sword, Swords, Target, Theater, Timer, Trophy, UserX, Users, VenetianMask, Vote, Wine, Zap } from 'lucide-react'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { fetchHosted, fetchPlays, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
@@ -280,65 +280,135 @@ function Fact({ value, name, sub }: { value: string; name: string; sub?: string 
 }
 const one = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale)
 
-/** 成就的图标、名字、说明（按 stats.ts 的 achievements 的 id） */
-const BADGES: Record<string, { icon: typeof Star; name: () => string; desc: () => string }> = {
-  first: { icon: Footprints, name: () => t('初次登场'), desc: () => t('玩完第一局') },
-  games10: { icon: CalendarDays, name: () => t('常客'), desc: () => t('玩满 10 局') },
-  games50: { icon: Medal, name: () => t('老玩家'), desc: () => t('玩满 50 局') },
-  games100: { icon: Gem, name: () => t('老戏骨'), desc: () => t('玩满 100 局') },
-  firstWin: { icon: Trophy, name: () => t('首胜'), desc: () => t('赢下第一局') },
-  wins25: { icon: Award, name: () => t('常胜将军'), desc: () => t('赢满 25 局') },
-  streak3: { icon: Flame, name: () => t('三连胜'), desc: () => t('连赢 3 局') },
-  streak5: { icon: Zap, name: () => t('五连胜'), desc: () => t('连赢 5 局') },
-  streak10: { icon: Rocket, name: () => t('十连胜'), desc: () => t('连赢 10 局') },
-  goodWin10: { icon: Shield, name: () => t('正义之师'), desc: () => t('在善良阵营赢 10 局') },
-  evilWin10: { icon: Moon, name: () => t('黑暗势力'), desc: () => t('在邪恶阵营赢 10 局') },
-  demonWin: { icon: Skull, name: () => t('恶魔得胜'), desc: () => t('当恶魔赢一局') },
-  demonWin5: { icon: Swords, name: () => t('恶魔领主'), desc: () => t('当恶魔赢 5 局') },
-  minionWin: { icon: FlaskConical, name: () => t('爪牙得胜'), desc: () => t('当爪牙赢一局') },
-  outsiderWin: { icon: Ghost, name: () => t('外来者得胜'), desc: () => t('当外来者赢一局') },
-  traveler: { icon: Backpack, name: () => t('过客'), desc: () => t('当一次旅行者') },
-  allTeams: { icon: Shapes, name: () => t('百变'), desc: () => t('镇民、外来者、爪牙、恶魔都当过') },
-  roles20: { icon: Drama, name: () => t('千面人'), desc: () => t('当过 20 个不同的角色') },
-  scripts3: { icon: BookOpen, name: () => t('剧本通'), desc: () => t('玩过 3 个剧本') },
-  scripts10: { icon: Library, name: () => t('剧本收藏家'), desc: () => t('玩过 10 个剧本') },
-  demonHunter: { icon: Eye, name: () => t('猎魔人'), desc: () => t('投票处决了恶魔') },
-  demonHunter5: { icon: Crosshair, name: () => t('火眼金睛'), desc: () => t('投票处决恶魔 5 次') },
-  betrayal: { icon: HeartCrack, name: () => t('大义灭亲'), desc: () => t('自己是邪恶，却投票处决了恶魔') },
-  nominator: { icon: Megaphone, name: () => t('积极分子'), desc: () => t('一共发起 30 次提名') },
-  dodge: { icon: LifeBuoy, name: () => t('死里逃生'), desc: () => t('一局里被提名过，还活到了最后') },
-  firstBlood: { icon: Gavel, name: () => t('第一刀'), desc: () => t('第一天就被处决') },
-  martyr: { icon: Sunrise, name: () => t('虽死犹荣'), desc: () => t('自己死了但阵营赢了，5 次') },
-  survivor: { icon: HeartPulse, name: () => t('幸存者'), desc: () => t('活到最后 10 次') },
-  quickWin: { icon: Timer, name: () => t('速战速决'), desc: () => t('两天之内赢下一局') },
-  longGame: { icon: Hourglass, name: () => t('持久战'), desc: () => t('玩一局打到第 6 天的') },
-  bigTable: { icon: Armchair, name: () => t('座无虚席'), desc: () => t('玩一局 15 人以上的') },
-  nightOwl: { icon: MoonStar, name: () => t('夜猫子'), desc: () => t('一局在凌晨 0 点到 5 点之间结束') },
-  mvp: { icon: Star, name: () => 'MVP', desc: () => t('被 AI 复盘评为 MVP') },
-  mvp5: { icon: Sparkles, name: () => t('MVP 常客'), desc: () => t('被 AI 复盘评为 MVP 5 次') },
-  loseMvp: { icon: BadgeCheck, name: () => t('虽败犹荣'), desc: () => t('输了但被评为败方 MVP') },
-  mates10: { icon: Users, name: () => t('广交朋友'), desc: () => t('和 10 个不同的人一起玩过（要对方也登录）') },
-  partner: { icon: Handshake, name: () => t('老搭档'), desc: () => t('和同一个人一起玩 10 局') },
-  host1: { icon: Feather, name: () => t('说书人'), desc: () => t('带完一局') },
-  host10: { icon: Crown, name: () => t('资深说书人'), desc: () => t('带完 10 局') },
-  host50: { icon: Castle, name: () => t('传奇说书人'), desc: () => t('带完 50 局') },
-  hostBig: { icon: Theater, name: () => t('大场面'), desc: () => t('带一局 15 人以上的') },
-  hostBalance: { icon: Scale, name: () => t('平衡大师'), desc: () => t('带的局里善良、邪恶各赢 5 局') },
+type BadgeInfo = { icon: typeof Star; name: () => string; desc: () => string }
+const B = (icon: typeof Star, name: () => string, desc: () => string): BadgeInfo => ({ icon, name, desc })
+
+/**
+ * 成就的图标、名字、说明（按 stats.ts 的 achievements 的 id）。分级的写成数组，一级一级和 stats.ts 的 TIERS 对上：
+ * 到了哪一级就显示那一级的图标和名字
+ */
+const BADGES: Record<string, BadgeInfo | BadgeInfo[]> = {
+  games: [
+    B(Footprints, () => t('初次登场'), () => t('玩完第一局')),
+    B(CalendarDays, () => t('常客'), () => t('玩满 10 局')),
+    B(Medal, () => t('老玩家'), () => t('玩满 50 局')),
+    B(Gem, () => t('老戏骨'), () => t('玩满 100 局')),
+  ],
+  wins: [
+    B(Trophy, () => t('首胜'), () => t('赢下第一局')),
+    B(Award, () => t('常胜将军'), () => t('赢满 25 局')),
+  ],
+  streak: [
+    B(Flame, () => t('三连胜'), () => t('连赢 3 局')),
+    B(Zap, () => t('五连胜'), () => t('连赢 5 局')),
+    B(Rocket, () => t('十连胜'), () => t('连赢 10 局')),
+  ],
+  goodWin10: B(Shield, () => t('正义之师'), () => t('在善良阵营赢 10 局')),
+  evilWin10: B(Moon, () => t('黑暗势力'), () => t('在邪恶阵营赢 10 局')),
+  demonWin: [
+    B(Skull, () => t('恶魔得胜'), () => t('当恶魔赢一局')),
+    B(Swords, () => t('恶魔领主'), () => t('当恶魔赢 5 局')),
+  ],
+  minionWin: B(FlaskConical, () => t('爪牙得胜'), () => t('当爪牙赢一局')),
+  outsiderWin: B(Ghost, () => t('外来者得胜'), () => t('当外来者赢一局')),
+  traveler: B(Backpack, () => t('过客'), () => t('当一次旅行者')),
+  drunk: B(Wine, () => t('醉生梦死'), () => t('当一次酒鬼')),
+  lunatic: B(Brain, () => t('自封恶魔'), () => t('当一次疯子')),
+  marionette: B(Hand, () => t('身不由己'), () => t('当一次提线木偶')),
+  allTeams: B(Shapes, () => t('百变'), () => t('镇民、外来者、爪牙、恶魔都当过')),
+  roles20: B(Drama, () => t('千面人'), () => t('当过 20 个不同的角色')),
+  mainRole: B(Heart, () => t('本命角色'), () => t('同一个角色玩 10 次')),
+  scripts: [
+    B(BookOpen, () => t('剧本通'), () => t('玩过 3 个剧本')),
+    B(Library, () => t('剧本收藏家'), () => t('玩过 10 个剧本')),
+  ],
+  reborn: B(RefreshCw, () => t('改头换面'), () => t('游戏中途换了角色')),
+  thrice: B(Layers, () => t('三生三世'), () => t('一局里换了两次以上角色')),
+  crowned: B(Axe, () => t('黄袍加身'), () => t('游戏中途变成了恶魔')),
+  heir: B(Baby, () => t('后继有人'), () => t('当恶魔时恶魔换成了别人，邪恶最后还是赢了')),
+  redeemed: B(Sun, () => t('弃暗投明'), () => t('游戏中途变成了善良')),
+  fallen: B(CloudLightning, () => t('误入歧途'), () => t('游戏中途变成了邪恶')),
+  turncoat: B(ArrowLeftRight, () => t('反戈一击'), () => t('游戏中途换了阵营，还赢了')),
+  demonHunter: [
+    B(Eye, () => t('猎魔人'), () => t('投票处决了恶魔')),
+    B(Crosshair, () => t('火眼金睛'), () => t('投票处决恶魔 5 次')),
+  ],
+  betrayal: B(HeartCrack, () => t('大义灭亲'), () => t('自己是邪恶，却投票处决了恶魔')),
+  ghostVote: B(Vote, () => t('亡灵之票'), () => t('死了以后用死人票投出了恶魔')),
+  keyVote: B(Key, () => t('关键一票'), () => t('你这一票刚好够处决')),
+  selfVote: B(UserX, () => t('自投罗网'), () => t('投票处决了自己')),
+  friendlyFire: B(Bomb, () => t('误伤友军'), () => t('自己是善良，投票处决了善良的人')),
+  nominator: B(Megaphone, () => t('积极分子'), () => t('一共发起 30 次提名')),
+  target: B(Target, () => t('众矢之的'), () => t('一局里被提名 3 次以上')),
+  dodge: B(LifeBuoy, () => t('死里逃生'), () => t('一局里被提名过，还活到了最后')),
+  firstBlood: B(Gavel, () => t('第一刀'), () => t('第一天就被处决')),
+  goldenCicada: B(Shirt, () => t('金蝉脱壳'), () => t('当恶魔被处决了，邪恶还是赢了')),
+  invisible: B(EyeOff, () => t('隐身大师'), () => t('当恶魔赢，整局没被提名过')),
+  disguise: B(VenetianMask, () => t('完美伪装'), () => t('当爪牙赢，整局没被提名过')),
+  revive: B(Sprout, () => t('起死回生'), () => t('死了又被救活')),
+  martyr: B(Sunrise, () => t('虽死犹荣'), () => t('自己死了但阵营赢了，5 次')),
+  survivor: B(HeartPulse, () => t('幸存者'), () => t('活到最后 10 次')),
+  finalThree: B(Dice3, () => t('最后三人'), () => t('活到只剩 3 人的决战，并且赢了')),
+  quickWin: B(Timer, () => t('速战速决'), () => t('两天之内赢下一局')),
+  longGame: B(Hourglass, () => t('持久战'), () => t('玩一局打到第 6 天的')),
+  bigTable: B(Armchair, () => t('座无虚席'), () => t('玩一局 15 人以上的')),
+  hours: [
+    B(Lamp, () => t('守夜人'), () => t('累计玩满 10 小时')),
+    B(Coffee, () => t('通宵达旦'), () => t('累计玩满 24 小时')),
+    B(Bell, () => t('钟楼常驻'), () => t('累计玩满 100 小时')),
+  ],
+  marathonDay: B(CalendarClock, () => t('连轴转'), () => t('一天里玩 5 局')),
+  nightOwl: B(MoonStar, () => t('夜猫子'), () => t('一局在凌晨 0 点到 5 点之间结束')),
+  mvp: [
+    B(Star, () => 'MVP', () => t('被 AI 复盘评为 MVP')),
+    B(Sparkles, () => t('MVP 常客'), () => t('被 AI 复盘评为 MVP 5 次')),
+  ],
+  loseMvp: B(BadgeCheck, () => t('虽败犹荣'), () => t('输了但被评为败方 MVP')),
+  mates10: B(Users, () => t('广交朋友'), () => t('和 10 个不同的人一起玩过（要对方也登录）')),
+  partner: B(Handshake, () => t('老搭档'), () => t('和同一个人一起玩 10 局')),
+  nemesis: B(Sword, () => t('宿敌'), () => t('和同一个人对立 10 局')),
+  evilPact: B(Link2, () => t('黑暗同盟'), () => t('和同一个人一起当邪恶赢 3 局')),
+  host: [
+    B(Feather, () => t('说书人'), () => t('带完一局')),
+    B(Crown, () => t('资深说书人'), () => t('带完 10 局')),
+    B(Castle, () => t('传奇说书人'), () => t('带完 50 局')),
+  ],
+  hostBig: B(Theater, () => t('大场面'), () => t('带一局 15 人以上的')),
+  hostClose: B(Activity, () => t('势均力敌'), () => t('带的一局打到只剩 3 人才分胜负')),
+  hostBalance: B(Scale, () => t('平衡大师'), () => t('带的局里善良、邪恶各赢 5 局')),
 }
 
-/** 一个成就徽章：达成的实心，没达成的虚线框；能多次达成的右下角写次数；note 写在名字下面（不写就是没达成时的进度）。点一下看说明 */
-export function Badge({ a, note, count = true }: { a: Achievement; note?: string; count?: boolean }) {
+/** 这个成就现在显示哪一级（还没达成的显示第一级）；不分级的就是它自己 */
+const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: BadgeInfo[] } | null => {
   const b = BADGES[a.id]
   if (!b) return null
-  const Icon = b.icon
-  const sub = note ?? (a.done ? '' : `${a.have}/${a.need}`)
+  const tiers = Array.isArray(b) ? b : [b]
+  return { now: tiers[Math.max(0, Math.min(a.level, tiers.length) - 1)], tiers }
+}
+
+/** 点开的说明：分级的列出每一级（达成的打勾），再写进度或次数 */
+function showBadge(a: Achievement) {
+  const b = badgeOf(a)
+  if (!b) return
+  const lines = b.tiers.length > 1
+    ? b.tiers.map((x, i) => `${i < a.level ? '✓' : '○'} ${t('{name}：{desc}', { name: x.name(), desc: x.desc() })}`)
+    : [b.now.desc()]
+  if (a.level < a.levels) lines.push(t('进度：{have}/{need}', { have: a.have, need: a.need }))
+  else lines.push(a.times && a.times > 1 ? t('已达成 {n} 次', { n: a.times }) : t('已达成'))
+  showAlert({ title: b.now.name(), message: lines.join('\n'), buttons: [{ label: t('好') }] })
+}
+
+/**
+ * 一个成就徽章：达成的实心，没达成的虚线框；能多次达成的右下角写次数；分级的名字下面有几个点表示到了第几级，
+ * 后面写到下一级的进度。note 写在名字下面（结算页用，换掉进度）。点一下看说明
+ */
+export function Badge({ a, note, count = true }: { a: Achievement; note?: string; count?: boolean }) {
+  const b = badgeOf(a)
+  if (!b) return null
+  const Icon = b.now.icon
+  const sub = note ?? (a.level < a.levels ? `${a.have}/${a.need}` : '')
   return (
-    <button
-      onClick={() => showAlert({ title: b.name(), message: a.done ? `${b.desc()}
-${a.times && a.times > 1 ? t('已达成 {n} 次', { n: a.times }) : t('已达成')}` : `${b.desc()}
-${t('进度：{have}/{need}', { have: a.have, need: a.need })}`, buttons: [{ label: t('好') }] })}
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)' }}
-    >
+    <button onClick={() => showBadge(a)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)' }}>
       <span style={{
         position: 'relative', width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: a.done ? 'var(--ink)' : 'transparent', color: a.done ? 'var(--paper)' : dim(35),
@@ -353,8 +423,19 @@ ${t('进度：{have}/{need}', { have: a.have, need: a.need })}`, buttons: [{ lab
           }}>×{a.times}</span>
         ) : null}
       </span>
-      <span style={{ ...rounded(12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.name()}</span>
-      {sub ? <span style={{ ...rounded(11, 700), color: dim(45), marginTop: -3 }}>{sub}</span> : null}
+      <span style={{ ...rounded(12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.now.name()}</span>
+      {a.levels > 1 || sub ? (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: -3, ...rounded(11, 700), color: dim(45) }}>
+          {a.levels > 1 ? (
+            <span style={{ display: 'flex', gap: 2 }} aria-label={`${a.level}/${a.levels}`}>
+              {Array.from({ length: a.levels }, (_, i) => (
+                <span key={i} style={{ width: 5, height: 5, borderRadius: '50%', background: i < a.level ? 'var(--ink)' : dim(25) }} />
+              ))}
+            </span>
+          ) : null}
+          {sub}
+        </span>
+      ) : null}
     </button>
   )
 }
@@ -364,12 +445,12 @@ const SHOWN_BADGES = 12
 /** 成就：达成的实心，没达成的虚线框加进度；达成的排前面，没达成的按进度；先显示三行，点一下看说明 */
 function Badges({ list }: { list: Achievement[] }) {
   const [all, setAll] = useState(false)
-  const done = list.filter((a) => a.done).length
   const sorted = list
     .map((a, i) => ({ a, i }))
     .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? 0 : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
     .map((x) => x.a)
     .filter((a) => BADGES[a.id])
+  const done = sorted.filter((a) => a.done).length
   const shown = all ? sorted : sorted.slice(0, SHOWN_BADGES)
   return (
     <Section title={t('成就 {done}/{all}', { done, all: sorted.length })}>
@@ -542,7 +623,7 @@ export function EndAchievements({ gameId, version }: { gameId: string; version: 
     <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={rounded(17, 900)}>{t('这局达成的成就')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 4px' }}>
-        {shown.map((a) => <Badge key={a.id} a={a} count={false} note={a.again ? t('第 {n} 次', { n: a.times ?? 1 }) : t('新达成')} />)}
+        {shown.map((a) => <Badge key={a.id} a={a} count={false} note={a.change === 'up' ? t('升级') : a.change === 'again' ? t('第 {n} 次', { n: a.times ?? 1 }) : t('新达成')} />)}
       </div>
     </div>
   )

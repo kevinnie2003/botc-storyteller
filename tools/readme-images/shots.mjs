@@ -39,7 +39,7 @@ let dict = {}
 const T = (zh) => (EN ? dict[zh] ?? zh : zh)
 
 // “查战绩”用的假战绩：这一局（2号，赢了）是第 50 局，前面 49 局造好。从新到旧排，和中转给的一样。
-// 这局刚好达成：老玩家（50 局）、五连胜（前 4 局都赢）、猎魔人又一次（投票处决了小恶魔）
+// 这局刚好达成：局数升级到老玩家（50 局）、连胜升级到五连胜（前 4 局都赢）、火眼金睛又一次（投票处决了小恶魔）
 function statsPlays(info, me) {
   const day = 86400000, now = Date.now()
   const chars = info.chars
