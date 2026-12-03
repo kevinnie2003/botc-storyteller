@@ -64,7 +64,7 @@ export function SetupCheck() {
           <ExtraRepeatedCharacterSelection shown={extra.shown} onClose={() => setShowExtraCharacterSelection(false)} />
         ) : null}
         <div data-tour="setup.check" className="scroll-hidden" style={phoneScroll}>
-          <div style={phoneHint}>点牌选中，再点一下去掉。按每个阵营的应选张数选够，再点右下角“玩家开抽”</div>
+          <div style={phoneHint}>点牌选中，再点一下去掉。按各阵营的应选张数选够，再点“玩家开抽”</div>
           {sections.map(([team, color, , countIndex], i) => {
             const picked = deck.filter((c, index) => c.team === team && cardSelected[index]).length
             return (

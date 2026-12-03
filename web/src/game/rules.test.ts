@@ -1,7 +1,7 @@
 // 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
 // 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
-import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, type FirstNightTable } from './rules'
+import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, type FirstNightTable } from './rules'
 import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
 import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type Reminder } from './types'
 
@@ -391,5 +391,21 @@ describe('旅行者', () => {
       deathVotesAfterVote(before, alive, [1], false)
       expect(before).toEqual([true, true, true])
     })
+  })
+})
+
+describe('真实身份（记战绩用）', () => {
+  const names = new Set(['洗衣妇', '酒鬼', '提线木偶', '疯子', '小恶魔', '红唇女郎', '学徒'])
+  it('挂着“是酒鬼”的镇民是酒鬼', () => {
+    expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('酒鬼', '是酒鬼', 1, true)], names)).toBe('酒鬼')
+  })
+  it('说书人手写的“是某某”也算', () => {
+    expect(trueRoleName(char('小恶魔', 'demon'), [makeReminder('说书人', '是疯子')], names)).toBe('疯子')
+  })
+  it('“是恶魔”这类不是角色名的标记不算', () => {
+    expect(trueRoleName(char('红唇女郎', 'minion'), [makeReminder('红唇女郎', '是恶魔', 2, true)], names)).toBe('红唇女郎')
+  })
+  it('没有标记就是手里的牌', () => {
+    expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('投毒者', '中毒')], names)).toBe('洗衣妇')
   })
 })

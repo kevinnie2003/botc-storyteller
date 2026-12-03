@@ -114,7 +114,7 @@ function ImportBody({ onClose, onEnter }: { onClose: () => void; onEnter: (items
         items = parsed.filter(isObject)
       }
       if (items.filter(isCharacter).length === 0) {
-        throw new AIError('badFormat', '没有读出任何角色，请换一张更清晰的图片或换一个模型。')
+        throw new AIError('badFormat', '没有读出角色。请换一张更清晰的图片，或者换一个模型。')
       }
       setMissingIcons(fillIcons(items))
       setScript(items)
@@ -211,7 +211,7 @@ function ImportBody({ onClose, onEnter }: { onClose: () => void; onEnter: (items
                   <div style={{ ...rounded(15), paddingTop: 4 }}>没有需要确认的地方。</div>
                 ) : (
                   <>
-                    <div style={{ ...rounded(15, 700), paddingTop: 4 }}>需要你确认（点一下可以直接回复）</div>
+                    <div style={{ ...rounded(15, 700), paddingTop: 4 }}>需要你确认（点一下回复）</div>
                     {notes.map((note, i) => (
                       <button
                         key={i}
@@ -301,7 +301,7 @@ function ImportBody({ onClose, onEnter }: { onClose: () => void; onEnter: (items
                     <div style={{ ...rounded(16), paddingTop: 4 }}>没有需要确认的地方。</div>
                   ) : (
                     <>
-                      <div style={{ ...rounded(16, 700), paddingTop: 4 }}>需要你确认（点一下可以直接回复）</div>
+                      <div style={{ ...rounded(16, 700), paddingTop: 4 }}>需要你确认（点一下回复）</div>
                       {notes.map((note, i) => (
                         <button
                           key={i}

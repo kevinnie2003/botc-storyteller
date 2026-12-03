@@ -35,7 +35,7 @@ export function SetupCount({ stage }: { stage: number }) {
           <div style={{ ...rounded(64, 900), minWidth: 90 }}>{selectedTeamCounts[teamIndex]}</div>
           <button aria-label="加一" style={round} onClick={() => change(1)}><SFIcon name="plus" size={30} weight="bold" /></button>
         </div>
-        <div style={phoneHint}>数量只在让玩家自己盲选时用到，不需要就直接点“确认”</div>
+        <div style={phoneHint}>只在玩家盲选时用到，不需要就直接点“确认”</div>
       </div>
     )
   }

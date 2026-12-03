@@ -121,12 +121,12 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
                 })}
                 {plan.bag.length !== cardsNeeded ? (
                   <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>
-                    {`注意：AI 给了 ${plan.bag.length} 张牌，应该是 ${cardsNeeded} 张，应用后请手动调整。`}
+                    {`AI 给了 ${plan.bag.length} 张牌，需要 ${cardsNeeded} 张，应用后请手动调整。`}
                   </div>
                 ) : null}
                 {plan.unknownNames.length > 0 ? (
                   <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>
-                    {`注意：这些名字不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
+                    {`不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
                   </div>
                 ) : null}
                 {plan.tally !== '' ? <div style={{ ...rounded(14), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}
@@ -189,12 +189,12 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
               })}
               {plan.bag.length !== cardsNeeded ? (
                 <div style={{ ...rounded(15, 700), color: 'var(--ai-red)' }}>
-                  {`注意：AI 给了 ${plan.bag.length} 张牌，应该是 ${cardsNeeded} 张，应用后请手动调整。`}
+                  {`AI 给了 ${plan.bag.length} 张牌，需要 ${cardsNeeded} 张，应用后请手动调整。`}
                 </div>
               ) : null}
               {plan.unknownNames.length > 0 ? (
                 <div style={{ ...rounded(15, 700), color: 'var(--ai-red)' }}>
-                  {`注意：这些名字不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
+                  {`不在剧本里，已忽略：${plan.unknownNames.join('、')}`}
                 </div>
               ) : null}
               {plan.tally !== '' ? <div style={{ ...rounded(15), color: tallyColor }}>{`自检：${plan.tally}`}</div> : null}

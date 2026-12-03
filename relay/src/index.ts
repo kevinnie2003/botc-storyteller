@@ -7,9 +7,16 @@ import {
   type ClientMessage, type EndedInfo, type FinalInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
+import { Accounts, UserData } from './accounts'
+import { handleAccount } from './accountRoutes'
+
+export { Accounts, UserData }
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>
+  /** 账号（全站一个）和每个用户的数据（存档、复盘、战绩） */
+  ACCOUNTS: DurableObjectNamespace<Accounts>
+  USERDATA: DurableObjectNamespace<UserData>
   /** 推送用的 VAPID 公钥（base64url），私钥是 secret VAPID_PRIVATE_JWK */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE_JWK?: string
@@ -20,9 +27,9 @@ const MAX_MESSAGES = 500
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 
-const cors = {
+export const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 }
 const json = (body: unknown, status = 200) =>
@@ -96,6 +103,9 @@ export default {
       return info ? json(info) : json({ error: '没有这个房间' }, 404)
     }
 
+    // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
+    if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
+
     // 玩家开通知时要用的公钥
     if (url.pathname === '/push-key') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: '没有设置推送' }, 404)
 
@@ -104,7 +114,8 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
-interface SeatData { token: string | null; name: string; push?: PushSub }
+/** userId：这个座位的玩家登录了账号，战绩记到这个账号 */
+interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string }
 interface RoomData {
   code: string
   hostToken: string
@@ -183,7 +194,26 @@ export class Room extends DurableObject<Env> {
     await this.save()
     this.broadcastRoom(data)
     if (first) data.seats.forEach((_, seat) => this.notify(data, seat))
+    await this.recordPlays(data, final, results)
     return 'ok'
+  }
+
+  /** 登录了账号的玩家：把这一局记进他的战绩（同一局再传一次就更新） */
+  private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[]) {
+    const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
+    const gameId = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
+    const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
+    const now = Date.now()
+    await Promise.all(data.seats.map(async (s, seat) => {
+      if (!s.userId) return
+      const role = final.roles?.[seat]
+      try {
+        await this.env.USERDATA.get(this.env.USERDATA.idFromName(s.userId)).recordPlay({
+          gameId, roomCode: data.code, playName, seat, playerCount: data.seats.length, nickname: s.name,
+          role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: results[seat], winner: final.winner as 'good' | 'evil', endedAt: now,
+        })
+      } catch (e) { console.log('record play failed', String(e)) }
+    }))
   }
 
   async getFinal(): Promise<string | null> {
@@ -496,6 +526,29 @@ export class Room extends DurableObject<Env> {
       case 'visible': {
         if (who.role === 'guest') return
         ws.serializeAttachment({ ...who, hidden: !msg.visible } satisfies Who)
+        return
+      }
+
+      case 'account': {
+        if (who.role !== 'player') return
+        const seat = who.seat
+        const user = msg.token ? await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')).verify(String(msg.token)) : null
+        // 等账号查完，座位可能已经换人了
+        if (this.who(ws).role !== 'player' || !data.seats[seat]?.token) return
+        if (user) data.seats[seat].userId = user.id
+        else delete data.seats[seat].userId
+        await this.save()
+        this.send(ws, { type: 'account', username: user?.username ?? null })
+        // 游戏结束以后才登录：这一局也记进去
+        if (user && data.ended) {
+          const raw = await this.ctx.storage.get<string>('final')
+          if (raw) {
+            try {
+              const final = JSON.parse(raw) as FinalInfo
+              await this.recordPlays({ ...data, seats: data.seats.map((s, i) => (i === seat ? s : { ...s, userId: undefined })) }, final, data.ended.results)
+            } catch { /* 复盘坏了就不记 */ }
+          }
+        }
         return
       }
 

@@ -77,7 +77,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
   const generate = async () => {
     const ctx = makeAIContext()
     if (ctx.players.length === 0 || ctx.players.some((c) => c.name === '')) {
-      setErrorText('还有玩家没有角色，请先让所有玩家抽完卡。')
+      setErrorText('还有玩家没有角色，请先让所有人抽完卡。')
       return
     }
     setBusy(true)

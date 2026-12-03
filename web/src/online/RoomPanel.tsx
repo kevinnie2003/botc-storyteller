@@ -67,7 +67,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
   const confirmClose = () => showAlert({
     title: '关掉房间？',
-    message: '所有玩家都会被请出去，要重新开房间、重新输入房间号。',
+    message: '所有玩家会被移出房间，重新开房间后要输入新的房间号。',
     buttons: [{ label: '取消', role: 'cancel' }, { label: '关掉', role: 'destructive', action: closeRoom }],
   })
 
@@ -80,11 +80,11 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {!code ? (
           <STSection title="线下联机">
-            <STRow title="夜里用手机发信息" hint="开一个房间，玩家用手机打开联机网址、输入房间号、选自己的座位。夜里你在夜晚顺序里点“发信息”“让他选”，信息直接出现在他的手机上，大家不用闭眼，你也不用走动。" />
-            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>联机服务还没有设置好，暂时用不了</div> : null}
+            <STRow title="夜里用手机发信息" hint="玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。" />
+            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>联机服务未配置，暂时无法使用</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {prev ? (
-              <STRow title={`接着用上一局的房间 ${prev}`} hint="玩家不用重新输房间号，上一局的信息和结果会清掉。换了座位或者人数变了，就让大家重新选座位（昵称会记住）。">
+              <STRow title={`接着用上一局的房间 ${prev}`} hint="玩家不用重新输房间号，上一局的信息和结果会清空。换了座位或人数变了，就让大家重新选座位。">
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <STChoice selected disabled={players.length === 0} onClick={() => reuseRoom(false)}>
                     <span style={rounded(16, 800)}>座位不变</span>
@@ -103,7 +103,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>先在齿轮面板里定好玩家人数</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
-              <div style={{ ...rounded(14), opacity: 0.6 }}>第一次用？开始页底部的“新手教程”选“玩家用手机接收信息”，可以先用演示玩家走一遍。</div>
+              <div style={{ ...rounded(14), opacity: 0.6 }}>第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。</div>
             )}
           </STSection>
         ) : (
@@ -185,7 +185,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             <Whispers />
 
             <STSection title="角色">
-              <STRow title="把角色发到玩家手机" hint="分好角色后发一次。中途角色变了（比如舞蛇人和恶魔换了角色），可以单独重新发。">
+              <STRow title="把角色发到玩家手机" hint="分好角色后发一次。中途换了角色（比如舞蛇人和恶魔交换），可以单独重发。">
                 <div data-tour="room.deal" style={{ alignSelf: 'flex-start' }}>
                   <STChoice selected={false} disabled={players.some((p) => !p.name) || joined === 0} onClick={() => setDealing(true)}>
                     <span style={rounded(16, 800)}>发角色…</span>
@@ -324,7 +324,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
     const list = players.map((_, seat) => entry(seat)).filter(({ seat }) => room?.seats[seat]?.taken)
     if (sendRoles(list)) {
       onClose()
-      showAlert({ title: '角色已发出', message: `发给了 ${list.length} 名已入座的玩家。没入座的人入座后，可以单独发给他。`, buttons: [{ label: '好' }] })
+      showAlert({ title: '角色已发出', message: `已发给 ${list.length} 名入座的玩家。之后入座的人可以单独发。`, buttons: [{ label: '好' }] })
     }
   }
   const [flash, setFlash] = useState(-1)
@@ -338,7 +338,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
   return (
     <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title="发角色" onClose={onClose} />
-      <div style={{ ...rounded(15), opacity: 0.7 }}>右边是玩家手机上会看到的角色。可以点“发”只发给一个人，也可以在最下面全部发。</div>
+      <div style={{ ...rounded(15), opacity: 0.7 }}>右边是玩家手机上显示的角色。</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {players.map((c, i) => {
           const s = byName.get(shown[i])
@@ -393,7 +393,7 @@ function Whispers() {
   const unread = whispers.filter((w) => !w.readAt).map((w) => w.id)
   return (
     <STSection title="玩家私信">
-      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>玩家在手机上私信你，会显示在这里</div> : null}
+      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>还没有私信</div> : null}
       {unread.length ? (
         <div><STChoice selected={false} onClick={() => markWhispersRead(unread)}><span style={rounded(15, 800)}>全部标为已读</span></STChoice></div>
       ) : null}
@@ -432,11 +432,11 @@ function HostPush() {
     setState(next)
     if (next === 'granted') setNote((await syncHostPush()) ? '' : '没开成，等一下再试')
   }
-  const hint = state === 'granted' ? '已开启。玩家私信你、回复你的时候，你不在看这个页面就会弹通知。'
-    : state === 'denied' ? '通知被关掉了。想收的话，去系统设置里给这个网页打开通知。'
-    : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开说书人才能收通知。'
+  const hint = state === 'granted' ? '已开启。你不在看这个页面时，玩家私信、回复会弹通知。'
+    : state === 'denied' ? '通知已关闭，可以在系统设置里为这个网页打开。'
+    : state === 'ios-install' ? 'iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开才能收通知。'
     : state === 'unsupported' ? '这个浏览器收不了通知。'
-    : '玩家私信你、回复你的时候，你切到别的 app 也会弹通知。'
+    : '切到别的 app 时，玩家私信、回复也会提醒你。'
   return (
     <STSection title="通知">
       <STRow title="有玩家找你时提醒" hint={hint}>

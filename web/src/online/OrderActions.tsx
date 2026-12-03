@@ -70,7 +70,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     const counts = [guess, ...[1, 2, 3].filter((n) => n !== guess)]
     showAlert({
       title: `让 ${seat + 1}号 ${info.characterName} 在手机上选人`,
-      message: '他选好后会显示在这里，也会记进整局记录',
+      message: '结果显示在这一行，并记进整局记录',
       sheet: true,
       buttons: [
         ...counts.map((n) => ({ label: `选 ${n} 名玩家`, action: () => { sendChoose(seat, n, `${info.characterName}：请选择 ${n} 名玩家`) } })),
@@ -96,7 +96,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 function confirmGrimoire(seat: number, characterName: string) {
   showAlert({
     title: `把魔典发给 ${seat + 1}号 ${characterName}？`,
-    message: '他会看到现在魔典上的全部内容：每个人的角色、死活、标记和恶魔伪装。想隐瞒或者作假，先改好魔典再发。天亮后会自动收回。',
+    message: '他会看到此刻魔典的全部内容，包括角色、死活、标记和恶魔伪装。要作假请先改魔典。天亮自动收回。',
     buttons: [
       { label: '取消', role: 'cancel' },
       { label: '发魔典', action: () => { sendGrimoire(seat) } },
@@ -142,7 +142,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           {draft.notes.map((n) => (
             <div key={n} style={{ ...rounded(15, 700), lineHeight: 1.4, color: 'var(--warningRed)' }}>{n}</div>
           ))}
-          <div style={{ ...rounded(14, 600), opacity: 0.65 }}>已经按场上情况写好了，可以直接改。清空的那条不发。</div>
+          <div style={{ ...rounded(14, 600), opacity: 0.65 }}>已按场上情况写好，可以修改。清空的那条不发。</div>
           {draft.items.map((x, i) => (
             <div key={x.seat} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={rounded(16, 900)}>
@@ -157,7 +157,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />
-              {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>还有一行没填完，填好或者整条清空才能发送</div> : null}
+              {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>有一行没填完，填好或整条清空后才能发送</div> : null}
             </div>
           ))}
         </div>

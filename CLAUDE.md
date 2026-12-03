@@ -24,7 +24,7 @@
   - `src/ai/` AI 功能（配版、顾问、复盘）。
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
-- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。
+- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用户名加密码（PBKDF2，只存哈希），`Accounts` 全站一个存用户和登录口令，`UserData` 每个用户一个存他的存档、AI 复盘和战绩，都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
 - `docs/images/`：README 用的图；`docs/icon/` 图标的 SVG 源文件；`tools/readme-images/` 生成 README 图的脚本。
 
 ## 常用命令
@@ -48,7 +48,8 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 不要碰的东西
 
-- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*` 等。改了会让用户以前的存档和设置读不到。
+- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*`、`AccountToken` / `AccountUser`（登录口令和用户）等。改了会让用户以前的存档、设置和登录读不到。
+- 账号的数据（用户、存档、战绩）在 Cloudflare 的 Durable Objects 里，`relay/wrangler.jsonc` 的 migrations 只能往后加，不要改或删已有的（会丢数据）。
 - 不要替用户点 AI 生成、AI 发送这类按钮，会花用户的 API 额度；也不要读取、填写或打印用户的 API Key。测试结束游戏时，确认浏览器里没设 AI Key 再跑。
 - `test-assets/` 里的剧本图是别人的美术作品，不提交。
 

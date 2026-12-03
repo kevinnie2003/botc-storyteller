@@ -64,7 +64,7 @@ function ConversationView() {
 
   const askExport = () => showAlert({
     title: '把整局记录存成长图吗？',
-    message: '会把从开局到现在的全部记录画成一张长图，存进相册。',
+    message: '把全部记录画成一张长图，存进相册。',
     buttons: [
       { label: '取消', role: 'cancel' },
       {

@@ -2,9 +2,9 @@
 import { game, setGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { archiveSave, makeSaveData, saveLastGame } from '../game/persistence'
-import { isEvil } from '../game/rules'
+import { isEvil, trueRoleName } from '../game/rules'
 import type { RecapData } from '../ai/RecapPoster'
-import type { Winner } from '../net/protocol'
+import type { SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { uploadFinal } from '../net/host'
 
@@ -16,11 +16,18 @@ export function seatResults(winner: Winner): boolean[] {
   return s.playersAssignedCharacters.map((c, i) => isEvil(c, s.playersStates[i]) === (winner === 'evil'))
 }
 
+/** 每个座位的真实身份和阵营：登录了账号的玩家，记进他的战绩 */
+export function seatRoles(): SeatRole[] {
+  const s = game()
+  const names = new Set([...s.playableCharacters, ...s.travelers, ...s.characters].map((c) => c.name).filter(Boolean))
+  return s.playersAssignedCharacters.map((c, i) => ({ name: trueRoleName(c, s.playersStates[i], names), evil: isEvil(c, s.playersStates[i]) }))
+}
+
 /** 齿轮面板里的“结束游戏”：先确认，再选胜利方 */
 export function confirmEndGame() {
   showAlert({
     title: '结束游戏？',
-    message: '结束后不能撤销，这一局就到此为止。下一步选哪一方胜利。',
+    message: '结束后无法撤销。下一步选择胜利方。',
     buttons: [
       { label: '取消', role: 'cancel' },
       { label: '结束游戏', role: 'destructive', action: chooseWinner },
@@ -31,7 +38,7 @@ export function confirmEndGame() {
 function chooseWinner() {
   showAlert({
     title: '哪一方胜利？',
-    message: '选好后会告诉所有玩家谁赢谁输，并打开复盘。',
+    message: '所有玩家会收到输赢结果，然后打开复盘。',
     sheet: true,
     buttons: [
       { label: '善良阵营胜利', action: () => { void finish('good') } },
@@ -62,5 +69,5 @@ export function sendFinal(recap: RecapData | null) {
   const s = game()
   if (s.gameWinner !== 'good' && s.gameWinner !== 'evil') return Promise.resolve(false)
   const winner = s.gameWinner as Winner
-  return uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap })
+  return uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles() })
 }

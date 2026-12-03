@@ -4,6 +4,7 @@ import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { FinalInfo, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
+import { accountToken, useAccount } from './account'
 
 interface PlayerState {
   code: string
@@ -21,6 +22,8 @@ interface PlayerState {
   final: FinalInfo | null
   /** 中转的时钟比本机快多少毫秒（计时用） */
   clockOffset: number
+  /** 这个座位的战绩记到哪个账号（中转确认过的用户名），没登录是 null */
+  accountName: string | null
   error: string
 }
 
@@ -33,7 +36,7 @@ function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, error: '' }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, error: '' }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 let socket: RoomSocket | null = null
@@ -71,9 +74,13 @@ function onMessage(msg: ServerMessage) {
     case 'seated':
       seatToken = msg.seatToken
       writeSaved({ code: usePlayer.getState().code, seatToken })
-      set({ seat: msg.seat, name: msg.name, error: '' })
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null })
       sendVisible()
       void syncPush()
+      sendAccount()
+      return
+    case 'account':
+      set({ accountName: msg.username })
       return
     case 'script':
       set({ script: msg.script })
@@ -153,6 +160,23 @@ export async function syncPush(): Promise<boolean> {
   }
 }
 
+/** 登录了账号就告诉中转，这个座位的战绩记到这个账号（每次入座、登录、退出登录都发一次） */
+function sendAccount() {
+  if (usePlayer.getState().seat < 0) return
+  const token = accountToken()
+  if (!token && usePlayer.getState().accountName === null) return
+  socket?.send({ type: 'account', token: token || null })
+}
+let lastToken = accountToken()
+let lastName = useAccount.getState().user?.username ?? ''
+useAccount.subscribe((s) => {
+  const name = s.user?.username ?? ''
+  if (s.token === lastToken && name === lastName) return
+  lastToken = s.token
+  lastName = name
+  sendAccount()
+})
+
 /** 发给说书人：文字（申请发动能力、申请私聊是以前的版本发的，说书人那边还认） */
 export function sendWhisper(kind: WhisperKind, text: string): boolean {
   return !!socket?.send({ type: 'whisper', id: uuid(), kind, text })
@@ -173,5 +197,5 @@ export function leaveRoom(freeSeat = false) {
   window.setTimeout(() => { socket?.stop(); socket = null }, freeSeat ? 150 : 0)
   seatToken = ''
   writeSaved(null)
-  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null })
+  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null })
 }

@@ -9,6 +9,8 @@ import { AISettingsView } from '../ai/AISettingsView'
 import { defaultNotepadTags, useSettings } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
+import { AccountView } from '../account/AccountView'
+import { useAccount } from '../net/account'
 
 /** 某个总条数下三种真假分法对应的真的条数：真的多一些、一半一半、假的多一些 */
 function savantTruths(total: number): number[] {
@@ -51,6 +53,8 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
   const s = useSettings()
   const compact = useCompact()
   const [showAISettings, setShowAISettings] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
+  const account = useAccount((st) => st.user)
   const [aiHint, setAIHint] = useState(aiSettingsHint)
   const [newTag, setNewTag] = useState('')
   const [iconCacheSize, setIconCacheSize] = useState({ bytes: 0, count: 0 })
@@ -73,6 +77,19 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
       <STPageHeader title="设置" onClose={onClose} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: compact ? 'hidden' : undefined }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 22 : 28, paddingBottom: 30 }}>
+          <STSection title="账号">
+            <STRow
+              title={account ? `已登录：${account.username}` : '没有登录'}
+              hint={account ? '存档和 AI 复盘自动同步。' : '登录后存档自动同步，当玩家时记战绩。'}
+            >
+              <div style={{ display: 'flex' }}>
+                <STChoice selected={!account} onClick={() => setShowAccount(true)}>
+                  <span style={label17}>{account ? '账号和战绩' : '登录 / 注册'}</span>
+                </STChoice>
+              </div>
+            </STRow>
+          </STSection>
+
           <STSection title="外观">
             <STRow title="深色模式" hint={s.appearance === 'game' ? '入夜自动变深色，天亮变回浅色' : ''}>
               <STChoiceRow<'light' | 'dark' | 'game'>
@@ -237,7 +254,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
                   disabled={iconCacheSize.count === 0}
                   onClick={() => showAlert({
                     title: '清除图标缓存吗？',
-                    message: '清除后，没网时图标会显示成问号，下次有网开局时会重新下载。',
+                    message: '清除后，离线时图标显示为问号，联网开局时重新下载。',
                     buttons: [
                       { label: '取消', role: 'cancel' },
                       { label: '清除', role: 'destructive', action: () => { void clearIconCache().then(refreshIconCache) } },
@@ -252,6 +269,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <AISettingsView open={showAISettings} onClose={() => { setShowAISettings(false); setAIHint(aiSettingsHint()) }} />
+      <AccountView open={showAccount} onClose={() => setShowAccount(false)} storyteller />
     </div>
   )
 }

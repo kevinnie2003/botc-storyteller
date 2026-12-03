@@ -199,7 +199,7 @@ export function SetupPlayerPick() {
           />
         ) : null}
         <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px 10px', background: 'var(--mainbg)', borderBottom: '2px solid var(--ink)' }}>
-          <div style={phoneHint}>双击号码选中座位，再让这位玩家长按一张牌翻开看角色。长按号码可以提前给他指定角色</div>
+          <div style={phoneHint}>双击号码选中座位，再让这位玩家长按一张牌查看角色。长按号码可以预先指定角色</div>
           <div data-tour="deal.seats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', gap: 6 }}>
             {playersAssignedCharacters.map((_, index) => (
               <SeatChip
