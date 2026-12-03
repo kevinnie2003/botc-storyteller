@@ -1,5 +1,6 @@
 // 结算页下面的复盘：“时间线”和“AI 复盘”两页，AI 复盘画成长图，可以保存。
 // 玩家页游戏结束时（player/PlayerApp 的 EndView）和账号页战绩里点开一局（account/PlayDetail）都用这一个
+// 自己不单独滑动：放在能滑的页面里，和上面的输赢、MVP、我的这局一起往下滑（上面东西多了，单独滑会挤得看不见）
 import { useEffect, useMemo, useState } from 'react'
 import type { FinalInfo } from '../net/protocol'
 import type { GameSaveData } from '../game/types'
@@ -62,7 +63,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
   return (
     <>
       <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
         {tab === 'timeline' ? <ReviewTimeline game={game} /> : posterURL ? (
           <>
             <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }} />

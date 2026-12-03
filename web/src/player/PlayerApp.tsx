@@ -86,16 +86,18 @@ const loadAccount = () => import('../account/AccountView')
 const loadStats = () => import('../account/StatsView')
 const loadFinal = () => import('../ai/FinalReview')
 const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
+const loadMyGame = () => import('../online/MyGame')
 const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.AccountView })))
 const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
 const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
+const MyGameFromFinal = lazy(() => loadMyGame().then((m) => ({ default: m.MyGameFromFinal })))
 const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
 
 let prefetched = false
 function prefetchEnd() {
   if (prefetched) return
   prefetched = true
-  const run = () => { void loadFinal().catch(() => {}); void loadStats().catch(() => {}) }
+  const run = () => { void loadFinal().catch(() => {}); void loadStats().catch(() => {}); void loadMyGame().catch(() => {}) }
   // 等几秒，别和刚入座时的连接、收件箱抢网速
   setTimeout(() => {
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 8000 })
@@ -967,7 +969,8 @@ function EndView() {
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    // 整页一起往下滑：输赢、MVP、我的这局、成就，下面是时间线和 AI 复盘
+    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
       {won ? <Confetti replay={replay} /> : null}
       <button
         onClick={() => { if (won) setReplay((r) => r + 1) }}
@@ -991,6 +994,8 @@ function EndView() {
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
         />
       ) : null}
+      {/* 我的这局：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样） */}
+      {seat >= 0 && final?.game ? <Suspense fallback={null}><MyGameFromFinal final={final} seat={seat} /></Suspense> : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍 */}
       {linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} /></Suspense> : null}
       {!final?.game ? (

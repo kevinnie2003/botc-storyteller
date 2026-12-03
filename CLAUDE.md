@@ -22,9 +22,9 @@
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
   - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
   - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。
-  - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。
+  - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。玩家结算页和战绩里点开一局都有“我的这局”（`online/MyGame.tsx`，结算页用 `playMetrics.ts` 的 `seatPerf` 现算，战绩里用存下的 `perf`）；这两个页面整页一起滑，`ai/FinalReview.tsx` 自己不单独滑。
   - `src/ai/` AI 功能（配版、顾问、复盘）。
-  - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。
+  - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知和程序文件缓存（页面先上网取，assets 存过就用，发新版时清掉旧的；`player/offline.ts` 打开页面时注册，开发服务器上不注册）。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
   - `src/i18n/` 中英文界面（见下面“中英文”一节）。`src/game/officialRoles.en.json` 是英文官方角色库，`scripts/build-official-roles.mjs` 生成。
 - `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用 Google 账号登录（`src/google.ts` 验证 Google 的 ID token，客户端 ID 在 `wrangler.jsonc` 的 vars 和 `web/src/net/account.ts` 里，Google Cloud 项目叫 storyteller-login），`Accounts` 全站一个存用户和登录口令（只存哈希），`UserData` 每个用户一个存他的存档、AI 复盘和战绩（战绩每局还存一份精简的复盘，`web/src/net/playDetail.ts` 精简，账号页点开一局看，画法和结算页一样用 `web/src/ai/FinalReview.tsx`；还记提名投票、怎么死的、换角色换阵营、AI 复盘 MVP 和同桌登录了的人，在 `web/src/net/playMetrics.ts` 里算（加了新的项就把 `PERF_VERSION` / `HOSTED_VERSION` 加一，旧战绩和说书人摘要读的时候从存下的复盘、存档重算），处决的判断和 `web/src/game/deathRules.ts` 共用；说书人同步上来的存档另存一份摘要给“说书人战绩”用；统计和成就在 `web/src/account/stats.ts`，界面在 `StatsView.tsx`，“分享”画的战绩分享图在 `StatsPoster.tsx`（和 AI 复盘长图一样用 html-to-image，永远浅色）；成就不存，每次按战绩现算，数同一个数的（局数、胜场、连胜等）合成分级成就，到了更高的数升级换名字（`TIERS`），玩家结算页用 `EndAchievements` 显示这局新达成的，只在游戏结束后显示；不想看战绩的可以在账号页隐藏，存在账号上（`users.hide_stats`，`AccountUser.hideStats`），隐藏时账号页和结算页都不显示，战绩照样记），都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
