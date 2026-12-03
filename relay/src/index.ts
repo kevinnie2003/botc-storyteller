@@ -9,6 +9,7 @@ import {
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
 import { handleAccount } from './accountRoutes'
+import { slimFinal } from '../../web/src/net/playDetail'
 
 export { Accounts, UserData }
 
@@ -216,6 +217,8 @@ export class Room extends DurableObject<Env> {
     const gameId = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
+    // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
+    const detail = JSON.stringify(slimFinal({ ...final, results }))
     await Promise.all(data.seats.map(async (s, seat) => {
       if (!s.userId) return
       const role = final.roles?.[seat]
@@ -223,7 +226,7 @@ export class Room extends DurableObject<Env> {
         await this.env.USERDATA.get(this.env.USERDATA.idFromName(s.userId)).recordPlay({
           gameId, roomCode: data.code, playName, seat, playerCount: data.seats.length, nickname: s.name,
           role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: results[seat], winner: final.winner as 'good' | 'evil', endedAt: now,
-        })
+        }, detail)
       } catch (e) { console.log('record play failed', String(e)) }
     }))
   }

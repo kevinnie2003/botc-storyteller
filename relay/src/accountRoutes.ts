@@ -8,6 +8,7 @@
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
 //   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
 //   GET  /me/plays                                  我的战绩
+//   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
@@ -75,7 +76,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (!b) return json({ error: '格式不对' }, 400)
     return json(await data.plan(b))
   }
-  if (parts[1] === 'plays' && method === 'GET') return json(await data.plays())
+  if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') return json(await data.plays())
+  if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {
+    const id = decodeURIComponent(parts[2])
+    const d = id.length <= 80 ? await data.playDetail(id) : null
+    return d !== null ? new Response(d, { headers }) : json({ error: '这一局没有存复盘' }, 404)
+  }
 
   const id = parts[2]
   if (parts[1] === 'games' && validID(id)) {

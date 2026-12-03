@@ -147,6 +147,8 @@ export interface PlayRecord {
   win: boolean
   winner: Winner
   endedAt: number
+  /** 存了这一局的复盘，可以点开看（/me/plays/<gameId>）。以前记的没有 */
+  detail?: boolean
 }
 
 /** 说书人同步存档：本机有哪些局（保存时间）和哪些复盘 */

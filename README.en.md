@@ -158,7 +158,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - The whole game is logged automatically, and you can add what a player said. Save the log as an image.
 - Games are saved automatically once characters are dealt, and can be loaded any time.
 - Export all saves (including AI recaps and settings, never the AI key) and import them on a new phone, browser or address.
-- Sign in with Google (Settings → Account): Storyteller saves and AI recaps sync to the cloud so you can carry on from another device; as a player, sign in before taking a seat and your character and result are recorded in "My stats". Everything works without signing in, and you can delete your account any time.
+- Sign in with Google (Settings → Account): Storyteller saves and AI recaps sync to the cloud so you can carry on from another device; as a player, sign in before taking a seat and your character and result are recorded in "My stats", and you can open a game later to see its timeline and AI recap again. Everything works without signing in, and you can delete your account any time.
 - The recap page lists the whole game by setup, night and day, and marks the winner of finished games.
 
 **Settings**

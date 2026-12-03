@@ -1,0 +1,41 @@
+// 战绩里每一局存的复盘（纯函数）：中转记战绩时把结束游戏传上来的 FinalInfo 精简一下存进玩家账号。
+// 只留结算页的时间线（ai/ReviewTimeline）和 AI 复盘长图（ai/RecapPoster）用得到的：
+// 剧本名、各座位的角色和死活、整局记录、AI 复盘。剧本全部角色的能力、提示标记这些不留，画出来和结算页一模一样。
+// 测试在 relay/test/account.test.ts
+import type { FinalInfo } from './protocol'
+
+type Obj = Record<string, unknown>
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {})
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+/** 角色只留名字、阵营、图标（时间线和长图上显示的） */
+function slimCharacter(v: unknown) {
+  const c = obj(v)
+  return { id: c.id ?? '', name: c.name ?? '', team: c.team ?? '', imageURL: c.imageURL ?? '' }
+}
+
+/** 记录只留时间线要的字段，不要录音地址、时间戳 */
+function slimLog(v: unknown) {
+  const e = obj(v)
+  return {
+    id: e.id ?? '', type: e.type ?? 0, message: e.message ?? '', messager: e.messager ?? 0, characterName: e.characterName ?? '',
+    logText: e.logText ?? '', playerNumbers: list(e.playerNumbers), playerCharacters: list(e.playerCharacters), playerTeams: list(e.playerTeams),
+    ...(e.exile ? { exile: true } : {}),
+  }
+}
+
+export function slimFinal(final: FinalInfo): FinalInfo {
+  const g = obj(final.game)
+  return {
+    winner: final.winner,
+    results: final.results,
+    roles: final.roles,
+    recap: final.recap ?? null,
+    game: {
+      playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,
+      playersIsAlive: list(g.playersIsAlive),
+      playersAssignedCharacters: list(g.playersAssignedCharacters).map(slimCharacter),
+      allLogs: list(g.allLogs).map(slimLog),
+    },
+  }
+}

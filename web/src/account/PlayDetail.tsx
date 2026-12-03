@@ -1,0 +1,59 @@
+// 战绩里点开的一局：上面是这局的输赢，下面和结算页一样是“时间线”“AI 复盘”（ai/FinalReview）。
+// 在账号页里打开，左上角返回账号页；不放礼炮（结算页那一下就够了）
+import { useEffect, useState } from 'react'
+import type { FinalInfo, PlayRecord } from '../net/protocol'
+import { fetchPlayDetail } from '../net/account'
+import { FinalReview } from '../ai/FinalReview'
+import { useCompact } from '../ui/compact'
+import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
+import { locale, t } from '../i18n'
+
+/** 同一局点开过就不再下载 */
+const cache = new Map<string, FinalInfo>()
+
+export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => void }) {
+  const compact = useCompact()
+  const [final, setFinal] = useState<FinalInfo | null>(() => cache.get(play.gameId) ?? null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (cache.has(play.gameId)) return
+    let alive = true
+    fetchPlayDetail(play.gameId)
+      .then((f) => { cache.set(play.gameId, f); if (alive) setFinal(f) })
+      .catch((e: Error) => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [play.gameId])
+
+  const color = play.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
+  const date = new Date(play.endedAt).toLocaleDateString(locale, { year: 'numeric', month: 'numeric', day: 'numeric' })
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
+        <button
+          onClick={onBack}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+        >
+          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
+        </button>
+        <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {play.playName || t('无名剧本')}
+        </div>
+      </div>
+      <div style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '12px', borderRadius: 18, flexShrink: 0,
+        background: play.win ? color : 'transparent', color: play.win ? 'var(--goodTextBg)' : 'var(--ink)', border: play.win ? 'none' : '3px solid var(--ink)',
+      }}>
+        <span style={rounded(30, 900)}>{play.win ? t('胜利') : t('失败')}</span>
+        <span style={{ ...rounded(14, 800), opacity: 0.85, textAlign: 'center' }}>
+          {play.winner === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利')} · {t('{n}号', { n: play.seat + 1 })} {play.role || t('未知角色')} · {date}
+        </span>
+      </div>
+      {error ? (
+        <div style={{ ...rounded(15, 700), color: 'var(--warningRed)', textAlign: 'center' }}>{error}</div>
+      ) : !final ? (
+        <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
+      ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
+    </>
+  )
+}

@@ -23,4 +23,5 @@ export default {
   '用户名只能用中文、字母、数字和 _ . -': 'Usernames can only use letters, numbers and _ . -',
   '这一局的存档太大了，没有同步': 'This game is too large to sync',
   '复盘太大了，没有同步': 'The recap is too large to sync',
+  '这一局没有存复盘': 'No recap was saved for this game',
 } satisfies Record<string, string>
