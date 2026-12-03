@@ -1,6 +1,5 @@
 // AI 复盘的一图流：结构化的复盘内容画成一张 900 宽的长图，可以保存和分享。对应 iPad 版 Settings/RecapPoster.swift
 // 导出的图片永远是浅色，不跟深色模式：海报根节点上把颜色变量都定死成浅色的值
-import { flushSync } from 'react-dom'
 import { iconDataURL } from '../ui/iconData'
 import { createRoot } from 'react-dom/client'
 import { snapshotBlob } from '../ui/snapshot'
@@ -345,7 +344,9 @@ export async function renderRecapPoster(game: GameSaveData, recap: RecapData): P
   const root = createRoot(host)
   try {
     const urls = [...new Set(game.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
-    flushSync(() => root.render(<RecapPoster game={game} recap={recap} icons={cachedIcons(urls)} />))
+    // 不用 flushSync：玩家页是在 useEffect 里调用的，那时 React 不让同步渲染，会画出空白。渲染完等节点出来再截
+    root.render(<RecapPoster game={game} recap={recap} icons={cachedIcons(urls)} />)
+    for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return null
     await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
