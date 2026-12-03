@@ -4,3 +4,5 @@
 .plain-textarea:empty::before { content: attr(data-placeholder); opacity: 0.45; pointer-events: none; }
 .plain-textarea { -webkit-user-select: text; user-select: text; }
 .plain-textarea:focus { outline: none; }
+/* 玩家页的房间号输入框：英文占位文字（4-letter code）比中文长，按房间号的大字和宽字距会被截掉，缩小一点 */
+html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing: 2px; }

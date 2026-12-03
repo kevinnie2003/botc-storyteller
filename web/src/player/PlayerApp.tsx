@@ -161,6 +161,7 @@ function JoinScreen() {
           autoComplete="off"
           spellCheck={false}
           inputMode="text"
+          className="room-code-input"
           style={{ ...field, ...mono(30, 900), textAlign: 'center', letterSpacing: 10, padding: '12px 0' }}
         />
         {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
