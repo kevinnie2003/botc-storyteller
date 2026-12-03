@@ -20,6 +20,10 @@ export interface Env {
   /** 推送用的 VAPID 公钥（base64url），私钥是 secret VAPID_PRIVATE_JWK */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE_JWK?: string
+  /** “用 Google 账号登录”的客户端 ID（公开的，写在 wrangler.jsonc 的 vars 里） */
+  GOOGLE_CLIENT_ID?: string
+  /** 测试用：Google 公钥换成这里的（JSON 格式的 JWKS），见 vitest.config.ts */
+  GOOGLE_TEST_JWKS?: string
 }
 
 const MAX_SEATS = 20

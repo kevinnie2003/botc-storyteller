@@ -119,7 +119,7 @@ export interface SeatRole {
   evil: boolean
 }
 
-// ——— 账号（用户名加密码）和战绩 ———
+// ——— 账号（用 Google 账号登录）和战绩 ———
 
 export interface AccountUser {
   id: string
@@ -127,12 +127,10 @@ export interface AccountUser {
   createdAt: number
 }
 
-/** 登录、注册、用恢复码重设密码后拿到的：token 放在请求头 Authorization: Bearer 里 */
+/** 登录后拿到的：token 放在请求头 Authorization: Bearer 里 */
 export interface AuthResult {
   token: string
   user: AccountUser
-  /** 注册和重设密码时才有：新的恢复码，只显示这一次 */
-  recoveryCode?: string
 }
 
 /** 登录的玩家打完一局，记下的一条战绩 */

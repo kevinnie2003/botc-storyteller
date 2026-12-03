@@ -1,4 +1,4 @@
-// 账号：用户名加密码，登录口令存在这台设备的 localStorage（说书人页和玩家页是同一个网址，登录一次两边都算）。
+// 账号：用 Google 账号登录（按钮在 account/GoogleButton.tsx），登录口令存在这台设备的 localStorage（说书人页和玩家页是同一个网址，登录一次两边都算）。
 // 接口在中转上，见 relay/src/accountRoutes.ts
 import { create } from 'zustand'
 import { relayURL } from './relay'
@@ -69,35 +69,29 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
   return data as T
 }
 
-async function signIn(path: string, body: Record<string, string>): Promise<AuthResult> {
-  const r = await accountAPI<AuthResult>(path, { body })
+/** “用 Google 账号登录”的客户端 ID（Google Cloud 项目 storyteller-login，公开的，不是密钥；中转那边在 relay/wrangler.jsonc 里也有一份） */
+export const GOOGLE_CLIENT_ID = '714189807838-ffha35a6tflfl7a9emhq8hu3hr6849i9.apps.googleusercontent.com'
+
+/** Google 登录拿到的凭证交给中转，换成我们自己的登录口令。第一次登录会新建账号（newUser） */
+export async function googleSignIn(credential: string): Promise<AuthResult & { newUser?: boolean }> {
+  const r = await accountAPI<AuthResult & { newUser?: boolean }>('/auth/google', { body: { credential } })
   saveSession(r.token, r.user)
   return r
 }
-
-export const register = (username: string, password: string) => signIn('/auth/register', { username, password })
-export const login = (username: string, password: string) => signIn('/auth/login', { username, password })
-/** 忘了密码：用恢复码重设，返回新的恢复码 */
-export const resetPassword = (username: string, recoveryCode: string, password: string) => signIn('/auth/reset', { username, recoveryCode, password })
 
 export async function logout() {
   try { await accountAPI('/auth/logout', { method: 'POST' }) } catch { /* 退不掉也照样清掉本机的 */ }
   clearSession()
 }
 
-export async function changePassword(oldPassword: string, password: string) {
-  const r = await accountAPI<AuthResult>('/me/password', { body: { oldPassword, password } })
-  saveSession(r.token, r.user)
-}
-
-/** 改用户名：之后登录用新的名字 */
+/** 改用户名 */
 export async function changeUsername(username: string) {
   const user = await accountAPI<AccountUser>('/me/username', { body: { username } })
   saveSession(accountToken(), user)
 }
 
-export async function deleteAccount(password: string) {
-  await accountAPI('/me/delete', { body: { password } })
+export async function deleteAccount() {
+  await accountAPI('/me/delete', { method: 'POST' })
   clearSession()
 }
 

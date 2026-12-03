@@ -24,7 +24,7 @@
   - `src/ai/` AI 功能（配版、顾问、复盘）。
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
-- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用户名加密码（PBKDF2，只存哈希），`Accounts` 全站一个存用户和登录口令，`UserData` 每个用户一个存他的存档、AI 复盘和战绩，都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
+- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用 Google 账号登录（`src/google.ts` 验证 Google 的 ID token，客户端 ID 在 `wrangler.jsonc` 的 vars 和 `web/src/net/account.ts` 里，Google Cloud 项目叫 storyteller-login），`Accounts` 全站一个存用户和登录口令（只存哈希），`UserData` 每个用户一个存他的存档、AI 复盘和战绩，都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
 - `docs/images/`：README 用的图；`docs/icon/` 图标的 SVG 源文件；`tools/readme-images/` 生成 README 图的脚本。
 
 ## 常用命令
