@@ -5,6 +5,7 @@ import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, 
 import { relayURL } from '../net/relay'
 import { accountAvailable, useAccount } from '../net/account'
 import { AccountView } from '../account/AccountView'
+import { EndAchievements } from '../account/StatsView'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -878,9 +879,14 @@ function EndView() {
   const ended = usePlayer((s) => s.room?.ended)
   const seat = usePlayer((s) => s.seat)
   const final = usePlayer((s) => s.final)
+  const code = usePlayer((s) => s.code)
+  const linked = usePlayer((s) => s.accountName)
   const [replay, setReplay] = useState(0)
 
   if (!ended) return null
+  // 和中转记战绩用的编号一样（relay 的 recordPlays）
+  const gameID = (final?.game as { gameID?: unknown } | null | undefined)?.gameID
+  const gameId = typeof gameID === 'string' && gameID ? gameID.slice(0, 64) : `${code}-${ended.version}`
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 
@@ -899,6 +905,8 @@ function EndView() {
         <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : `${t('游戏结束')} · ${winnerText(ended.winner)}`}</span>
       </button>
       <AccountLine when="end" />
+      {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算 */}
+      {linked && final?.game ? <EndAchievements gameId={gameId} version={ended.version} /> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <FinalReview final={final} />}

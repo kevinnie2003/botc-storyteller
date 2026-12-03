@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { relayURL } from './relay'
 import { t } from '../i18n'
-import type { AccountUser, AuthResult, PlayRecord, FinalInfo } from './protocol'
+import type { AccountUser, AuthResult, PlayRecord, FinalInfo, HostedGame } from './protocol'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -101,6 +101,8 @@ export async function deleteAccount() {
 
 export const fetchPlays = () => accountAPI<PlayRecord[]>('/me/plays')
 /** 战绩里一局的复盘：和结算页一样的时间线和 AI 复盘 */
+/** 说书人战绩：同步上来的每一局的摘要 */
+export const fetchHosted = () => accountAPI<HostedGame[]>('/me/hosted')
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */

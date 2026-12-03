@@ -8,6 +8,7 @@
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
 //   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
 //   GET  /me/plays                                  我的战绩
+//   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
@@ -76,7 +77,13 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (!b) return json({ error: '格式不对' }, 400)
     return json(await data.plan(b))
   }
-  if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') return json(await data.plays())
+  if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') {
+    const plays = await data.plays()
+    // 同桌的人显示现在的用户名（改过名的显示新名字，删了账号的不显示）
+    const names = await accounts.usernames(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
+    return json(plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...(names[m.id] ? { name: names[m.id] } : {}) })) } : p)))
+  }
+  if (parts[1] === 'hosted' && method === 'GET') return json(await data.hosted())
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])
     const d = id.length <= 80 ? await data.playDetail(id) : null

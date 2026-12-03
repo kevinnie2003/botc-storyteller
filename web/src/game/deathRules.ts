@@ -1,0 +1,19 @@
+// 整局记录里提名、投票的规则（纯函数，不用翻译），网页和中转（算战绩）都用。显示用的文字在 deaths.ts
+import type { GameLogEntry } from './types'
+
+/** 记录里说书人用的座位号（座位最多 20 个，所以用 21） */
+export const STORYTELLER_SEAT = 21
+/** 记录里阵营的数字：4 是旅行者 */
+const TRAVELER_TEAM = 4
+
+/** 这次提名（type 4）是不是流放旅行者：新记录看 exile（包括挂“是学徒”这类标记的），以前的记录只能看被提名者的牌是不是旅行者 */
+export function isExile(e: GameLogEntry): boolean {
+  return e.exile === true || (e.playerTeams ?? [])[1] === TRAVELER_TEAM
+}
+
+/** 一次投票的票数：负票减一，其余（玩家、说书人票、额外的票）每项加一 */
+export function voteCount(e: GameLogEntry): number {
+  const chars = e.playerCharacters ?? []
+  return chars.filter((c) => c !== '负').length - chars.filter((c) => c === '负').length // i18n-ignore 票的标记是数据
+}
+

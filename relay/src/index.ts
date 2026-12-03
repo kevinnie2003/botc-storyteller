@@ -10,6 +10,7 @@ import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
 import { handleAccount } from './accountRoutes'
 import { slimFinal } from '../../web/src/net/playDetail'
+import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 export { Accounts, UserData }
 
@@ -212,20 +213,30 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 登录了账号的玩家：把这一局记进他的战绩（同一局再传一次就更新） */
-  private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[]) {
+  /** only：只记这一个座位（游戏结束后才登录的人），同桌的人还是按整桌算 */
+  private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
     const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
     const gameId = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     const detail = JSON.stringify(slimFinal({ ...final, results }))
+    const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
     await Promise.all(data.seats.map(async (s, seat) => {
-      if (!s.userId) return
+      if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
+      const icon = typeof role?.icon === 'string' && /^https?:\/\//.test(role.icon) && role.icon.length <= 500 ? role.icon : undefined
       try {
         await this.env.USERDATA.get(this.env.USERDATA.idFromName(s.userId)).recordPlay({
           gameId, roomCode: data.code, playName, seat, playerCount: data.seats.length, nickname: s.name,
           role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: results[seat], winner: final.winner as 'good' | 'evil', endedAt: now,
+          ...(typeof role?.team === 'string' && role.team ? { team: role.team.slice(0, 20) } : {}),
+          ...(icon ? { icon } : {}),
+          ...(Array.isArray(alive) && typeof alive[seat] === 'boolean' ? { alive: alive[seat] as boolean } : {}),
+          perf: seatPerf(final.game, seat, final.roles),
+          mvp: mvpOf(final.recap, seat),
+          // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
+          mates: data.seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)
       } catch (e) { console.log('record play failed', String(e)) }
     }))
@@ -560,7 +571,7 @@ export class Room extends DurableObject<Env> {
           if (raw) {
             try {
               const final = JSON.parse(raw) as FinalInfo
-              await this.recordPlays({ ...data, seats: data.seats.map((s, i) => (i === seat ? s : { ...s, userId: undefined })) }, final, data.ended.results)
+              await this.recordPlays(data, final, data.ended.results, seat)
             } catch { /* 复盘坏了就不记 */ }
           }
         }

@@ -117,6 +117,9 @@ export interface FinalInfo {
 export interface SeatRole {
   name: string
   evil: boolean
+  /** 真实身份的角色类型和图标（挂着“是酒鬼”的是酒鬼的），战绩里显示。旧版没有 */
+  team?: string
+  icon?: string
 }
 
 // ——— 账号（用 Google 账号登录）和战绩 ———
@@ -149,6 +152,48 @@ export interface PlayRecord {
   endedAt: number
   /** 存了这一局的复盘，可以点开看（/me/plays/<gameId>）。以前记的没有 */
   detail?: boolean
+  /** 真实身份的角色类型（townsfolk / outsider / minion / demon / traveler）和图标、游戏结束时是否活着。以前记的没有 */
+  team?: string
+  icon?: string
+  alive?: boolean
+  /** 这一局的个人表现（net/playMetrics.ts 的 seatPerf）。以前记的、存了复盘的，读战绩时补算 */
+  perf?: SeatPerf
+  /** AI 复盘里当了 MVP：win 胜方、lose 败方、mvp 旧版的 MVP */
+  mvp?: ('win' | 'lose' | 'mvp')[]
+  /** 同桌也登录了账号的人：账号编号、是不是邪恶。name 是读战绩时按编号查的现在的用户名，删了账号的没有 */
+  mates?: { id: string; evil: boolean; name?: string }[]
+}
+
+/** 一个座位一局的表现（记录里算出来的） */
+export interface SeatPerf {
+  /** 发起提名、被提名、投票（举手）几次 */
+  nominations: number
+  nominated: number
+  votes: number
+  /** 投的票最后处决了人几次，其中处决的是恶魔几次 */
+  votedOut: number
+  votedDemon: number
+  /** 怎么死的：夜里、被处决（流放也算）、白天别的原因；活到最后没有 */
+  death?: 'night' | 'executed' | 'day'
+  /** 死在第几天（白天）或第几夜 */
+  deathDay?: number
+  /** 这局有几天几夜、多少分钟 */
+  days: number
+  nights: number
+  minutes?: number
+}
+
+/** 说书人带的一局（同步上来的存档算出的摘要） */
+export interface HostedGame {
+  id: string
+  savedAt: number
+  playName: string
+  players: number
+  /** 结束了才有 */
+  winner?: 'good' | 'evil'
+  days: number
+  nights: number
+  minutes?: number
 }
 
 /** 说书人同步存档：本机有哪些局（保存时间）和哪些复盘 */

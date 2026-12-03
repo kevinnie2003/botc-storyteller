@@ -4,7 +4,8 @@
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AuthResult, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import { hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 /** 一局存档压缩后最大多少（Durable Object 的一行最多 2MB） */
 const MAX_BLOB = 1_900_000
@@ -108,6 +109,17 @@ export class Accounts extends DurableObject<object> {
     return { ...user, username: name }
   }
 
+  /** 按账号编号查现在的用户名（战绩里“常一起玩的人”显示用）；删了账号的查不到 */
+  async usernames(ids: string[]): Promise<Record<string, string>> {
+    const out: Record<string, string> = {}
+    const list = [...new Set(ids.filter((id) => typeof id === 'string'))].slice(0, 500)
+    for (let i = 0; i < list.length; i += 50) {
+      const part = list.slice(i, i + 50)
+      for (const r of this.sql.exec<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) out[r.id] = r.name
+    }
+    return out
+  }
+
   /** 删除账号（登录口令就是确认）。返回用户 id，好让调用的地方把他的数据也删掉 */
   async deleteUser(token: string): Promise<Result<{ id: string }>> {
     const user = await this.verify(token)
@@ -129,6 +141,8 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS plays (game_id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL, json TEXT NOT NULL)`)
     // 每局的复盘（精简过的存档加 AI 复盘，见 web/src/net/playDetail.ts），点开战绩里的一局时看
     sql.exec(`CREATE TABLE IF NOT EXISTS play_details (game_id TEXT PRIMARY KEY, data BLOB NOT NULL)`)
+    // 说书人同步上来的每一局的摘要（net/playMetrics.ts 的 hostedSummary），“说书人战绩”用，不用每次解压整个存档
+    sql.exec(`CREATE TABLE IF NOT EXISTS game_summaries (id TEXT PRIMARY KEY, json TEXT NOT NULL)`)
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -149,6 +163,7 @@ export class UserData extends DurableObject<object> {
     const blob = await gzip(data)
     if (blob.byteLength > MAX_BLOB) return { error: '这一局的存档太大了，没有同步' }
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, ?, NULL, ?)', id, savedAt, blob)
+    this.summarize(id, savedAt, data)
     return { ok: true }
   }
 
@@ -162,6 +177,25 @@ export class UserData extends DurableObject<object> {
   async deleteGame(id: string): Promise<void> {
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, 0, ?, NULL)', id, Date.now())
     this.sql.exec('DELETE FROM recaps WHERE id = ?', id)
+    this.sql.exec('DELETE FROM game_summaries WHERE id = ?', id)
+  }
+
+  private summarize(id: string, savedAt: number, data: string) {
+    let summary: HostedGame | null = null
+    try { summary = hostedSummary(id, savedAt, JSON.parse(data)) } catch { /* 存档坏了 */ }
+    // 算不出来也存一条空的，免得每次都重新解压
+    this.sql.exec('INSERT OR REPLACE INTO game_summaries (id, json) VALUES (?, ?)', id, JSON.stringify(summary))
+  }
+
+  /** 说书人带的局（同步上来的存档）：以前同步的没有摘要，这时补算 */
+  async hosted(): Promise<HostedGame[]> {
+    const missing = this.sql.exec<{ id: string; saved_at: number; data: ArrayBuffer }>(
+      'SELECT g.id AS id, g.saved_at AS saved_at, g.data AS data FROM games g LEFT JOIN game_summaries s ON s.id = g.id WHERE g.deleted_at IS NULL AND g.data IS NOT NULL AND s.id IS NULL',
+    ).toArray()
+    for (const g of missing) this.summarize(g.id, g.saved_at, await gunzip(g.data))
+    return this.sql.exec<{ json: string }>(
+      'SELECT s.json AS json FROM game_summaries s JOIN games g ON g.id = s.id WHERE g.deleted_at IS NULL ORDER BY g.saved_at DESC',
+    ).toArray().map((r) => JSON.parse(r.json) as HostedGame | null).filter((x): x is HostedGame => !!x)
   }
 
   async putRecap(id: string, data: string): Promise<Result<{ ok: true }>> {
@@ -193,9 +227,26 @@ export class UserData extends DurableObject<object> {
 
   /** 战绩列表；detail 表示这一局存了完整复盘，可以点开 */
   async plays(): Promise<PlayRecord[]> {
-    return this.sql.exec<{ json: string; has: number }>(
+    const rows = this.sql.exec<{ json: string; has: number }>(
       'SELECT p.json AS json, d.game_id IS NOT NULL AS has FROM plays p LEFT JOIN play_details d ON d.game_id = p.game_id ORDER BY p.ended_at DESC LIMIT 2000',
-    ).toArray().map((r) => ({ ...(JSON.parse(r.json) as PlayRecord), detail: !!r.has }))
+    ).toArray()
+    const out: PlayRecord[] = []
+    for (const r of rows) {
+      let p = JSON.parse(r.json) as PlayRecord
+      // 以前记的没有个人表现、MVP：存了复盘的话从复盘里补算，存回去
+      if (!p.perf && r.has) {
+        const detail = await this.playDetail(p.gameId)
+        try {
+          const final = JSON.parse(detail ?? 'null') as FinalInfo | null
+          if (final) {
+            p = { ...p, perf: seatPerf(final.game, p.seat, final.roles), mvp: mvpOf(final.recap, p.seat) }
+            this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify(p), p.gameId)
+          }
+        } catch { /* 复盘坏了就不补 */ }
+      }
+      out.push({ ...p, detail: !!r.has })
+    }
+    return out
   }
 
   /** 一局的复盘（精简过的 FinalInfo 的 JSON 文本） */
