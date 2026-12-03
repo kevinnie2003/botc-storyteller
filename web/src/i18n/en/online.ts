@@ -9,6 +9,8 @@ export default {
   'iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间': 'On iPhone, to get alerts while in other apps: tap Share in Safari, choose "Add to Home Screen", then open Online play from the Home Screen and join the room.',
   '登录账号，这局就能记进你的战绩': 'Sign in to record this game in your stats',
   '登录账号，可以记下每局的角色和输赢': 'Sign in to record your character and result each game',
+  '{games} · 胜率 {rate}%': '{games} · {rate}% win rate',
+  '还没有战绩': 'No games yet',
   '这局已记进 {name} 的战绩': 'Recorded in {name}\'s stats',
   '已登录 {name}': 'Signed in as {name}',
   '已登录 {name}，入座后会记战绩': 'Signed in as {name}. Games are recorded once you take a seat.',

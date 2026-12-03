@@ -18,6 +18,7 @@
 - `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
   - `index.html` 是说书人页，`online/index.html` 是玩家联机页（多页面打包，见 `vite.config.ts`）。
   - 两个页面的入口 `src/main.tsx`、`src/player/main.tsx` 只先加载英文字典（英文界面才下载），再 `import('./boot')` 启动；有模块顶层就调用 `t()` 的，所以字典要在别的模块之前就绪。`vite.config.ts` 的 `preloadBoot` 给 boot 用到的文件加 modulepreload，不多一轮等待。玩家页（`player/PlayerApp.tsx`）的账号页、战绩成就、结算复盘、全部角色存图都是用到时才加载，入座几秒后空闲时提前下载结算要用的；往玩家页加大块功能时也这样按需加载，别直接 import 进首屏。
+  - logo：两个首页标题上方的是 `src/ui/AppLogo.tsx`（就是主屏幕图标 `icon-192.png`，屏幕矮时不显示）；JS 还没下载好时显示的那个写在 `index.html`、`online/index.html` 里（0.3 秒后才淡入，加载快就看不到），React 渲染时换掉。玩家首页底下是账号卡片（登录了写几局、胜率，点开是战绩）。
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
   - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
   - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。

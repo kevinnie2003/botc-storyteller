@@ -1,10 +1,11 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
+import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer, voteMvp } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
-import { accountAvailable, useAccount } from '../net/account'
+import { accountAvailable, fetchPlays, useAccount } from '../net/account'
+import { AppLogo } from '../ui/AppLogo'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -141,9 +142,11 @@ function JoinScreen() {
   const ready = value.length === CODE_LENGTH
   const noRelay = !relayURL()
   return (
-    <div className="dot-bg" style={{ ...page, justifyContent: 'center', gap: 22 }}>
-      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={rounded(36, 900)}>{t('说书人联机')}</div>
+    <div className="dot-bg" style={{ ...page, gap: 16 }}>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'safe center', gap: 22 }}>
+      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+        <AppLogo size={84} player />
+        <div style={{ ...rounded(36, 900), marginTop: 8 }}>{t('说书人联机')}</div>
         <div style={{ ...rounded(15, 600), opacity: 0.65 }}>{t('夜里用手机收说书人的信息')}</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
@@ -163,19 +166,58 @@ function JoinScreen() {
         {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
         {noRelay ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
         <button style={bigButton(true, !ready)} disabled={!ready} onClick={() => joinRoom(value)}>{t('进入房间')}</button>
-        <AccountLine when="join" />
         {pushState() === 'ios-install' ? (
           <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.45, textAlign: 'center' }}>
             {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间')}
           </div>
         ) : null}
       </div>
+      </div>
+      <AccountCard />
+    </div>
+  )
+}
+
+/** 首页底下的账号卡片：没登录是登录入口，登录了写几局、胜率，点开是战绩 */
+function AccountCard() {
+  const user = useAccount((s) => s.user)
+  const [open, setOpen] = useState(false)
+  const [plays, setPlays] = useState<PlayRecord[] | null>(null)
+  const showStats = !!user && !user.hideStats
+  useEffect(() => {
+    if (!showStats) return
+    let alive = true
+    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch(() => { /* 取不到就只写用户名 */ })
+    return () => { alive = false }
+  }, [showStats])
+  if (!accountAvailable()) return null
+  const wins = plays?.filter((p) => p.win).length ?? 0
+  const sub = !user ? t('登录账号，可以记下每局的角色和输赢')
+    : !showStats ? t('账号')
+    : !plays ? ''
+    : plays.length ? t('{games} · 胜率 {rate}%', { games: t('{n} 局', { n: plays.length }), rate: Math.round((wins * 100) / plays.length) })
+    : t('还没有战绩')
+  return (
+    <div style={{ width: '100%', maxWidth: 420, alignSelf: 'center', flexShrink: 0 }}>
+      <button onClick={() => setOpen(true)} style={{
+        display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', textAlign: 'left',
+        background: 'var(--paper)', color: 'var(--ink)', borderRadius: 18, border: '3px solid var(--ink)',
+      }}>
+        <SFIcon name="person.crop.circle" size={30} />
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
+          <span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ? user.username : t('登录')}</span>
+          <span style={{ ...rounded(13, 600), opacity: 0.65, minHeight: '1.25em' }}>{sub}</span>
+        </span>
+        <span style={{ ...rounded(14, 800), flexShrink: 0, opacity: 0.8 }}>{showStats ? t('我的战绩') : ''}</span>
+        <SFIcon name="chevron.right" size={15} />
+      </button>
+      <AccountView open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
 
 /** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面） */
-function AccountLine({ when }: { when: 'join' | 'seat' | 'end' }) {
+function AccountLine({ when }: { when: 'seat' | 'end' }) {
   const user = useAccount((s) => s.user)
   const linked = usePlayer((s) => s.accountName)
   const [open, setOpen] = useState(false)

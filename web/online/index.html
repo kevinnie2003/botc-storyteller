@@ -11,9 +11,18 @@
     <link rel="apple-touch-icon" href="/online/icon.png" />
     <link rel="icon" type="image/png" href="/online/favicon.png" />
     <title>说书人联机</title>
+    <style>
+      /* JS 还没下载好时显示的 logo（React 渲染时换掉）；很快就加载好的话不显示，免得一闪 */
+      html, body { margin: 0; background: #dedacd; }
+      :root[data-theme="dark"], :root[data-theme="dark"] body { background: #1d1b18; }
+      #boot-logo { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; animation: boot-logo-in .35s ease-out .3s both; }
+      #boot-logo img { width: 96px; height: 96px; border-radius: 23px; border: 3px solid #000; box-sizing: border-box; }
+      :root[data-theme="dark"] #boot-logo img { border-color: rgb(237, 232, 222); }
+      @keyframes boot-logo-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot-logo"><img src="/online/icon-192.png" alt="" /></div></div>
     <script type="module" src="/src/player/main.tsx"></script>
   </body>
 </html>

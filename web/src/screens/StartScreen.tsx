@@ -4,6 +4,7 @@ import { expandOfficialRoles } from '../game/officialRoles'
 import { useNav } from '../nav'
 import { rounded, STBigButton } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { AppLogo } from '../ui/AppLogo'
 import { useCompact } from '../ui/compact'
 import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
@@ -129,7 +130,8 @@ export function StartScreen() {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
         pointerEvents: 'none',
       }}>
-        <div style={{ ...rounded(compact ? 40 : 52, 900), marginBottom: compact ? 14 : 26 }}>{t('说书人')}</div>
+        <AppLogo size={compact ? 76 : 96} hideShort />
+        <div style={{ ...rounded(compact ? 40 : 52, 900), marginTop: compact ? -6 : -4, marginBottom: compact ? 14 : 26 }}>{t('说书人')}</div>
         <STBigButton title={t('开始游戏')} systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         <STBigButton title={t('设置')} systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
         {/* 玩家走错了地方：带他去说书人联机 */}
