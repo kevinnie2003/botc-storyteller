@@ -1,5 +1,8 @@
 // 游戏存档页，对应 iPad 版 Settings/ArchiveView.swift：每一局一张卡片，可以载入继续或复盘
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { makeBackup, restoreBackup } from '../game/backup'
+import { backupFileName, parseBackup, type BackupFile } from '../game/backupFile'
+import { downloadBlob } from '../ai/common'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -32,6 +35,90 @@ export function SeatRing({ alive, size = 76 }: { alive: boolean[]; size?: number
         )
       })}
     </svg>
+  )
+}
+
+/**
+ * 导出、导入全部存档：换手机、换浏览器、换网址时用（浏览器里的存档是按网址分开存的，换了网址就看不到了）。
+ * 导出的文件里有存档、AI 复盘、继续上一局和设置，没有 AI Key
+ */
+function BackupBar({ count }: { count: number }) {
+  const compact = useCompact()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const chip: React.CSSProperties = {
+    ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)',
+    display: 'flex', alignItems: 'center', gap: 6, opacity: busy ? 0.4 : 1,
+  }
+
+  const exportAll = async () => {
+    setBusy(true)
+    try {
+      const b = await makeBackup()
+      downloadBlob(new Blob([JSON.stringify(b)], { type: 'application/json' }), backupFileName())
+    } catch (e) {
+      showAlert({ title: '导出失败', message: (e as Error).message, buttons: [{ label: '好' }] })
+    }
+    setBusy(false)
+  }
+
+  const importFile = async (file: File) => {
+    let b: BackupFile
+    try {
+      b = parseBackup(await file.text())
+    } catch (e) {
+      showAlert({ title: '导入不了', message: (e as Error).message, buttons: [{ label: '好' }] })
+      return
+    }
+    showAlert({
+      title: `导入 ${b.games.length} 局存档？`,
+      message: '已经有的局会保留，同一局两边都有时留保存时间更新的那份。设置会换成文件里的，AI Key 没有导出，导入后要在设置里重新填。导入完页面会刷新。',
+      buttons: [
+        { label: '取消', role: 'cancel' },
+        {
+          label: '导入', action: () => {
+            setBusy(true)
+            void restoreBackup(b).then((r) => {
+              setBusy(false)
+              const parts = [`导入了 ${r.games} 局存档`]
+              if (r.recaps) parts.push(`${r.recaps} 份 AI 复盘`)
+              if (r.keptLocal) parts.push(`${r.keptLocal} 局这台设备上已经有，没有覆盖`)
+              showAlert({
+                title: '导入完成',
+                message: `${parts.join('，')}。页面刷新后生效。`,
+                buttons: [{ label: '好', action: () => location.reload() }],
+              })
+            }).catch((e: Error) => {
+              setBusy(false)
+              showAlert({ title: '导入失败', message: e.message, buttons: [{ label: '好' }] })
+            })
+          },
+        },
+      ],
+    })
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <button style={chip} disabled={busy} onClick={() => { void exportAll() }}>
+        <SFIcon name="square.and.arrow.up" size={15} weight="bold" />导出全部存档{count ? `（${count} 局）` : ''}
+      </button>
+      <button style={chip} disabled={busy} onClick={() => fileRef.current?.click()}>
+        <SFIcon name="square.and.arrow.down" size={15} weight="bold" />导入存档
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void importFile(f)
+        }}
+      />
+      <span style={{ ...rounded(13), opacity: 0.6, flexBasis: '100%' }}>换手机、换浏览器或者换网址时，先在原来的地方导出，再到新的地方导入。</span>
+    </div>
   )
 }
 
@@ -93,6 +180,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : 28, display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
       <STPageHeader title="游戏存档" onClose={onClose} />
+      <BackupBar count={entries.length} />
       {entries.length === 0 ? (
         <div style={{
           flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12,
