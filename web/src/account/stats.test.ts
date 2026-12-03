@@ -166,6 +166,22 @@ describe('战绩统计', () => {
     expect(get('hours')).toMatchObject({ level: 0, levels: 3, need: 10 })
     expect(new Set(list.map((x) => x.id)).size).toBe(list.length)
   })
+  it('玩家评选的 MVP 和 AI 的分开算：次数、得票、分级成就', () => {
+    const plays: PlayRecord[] = [
+      { ...play('厨师', false, true), gameId: 'p0', peerMvp: true, peerVotes: 4, mvp: ['win'] },
+      { ...play('僧侣', false, false), gameId: 'p1', peerMvp: false, peerVotes: 1 },
+      play('镇长', false, true),
+      ...Array.from({ length: 4 }, (_, i) => ({ ...play('士兵', false, true), gameId: `p${i + 2}`, peerMvp: true, peerVotes: 2 })),
+    ]
+    const s = playStats(plays)
+    expect(s.peerMvp).toEqual({ games: 6, mvp: 5, votes: 13 })
+    expect(s.mvp.win).toBe(1)
+    expect(achievements(s, null, plays).find((a) => a.id === 'peerMvp')).toMatchObject({ level: 2, levels: 3, times: 5, need: 20 })
+    // 最新一局（p0）当选，从众望所归升到人气之星
+    expect(gameAchievements(plays, [], 'p0').find((a) => a.id === 'peerMvp')).toMatchObject({ change: 'up', level: 2 })
+    expect(gameAchievements(plays, [], 'p1').find((a) => a.id === 'peerMvp')).toBeUndefined()
+  })
+
   it('没有战绩时胜率是 0', () => {
     expect(winRate(playStats([]))).toBe(0)
   })

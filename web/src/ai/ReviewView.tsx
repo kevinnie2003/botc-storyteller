@@ -28,6 +28,8 @@ interface ReviewProps {
   autoGenerate?: boolean
   /** AI 复盘有了（生成好了，或者以前就有）：说书人联机拿去发给玩家 */
   onRecap?: (recap: RecapData) => void
+  /** 放在最上面的东西（结束游戏后：玩家评选 MVP） */
+  top?: React.ReactNode
 }
 
 export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) {
@@ -38,7 +40,7 @@ export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) 
   )
 }
 
-function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewProps) {
+function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: ReviewProps) {
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
   const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
@@ -208,6 +210,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
           >{t('完成')}</button>
         </div>
 
+        {top}
         {game ? (
           <>
             <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
@@ -313,6 +316,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap }: ReviewPr
 
           {/* 座位和 AI 复盘 */}
           <div style={{ width: 430, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
+            {top}
             <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
               <div style={{ display: 'flex', gap: 6, padding: 10, width: 'max-content' }}>
                 {game.playersAssignedCharacters.map((c, i) => {

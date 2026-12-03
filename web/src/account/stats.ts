@@ -33,6 +33,8 @@ export interface PlayStats extends Tally {
   perf: PerfTotals
   /** AI 复盘里当 MVP 的次数 */
   mvp: { win: number; lose: number; mvp: number }
+  /** 同桌玩家评选：评选过几局（公布了的）、当选全场 MVP 几次、一共得了几票 */
+  peerMvp: { games: number; mvp: number; votes: number }
   /** 常一起玩的人（同桌也登录了账号的），一起玩得多的在前 */
   mates: MateTally[]
 }
@@ -75,7 +77,7 @@ export function playStats(plays: PlayRecord[]): PlayStats {
     byTeam: { townsfolk: tally(), outsider: tally(), minion: tally(), demon: tally(), traveler: tally() },
     recent: [], streak: 0, bestStreak: 0, survived: tally(),
     perf: { games: 0, nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, death: { night: 0, executed: 0, day: 0, alive: 0 }, days: 0, timed: 0, minutes: 0 },
-    mvp: { win: 0, lose: 0, mvp: 0 }, mates: [],
+    mvp: { win: 0, lose: 0, mvp: 0 }, peerMvp: { games: 0, mvp: 0, votes: 0 }, mates: [],
   }
   const mates = new Map<string, MateTally>()
   const roles = new Map<string, RoleTally>()
@@ -107,6 +109,9 @@ export function playStats(plays: PlayRecord[]): PlayStats {
       if (f.minutes) { P.timed += 1; P.minutes += f.minutes }
     }
     for (const k of p.mvp ?? []) s.mvp[k] += 1
+    if (p.peerMvp !== undefined) s.peerMvp.games += 1
+    if (p.peerMvp) s.peerMvp.mvp += 1
+    s.peerMvp.votes += p.peerVotes ?? 0
     for (const m of p.mates ?? []) {
       // 删了账号的（查不到名字）不显示
       if (!m.name) continue
@@ -200,6 +205,7 @@ export const TIERS = {
   scripts: [3, 10],
   demonHunter: [1, 5],
   mvp: [1, 5],
+  peerMvp: [1, 5, 20],
   hours: [10, 24, 100],
   host: [1, 10, 50],
 } as const
@@ -286,6 +292,7 @@ export function achievements(s: PlayStats, h: HostedStats | null, plays: PlayRec
     // MVP
     tier('mvp', mvps, true),
     many('loseMvp', s.mvp.lose),
+    tier('peerMvp', s.peerMvp.mvp, true),
     // 一起玩的人
     a('mates10', s.mates.length, 10),
     a('partner', maxOf(s.mates.map((m) => m.games)), 10),

@@ -1,4 +1,5 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
+import { HostMvp } from './HostMvp'
 import { useEffect, useState } from 'react'
 import { game, useGame } from '../game/store'
 import type { Character } from '../game/types'
@@ -132,6 +133,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               </div>
             </STSection>
 
+            <HostMvp />
             <HostPush />
 
             <STSection title={t('座位')}>

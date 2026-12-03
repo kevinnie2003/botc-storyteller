@@ -55,8 +55,14 @@ async function openRoom(seats: number, seated = seats) {
     players.push(p)
   }
   await host.settle()
-  return { code, host, players }
+  return { code, hostToken, host, players }
 }
+
+/** 说书人结束游戏（发复盘） */
+const endGame = (code: string, hostToken: string, seats: number) => exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+  method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+  body: JSON.stringify({ winner: 'good', results: Array.from({ length: seats }, () => true), recap: null, game: { gameID: 'mvp-game' }, roles: [] }),
+})
 
 const grimoire = (name = '间谍'): GrimoireInfo => ({
   seats: [
@@ -192,5 +198,81 @@ describe('新的一晚', () => {
     players[0].send({ type: 'respond', id: 'c1', picks: [2, 0] })
     const m = await host.waitFor('host', (h) => h.messages.some((x) => x.id === 'c1' && !!x.picks))
     expect(m.messages.find((x) => x.id === 'c1')!.picks).toEqual([2, 0])
+  })
+})
+
+describe('MVP 评选', () => {
+  it('游戏结束前不能投；公布前只看得到几个人投了；可以改票、投自己；都投完自动公布，平票并列；公布后不能再改', async () => {
+    const { code, hostToken, host, players } = await openRoom(4)
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    await host.settle()
+    expect(host.room()?.ended).toBeNull()
+    expect(players[0].log.some((m) => m.type === 'mvpPick')).toBe(false)
+
+    await endGame(code, hostToken, 4)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    expect(host.room()?.ended?.mvp).toEqual({ voted: 0, total: 4 })
+
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    expect((await players[0].waitFor('mvpPick')).seat).toBe(1)
+    players[0].send({ type: 'mvpVote', seat: 2 })
+    await players[0].waitFor('mvpPick', (m) => m.seat === 2)
+    players[1].send({ type: 'mvpVote', seat: 1 })
+    players[2].send({ type: 'mvpVote', seat: 2 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 3)
+    // 公布前谁都看不到票数
+    for (const c of [host, ...players]) expect(c.room()?.ended?.mvp).toEqual({ voted: 3, total: 4 })
+
+    players[3].send({ type: 'mvpVote', seat: 1 })
+    const done = await players[2].waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect(done.room.ended?.mvp).toEqual({ voted: 4, total: 4, counts: [0, 2, 2, 0], winners: [1, 2] })
+
+    players[3].send({ type: 'mvpVote', seat: 0 })
+    await host.settle()
+    expect(host.room()?.ended?.mvp?.counts).toEqual([0, 2, 2, 0])
+  })
+
+  it('说书人不能投，可以提前公布；没人投就没有 MVP；换了人的座位那票不算', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    host.send({ type: 'mvpVote', seat: 0 })
+    players[0].send({ type: 'mvpVote', seat: 0 })
+    players[1].send({ type: 'mvpVote', seat: 0 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 2)
+    players[1].send({ type: 'leave' })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.total === 2)
+    expect(host.room()?.ended?.mvp?.voted).toBe(1)
+    // 玩家不能公布
+    players[2].send({ type: 'mvpReveal' })
+    await host.settle()
+    expect(host.room()?.ended?.mvp?.winners).toBeUndefined()
+    host.send({ type: 'mvpReveal' })
+    const r = await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect(r.room.ended?.mvp).toMatchObject({ voted: 1, counts: [1, 0, 0], winners: [0] })
+
+    const empty = await openRoom(2)
+    await endGame(empty.code, empty.hostToken, 2)
+    await empty.host.waitFor('room', (m) => !!m.room.ended)
+    empty.host.send({ type: 'mvpReveal' })
+    expect((await empty.host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp).toMatchObject({ voted: 0, winners: [] })
+  })
+
+  it('重新连上收到自己投了谁；新的一局清掉评选', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    await players[0].waitFor('mvpPick')
+    const token = (await players[0].waitFor('seated')).seatToken
+    players[0].close()
+    const again = await connect(code)
+    again.send({ type: 'hello', seatToken: token })
+    expect((await again.waitFor('mvpPick')).seat).toBe(1)
+    host.send({ type: 'reset', reseat: false })
+    await host.waitFor('room', (m) => !m.room.ended)
+    await endGame(code, hostToken, 2)
+    const r = await host.waitFor('room', (m) => !!m.room.ended)
+    expect(r.room.ended?.mvp).toEqual({ voted: 0, total: 2 })
   })
 })

@@ -309,6 +309,41 @@ describe('玩家战绩', () => {
     expect(plays[0]).toMatchObject({ gameId: 'late-1', seat: 1, role: '厨师', win: true })
   })
 
+  it('玩家评选的 MVP 公布后记进战绩（和 AI 的 MVP 分开），得的票也记', async () => {
+    const alice = await register()
+    const bob = await register()
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const players: Client[] = []
+    for (let seat = 0; seat < 3; seat++) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+      await p.waitFor('seated')
+      players.push(p)
+    }
+    players[0].send({ type: 'account', token: alice.token })
+    players[1].send({ type: 'account', token: bob.token })
+    await players[0].waitFor('account')
+    await players[1].waitFor('account')
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'good', results: [true, true, false], recap: null, game: { gameID: 'peer-1' }, roles: [{ name: '厨师', evil: false }, { name: '僧侣', evil: false }, { name: '小恶魔', evil: true }] }),
+    })
+    players[0].send({ type: 'mvpVote', seat: 0 })
+    players[1].send({ type: 'mvpVote', seat: 0 })
+    players[2].send({ type: 'mvpVote', seat: 1 })
+    let a: PlayRecord[] = []
+    for (let i = 0; i < 50 && !a[0]?.peerMvp; i++) {
+      a = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+      if (!a[0]?.peerMvp) await new Promise((r) => setTimeout(r, 20))
+    }
+    expect(a[0]).toMatchObject({ gameId: 'peer-1', peerMvp: true, peerVotes: 2, mvp: [] })
+    const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
+    expect(b[0].peerMvp).toBe(false)
+    expect(b[0].peerVotes).toBe(1)
+  })
+
   it('记下个人表现和 AI 复盘里的 MVP', async () => {
     const alice = await register()
     const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
