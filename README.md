@@ -122,6 +122,13 @@
 
 ![结束和复盘，easy](docs/images/ending.jpg)
 
+### 查战绩
+
+- 玩家登录账号再入座，游戏结束时这局的角色、输赢、提名投票和死活会记进“我的战绩”，结算页上还会显示这局达成了哪些成就。
+- 账号页能看胜率、连胜、阵营和角色、AI 复盘 MVP、常一起玩的人、说书人战绩和四十多个成就，点开一局能再看这局的复盘。
+
+![查战绩，easy](docs/images/stats.jpg)
+
 ## AI 功能
 
 AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型。支持 Claude、DeepSeek、OpenAI、Gemini、通义千问、Kimi、智谱、OpenRouter，以及任何 OpenAI 兼容接口。网页版推荐用 Claude 或 OpenRouter，通义千问、Kimi、智谱可能不允许网页直接调用。Key 只存在这个浏览器里，不会上传到别处。不填 Key 也能用除 AI 以外的所有功能。

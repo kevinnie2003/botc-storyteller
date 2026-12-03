@@ -37,6 +37,40 @@ const L = EN ? {
 // 界面文字按中文写，英文版去网页的英文字典里查（拿到字典之前先原样返回）
 let dict = {}
 const T = (zh) => (EN ? dict[zh] ?? zh : zh)
+
+// “查战绩”用的假战绩：这一局（2号，赢了）是第 50 局，前面 49 局造好。从新到旧排，和中转给的一样。
+// 这局刚好达成：老玩家（50 局）、五连胜（前 4 局都赢）、猎魔人又一次（投票处决了小恶魔）
+function statsPlays(info, me) {
+  const day = 86400000, now = Date.now()
+  const chars = info.chars
+  const others = EN ? ['Bad Moon Rising', 'Sects & Violets'] : ['黯月初升', '梦殒春宵']
+  const names = L.names.filter((_, i) => i !== 1)
+  // 输赢：前 4 局赢，再往前是一局输，其余的连胜不超过 3
+  const old = 'WWWWL' + 'WWLWLWWWLWLLWWLWWWLWLWWLLWWWLWLWWLWLWWWLLWLW'
+  const evilOf = (c) => c.team === 'minion' || c.team === 'demon'
+  const at = (k) => { const d = new Date(now - k * 3 * day); d.setHours(21, 30, 0, 0); return d.getTime() }
+  const base = { roomCode: 'READ', nickname: me.username }
+  const plays = [{
+    ...base, gameId: info.gameID, playName: info.playName, seat: 1, playerCount: chars.length, role: chars[1].name, evil: false, win: true, winner: 'good',
+    endedAt: at(0), detail: true, team: chars[1].team, icon: chars[1].imageURL, alive: true,
+    perf: { nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 34 }, mvp: [],
+    mates: names.slice(0, 4).map((name, i) => ({ id: `m${i}`, name, evil: evilOf(chars[i === 0 ? 0 : i + 1]) })),
+  }]
+  for (let k = 1; k < 50; k++) {
+    const c = chars[(k * 5) % chars.length]
+    const evil = evilOf(c)
+    const win = old[k - 1] === 'W'
+    const death = k % 5 === 1 ? 'night' : k % 5 === 3 ? 'executed' : k % 11 === 6 ? 'day' : undefined
+    plays.push({
+      ...base, gameId: `old-${k}`, playName: k % 5 === 2 ? others[0] : k % 7 === 4 ? others[1] : info.playName, seat: k % 8, playerCount: 7 + (k % 6),
+      role: c.name, evil, win, winner: win === evil ? 'evil' : 'good', endedAt: at(k), detail: k < 12, team: c.team, icon: c.imageURL, alive: !death,
+      perf: { nominations: k % 3, nominated: k % 4 === 0 ? 1 : 0, votes: 2 + (k % 3), votedOut: 1 + (k % 2), votedDemon: k % 7 === 3 ? 1 : 0, days: 3 + (k % 3), nights: 3 + (k % 3), minutes: 50 + ((k * 7) % 40), ...(death ? { death, deathDay: 2 } : {}) },
+      mvp: [2, 9, 15, 23, 31].includes(k) ? [win ? 'win' : 'lose'] : [],
+      mates: names.flatMap((name, i) => ((k + i) % 3 !== 0 ? [{ id: `m${i}`, name, evil: (k + i) % 4 === 0 }] : [])),
+    })
+  }
+  return plays
+}
 // 截图前等角色图标都下载好（图标从网上加载，刚开局时还没到，截出来是空的圆）
 // 只看屏幕里的图：剧本列表下面懒加载的图标在屏幕外，不滚过去永远不会加载，也不在截图里
 const unloaded = () => [...document.images].filter((i) => {
@@ -234,6 +268,36 @@ await step('end game', async () => {
   await pA.waitForTimeout(900); await toEnd(pA); await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-win.png' })
   await toEnd(pB); await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-lose.png' })
   await st.waitForTimeout(800); await toEnd(st); await st.waitForTimeout(300); await snap(st, { path: D + 'ipad-review.png' })
+})
+// ——— 查战绩：2号 登录了账号，这局是第 50 局 ———
+// 拍图时没法真的用 Google 登录，账号接口（中转的 /me…）由脚本拦下来，喂一份造好的 49 局战绩加上这一局
+await step('stats', async () => {
+  const info = await pA.evaluate(async () => {
+    const { usePlayer } = await import('/src/net/player.ts')
+    const g = usePlayer.getState().final?.game ?? {}
+    return { gameID: g.gameID, playName: g.playName, chars: (g.playersAssignedCharacters ?? []).map((c) => ({ name: c.name, team: c.team, imageURL: c.imageURL })) }
+  })
+  const me = { id: 'readme-me', username: L.names[1], createdAt: Date.now() - 1000 * 86400 * 200 }
+  const plays = statsPlays(info, me)
+  await pA.context().route((url) => url.port === '8787' && url.pathname.startsWith('/me'), (route) => {
+    const path = new URL(route.request().url()).pathname
+    const body = path === '/me' ? me : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : null
+    return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body ?? {}) })
+  })
+  // 先登录，等中转回过“账号不对”（拍图用的口令是假的），再说这个座位记进了账号
+  await pA.evaluate(async (me) => { const { useAccount } = await import('/src/net/account.ts'); useAccount.setState({ token: 'readme', user: me }) }, me)
+  await pA.waitForTimeout(1500)
+  await pA.evaluate(async (name) => { const { usePlayer } = await import('/src/net/player.ts'); usePlayer.setState({ accountName: name }) }, me.username)
+  await pA.getByText(T('这局达成的成就'), { exact: true }).waitFor({ timeout: 10000 })
+  // 账号页：上面是个人卡片和战绩，往下滑是成就和我的表现
+  await pA.locator('button', { hasText: T('我的战绩') }).first().click()
+  await pA.getByText(T('最长连胜'), { exact: true }).waitFor({ timeout: 10000 })
+  await pA.waitForTimeout(800); await snap(pA, { path: D + 'p-stats.png' })
+  await pA.getByText(new RegExp(`^${T('成就 {done}/{all}').replace('{done}/{all}', '\\d+/\\d+')}$`)).first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await pA.waitForTimeout(600); await snap(pA, { path: D + 'p-badges.png' })
+  // 结算页上这局达成的成就：等礼炮放完（30 秒），彩纸不挡字
+  await pA.getByRole('button', { name: T('完成'), exact: true }).first().click()
+  await pA.waitForTimeout(30000); await snap(pA, { path: D + 'p-end-badges.png' })
 })
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })
