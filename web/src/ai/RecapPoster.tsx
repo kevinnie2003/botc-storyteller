@@ -88,7 +88,7 @@ export function recapFrom(object: Record<string, unknown>): RecapData {
 // MARK: 海报
 
 /** 浅色的颜色变量，和 theme.css 的 :root 一样 */
-const lightVars = {
+export const lightVars = {
   '--mainbg': '#dedacd', '--paper': '#f6f1e2', '--ink': '#000000', '--goodTextBg': '#f6f1e2', '--evilTextBg': '#f6f1e2',
   '--townsfolk': '#0e7fcf', '--outsider': '#3988a0', '--minion': '#8f1701', '--demon': '#2b0303', '--traveler': '#670eab',
   '--fabled': '#ffa648', '--minionInk': '#8f1701', '--demonInk': '#2b0303', colorScheme: 'light',
