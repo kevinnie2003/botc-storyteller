@@ -15,7 +15,7 @@ const phone = (src, w = 380) => `<div class="phone"><img src="${dir}/${src}" sty
 
 // 英文版的标题和说明，按文件名对上
 const english = {
-  'start.jpg': ['Start screen', 'Works in the browser on an iPad, phone or computer; players join the room in one tap'],
+  'start.jpg': ['Start screen', 'Storytellers open it in a browser; players join on their phone with the room code'],
   'grimoire.jpg': ['Grimoire', 'Cards, reminders, Demon bluffs and jinxes, all on one screen'],
   'night.jpg': ['Night order', 'Only characters in play, a hint for every step, and a dark theme at night'],
   'phone.jpg': ['Storytelling on a phone', 'Its own phone layout; build a line in the notepad and show it to a player'],
@@ -27,7 +27,7 @@ const english = {
   'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs and achievements'],
 }
 const slides = [
-  ['start.jpg', '开局，easy', 'iPad、手机、电脑打开网页就能用，玩家点“我是玩家”直接加入房间', ipad('ipad-start.png', 900) + phone('phone-start.png', 340)],
+  ['start.jpg', '开局，easy', '说书人打开网页就能带局，玩家用手机打开联机页，输入房间号加入', ipad('ipad-start.png', 900) + phone('p-start.png', 340)],
   ['grimoire.jpg', '魔典，easy', '卡片、标记、恶魔伪装、相克提示，一屏看全', ipad('ipad-day.png')],
   ['night.jpg', '夜晚顺序，easy', '只列在场角色，附上每一步的提示，入夜自动换成深色', ipad('ipad-night.png')],
   ['phone.jpg', '手机说书，easy', '手机上单独一套布局，记事本拼好一句话直接举给玩家看', phone('phone-day.png') + phone('phone-night.png') + phone('phone-notepad.png')],

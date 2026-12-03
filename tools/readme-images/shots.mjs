@@ -94,12 +94,12 @@ const st = await ctx(1180, 820)
 await st.goto(B + '/')
 await st.waitForTimeout(1500)
 if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
-// 开始页：iPad 和手机各一张
+// 开始页：说书人页（iPad）和玩家联机页（手机）各一张
 await snap(st, { path: D + 'ipad-start.png' })
 {
   const ph = await ctx(390, 844)
-  await ph.goto(B + '/'); await ph.waitForTimeout(1500)
-  await snap(ph, { path: D + 'phone-start.png' })
+  await ph.goto(B + '/online/'); await ph.waitForTimeout(1500)
+  await snap(ph, { path: D + 'p-start.png' })
   await ph.context().close()
 }
 const setup = await st.evaluate(async (L) => {
