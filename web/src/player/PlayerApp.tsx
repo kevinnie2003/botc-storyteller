@@ -8,12 +8,10 @@ import { AccountView } from '../account/AccountView'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { mono, rounded, STChoice, STChoiceRow, STSection } from '../ui/kit'
+import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { ReviewTimeline } from '../ai/ReviewTimeline'
-import { fetchIcons, iconIsCached, normalizeRecap, renderRecapPoster } from '../ai/RecapPoster'
-import type { GameSaveData } from '../game/types'
+import { FinalReview } from '../ai/FinalReview'
 import { AlertHost, showAlert } from '../ui/Alert'
 import { makeCharacter, type Team } from '../game/types'
 import { PhoneAllCharacterInfos, saveCharacterInfosImage, type LayoutData } from '../overlays/AllCharacterInfos'
@@ -881,53 +879,10 @@ function EndView() {
   const seat = usePlayer((s) => s.seat)
   const final = usePlayer((s) => s.final)
   const [replay, setReplay] = useState(0)
-  const game = (final?.game ?? null) as GameSaveData | null
-  const recap = useMemo(() => normalizeRecap(final?.recap ?? null), [final])
-  const [tab, setTab] = useState<'timeline' | 'recap'>('timeline')
-  const [poster, setPoster] = useState<Blob | null>(null)
-  const [posterURL, setPosterURL] = useState('')
-
-  // AI 复盘到了：画成长图（先用手上有的图标画，再补下载缺的图标重画），并切过去
-  useEffect(() => {
-    if (!game || !recap) return
-    let cancelled = false
-    setTab('recap')
-    ;(async () => {
-      const first = await renderRecapPoster(game, recap)
-      if (cancelled) return
-      setPoster(first)
-      const missing = [...new Set(game.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u && !iconIsCached(u)))]
-      if (!missing.length) return
-      await fetchIcons(missing, 8000)
-      const again = await renderRecapPoster(game, recap)
-      if (!cancelled && again) setPoster(again)
-    })()
-    return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [final])
-  useEffect(() => {
-    if (!poster) { setPosterURL(''); return }
-    const url = URL.createObjectURL(poster)
-    setPosterURL(url)
-    return () => URL.revokeObjectURL(url)
-  }, [poster])
 
   if (!ended) return null
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
-
-  const savePoster = async () => {
-    if (!poster) return
-    const file = new File([poster], game?.playName ? t('{name}-复盘.png', { name: game.playName }) : t('复盘.png'), { type: 'image/png' })
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }) } catch { /* 取消了 */ }
-      return
-    }
-    const a = document.createElement('a')
-    a.href = posterURL
-    a.download = file.name
-    a.click()
-  }
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -944,25 +899,9 @@ function EndView() {
         <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : `${t('游戏结束')} · ${winnerText(ended.winner)}`}</span>
       </button>
       <AccountLine when="end" />
-      {!game ? (
+      {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
-      ) : (
-        <>
-          <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
-          <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
-            {tab === 'timeline' ? <ReviewTimeline game={game} /> : posterURL ? (
-              <>
-                <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }} />
-                <button style={bigButton(false)} onClick={() => { void savePoster() }}>{t('保存图片')}</button>
-              </>
-            ) : (
-              <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
-                {recap ? t('正在画复盘图…') : t('说书人生成 AI 复盘后会显示在这里')}
-              </div>
-            )}
-          </div>
-        </>
-      )}
+      ) : <FinalReview final={final} />}
     </div>
   )
 }

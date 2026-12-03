@@ -227,6 +227,44 @@ describe('玩家战绩', () => {
     expect(b[0]).toMatchObject({ seat: 2, role: '小恶魔', evil: true, win: true })
   })
 
+  it('每局存一份精简的复盘，战绩里点开看：时间线和 AI 复盘要用的都在，用不到的不存', async () => {
+    const alice = await register()
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 0, name: '玩家1' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: alice.token })
+    await p.waitFor('account')
+    const chef = { id: 'chef', name: '厨师', team: 'townsfolk', imageURL: 'chef.png', ability: '很长的能力', firstNightOrder: 3 }
+    const imp = { id: 'imp', name: '小恶魔', team: 'demon', imageURL: 'imp.png', ability: '很长的能力', firstNightOrder: 0 }
+    const log = { id: 'l1', timestamp: 1, type: 6, message: '1号玩家 厨师 死亡', messager: 0, source: '', characterName: '厨师', logText: '', audioURL: 'x', playerNumbers: [0], playerCharacters: ['厨师'], playerTeams: [0] }
+    const final = {
+      winner: 'evil', results: [false, true], recap: { headline: '恶魔赢了' }, roles: [{ name: '厨师', evil: false }, { name: '小恶魔', evil: true }],
+      game: { gameID: 'detail-1', playName: '暗流涌动', aliveCount: 1, playersIsAlive: [false, true], playersAssignedCharacters: [chef, imp], characters: [chef, imp], allReminders: [{ from: '厨师' }], allLogs: [log] },
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+
+    const plays = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+    expect(plays[0]).toMatchObject({ gameId: 'detail-1', detail: true })
+    const d = await call<{ winner: string; results: boolean[]; recap: unknown; game: Record<string, unknown> }>('/me/plays/detail-1', { token: alice.token })
+    expect(d.status).toBe(200)
+    expect(d.body).toMatchObject({ winner: 'evil', results: [false, true], recap: { headline: '恶魔赢了' } })
+    expect(d.body.game).toMatchObject({ playName: '暗流涌动', aliveCount: 1, playersIsAlive: [false, true] })
+    expect(d.body.game.playersAssignedCharacters).toEqual([
+      { id: 'chef', name: '厨师', team: 'townsfolk', imageURL: 'chef.png' },
+      { id: 'imp', name: '小恶魔', team: 'demon', imageURL: 'imp.png' },
+    ])
+    expect(d.body.game.allLogs).toEqual([{ id: 'l1', type: 6, message: '1号玩家 厨师 死亡', messager: 0, characterName: '厨师', logText: '', playerNumbers: [0], playerCharacters: ['厨师'], playerTeams: [0] }])
+    expect(d.body.game.characters).toBeUndefined()
+    expect(d.body.game.allReminders).toBeUndefined()
+    // 别人看不到，没有的局 404
+    const bob = await register()
+    expect((await call('/me/plays/detail-1', { token: bob.token })).status).toBe(404)
+    expect((await call('/me/plays/nope', { token: alice.token })).status).toBe(404)
+  })
+
   it('游戏结束以后才登录，这一局也记进去', async () => {
     const alice = await register()
     const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })

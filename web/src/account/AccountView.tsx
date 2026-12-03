@@ -10,6 +10,8 @@ import type { PlayRecord } from '../net/protocol'
 import { syncNow, useSync } from '../game/cloudSync'
 import { playStats, winRate } from './stats'
 import { GoogleButton } from './GoogleButton'
+import { PlayDetail } from './PlayDetail'
+import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, locale, savedLang, setLang, t } from '../i18n'
 import type { Lang } from '../i18n'
 
@@ -32,15 +34,19 @@ export function AccountView({ open, onClose, storyteller = false, top }: { open:
 function AccountContent({ onClose, storyteller, top }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
+  // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
+  const [openPlay, setOpenPlay] = useState<PlayRecord | null>(null)
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
+      {openPlay ? <PlayDetail play={openPlay} onBack={() => setOpenPlay(null)} /> : null}
+      <div style={{ display: openPlay ? 'none' : 'contents' }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {top}
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
         ) : user ? (
-          <SignedIn storyteller={storyteller} />
+          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} />
         ) : (
           <STSection title={t('登录')}>
             <GoogleButton />
@@ -53,11 +59,12 @@ function AccountContent({ onClose, storyteller, top }: { onClose: () => void; st
           {t('只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。')}<a href={privacyURL} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{t('隐私政策')}</a>
         </div>
       </div>
+      </div>
     </div>
   )
 }
 
-function SignedIn({ storyteller }: { storyteller: boolean }) {
+function SignedIn({ storyteller, onOpen }: { storyteller: boolean; onOpen: (p: PlayRecord) => void }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
   return (
@@ -77,7 +84,7 @@ function SignedIn({ storyteller }: { storyteller: boolean }) {
         </div>
         {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
       </STSection>
-      <Stats />
+      <Stats onOpen={onOpen} />
     </>
   )
 }
@@ -138,8 +145,10 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
 }
 
 /** 我的战绩：当玩家时入座登录记下的 */
-export function Stats() {
+/** 战绩：统计、玩过的角色、对局列表（存了复盘的可以点开，onOpen） */
+function Stats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
   const [plays, setPlays] = useState<PlayRecord[] | null>(null)
+  const [all, setAll] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
@@ -183,19 +192,34 @@ export function Stats() {
           ))}
         </div>
       </STSection>
-      <STSection title={t('最近的对局')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {plays.slice(0, 15).map((p) => (
-            <div key={p.gameId} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ ...rounded(14, 900), width: 28, textAlign: 'center', color: p.win ? 'var(--townsfolk)' : 'var(--demonInk)' }}>{p.win ? t('胜') : t('负')}</span>
-              <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-                <div style={{ ...rounded(15, 800), color: p.evil ? 'var(--demonInk)' : 'var(--ink)' }}>{p.role || t('未知角色')}</div>
-                <div style={{ ...rounded(12, 600), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
+      <STSection title={t('对局')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {(all ? plays : plays.slice(0, 15)).map((p) => {
+            const row = (
+              <>
+                <span style={{ ...rounded(14, 900), width: 28, textAlign: 'center', flexShrink: 0, color: p.win ? 'var(--townsfolk)' : 'var(--demonInk)' }}>{p.win ? t('胜') : t('负')}</span>
+                <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3, textAlign: 'left' }}>
+                  <div style={{ ...rounded(15, 800), color: p.evil ? 'var(--demonInk)' : 'var(--ink)' }}>{p.role || t('未知角色')}</div>
+                  <div style={{ ...rounded(12, 600), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
+                  </div>
                 </div>
-              </div>
+              </>
+            )
+            const line: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', width: '100%', color: 'var(--ink)' }
+            // 存了复盘的（以前记的没有）可以点开
+            return p.detail ? (
+              <button key={p.gameId} onClick={() => onOpen(p)} style={line}>
+                {row}
+                <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(50), flexShrink: 0 }} />
+              </button>
+            ) : <div key={p.gameId} style={line}>{row}</div>
+          })}
+          {!all && plays.length > 15 ? (
+            <div style={{ display: 'flex', marginTop: 6 }}>
+              <STChoice selected={false} onClick={() => setAll(true)}><span style={rounded(15, 800)}>{t('显示全部 {n} 局', { n: plays.length })}</span></STChoice>
             </div>
-          ))}
+          ) : null}
         </div>
       </STSection>
     </>

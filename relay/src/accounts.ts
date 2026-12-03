@@ -127,6 +127,8 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, deleted_at INTEGER, data BLOB)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS recaps (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, data BLOB NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS plays (game_id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL, json TEXT NOT NULL)`)
+    // 每局的复盘（精简过的存档加 AI 复盘，见 web/src/net/playDetail.ts），点开战绩里的一局时看
+    sql.exec(`CREATE TABLE IF NOT EXISTS play_details (game_id TEXT PRIMARY KEY, data BLOB NOT NULL)`)
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -174,15 +176,32 @@ export class UserData extends DurableObject<object> {
     return row ? gunzip(row.data) : null
   }
 
-  /** 记一条战绩：同一局再记（比如 AI 复盘好了说书人又传一次）就更新，结束时间用第一次的 */
-  async recordPlay(p: PlayRecord): Promise<void> {
+  /**
+   * 记一条战绩：同一局再记（比如 AI 复盘好了说书人又传一次）就更新，结束时间用第一次的。
+   * final 是这一局精简过的复盘（FinalInfo 的 JSON），一起存下，以后在战绩里点开看
+   */
+  async recordPlay(p: PlayRecord, final?: string): Promise<void> {
     const old = this.sql.exec<{ ended_at: number }>('SELECT ended_at FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
-    const rec = { ...p, endedAt: old?.ended_at ?? p.endedAt }
+    const { detail: _, ...rest } = p
+    const rec = { ...rest, endedAt: old?.ended_at ?? p.endedAt }
     this.sql.exec('INSERT OR REPLACE INTO plays (game_id, ended_at, json) VALUES (?, ?, ?)', p.gameId, rec.endedAt, JSON.stringify(rec))
+    if (final) {
+      const blob = await gzip(final)
+      if (blob.byteLength <= MAX_BLOB) this.sql.exec('INSERT OR REPLACE INTO play_details (game_id, data) VALUES (?, ?)', p.gameId, blob)
+    }
   }
 
+  /** 战绩列表；detail 表示这一局存了完整复盘，可以点开 */
   async plays(): Promise<PlayRecord[]> {
-    return this.sql.exec<{ json: string }>('SELECT json FROM plays ORDER BY ended_at DESC LIMIT 2000').toArray().map((r) => JSON.parse(r.json) as PlayRecord)
+    return this.sql.exec<{ json: string; has: number }>(
+      'SELECT p.json AS json, d.game_id IS NOT NULL AS has FROM plays p LEFT JOIN play_details d ON d.game_id = p.game_id ORDER BY p.ended_at DESC LIMIT 2000',
+    ).toArray().map((r) => ({ ...(JSON.parse(r.json) as PlayRecord), detail: !!r.has }))
+  }
+
+  /** 一局的复盘（精简过的 FinalInfo 的 JSON 文本） */
+  async playDetail(gameId: string): Promise<string | null> {
+    const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM play_details WHERE game_id = ?', gameId).toArray()[0]
+    return row ? gunzip(row.data) : null
   }
 
   /** 删除账号时把数据全删掉 */
