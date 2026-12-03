@@ -168,9 +168,10 @@ function StatusDot() {
   const ok = status === 'online'
   const label = !ok ? (status === 'connecting' ? '连接中' : '断线重连中') : hostOnline ? '已连接' : '说书人不在线'
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap' }}>
-      <span style={{ width: 9, height: 9, borderRadius: '50%', background: ok && hostOnline ? '#34c759' : ok ? '#ff9f0a' : '#ff3b30' }} />
-      {label}
+    <span role="status" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap' }}>
+      <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: ok && hostOnline ? '#34c759' : ok ? '#ff9f0a' : '#ff3b30' }} />
+      {/* 连上了只留绿点，省地方；有问题才写字 */}
+      {ok && hostOnline ? null : <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
     </span>
   )
 }
@@ -253,6 +254,8 @@ function SeatedScreen() {
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
   const [showNotes, setShowNotes] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
+  const accountName = usePlayer((s) => s.accountName)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const ended = !!room?.ended
 
@@ -268,11 +271,12 @@ function SeatedScreen() {
     setShowPlayers(false)
     setShowScript(false)
     setShowNotes(false)
+    setShowAccount(false)
   }, [pendingId])
 
   return (
     <div style={{ ...page, gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{
           width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900),
@@ -281,8 +285,8 @@ function SeatedScreen() {
           <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {seat + 1}号{name ? ` · ${name}` : ''}{room?.phase ? ` · ${room.phase}` : ''}
           </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>房间 {code}</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
+            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', flexShrink: 0 }}>房间 {code}</span>
             <StatusDot />
           </div>
         </div>
@@ -307,6 +311,16 @@ function SeatedScreen() {
         >
           <SFIcon name="list.bullet.clipboard" size={20} />
         </button>
+        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；登录了的话实心显示 */}
+        {accountAvailable() ? (
+          <button
+            aria-label={accountName ? `账号：${accountName}` : '登录账号'}
+            onClick={() => setShowAccount(true)}
+            style={{ ...headerButton, ...(accountName ? { background: 'var(--ink)', color: 'var(--mainbg)' } : null) }}
+          >
+            <SFIcon name="person.crop.circle" size={20} />
+          </button>
+        ) : null}
       </div>
 
       {!ended ? <TimerBar /> : null}
@@ -330,6 +344,7 @@ function SeatedScreen() {
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
+      <AccountView open={showAccount} onClose={() => setShowAccount(false)} />
     </div>
   )
 }
@@ -988,7 +1003,9 @@ function FirstHint() {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 14, background: 'var(--paper)', border: '2.5px solid var(--ink)', flexShrink: 0 }}>
       <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.5 }}>
-        说书人发来的信息会显示在这里，看完点确认。长按下面的按钮看自己的角色，旁边的锁可以锁住它。右上角三个按钮是玩家列表、全部角色能力和收到的信息。
+        <div>信息会显示在这里，看完点确认。</div>
+        <div>长按底部按钮看角色，点锁锁住。</div>
+        <div>右上角：玩家、角色、记录、账号。</div>
       </div>
       <button aria-label="知道了" onClick={close} style={{ ...rounded(14, 900), padding: '6px 10px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0 }}>知道了</button>
     </div>
