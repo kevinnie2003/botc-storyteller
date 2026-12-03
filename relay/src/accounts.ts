@@ -49,8 +49,8 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
 }
 
 // pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
-type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number }
-const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at })
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null }
+const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}) })
 
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -61,6 +61,8 @@ export class Accounts extends DurableObject<object> {
     const cols = sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map((c) => c.name)
     if (!cols.includes('google_sub')) sql.exec('ALTER TABLE users ADD COLUMN google_sub TEXT')
     sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)')
+    // 隐藏战绩：有人不想看，账号页和结算页就不显示（战绩照样记）
+    if (!cols.includes('hide_stats')) sql.exec('ALTER TABLE users ADD COLUMN hide_stats INTEGER')
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -74,7 +76,7 @@ export class Accounts extends DurableObject<object> {
 
   /** 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true */
   async googleLogin(sub: string, googleName: string): Promise<AuthResult & { newUser: boolean }> {
-    let row = this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at FROM users WHERE google_sub = ?', sub).toArray()[0] as UserRow | undefined
+    let row = this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at, hide_stats FROM users WHERE google_sub = ?', sub).toArray()[0] as UserRow | undefined
     const newUser = !row
     if (!row) {
       const id = crypto.randomUUID()
@@ -88,7 +90,7 @@ export class Accounts extends DurableObject<object> {
   async verify(token: string): Promise<AccountUser | null> {
     if (!token) return null
     const hash = await sha256(token)
-    const row = this.sql.exec<UserRow>('SELECT users.id, users.name, users.name_key, users.google_sub, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?', hash).toArray()[0] as UserRow | undefined
+    const row = this.sql.exec<UserRow>('SELECT users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?', hash).toArray()[0] as UserRow | undefined
     if (!row) return null
     this.sql.exec('UPDATE sessions SET used_at = ? WHERE hash = ?', Date.now(), hash)
     return toUser(row)
@@ -107,6 +109,15 @@ export class Accounts extends DurableObject<object> {
     const name = username.normalize('NFKC').trim()
     this.sql.exec('UPDATE users SET name = ? WHERE id = ?', name, user.id)
     return { ...user, username: name }
+  }
+
+  /** 隐藏或显示自己的战绩 */
+  async setHideStats(token: string, hide: boolean): Promise<Result<AccountUser>> {
+    const user = await this.verify(token)
+    if (!user) return { error: '请重新登录' }
+    this.sql.exec('UPDATE users SET hide_stats = ? WHERE id = ?', hide ? 1 : null, user.id)
+    const { hideStats: _, ...rest } = user
+    return hide ? { ...rest, hideStats: true } : rest
   }
 
   /** 按账号编号查现在的用户名（战绩里“常一起玩的人”显示用）；删了账号的查不到 */

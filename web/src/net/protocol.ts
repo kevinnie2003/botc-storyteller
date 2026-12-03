@@ -128,6 +128,8 @@ export interface AccountUser {
   id: string
   username: string
   createdAt: number
+  /** 不想看战绩：账号页和结算页不显示（战绩照样记） */
+  hideStats?: boolean
 }
 
 /** 登录后拿到的：token 放在请求头 Authorization: Bearer 里 */

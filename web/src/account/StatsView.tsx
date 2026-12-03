@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, Armchair, ArrowLeftRight, Award, Axe, Baby, Backpack, BadgeCheck, Bell, Bomb, BookOpen, Brain, CalendarClock, CalendarDays, Castle, CloudLightning, Coffee, Crosshair, Crown, Dice3, Drama, Eye, EyeOff, Feather, Flame, FlaskConical, Footprints, Gavel, Gem, Ghost, Hand, Handshake, Heart, HeartCrack, HeartPulse, Hourglass, Key, Lamp, Layers, Library, LifeBuoy, Link2, Medal, Megaphone, Moon, MoonStar, RefreshCw, Rocket, Scale, Shapes, Shield, Shirt, Skull, Sparkles, Sprout, Star, Sun, Sunrise, Sword, Swords, Target, Theater, Timer, Trophy, UserX, Users, VenetianMask, Vote, Wine, Zap } from 'lucide-react'
 import type { HostedGame, PlayRecord } from '../net/protocol'
-import { fetchHosted, fetchPlays, useAccount } from '../net/account'
+import { fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded, STChoice } from '../ui/kit'
@@ -25,7 +25,51 @@ const TEAM_NAMES: Record<string, string> = {
   townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', // i18n-ignore 显示时再 t()
 }
 
+/** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
 export function StatsView({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
+  const hidden = useAccount((s) => !!s.user?.hideStats)
+  return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} />
+}
+
+function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {
+  setBusy(true)
+  setHideStats(hide)
+    .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+    .finally(() => setBusy(false))
+}
+
+const smallPill: React.CSSProperties = {
+  ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999,
+  border: `2px solid ${dim(35)}`, color: dim(65), flexShrink: 0,
+}
+
+function HiddenStats() {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Section title={t('我的战绩')}>
+      <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <EyeOff size={30} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
+          <div style={rounded(17, 900)}>{t('战绩已隐藏')}</div>
+          <div style={{ ...rounded(13), color: dim(60) }}>{t('结算页也不显示成就。战绩照样记着，想看随时打开。')}</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex' }}>
+        <STChoice selected={false} disabled={busy} onClick={() => toggleHidden(false, setBusy)}>
+          <span style={{ ...rounded(16, 800), display: 'inline-flex', alignItems: 'center', gap: 6 }}><Eye size={18} strokeWidth={2.4} />{t('显示战绩')}</span>
+        </STChoice>
+      </div>
+    </Section>
+  )
+}
+
+function ShownStats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
+  const [busy, setBusy] = useState(false)
+  const hide = (
+    <button style={smallPill} disabled={busy} onClick={() => toggleHidden(true, setBusy)}>
+      <EyeOff size={14} strokeWidth={2.4} />{t('隐藏')}
+    </button>
+  )
   const [plays, setPlays] = useState<PlayRecord[] | null>(null)
   const [hosted, setHosted] = useState<HostedGame[] | null>(null)
   const [error, setError] = useState('')
@@ -37,7 +81,7 @@ export function StatsView({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
     return () => { alive = false }
   }, [])
   const box = (body: React.ReactNode) => (
-    <Section title={t('我的战绩')}><div style={card}>{body}</div></Section>
+    <Section title={t('我的战绩')} action={hide}><div style={card}>{body}</div></Section>
   )
   if (error) return box(<div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>)
   if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
@@ -46,7 +90,7 @@ export function StatsView({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
   return (
     <>
       {s ? (
-        <Section title={t('我的战绩')}>
+        <Section title={t('我的战绩')} action={hide}>
           <Overview s={s} />
           <Sides s={s} />
         </Section>
@@ -62,10 +106,12 @@ export function StatsView({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-      <div style={heading}>{title}</div>
+      {action ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><div style={heading}>{title}</div>{action}</div>
+      ) : <div style={heading}>{title}</div>}
       {children}
     </div>
   )
@@ -600,7 +646,7 @@ export function EndAchievements({ gameId, version }: { gameId: string; version: 
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
   useEffect(() => {
-    if (!user || !gameId) return
+    if (!user || user.hideStats || !gameId) return
     let alive = true, tries = 0, timer = 0
     const run = async () => {
       try {
@@ -618,7 +664,8 @@ export function EndAchievements({ gameId, version }: { gameId: string; version: 
     return () => { alive = false; window.clearTimeout(timer) }
   }, [user, gameId, version])
   const shown = list.filter((a) => BADGES[a.id])
-  if (!shown.length) return null
+  // 隐藏了战绩就不显示（结算页上中途改了也马上收起来）
+  if (!shown.length || user?.hideStats) return null
   return (
     <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={rounded(17, 900)}>{t('这局达成的成就')}</div>

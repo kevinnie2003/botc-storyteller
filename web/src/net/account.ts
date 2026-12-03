@@ -94,6 +94,12 @@ export async function changeUsername(username: string) {
   saveSession(accountToken(), user)
 }
 
+/** 隐藏或显示自己的战绩（记在账号上，换设备也一样；战绩照样记） */
+export async function setHideStats(hide: boolean) {
+  const user = await accountAPI<AccountUser>('/me/prefs', { body: { hideStats: hide } })
+  saveSession(accountToken(), user)
+}
+
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })
   clearSession()

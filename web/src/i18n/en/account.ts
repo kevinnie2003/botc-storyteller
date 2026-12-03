@@ -243,4 +243,9 @@ export default {
   '{d} 天': '{d:day|days}',
   '善良胜 {n}': 'Good won {n}',
   '邪恶胜 {n}': 'Evil won {n}',
+  '没有改成': "Couldn't change it",
+  '战绩已隐藏': 'Stats hidden',
+  '结算页也不显示成就。战绩照样记着，想看随时打开。': 'Achievements are hidden on the end screen too. Your games are still recorded, so you can turn stats back on anytime.',
+  '显示战绩': 'Show stats',
+  '隐藏': 'Hide',
 } satisfies Record<string, string>

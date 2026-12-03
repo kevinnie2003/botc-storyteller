@@ -100,6 +100,20 @@ describe('Google 登录', () => {
     expect((await call<{ username: string }>('/me', { token: b.token })).body.username).toBe(b.username)
   })
 
+  it('隐藏战绩：记在账号上，换设备登录也是隐藏的；可以再打开；别人不受影响', async () => {
+    const a = await register()
+    const b = await register()
+    expect((await call<{ hideStats?: boolean }>('/me', { token: a.token })).body.hideStats).toBeUndefined()
+    const r = await call<{ hideStats?: boolean; username: string }>('/me/prefs', { token: a.token, body: { hideStats: true } })
+    expect(r.body).toMatchObject({ hideStats: true, username: a.username })
+    expect((await call<{ hideStats?: boolean }>('/me', { token: a.token })).body.hideStats).toBe(true)
+    const other = await googleLogin({ sub: a.sub, name: 'x' })
+    expect(other.body.user.hideStats).toBe(true)
+    expect((await call<{ hideStats?: boolean }>('/me', { token: b.token })).body.hideStats).toBeUndefined()
+    await call('/me/prefs', { token: a.token, body: { hideStats: false } })
+    expect((await call<{ hideStats?: boolean }>('/me', { token: other.body.token })).body.hideStats).toBeUndefined()
+  })
+
   it('删除账号：数据和登录都没了，同一个 Google 账号再登录是新账号', async () => {
     const a = await register()
     await call('/me/games/g1', { method: 'PUT', token: a.token, body: { savedAt: 1, data: '{"gameID":"g1"}' } })
