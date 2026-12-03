@@ -66,6 +66,8 @@ function statsPlays(info, me) {
       role: c.name, evil, win, winner: win === evil ? 'evil' : 'good', endedAt: at(k), detail: k < 12, team: c.team, icon: c.imageURL, alive: !death,
       perf: { nominations: k % 3, nominated: k % 4 === 0 ? 1 : 0, votes: 2 + (k % 3), votedOut: 1 + (k % 2), votedDemon: k % 7 === 3 ? 1 : 0, days: 3 + (k % 3), nights: 3 + (k % 3), minutes: 50 + ((k * 7) % 40), ...(death ? { death, deathDay: 2 } : {}) },
       mvp: [2, 9, 15, 23, 31].includes(k) ? [win ? 'win' : 'lose'] : [],
+      // 同桌玩家评选 MVP 是后来才有的：只有最近 19 局有，当选了 4 次
+      ...(k < 20 ? { peerMvp: [3, 7, 12, 16].includes(k), peerVotes: [3, 7, 12, 16].includes(k) ? 3 + (k % 2) : k % 3 } : {}),
       mates: names.flatMap((name, i) => ((k + i) % 3 !== 0 ? [{ id: `m${i}`, name, evil: (k + i) % 4 === 0 }] : [])),
     })
   }
@@ -91,7 +93,7 @@ const ctx = async (w, h) => {
 const st = await ctx(1180, 820)
 await st.goto(B + '/')
 await st.waitForTimeout(1500)
-if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/index.ts')).englishDictionary }))
+if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
 // 开始页：iPad 和手机各一张
 await snap(st, { path: D + 'ipad-start.png' })
 {
