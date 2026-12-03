@@ -1,17 +1,16 @@
-// 账号页：用 Google 账号登录；登录后看同步状态和战绩，改用户名、退出、删除账号。
+// 账号页：用 Google 账号登录；登录后看个人信息、同步状态和战绩（StatsView），改用户名、退出；删除账号在最下面，要输入用户名确认。
 // 说书人页（设置里）和玩家页都用这一个
 import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
-import { showAlert } from '../ui/Alert'
+import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
-import { accountAvailable, changeUsername, deleteAccount, fetchPlays, logout, useAccount } from '../net/account'
+import { accountAvailable, changeUsername, deleteAccount, logout, useAccount } from '../net/account'
 import type { PlayRecord } from '../net/protocol'
 import { syncNow, useSync } from '../game/cloudSync'
-import { playStats, winRate } from './stats'
+import { StatsView } from './StatsView'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
-import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, locale, savedLang, setLang, t } from '../i18n'
 import type { Lang } from '../i18n'
 
@@ -58,6 +57,7 @@ function AccountContent({ onClose, storyteller, top }: { onClose: () => void; st
           {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}
           {t('只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。')}<a href={privacyURL} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{t('隐私政策')}</a>
         </div>
+        <DeleteAccount />
       </div>
       </div>
     </div>
@@ -65,43 +65,76 @@ function AccountContent({ onClose, storyteller, top }: { onClose: () => void; st
 }
 
 function SignedIn({ storyteller, onOpen }: { storyteller: boolean; onOpen: (p: PlayRecord) => void }) {
-  const user = useAccount((s) => s.user)!
-  const [renaming, setRenaming] = useState(false)
   return (
     <>
-      <STSection title={t('已登录：{name}', { name: user.username })}>
-        {storyteller ? <SyncRow /> : null}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <STChoice selected={false} onClick={() => setRenaming(!renaming)}><span style={rounded(16, 800)}>{t('修改用户名')}</span></STChoice>
-          <STChoice selected={false} onClick={() => showAlert({
-            title: t('退出登录？'),
-            message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
-            buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出登录'), role: 'destructive', action: () => { void logout() } }],
-          })}><span style={rounded(16, 800)}>{t('退出登录')}</span></STChoice>
-          <STChoice selected={false} onClick={confirmDelete} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
-            <span style={rounded(16, 800)}>{t('删除账号')}</span>
-          </STChoice>
-        </div>
-        {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
-      </STSection>
-      <Stats onOpen={onOpen} />
+      <Profile storyteller={storyteller} />
+      <StatsView onOpen={onOpen} />
     </>
   )
 }
 
-function confirmDelete() {
-  showAlert({
+/** 头像（用户名第一个字）、用户名、加入时间；改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
+function Profile({ storyteller }: { storyteller: boolean }) {
+  const user = useAccount((s) => s.user)!
+  const [renaming, setRenaming] = useState(false)
+  const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
+  const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)' }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+        <span style={{
+          width: 58, height: 58, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'var(--ink)', color: 'var(--paper)', ...rounded(27, 900),
+        }}>{[...user.username][0]?.toUpperCase() ?? '?'}</span>
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+          <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
+          <div style={{ ...rounded(13, 700), color: dim(60) }}>{joined ? t('{date} 加入 · Google 账号', { date: joined }) : t('Google 账号')}</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
+        <button style={pill} onClick={() => showAlert({
+          title: t('退出登录？'),
+          message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
+          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出登录'), role: 'destructive', action: () => { void logout() } }],
+        })}>{t('退出登录')}</button>
+      </div>
+      {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
+      {storyteller ? <SyncRow /> : null}
+    </div>
+  )
+}
+
+/**
+ * 删除账号：页面最下面一个小按钮，点了弹窗，要输入自己的用户名才删，免得误点。
+ * 云端的存档、复盘、战绩全删，本机的存档留着
+ */
+function DeleteAccount() {
+  const user = useAccount((s) => s.user)
+  if (!user) return null
+  const ask = () => showAlert({
     title: t('删除账号和全部数据？'),
-    message: t('云端的存档、复盘和战绩会全部删除，无法恢复。本机的存档保留。'),
+    message: `${t('云端的存档、复盘和战绩会全部删除，无法恢复。本机的存档保留。')}
+${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
+    input: { placeholder: user.username, value: '' },
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {
-        label: t('删除'), role: 'destructive', action: () => {
-          void deleteAccount().catch((e: Error) => showAlert({ title: t('删除失败'), message: t(e.message), buttons: [{ label: t('好') }] }))
+        label: t('永久删除'), role: 'destructive', action: () => {
+          if (alertInputValue().trim() !== user.username) {
+            showAlert({ title: t('用户名不对'), message: t('没有删除。'), buttons: [{ label: t('好') }] })
+            return
+          }
+          void deleteAccount().catch((e: Error) => showAlert({ title: t('删除失败'), message: e.message, buttons: [{ label: t('好') }] }))
         },
       },
     ],
   })
+  return (
+    <button onClick={ask} style={{ ...rounded(13, 800), alignSelf: 'center', padding: '5px 12px', borderRadius: 999, border: `2px solid ${dim(30)}`, color: dim(55) }}>
+      {t('删除账号')}
+    </button>
+  )
 }
 
 function SyncRow() {
@@ -141,88 +174,6 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
         <STChoice selected disabled={busy || !ready} onClick={() => { void submit() }}><span style={rounded(16, 800)}>{busy ? t('请稍等…') : t('保存用户名')}</span></STChoice>
       </div>
     </form>
-  )
-}
-
-/** 我的战绩：当玩家时入座登录记下的 */
-/** 战绩：统计、玩过的角色、对局列表（存了复盘的可以点开，onOpen） */
-function Stats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
-  const [plays, setPlays] = useState<PlayRecord[] | null>(null)
-  const [all, setAll] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let alive = true
-    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(t(e.message)) })
-    return () => { alive = false }
-  }, [])
-  if (error) return <STSection title={t('我的战绩')}><div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div></STSection>
-  if (!plays) return <STSection title={t('我的战绩')}><div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div></STSection>
-  if (!plays.length) {
-    return (
-      <STSection title={t('我的战绩')}>
-        <div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>
-      </STSection>
-    )
-  }
-  const s = playStats(plays)
-  const big = (label: string, value: string, sub?: string) => (
-    <div style={{ flex: '1 1 calc(50% - 8px)', minWidth: 110, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', background: 'var(--paper)' }}>
-      <div style={{ ...rounded(13, 700), color: dim(60) }}>{label}</div>
-      <div style={rounded(24, 900)}>{value}</div>
-      {sub ? <div style={{ ...rounded(12, 600), color: dim(60) }}>{sub}</div> : null}
-    </div>
-  )
-  return (
-    <>
-      <STSection title={t('我的战绩')}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {big(t('总场次'), String(s.games), t('赢了 {n} 局', { n: s.wins }))}
-          {big(t('胜率'), `${winRate(s)}%`, t('{n} 个剧本', { n: s.scripts }))}
-          {big(t('善良'), `${winRate(s.good)}%`, t('{n} 局', { n: s.good.games }))}
-          {big(t('邪恶'), `${winRate(s.evil)}%`, t('{n} 局', { n: s.evil.games }))}
-        </div>
-      </STSection>
-      <STSection title={t('玩过的角色')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {s.roles.slice(0, 12).map((r) => (
-            <div key={r.role} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ ...rounded(16, 800), flex: 1, color: r.evil ? 'var(--demonInk)' : 'var(--ink)' }}>{r.role}</span>
-              <span style={{ ...rounded(14, 700), color: dim(65) }}>{t('{n} 局 · 赢 {w}', { n: r.games, w: r.wins })}</span>
-            </div>
-          ))}
-        </div>
-      </STSection>
-      <STSection title={t('对局')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {(all ? plays : plays.slice(0, 15)).map((p) => {
-            const row = (
-              <>
-                <span style={{ ...rounded(14, 900), width: 28, textAlign: 'center', flexShrink: 0, color: p.win ? 'var(--townsfolk)' : 'var(--demonInk)' }}>{p.win ? t('胜') : t('负')}</span>
-                <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3, textAlign: 'left' }}>
-                  <div style={{ ...rounded(15, 800), color: p.evil ? 'var(--demonInk)' : 'var(--ink)' }}>{p.role || t('未知角色')}</div>
-                  <div style={{ ...rounded(12, 600), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
-                  </div>
-                </div>
-              </>
-            )
-            const line: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', width: '100%', color: 'var(--ink)' }
-            // 存了复盘的（以前记的没有）可以点开
-            return p.detail ? (
-              <button key={p.gameId} onClick={() => onOpen(p)} style={line}>
-                {row}
-                <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(50), flexShrink: 0 }} />
-              </button>
-            ) : <div key={p.gameId} style={line}>{row}</div>
-          })}
-          {!all && plays.length > 15 ? (
-            <div style={{ display: 'flex', marginTop: 6 }}>
-              <STChoice selected={false} onClick={() => setAll(true)}><span style={rounded(15, 800)}>{t('显示全部 {n} 局', { n: plays.length })}</span></STChoice>
-            </div>
-          ) : null}
-        </div>
-      </STSection>
-    </>
   )
 }
 

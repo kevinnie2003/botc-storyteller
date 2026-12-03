@@ -40,7 +40,7 @@ async function register(name = uniq()) {
   const sub = `g-${crypto.randomUUID()}`
   const r = await googleLogin({ sub, name })
   expect(r.status).toBe(200)
-  return { sub, username: r.body.user.username, token: r.body.token }
+  return { sub, username: r.body.user.username, token: r.body.token, user: r.body.user }
 }
 
 describe('Google 登录', () => {
@@ -213,8 +213,8 @@ describe('玩家战绩', () => {
 
     const final = {
       winner: 'evil', results: [false, false, true], recap: null,
-      game: { gameID: 'game-42', playName: '暗流涌动' },
-      roles: [{ name: '酒鬼', evil: false }, { name: '洗衣妇', evil: false }, { name: '小恶魔', evil: true }],
+      game: { gameID: 'game-42', playName: '暗流涌动', playersIsAlive: [false, true, true] },
+      roles: [{ name: '酒鬼', evil: false, team: 'outsider', icon: 'https://example.com/drunk.png' }, { name: '洗衣妇', evil: false }, { name: '小恶魔', evil: true, team: 'demon', icon: 'javascript:alert(1)' }],
     }
     const up = () => exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
     expect((await up()).status).toBe(200)
@@ -222,9 +222,16 @@ describe('玩家战绩', () => {
 
     const a = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
     expect(a).toHaveLength(1)
-    expect(a[0]).toMatchObject({ gameId: 'game-42', playName: '暗流涌动', seat: 0, role: '酒鬼', evil: false, win: false, winner: 'evil', nickname: '玩家1', playerCount: 3 })
+    expect(a[0]).toMatchObject({ gameId: 'game-42', playName: '暗流涌动', seat: 0, role: '酒鬼', evil: false, win: false, winner: 'evil', nickname: '玩家1', playerCount: 3, team: 'outsider', icon: 'https://example.com/drunk.png', alive: false })
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
-    expect(b[0]).toMatchObject({ seat: 2, role: '小恶魔', evil: true, win: true })
+    expect(b[0]).toMatchObject({ seat: 2, role: '小恶魔', evil: true, win: true, team: 'demon', alive: true })
+    // 不是网址的图标不记
+    expect(b[0].icon).toBeUndefined()
+    // 同桌也登录了的人：显示现在的用户名
+    expect(a[0].mates).toEqual([{ id: bob.user.id, evil: true, name: bob.username }])
+    expect(b[0].mates).toEqual([{ id: alice.user.id, evil: false, name: alice.username }])
+    expect(a[0].perf).toMatchObject({ nominations: 0, votes: 0, days: 0 })
+    expect(a[0].mvp).toEqual([])
   })
 
   it('每局存一份精简的复盘，战绩里点开看：时间线和 AI 复盘要用的都在，用不到的不存', async () => {
@@ -287,6 +294,31 @@ describe('玩家战绩', () => {
     expect(plays[0]).toMatchObject({ gameId: 'late-1', seat: 1, role: '厨师', win: true })
   })
 
+  it('记下个人表现和 AI 复盘里的 MVP', async () => {
+    const alice = await register()
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 1, name: '玩家2' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: alice.token })
+    await p.waitFor('account')
+    const L = (type: number, messager: number, playerNumbers: number[] = [], playerCharacters: string[] = []) => ({ id: `${type}-${messager}-${Math.random()}`, timestamp: 1, type, messager, playerNumbers, playerCharacters })
+    const game = {
+      gameID: 'perf-1', playName: '暗流涌动', playersIsAlive: [false, true], playersAssignedCharacters: [{ name: '小恶魔', team: 'demon' }, { name: '厨师', team: 'townsfolk' }],
+      allLogs: [L(9, 0), L(10, 0), L(4, 2, [2, 1]), L(5, 2, [2], ['厨师']), L(6, 1, [1])],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'good', results: [false, true], recap: { mvpWinPlayer: '2号 厨师' }, game, roles: [{ name: '小恶魔', evil: true, team: 'demon' }, { name: '厨师', evil: false, team: 'townsfolk' }] }),
+    })
+    const plays = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+    expect(plays[0].perf).toMatchObject({ nominations: 1, votes: 1, votedOut: 1, votedDemon: 1, days: 1, nights: 1 })
+    expect(plays[0].perf?.death).toBeUndefined()
+    expect(plays[0].mvp).toEqual(['win'])
+  })
+
   it('退出登录（发 null）以后不再记', async () => {
     const alice = await register()
     const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 1 }) })
@@ -304,5 +336,21 @@ describe('玩家战绩', () => {
       body: JSON.stringify({ winner: 'good', results: [true], recap: null, game: { gameID: 'g9' }, roles: [{ name: '厨师', evil: false }] }),
     })
     expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body).toHaveLength(0)
+  })
+})
+
+describe('说书人战绩', () => {
+  it('同步上来的存档算出摘要；删掉的局不算', async () => {
+    const alice = await register()
+    const game = (winner: string) => JSON.stringify({ gameID: 'x', playName: '暗流涌动', winner, playersAssignedCharacters: [{}, {}, {}, {}, {}, {}, {}], allLogs: [{ type: 9 }, { type: 10 }, { type: 11 }, { type: 10 }] })
+    expect((await call('/me/games/h1', { method: 'PUT', token: alice.token, body: { savedAt: 10, data: game('good') } })).status).toBe(200)
+    expect((await call('/me/games/h2', { method: 'PUT', token: alice.token, body: { savedAt: 20, data: game('') } })).status).toBe(200)
+    expect((await call('/me/games/h3', { method: 'PUT', token: alice.token, body: { savedAt: 30, data: game('evil') } })).status).toBe(200)
+    await call('/me/games/h3', { method: 'DELETE', token: alice.token })
+    const hosted = (await call<{ id: string }[]>('/me/hosted', { token: alice.token })).body
+    expect(hosted).toEqual([
+      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2 },
+      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2 },
+    ])
   })
 })

@@ -21,7 +21,13 @@ export function seatResults(winner: Winner): boolean[] {
 export function seatRoles(): SeatRole[] {
   const s = game()
   const names = new Set([...s.playableCharacters, ...s.travelers, ...s.characters].map((c) => c.name).filter(Boolean))
-  return s.playersAssignedCharacters.map((c, i) => ({ name: trueRoleName(c, s.playersStates[i], names), evil: isEvil(c, s.playersStates[i]) }))
+  const all = [...s.playableCharacters, ...s.travelers, ...s.characters]
+  return s.playersAssignedCharacters.map((c, i) => {
+    const name = trueRoleName(c, s.playersStates[i], names)
+    // 挂着“是酒鬼”：类型和图标用剧本里酒鬼的，不用手上那张镇民牌的
+    const real = name === c.name ? c : all.find((x) => x.name === name) ?? c
+    return { name, evil: isEvil(c, s.playersStates[i]), team: real.team, icon: real.imageURL }
+  })
 }
 
 /** 齿轮面板里的“结束游戏”：先确认，再选胜利方 */
