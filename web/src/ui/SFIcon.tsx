@@ -7,7 +7,7 @@ import {
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
-import { ChevronsUpDown, Lock, LockOpen } from 'lucide-react'
+import { ChevronsUpDown, Lock, LockOpen, CircleUserRound } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'xmark': { icon: X },
@@ -59,6 +59,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'lock.open': { icon: LockOpen },
   'arrow.counterclockwise': { icon: RotateCcw },
   'person.2': { icon: Users },
+  'person.crop.circle': { icon: CircleUserRound },
   'person.2.fill': { icon: Users, fill: true },
   'clock': { icon: Clock },
   'info.circle': { icon: Info },

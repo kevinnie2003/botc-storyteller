@@ -23,8 +23,10 @@ function randomToken(): string {
   return b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-/** 用户名：2 到 20 个字，中文、字母、数字、下划线、点、减号都行；不分大小写 */
-export function usernameKey(name: string): string { return name.normalize('NFKC').trim().toLowerCase() }
+/**
+ * 用户名：2 到 20 个字，中文、字母、数字、下划线、点、减号都行。只是显示用的名字（登录靠 Google），可以和别人重复。
+ * 表里的 name_key 列以前用来防重名（有 UNIQUE 约束，改不了），现在存用户 id
+ */
 export function checkUsername(name: string): string | null {
   const n = name.normalize('NFKC').trim()
   if (n.length < 2 || n.length > 20) return '用户名要 2 到 20 个字'
@@ -45,7 +47,7 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
 }
 
-// pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的
+// pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
 type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number }
 const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at })
 
@@ -62,10 +64,6 @@ export class Accounts extends DurableObject<object> {
 
   private get sql() { return this.ctx.storage.sql }
 
-  private userByKey(key: string): UserRow | null {
-    return (this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at FROM users WHERE name_key = ?', key).toArray()[0] as UserRow | undefined) ?? null
-  }
-
   private async newSession(user: UserRow): Promise<string> {
     const token = randomToken()
     const now = Date.now()
@@ -73,23 +71,13 @@ export class Accounts extends DurableObject<object> {
     return token
   }
 
-  /** 一个没人用的用户名：Google 上的名字，重名就在后面加数字 */
-  private freeName(base: string): string {
-    if (!this.userByKey(usernameKey(base))) return base
-    for (let i = 2; i < 10_000; i++) {
-      const name = `${base}${i}`
-      if (!this.userByKey(usernameKey(name))) return name
-    }
-    return `${base}${crypto.randomUUID().slice(0, 6)}`
-  }
-
   /** 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true */
   async googleLogin(sub: string, googleName: string): Promise<AuthResult & { newUser: boolean }> {
     let row = this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at FROM users WHERE google_sub = ?', sub).toArray()[0] as UserRow | undefined
     const newUser = !row
     if (!row) {
-      const name = this.freeName(nameFromGoogle(googleName))
-      row = { id: crypto.randomUUID(), name, name_key: usernameKey(name), google_sub: sub, created_at: Date.now() }
+      const id = crypto.randomUUID()
+      row = { id, name: nameFromGoogle(googleName), name_key: id, google_sub: sub, created_at: Date.now() }
       this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub) VALUES (?, ?, ?, \'\', \'\', ?, ?)', row.id, row.name, row.name_key, row.created_at, sub)
     }
     return { token: await this.newSession(row), user: toUser(row), newUser }
@@ -109,17 +97,14 @@ export class Accounts extends DurableObject<object> {
     if (token) this.sql.exec('DELETE FROM sessions WHERE hash = ?', await sha256(token))
   }
 
-  /** 改用户名：不能和别人重复（只改大小写可以），登录口令不变 */
+  /** 改用户名（可以和别人重复） */
   async changeUsername(token: string, username: string): Promise<Result<AccountUser>> {
     const user = await this.verify(token)
     if (!user) return { error: '请重新登录' }
     const bad = checkUsername(String(username ?? ''))
     if (bad) return { error: bad }
     const name = username.normalize('NFKC').trim()
-    const key = usernameKey(name)
-    const owner = this.userByKey(key)
-    if (owner && owner.id !== user.id) return { error: '这个用户名已经有人用了' }
-    this.sql.exec('UPDATE users SET name = ?, name_key = ? WHERE id = ?', name, key, user.id)
+    this.sql.exec('UPDATE users SET name = ? WHERE id = ?', name, user.id)
     return { ...user, username: name }
   }
 

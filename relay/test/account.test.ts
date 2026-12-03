@@ -57,14 +57,14 @@ describe('Google 登录', () => {
     expect((await call<{ username: string }>('/me', { token: again.body.token })).body.username).toBe(name)
   })
 
-  it('重名就在后面加数字；名字里不能用的字符去掉，剩不到两个字就叫“玩家”', async () => {
+  it('重名也可以；名字里不能用的字符去掉，剩不到两个字就叫“玩家”', async () => {
     const name = uniq('Alice')
     const a = await register(name)
     const b = await register(name)
     expect(a.username).toBe(name)
-    expect(b.username).toBe(`${name}2`)
-    expect((await register('Bob Smith!')).username).toMatch(/^BobSmith\d*$/)
-    expect((await register('!')).username).toMatch(/^玩家\d*$/)
+    expect(b.username).toBe(name)
+    expect((await register('Bob Smith!')).username).toBe('BobSmith')
+    expect((await register('!')).username).toBe('玩家')
   })
 
   it('签名不对、不是给我们的、过期了、签发方不对，都登录不了', async () => {
@@ -88,16 +88,15 @@ describe('Google 登录', () => {
     expect((await call('/me/plays', { token: 'nope' })).status).toBe(401)
   })
 
-  it('改用户名：不能改成别人的，只改大小写可以', async () => {
+  it('改用户名：可以和别人重名；太短、有不能用的字符不行', async () => {
     const a = await register()
     const b = await register()
-    const next = uniq('新名字')
-    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: b.username } })).body.error).toContain('已经有人用了')
     expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: 'x' } })).body.error).toContain('2 到 20')
-    const r = await call<{ username: string }>('/me/username', { token: a.token, body: { username: next } })
-    expect(r.body.username).toBe(next)
-    expect((await call<{ username: string }>('/me', { token: a.token })).body.username).toBe(next)
-    expect((await call('/me/username', { token: b.token, body: { username: b.username.toUpperCase() } })).status).toBe(200)
+    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: '有 空格' } })).body.error).toContain('只能用')
+    const r = await call<{ username: string }>('/me/username', { token: a.token, body: { username: b.username } })
+    expect(r.status).toBe(200)
+    expect((await call<{ username: string }>('/me', { token: a.token })).body.username).toBe(b.username)
+    expect((await call<{ username: string }>('/me', { token: b.token })).body.username).toBe(b.username)
   })
 
   it('删除账号：数据和登录都没了，同一个 Google 账号再登录是新账号', async () => {
