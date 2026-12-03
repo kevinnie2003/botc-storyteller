@@ -19,6 +19,10 @@ npm install
 2. 拍截图：`node shots.mjs`，截图存在 `shots/`。它会用《暗流涌动》排一个固定的 8 人板子，开房间、让机器人和两个玩家页面入座，依次拍首夜、白天、联机面板、玩家手机、结束游戏。
 3. 排成 README 用的图：`node compose.mjs`，输出到 `docs/images/`。只想重做某一张就带文件名，比如 `node compose.mjs start.jpg`。
 
+英文版：命令前加 `README_LANG=en`（`README_LANG=en node shots.mjs`、`README_LANG=en node compose.mjs`）。浏览器语言设成 en-US，剧本用 `web/public/demo-trouble-brewing-en.json`，截图存在 `shots-en/`，图输出到 `docs/images/en/`，文件名和中文版一样。
+
+造的对局里不给任何座位发酒鬼牌（酒鬼是“是酒鬼”标记），外来者用管家。
+
 只改了一部分界面时，只重拍、重排受影响的那几张，别整套重来。
 
 现有的图都是在 Mac 上拍的：网页用的是系统字体（SF 圆体、苹方），标题用的是 SF 圆体和圆体（Yuanti SC）。Windows 上没有这些字体，截图里的界面和标题都会换成别的字体，和其他图对不上。所以 README 的图在 Mac 上拍，别在 Windows 上替换。

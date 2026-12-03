@@ -14,7 +14,7 @@
   <a href="README.md">中文</a>
 </p>
 
-![Grimoire](docs/images/grimoire.jpg)
+![Grimoire](docs/images/en/grimoire.jpg)
 
 ## Getting started
 
@@ -24,7 +24,7 @@ Open the link above in a browser on a phone, tablet or computer. Nothing to inst
 
 The app follows your system language. To switch, use Language in Settings, just below Account (System, 中文, English). The player page follows each player's own phone, and players can switch it from the account button at the top right.
 
-![Start screen](docs/images/start.jpg)
+![Start screen](docs/images/en/start.jpg)
 
 ### First time
 
@@ -41,13 +41,13 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 7. **Day**: tap the sun for dawn, then nominate, vote and execute. Tap a seat number to mark death or revive.
 8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
 
-![Night order](docs/images/night.jpg)
+![Night order](docs/images/en/night.jpg)
 
 ### On a phone
 
 Phones get their own layout: cards on top, the night order or voting panel below, and a bottom bar with Town, Info, Notepad, Log and AI. Tap a character name to read its ability. When a notepad sentence is ready, tap "Hide" to leave only large text you can hold up to a player.
 
-![Storytelling on a phone](docs/images/phone.jpg)
+![Storytelling on a phone](docs/images/en/phone.jpg)
 
 ### Gestures
 
@@ -66,7 +66,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
 3. Reuse the room for the next game: in the room panel choose "Same seats" or "Everyone picks again", and players don't need to enter the code again.
 
-![Online play](docs/images/online.jpg)
+![Online play](docs/images/en/online.jpg)
 
 ### At night
 
@@ -85,7 +85,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 - Tap a player's nickname in the room panel to see everything between you and them this game: what you sent, who they chose, what they replied and messaged, grouped by night. Handy when you're making up info for a drunk or poisoned player.
 - If the network drops when you tap send, a banner says the message wasn't sent. Send it again once you're back online.
 
-![First-night info](docs/images/draft.jpg)
+![First-night info](docs/images/en/draft.jpg)
 
 ### On a player's phone
 
@@ -95,9 +95,9 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 - "Message Storyteller" sends the Storyteller a private message. When an ability needs a decision, the Storyteller asks. Messages show as a banner at the top of the Storyteller's screen without blocking anything; they can reply right away or later in the room panel, and everything goes into the game log.
 - "Notes" is a notepad for who claimed what. It saves on the player's own phone as they type.
 
-![Receiving info](docs/images/player-night.jpg)
+![Receiving info](docs/images/en/player-night.jpg)
 
-![Notes](docs/images/player-day.jpg)
+![Notes](docs/images/en/player-day.jpg)
 
 ### Characters
 
@@ -119,7 +119,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 - Who counts as evil: Minions and Demons, unless marked Good. Everyone else (including the Lunatic and an Alchemist marked "Is The Alchemist") is good unless marked Evil. The Marionette is evil. If someone's team differs from their token, mark them Good or Evil during setup and the result will be right.
 - Everyone's phone shows the game timeline afterwards. If the Storyteller has AI set up, an AI recap is generated and shown on every phone when it's ready.
 
-![End and recap](docs/images/ending.jpg)
+![End and recap](docs/images/en/ending.jpg)
 
 ## AI features
 

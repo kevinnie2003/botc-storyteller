@@ -7,6 +7,7 @@ import { usePress } from '../ui/gestures'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
+import { FitText } from './FitText'
 
 /** 和 DateComponentsFormatter（时分秒、补零）一样：0:01:05 */
 function formatted(seconds: number): string {
@@ -28,6 +29,8 @@ function short(seconds: number): string {
 }
 
 const title: React.CSSProperties = { ...rounded(20, 700), color: 'var(--ink)', lineHeight: 1.2 }
+// 英文的 Countdown 这类标题比格子宽：一行放不下就缩小
+const fitTitle: React.CSSProperties = { ...title, alignSelf: 'stretch', textAlign: 'center', padding: '0 4px' }
 const time: React.CSSProperties = { ...mono(18, 600), color: 'var(--ink)', lineHeight: 1.2 }
 const section: React.CSSProperties = {
   flex: '1 1 0', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0, /* 两个 Text 之间 SwiftUI 默认不留空 */
@@ -235,24 +238,24 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
       style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: 'pointer' }}
     >
       <div style={section}>
-        <div style={title}>{t('游戏时长')}</div>
+        <FitText text={t('游戏时长')} fontSize={20} minScale={0.6} style={fitTitle} />
         <div style={time}>{gameState === 0 ? '00:00:00' : formatted((now - st.current.gameStartTime) / 1000)}</div>
       </div>
       <div style={section}>
         {night ? (
           <>
-            <div style={title}>{t('夜晚时长')}</div>
+            <FitText text={t('夜晚时长')} fontSize={20} minScale={0.6} style={fitTitle} />
             <div style={time}>{formatted((now - st.current.nightTimeStart) / 1000)}</div>
           </>
         ) : gameState === 2 ? (
           <>
-            <div style={title}>{t('白天时长')}</div>
+            <FitText text={t('白天时长')} fontSize={20} minScale={0.6} style={fitTitle} />
             <div style={time}>{formatted((now - st.current.dayTimeStart) / 1000)}</div>
           </>
         ) : null}
       </div>
       <div ref={countdownRef} style={section} onPointerDownCapture={() => { pressInCountdown.current = true }}>
-        <div style={title}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</div>
+        <FitText text={countdownSeconds > 0 ? t('倒计时') : t('计时器')} fontSize={20} minScale={0.6} style={fitTitle} />
         {gameState === 0 ? (
           <div style={time}>00:00:00</div>
         ) : (
