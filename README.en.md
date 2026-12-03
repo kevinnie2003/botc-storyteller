@@ -22,7 +22,7 @@
 
 Open the link above in a browser on a phone, tablet or computer. Nothing to install. In Safari, tap Share → Add to Home Screen to open it full screen like an app. After the first visit it also works offline.
 
-The app follows your system language. To switch, go to Settings → Account → Language (System, 中文, English). The player page follows each player's own phone.
+The app follows your system language. To switch, use Language in Settings, just below Account (System, 中文, English). The player page follows each player's own phone, and players can switch it from the account button at the top right.
 
 ![Start screen](docs/images/start.jpg)
 
@@ -162,9 +162,9 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - The recap page lists the whole game by setup, night and day, and marks the winner of finished games.
 
 **Settings**
+- Language: System, 中文 or English.
 - Appearance: light, dark, or follow day and night.
 - Card layout, how deaths are toggled, default player count, notepad tiles, AI provider and house rules.
-- Language: System, 中文 or English.
 - Character icons are cached on the device so they show offline; clear the cache in Settings.
 
 ## Development

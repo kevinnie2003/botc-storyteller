@@ -20,21 +20,23 @@ const field: React.CSSProperties = {
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ? '#en' : ''}`, location.href).href
 
-export function AccountView({ open, onClose, storyteller = false }: { open: boolean; onClose: () => void; storyteller?: boolean }) {
+/** top：放在最上面的一节，玩家入座后用来放“离开座位” */
+export function AccountView({ open, onClose, storyteller = false, top }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
-      {open ? <AccountContent onClose={onClose} storyteller={storyteller} /> : null}
+      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} /> : null}
     </Sheet>
   )
 }
 
-function AccountContent({ onClose, storyteller }: { onClose: () => void; storyteller: boolean }) {
+function AccountContent({ onClose, storyteller, top }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
+        {top}
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
         ) : user ? (
@@ -44,7 +46,8 @@ function AccountContent({ onClose, storyteller }: { onClose: () => void; storyte
             <GoogleButton />
           </STSection>
         )}
-        <LanguagePicker />
+        {/* 说书人的语言在设置里，玩家页没有设置，放这里 */}
+        {storyteller ? null : <LanguagePicker />}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
           {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}
           {t('只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。')}<a href={privacyURL} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{t('隐私政策')}</a>
@@ -199,8 +202,8 @@ export function Stats() {
   )
 }
 
-/** 语言：跟随系统、中文、English。标题中英都写，看不懂当前语言的人也找得到 */
-function LanguagePicker() {
+/** 语言：跟随系统、中文、English。标题中英都写，看不懂当前语言的人也找得到。说书人页放在设置里，玩家页放在账号页里 */
+export function LanguagePicker() {
   const [current] = useState<Lang | null>(() => savedLang())
   const option = (value: Lang | null, label: string) => (
     <STChoice selected={current === value} onClick={() => { if (current !== value) setLang(value) }}>
