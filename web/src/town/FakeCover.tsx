@@ -5,6 +5,7 @@ import { openCharacterSelection } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
+import { FitText } from './FitText'
 
 export function FakeCover() {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
@@ -12,7 +13,8 @@ export function FakeCover() {
   const names = new Set(assigned.map((c) => c.name))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <div style={{ ...rounded(20, 700), color: 'var(--ink)', lineHeight: 1.2 }}>{t('恶魔伪装')}</div>
+      {/* 英文 Demon bluffs 比格子宽：一行放不下就缩小 */}
+      <FitText text={t('恶魔伪装')} fontSize={20} minScale={0.6} style={{ ...rounded(20, 700), color: 'var(--ink)', lineHeight: 1.2, alignSelf: 'stretch', textAlign: 'center', padding: '0 4px' }} />
       {[0, 1, 2].map((index) => {
         const character = index < bluffs.length ? bluffs[index] : defaultCharacter
         return (

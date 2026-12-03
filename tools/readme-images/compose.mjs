@@ -1,15 +1,30 @@
 // 把截图排成原作者 preview 那种样子：白底、大标题、小字说明、下面是设备
 import { chromium } from 'playwright-core'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // 截图在 shots/ 里（shots.mjs 拍的）；用 file:// 地址，Windows 路径也能用
-const dir = pathToFileURL(resolve('shots')).href
-const out = process.env.OUT || resolve('../../docs/images') + '/'
+// README_LANG=en 排英文版：截图用 shots-en/，输出到 docs/images/en/
+const EN = process.env.README_LANG === 'en'
+const dir = pathToFileURL(resolve(EN ? 'shots-en' : 'shots')).href
+const out = process.env.OUT || resolve(EN ? '../../docs/images/en' : '../../docs/images') + '/'
+mkdirSync(out, { recursive: true })
 const ipad = (src, w = 1080) => `<div class="ipad"><img src="${dir}/${src}" style="width:${w}px"></div>`
 const phone = (src, w = 380) => `<div class="phone"><img src="${dir}/${src}" style="width:${w}px"></div>`
 
+// 英文版的标题和说明，按文件名对上
+const english = {
+  'start.jpg': ['Start screen', 'Works in the browser on an iPad, phone or computer; players join the room in one tap'],
+  'grimoire.jpg': ['Grimoire', 'Cards, reminders, Demon bluffs and jinxes, all on one screen'],
+  'night.jpg': ['Night order', 'Only characters in play, a hint for every step, and a dark theme at night'],
+  'phone.jpg': ['Storytelling on a phone', 'Its own phone layout; build a line in the notepad and show it to a player'],
+  'online.jpg': ['Online play', 'Open a room, players join with the code, and night info goes to their phones'],
+  'draft.jpg': ['First-night info', 'Minion and Demon info written from the grimoire, ready to edit and send'],
+  'player-night.jpg': ['Receiving info', 'Choose players, read info and hold to see your character, no eyes closed'],
+  'player-day.jpg': ['Notes', 'Jot down claims, lock your character, and check every ability any time'],
+  'ending.jpg': ['End and recap', 'Confetti for the winners, and the recap goes to every phone'],
+}
 const slides = [
   ['start.jpg', '开局，easy', 'iPad、手机、电脑打开网页就能用，玩家点“我是玩家”直接加入房间', ipad('ipad-start.png', 900) + phone('phone-start.png', 340)],
   ['grimoire.jpg', '魔典，easy', '卡片、标记、恶魔伪装、相克提示，一屏看全', ipad('ipad-day.png')],
@@ -38,8 +53,9 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const p = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 })
 // node compose.mjs start.jpg 只出这一张
 const only = process.argv.slice(2)
-for (const [name, title, sub, devices] of slides.filter(([n]) => only.length === 0 || only.includes(n))) {
-  const file = resolve(`slide-${name}.html`)
+for (const [name, zhTitle, zhSub, devices] of slides.filter(([n]) => only.length === 0 || only.includes(n))) {
+  const [title, sub] = EN ? english[name] : [zhTitle, zhSub]
+  const file = resolve(`slide-${EN ? 'en-' : ''}${name}.html`)
   writeFileSync(file, page(title, sub, devices))
   await p.goto(pathToFileURL(file).href)
   await p.waitForTimeout(300)

@@ -45,7 +45,7 @@ const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据
 
 const headerButton: React.CSSProperties = {
-  width: 40, height: 40, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)',
+  width: 36, height: 36, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
 }
 
@@ -287,10 +287,13 @@ function SeatedScreen() {
         }}>{seat + 1}</div>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {t('{n}号', { n: seat + 1 })}{name ? ` · ${name}` : ''}{room?.phase ? ` · ${phaseText(room.phase)}` : ''}
+            {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
+            {name || t('{n}号', { n: seat + 1 })}
           </div>
+          {/* 阶段放第二行（第一行放不下“几号 · 昵称 · 第几天”）；挤的时候先截房间号，阶段总是完整显示 */}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', flexShrink: 0 }}>{t('房间 {code}', { code })}</span>
+            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{t('房间 {code}', { code })}</span>
             <StatusDot />
           </div>
         </div>
