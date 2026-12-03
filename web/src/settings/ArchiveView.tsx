@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { makeBackup, restoreBackup } from '../game/backup'
 import { backupFileName, parseBackup, type BackupFile } from '../game/backupFile'
 import { downloadBlob } from '../ai/common'
+import { useAccount } from '../net/account'
+import { syncNow, useSync } from '../game/cloudSync'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -46,6 +48,9 @@ function BackupBar({ count }: { count: number }) {
   const compact = useCompact()
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const user = useAccount((s) => s.user)
+  const syncing = useSync((s) => s.syncing)
+  const syncError = useSync((s) => s.error)
   const chip: React.CSSProperties = {
     ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)',
     display: 'flex', alignItems: 'center', gap: 6, opacity: busy ? 0.4 : 1,
@@ -67,12 +72,12 @@ function BackupBar({ count }: { count: number }) {
     try {
       b = parseBackup(await file.text())
     } catch (e) {
-      showAlert({ title: '导入不了', message: (e as Error).message, buttons: [{ label: '好' }] })
+      showAlert({ title: '无法导入', message: (e as Error).message, buttons: [{ label: '好' }] })
       return
     }
     showAlert({
       title: `导入 ${b.games.length} 局存档？`,
-      message: '已经有的局会保留，同一局两边都有时留保存时间更新的那份。设置会换成文件里的，AI Key 没有导出，导入后要在设置里重新填。导入完页面会刷新。',
+      message: '已有的局会保留，同一局保留较新的那份。设置会被文件里的覆盖；文件里没有 AI Key，需要重新填。导入后页面会刷新。',
       buttons: [
         { label: '取消', role: 'cancel' },
         {
@@ -82,10 +87,10 @@ function BackupBar({ count }: { count: number }) {
               setBusy(false)
               const parts = [`导入了 ${r.games} 局存档`]
               if (r.recaps) parts.push(`${r.recaps} 份 AI 复盘`)
-              if (r.keptLocal) parts.push(`${r.keptLocal} 局这台设备上已经有，没有覆盖`)
+              if (r.keptLocal) parts.push(`${r.keptLocal} 局本机已有，没有覆盖`)
               showAlert({
                 title: '导入完成',
-                message: `${parts.join('，')}。页面刷新后生效。`,
+                message: `${parts.join('，')}。`,
                 buttons: [{ label: '好', action: () => location.reload() }],
               })
             }).catch((e: Error) => {
@@ -117,7 +122,11 @@ function BackupBar({ count }: { count: number }) {
           if (f) void importFile(f)
         }}
       />
-      <span style={{ ...rounded(13), opacity: 0.6, flexBasis: '100%' }}>换手机、换浏览器或者换网址时，先在原来的地方导出，再到新的地方导入。</span>
+      <span style={{ ...rounded(13), opacity: 0.6, flexBasis: '100%' }}>
+        {user
+          ? syncing ? '正在同步…' : syncError ? `同步失败：${syncError}` : `已登录 ${user.username}，存档自动同步`
+          : '换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。'}
+      </span>
     </div>
   )
 }
@@ -166,7 +175,10 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
   const reload = () => {
     void archiveList().then((list) => { setEntries(list); setLoaded(true) }).catch(() => setLoaded(true))
   }
-  useEffect(reload, [])
+  // 登录了账号：打开时同步一次，同步下来新的局就重新读列表
+  const syncVersion = useSync((s) => s.version)
+  useEffect(reload, [syncVersion])
+  useEffect(() => { void syncNow() }, [])
 
   const confirmDelete = (entry: ArchiveEntry) => showAlert({
     title: `删除“${entry.playName}”的存档吗？`,

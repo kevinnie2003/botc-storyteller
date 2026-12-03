@@ -12,6 +12,18 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
   return (states ?? []).some((r) => r.effect === `是${name}` || (r.from === name && r.effect.includes(name)))
 }
 
+/**
+ * 这个座位真正是什么角色（记战绩用）：挂着“是某某”、某某是这个剧本里的角色，就是那个角色（比如拿着镇民牌、挂“是酒鬼”的是酒鬼），
+ * 否则就是手里的牌。“是恶魔”这类不是角色名的标记不算
+ */
+export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>): string {
+  for (const r of states ?? []) {
+    const m = /^是(.+)$/.exec(r.effect)
+    if (m && roleNames.has(m[1]) && m[1] !== c?.name) return m[1]
+  }
+  return c?.name ?? ''
+}
+
 /** 挂着含这个词的标记，比如“善良”“邪恶” */
 const marked = (states: Reminder[] | undefined, word: string) => (states ?? []).some((r) => r.effect.includes(word))
 

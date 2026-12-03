@@ -1,0 +1,108 @@
+// 账号的接口（都在中转上）：
+//   POST /auth/register {username, password}        注册，返回登录口令和恢复码
+//   POST /auth/login    {username, password}        登录
+//   POST /auth/reset    {username, recoveryCode, password}  用恢复码重设密码
+//   POST /auth/logout                               退出这台设备
+//   GET  /me                                        我是谁
+//   POST /me/password   {oldPassword, password}     改密码
+//   POST /me/username   {username}                  改用户名（登录也用新的）
+//   POST /me/delete     {password}                  删除账号和全部数据
+//   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
+//   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
+//   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
+//   GET  /me/plays                                  我的战绩
+// /me 开头的都要带请求头 Authorization: Bearer <登录口令>
+import type { Env } from './index'
+import type { SyncRequest } from '../../web/src/net/protocol'
+
+const headers = {
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
+const reply = (r: unknown) => (r && typeof r === 'object' && 'error' in r ? json(r, 400) : json(r))
+
+/** 请求体最大多少（一局存档的 JSON 一般几百 KB） */
+const MAX_BODY = 8_000_000
+
+async function body<T>(request: Request): Promise<T | null> {
+  const text = await request.text()
+  if (text.length > MAX_BODY) return null
+  try { return JSON.parse(text) as T } catch { return null }
+}
+
+const bearer = (request: Request) => (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+const validID = (id: string | undefined): id is string => !!id && id.length <= 80 && /^[\w.-]+$/.test(id)
+
+export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  const method = request.method
+
+  if (parts[0] === 'auth' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    switch (parts[1]) {
+      case 'register': return reply(await accounts.register(b.username, b.password))
+      case 'login': return reply(await accounts.login(b.username, b.password))
+      case 'reset': return reply(await accounts.reset(b.username, b.recoveryCode, b.password))
+      case 'logout': await accounts.logout(bearer(request)); return json({ ok: true })
+    }
+    return json({ error: 'not found' }, 404)
+  }
+
+  if (parts[0] !== 'me') return json({ error: 'not found' }, 404)
+  const token = bearer(request)
+  const user = await accounts.verify(token)
+  if (!user) return json({ error: '请重新登录' }, 401)
+  const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
+
+  if (parts.length === 1 && method === 'GET') return json(user)
+  if (parts[1] === 'password' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    return reply(await accounts.changePassword(token, b.oldPassword, b.password))
+  }
+  if (parts[1] === 'username' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    return reply(await accounts.changeUsername(token, b.username))
+  }
+  if (parts[1] === 'delete' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    const r = await accounts.deleteUser(token, b.password)
+    if ('error' in r) return json(r, 400)
+    await data.wipe()
+    return json({ ok: true })
+  }
+  if (parts[1] === 'sync' && method === 'POST') {
+    const b = await body<SyncRequest>(request)
+    if (!b) return json({ error: '格式不对' }, 400)
+    return json(await data.plan(b))
+  }
+  if (parts[1] === 'plays' && method === 'GET') return json(await data.plays())
+
+  const id = parts[2]
+  if (parts[1] === 'games' && validID(id)) {
+    if (method === 'GET') {
+      const g = await data.getGame(id)
+      return g ? json(g) : json({ error: '没有这一局' }, 404)
+    }
+    if (method === 'PUT') {
+      const b = await body<{ savedAt: number; data: string }>(request)
+      if (!b || typeof b.savedAt !== 'number' || typeof b.data !== 'string') return json({ error: '格式不对' }, 400)
+      return reply(await data.putGame(id, b.savedAt, b.data))
+    }
+    if (method === 'DELETE') { await data.deleteGame(id); return json({ ok: true }) }
+  }
+  if (parts[1] === 'recaps' && validID(id)) {
+    if (method === 'GET') {
+      const r = await data.getRecap(id)
+      return r !== null ? new Response(r, { headers }) : json({ error: '没有这份复盘' }, 404)
+    }
+    if (method === 'PUT') {
+      const text = await request.text()
+      if (text.length > MAX_BODY) return json({ error: '复盘太大了' }, 400)
+      return reply(await data.putRecap(id, text))
+    }
+  }
+  return json({ error: 'not found' }, 404)
+}

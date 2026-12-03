@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer } from '../net/player'
 import { relayURL } from '../net/relay'
+import { accountAvailable, useAccount } from '../net/account'
+import { AccountView } from '../account/AccountView'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -109,7 +111,7 @@ function JoinScreen() {
     <div className="dot-bg" style={{ ...page, justifyContent: 'center', gap: 22 }}>
       <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={rounded(36, 900)}>说书人联机</div>
-        <div style={{ ...rounded(15, 600), opacity: 0.65 }}>血染钟楼线下联机：夜里用手机收说书人的信息</div>
+        <div style={{ ...rounded(15, 600), opacity: 0.65 }}>夜里用手机收说书人的信息</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
         <div style={rounded(17, 800)}>房间号（问说书人要）</div>
@@ -126,14 +128,36 @@ function JoinScreen() {
           style={{ ...field, ...mono(30, 900), textAlign: 'center', letterSpacing: 10, padding: '12px 0' }}
         />
         {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
-        {noRelay ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>联机服务还没有设置好，暂时用不了</div> : null}
+        {noRelay ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>联机服务未配置，暂时无法使用</div> : null}
         <button style={bigButton(true, !ready)} disabled={!ready} onClick={() => joinRoom(value)}>进入房间</button>
+        <AccountLine when="join" />
         {pushState() === 'ios-install' ? (
           <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.45, textAlign: 'center' }}>
             iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间
           </div>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面） */
+function AccountLine({ when }: { when: 'join' | 'seat' | 'end' }) {
+  const user = useAccount((s) => s.user)
+  const linked = usePlayer((s) => s.accountName)
+  const [open, setOpen] = useState(false)
+  if (!accountAvailable()) return null
+  const text = !user
+    ? when === 'end' ? '登录账号，这局就能记进你的战绩' : '登录账号，可以记下每局的角色和输赢'
+    : when === 'end' ? (linked ? `这局已记进 ${linked} 的战绩` : `已登录 ${user.username}`)
+    : when === 'seat' ? `已登录 ${user.username}，入座后会记战绩` : `已登录 ${user.username}`
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+      <span style={{ ...rounded(14, 600), opacity: 0.7, flex: 1, minWidth: 0 }}>{text}</span>
+      <button onClick={() => setOpen(true)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>
+        {user ? '我的战绩' : '登录'}
+      </button>
+      <AccountView open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
@@ -179,8 +203,9 @@ function SeatScreen() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>你的昵称（必填）</div>
             <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} placeholder="大家都认得的名字" style={field} />
-            <div style={{ ...rounded(14, 600), opacity: 0.6 }}>其他玩家选人时会看到“几号 · 昵称”，不用抬头对座位</div>
+            <div style={{ ...rounded(14, 600), opacity: 0.6 }}>其他玩家选人时会看到“几号 · 昵称”</div>
           </div>
+          <AccountLine when="seat" />
           <div style={rounded(17, 800)}>{named ? '点你坐的座位号' : '先填昵称，再点座位号'}</div>
           {room.seats.length === 0 ? (
             <div style={{ ...rounded(15, 600), opacity: 0.7 }}>说书人还没定人数，请稍等</div>
@@ -315,9 +340,9 @@ function Waiting({ night, setup }: { night: boolean; setup: boolean }) {
       <SFIcon name={night ? 'moon' : setup ? 'checkmark.circle.fill' : 'sun.min'} size={56} />
       <div style={rounded(24, 900)}>{night ? '请看着手机' : setup ? '已入座' : '白天'}</div>
       <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>
-        {night ? '等待说书人。有你的信息会直接显示在这里'
-          : setup ? '说书人正在准备，游戏开始后这里会显示你的角色和夜里的信息。请保持这个页面开着'
-          : '天亮了，可以放下手机讨论。入夜后说书人会通过这里发信息'}
+        {night ? '等待说书人发信息'
+          : setup ? '游戏开始后，这里会显示你的角色和信息。请保持页面开着'
+          : '天亮了，可以放下手机'}
       </div>
     </div>
   )
@@ -399,7 +424,7 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
         <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? '你的角色变了' : '说书人发来了你的角色'}</div>
         {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>说书人发来了你现在的角色，以这个为准</div> : null}
-        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>别让旁边的人看到。长按下面的按钮，进度条满了才显示，松手就藏起来</div>
+        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>长按按钮，进度条满后显示，松手隐藏。别让旁边的人看到</div>
         <RoleHold role={m.role} />
         <button style={bigButton()} onClick={() => ackMessage(m.id)}>记住了</button>
       </div>
@@ -423,7 +448,7 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>说书人请你发动能力</div>
         {m.text ? <div style={{ ...rounded(17, 700), textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
-        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕</div>
+        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>只有说书人能看到，打字时注意遮挡屏幕</div>
         <PlainTextArea
           value={reply}
           onChange={setReply}
@@ -658,7 +683,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
-      <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>只有说书人能看到。打字时注意别让旁边的人看到屏幕。</div>
+      <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>只有说书人能看到，打字时注意遮挡屏幕。</div>
       <PlainTextArea
         value={text}
         onChange={setText}
@@ -752,7 +777,7 @@ function History({ onClose }: { onClose: () => void }) {
           </div>
         ))}
         <button onClick={() => showAlert({
-          title: '离开座位？', message: '离开后别人可以坐这个位置，你要重新选座位。',
+          title: '离开座位？', message: '离开后座位会空出来，回来要重新选座位。',
           buttons: [{ label: '取消', role: 'cancel' }, { label: '离开', role: 'destructive', action: () => { leaveRoom(true); onClose() } }],
         })} style={{ ...bigButton(false), marginTop: 20 }}>离开座位</button>
       </div>
@@ -780,10 +805,10 @@ function PushPrompt() {
     setState(next)
   }
   const text = state === 'ios-install'
-    ? 'iPhone 要先添加到主屏幕才能收提醒：点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开说书人联机重新进房间（先在这里离开座位）'
+    ? 'iPhone 要先添加到主屏幕才能收提醒：先在这里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间'
     : state === 'denied'
-      ? '通知被关掉了。想收提醒的话，去系统设置里给这个网页打开通知'
-      : '开启通知：说书人找你时，就算你切到别的 app 也会提醒你'
+      ? '通知已关闭，可以在系统设置里为这个网页打开'
+      : '开启通知：切到别的 app 时，说书人找你也会提醒'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
       <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.4 }}>
@@ -889,6 +914,7 @@ function EndView() {
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? '胜利！' : '失败'}</span>
         <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? '游戏结束' : `游戏结束 · ${winnerText(ended.winner)}`}</span>
       </button>
+      <AccountLine when="end" />
       {!game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>正在取复盘…</div>
       ) : (
@@ -902,7 +928,7 @@ function EndView() {
               </>
             ) : (
               <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
-                {recap ? '正在画复盘图…' : '说书人那边生成 AI 复盘后，会自动显示在这里'}
+                {recap ? '正在画复盘图…' : '说书人生成 AI 复盘后会显示在这里'}
               </div>
             )}
           </div>
@@ -962,7 +988,7 @@ function FirstHint() {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 14, background: 'var(--paper)', border: '2.5px solid var(--ink)', flexShrink: 0 }}>
       <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.5 }}>
-        第一次用？说书人发来的信息会直接显示在这个页面，看完点确认。看自己的角色要长按下面的按钮，旁边的锁可以把它锁住。右上角三个按钮是玩家列表、全部角色能力和收到的信息。想找说书人就点“私信说书人”，“笔记”可以随手记。
+        说书人发来的信息会显示在这里，看完点确认。长按下面的按钮看自己的角色，旁边的锁可以锁住它。右上角三个按钮是玩家列表、全部角色能力和收到的信息。
       </div>
       <button aria-label="知道了" onClick={close} style={{ ...rounded(14, 900), padding: '6px 10px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0 }}>知道了</button>
     </div>
@@ -990,7 +1016,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
       <PlainTextArea
         value={text}
         onChange={change}
-        placeholder="随手记点什么：谁报了什么身份、你的推理……只存在你自己的手机上"
+        placeholder="谁报了什么身份、你的推理……只存在这台手机上"
         style={{ ...field, flex: 1, minHeight: 0, lineHeight: 1.5 }}
       />
       <button

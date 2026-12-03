@@ -43,7 +43,7 @@ export function SetupBlindPick({ stage }: { stage: number }) {
         <div className="scroll-hidden" style={phoneScroll}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'center' }}>
             <div style={rounded(22, 900)}>请玩家选择 {selectedTeamCounts[teamIndex]} 张{teamName}卡片</div>
-            <div style={phoneHint}>把手机递给玩家，点背面朝上的牌选中，再点一下取消。不需要玩家参与配版就直接点“确认”</div>
+            <div style={phoneHint}>把手机递给玩家点选背面的牌，再点一下取消。不需要玩家参与就直接点“确认”</div>
           </div>
           <CardGrid target={110} center data-tour="setup.pickCards" style={{ padding: '6px 4px' }}>
             {deck.map((c, index) => c.team === teamEnglish ? (

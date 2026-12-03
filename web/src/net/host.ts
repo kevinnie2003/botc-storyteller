@@ -189,7 +189,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
-        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : '房间已经不在了（可能过期了），可以重新开一个' })
+        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : '房间已过期，请重新开一个' })
       } else {
         set({ error: msg.message })
       }

@@ -3,6 +3,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../index.css'
 import { PlayerApp } from './PlayerApp'
+import { refreshAccount } from '../net/account'
+
+void refreshAccount()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -90,7 +90,7 @@ export function SpecialCare({ shown, merged, selectedCardIndices, specialCarePla
         bodyStyle={{ paddingBottom: 0 }}
       >
         <div className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 4px 20px' }}>
-          <div style={{ ...phoneHint, padding: '0 10px 6px' }}>点一张牌定给这个座位，再点一下取消。变淡的牌已经被抽走或定给别人了</div>
+          <div style={{ ...phoneHint, padding: '0 10px 6px' }}>点一张牌指定给这个座位，再点一下取消。变淡的牌已被抽走或指定</div>
           {list}
         </div>
         <MobileBar>

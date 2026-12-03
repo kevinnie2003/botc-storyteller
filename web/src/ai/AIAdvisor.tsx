@@ -145,7 +145,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
         <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
             {chat.length === 0 ? (
-              <div style={{ ...rounded(15), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和游戏记录。问它怎么给信息、怎么平衡局势都可以。</div>
+              <div style={{ ...rounded(15), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和整局记录。</div>
             ) : null}
             {chat.map((m) => {
               const user = m.role === 'user'
@@ -184,7 +184,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
       <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '5px 0' }}>
           {chat.length === 0 ? (
-            <div style={{ ...rounded(16), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和游戏记录。问它怎么给信息、怎么平衡局势都可以。</div>
+            <div style={{ ...rounded(16), color: 'var(--ai-secondary)' }}>AI 能看到当前魔典、标记和整局记录。</div>
           ) : null}
           {chat.map((m) => {
             const user = m.role === 'user'

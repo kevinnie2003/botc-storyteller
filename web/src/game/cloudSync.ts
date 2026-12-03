@@ -1,0 +1,102 @@
+// 说书人存档的云端同步：登录了账号，存档、AI 复盘自动和云端对齐，换一台设备登录也能接着带局。
+// 本机照样先存（离线也能用），有网时再同步；规则和存档导入一样，同一局留保存时间更新的那份（见 net/accountSync.ts）。
+// 什么时候同步：打开页面、登录、存了一局（过几秒合并成一次）、删了一局、存了复盘、打开存档页、网络恢复
+import { create } from 'zustand'
+import { entries, get, set } from 'idb-keyval'
+import { accountAPI, accountToken, useAccount } from '../net/account'
+import type { SyncPlan } from '../net/protocol'
+import { archiveDB, archiveDeleteLocal, onArchiveEvent, recapDB, type ArchiveRecord } from './persistence'
+
+interface SyncState {
+  syncing: boolean
+  /** 上次同步完成的时间（0 是这次打开还没同步过） */
+  lastSync: number
+  error: string
+  /** 每同步完一次加一，存档页看到它变了就重新读列表 */
+  version: number
+}
+
+export const useSync = create<SyncState>(() => ({ syncing: false, lastSync: 0, error: '', version: 0 }))
+
+let running: Promise<void> | null = null
+let again = false
+
+/** 马上同步一次（正在同步的话，同步完再来一次） */
+export function syncNow(): Promise<void> {
+  if (!accountToken()) return Promise.resolve()
+  if (running) { again = true; return running }
+  running = run().finally(() => {
+    running = null
+    if (again) { again = false; void syncNow() }
+  })
+  return running
+}
+
+async function run() {
+  useSync.setState({ syncing: true, error: '' })
+  try {
+    const games = (await entries<string, ArchiveRecord>(archiveDB)).filter(([, r]) => r?.data)
+    const recapIDs = (await entries<string, unknown>(recapDB)).map(([id]) => id).filter((id) => !id.endsWith('.png'))
+    const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt })), recaps: recapIDs } })
+    const byID = new Map(games)
+    let changed = false
+    for (const id of plan.push) {
+      const r = byID.get(id)
+      if (r) await accountAPI(`/me/games/${encodeURIComponent(id)}`, { method: 'PUT', body: { savedAt: r.savedAt, data: JSON.stringify(r.data) } })
+    }
+    for (const id of plan.pull) {
+      const g = await accountAPI<{ savedAt: number; data: string }>(`/me/games/${encodeURIComponent(id)}`)
+      await set(id, { data: JSON.parse(g.data), savedAt: g.savedAt } satisfies ArchiveRecord, archiveDB)
+      changed = true
+    }
+    for (const id of plan.remove) { await archiveDeleteLocal(id); changed = true }
+    for (const id of plan.recapPush) {
+      const recap = await get(id, recapDB)
+      if (recap !== undefined) await accountAPI(`/me/recaps/${encodeURIComponent(id)}`, { method: 'PUT', raw: JSON.stringify(recap) })
+    }
+    for (const id of plan.recapPull) {
+      const recap = await accountAPI<unknown>(`/me/recaps/${encodeURIComponent(id)}`)
+      await set(id, recap, recapDB)
+      changed = true
+    }
+    useSync.setState((s) => ({ syncing: false, lastSync: Date.now(), version: changed ? s.version + 1 : s.version }))
+  } catch (e) {
+    useSync.setState({ syncing: false, error: (e as Error).message })
+  }
+}
+
+let timer = 0
+/** 过一会儿再同步（存档存得很勤，合并成一次） */
+export function scheduleSync(ms = 8000) {
+  if (!accountToken()) return
+  window.clearTimeout(timer)
+  timer = window.setTimeout(() => { void syncNow() }, ms)
+}
+
+/** 开始同步：页面打开时调一次 */
+export function startCloudSync() {
+  onArchiveEvent((e) => {
+    if (!accountToken()) return
+    if (e.kind === 'deleted') {
+      // 删掉的局马上告诉云端，别的设备同步时跟着删
+      void accountAPI(`/me/games/${encodeURIComponent(e.id)}`, { method: 'DELETE' }).catch(() => scheduleSync())
+    } else if (e.kind === 'recap') {
+      // 复盘重新生成了：直接覆盖云端的
+      void get(e.id, recapDB).then((recap) => recap !== undefined && accountAPI(`/me/recaps/${encodeURIComponent(e.id)}`, { method: 'PUT', raw: JSON.stringify(recap) })).catch(() => {})
+    } else {
+      scheduleSync()
+    }
+  })
+  // 登录、换账号：马上同步；退出登录：清掉同步状态（本机的存档留着）
+  let lastToken = accountToken()
+  useAccount.subscribe((s) => {
+    if (s.token === lastToken) return
+    lastToken = s.token
+    if (s.token) void syncNow()
+    else useSync.setState({ lastSync: 0, error: '' })
+  })
+  window.addEventListener('online', () => scheduleSync(1000))
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(2000) })
+  void syncNow()
+}
+

@@ -118,7 +118,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
         </STSection>
 
         <STSection title="API Key">
-          <STRow title="粘贴你自己的 Key" hint="Key 只保存在这个浏览器里，请求直接从这台设备发给你选的提供商。">
+          <STRow title="粘贴你自己的 Key" hint="Key 只存在这个浏览器里，请求直接发给你选的提供商。">
             <input
               style={field}
               type="password"
@@ -181,7 +181,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
         </STSection>
 
         <STSection title="测试">
-          <STRow title="发一句话试试能不能连上">
+          <STRow title="发一句话测试连接">
             <div>
               <STChoice selected disabled={busy || apiKey === '' || model === ''} onClick={testConnection}>
                 <span style={rounded(17, 700)}>{busy ? '请稍候…' : '测试连接'}</span>

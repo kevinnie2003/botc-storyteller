@@ -8,6 +8,15 @@ import { uuid } from './uuid'
 export const archiveDB = createStore('storytellerplus', 'archive')
 export const recapDB = createStore('storytellerplus-recap', 'recap')
 
+/** 存档有变化（存了一局、删了一局、存了复盘）：登录了账号的话，云端同步要跟着动（见 cloudSync.ts） */
+export type ArchiveEvent = { kind: 'saved' | 'deleted' | 'recap'; id: string }
+const archiveListeners = new Set<(e: ArchiveEvent) => void>()
+export function onArchiveEvent(fn: (e: ArchiveEvent) => void): () => void {
+  archiveListeners.add(fn)
+  return () => { archiveListeners.delete(fn) }
+}
+const emit = (e: ArchiveEvent) => archiveListeners.forEach((fn) => fn(e))
+
 export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
   return {
     playName: s.playName,
@@ -112,6 +121,7 @@ export interface ArchiveEntry {
 export async function archiveSave(d: GameSaveData) {
   if (!d.gameID || !shouldArchive(d)) return
   await set(d.gameID, { data: d, savedAt: Date.now() } satisfies ArchiveRecord, archiveDB)
+  emit({ kind: 'saved', id: d.gameID })
 }
 
 export async function archiveLoad(id: string): Promise<GameSaveData | null> {
@@ -120,6 +130,12 @@ export async function archiveLoad(id: string): Promise<GameSaveData | null> {
 }
 
 export async function archiveDelete(id: string) {
+  await archiveDeleteLocal(id)
+  emit({ kind: 'deleted', id })
+}
+
+/** 只删这台设备上的（云端同步时，别的设备删掉的局用这个跟着删） */
+export async function archiveDeleteLocal(id: string) {
   await del(id, archiveDB)
   await del(id, recapDB)
   await del(`${id}.png`, recapDB)
@@ -154,7 +170,7 @@ export function saveGame() {
 
 // 复盘：AI 生成的复盘内容和画好的复盘图
 export async function recapLoad<T>(id: string): Promise<T | null> { return (await get<T>(id, recapDB)) ?? null }
-export async function recapSave(id: string, recap: unknown) { await set(id, recap, recapDB) }
+export async function recapSave(id: string, recap: unknown) { await set(id, recap, recapDB); emit({ kind: 'recap', id }) }
 // 复盘图的键名带版本号：之前在 Safari 上存下的旧图可能没画上图标（v1 = `${id}.png`），换个键名让它们重画一次
 const posterKey = (id: string) => `${id}.v2.png`
 export async function recapPosterLoad(id: string): Promise<Blob | null> { return (await get<Blob>(posterKey(id), recapDB)) ?? null }

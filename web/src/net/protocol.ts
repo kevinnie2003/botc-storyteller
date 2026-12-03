@@ -110,6 +110,60 @@ export interface FinalInfo {
   results: boolean[]
   game: unknown
   recap: unknown
+  /** 每个座位最后的真实身份（挂着“是酒鬼”的写酒鬼）和是不是邪恶，记进登录玩家的战绩 */
+  roles?: SeatRole[]
+}
+
+export interface SeatRole {
+  name: string
+  evil: boolean
+}
+
+// ——— 账号（用户名加密码）和战绩 ———
+
+export interface AccountUser {
+  id: string
+  username: string
+  createdAt: number
+}
+
+/** 登录、注册、用恢复码重设密码后拿到的：token 放在请求头 Authorization: Bearer 里 */
+export interface AuthResult {
+  token: string
+  user: AccountUser
+  /** 注册和重设密码时才有：新的恢复码，只显示这一次 */
+  recoveryCode?: string
+}
+
+/** 登录的玩家打完一局，记下的一条战绩 */
+export interface PlayRecord {
+  gameId: string
+  roomCode: string
+  playName: string
+  seat: number
+  playerCount: number
+  nickname: string
+  /** 真实身份（挂着“是酒鬼”的写酒鬼） */
+  role: string
+  evil: boolean
+  win: boolean
+  winner: Winner
+  endedAt: number
+}
+
+/** 说书人同步存档：本机有哪些局（保存时间）和哪些复盘 */
+export interface SyncRequest {
+  games: { id: string; savedAt: number }[]
+  recaps: string[]
+}
+
+/** 中转告诉网页：哪些要上传、哪些要下载、哪些在别的设备上删掉了 */
+export interface SyncPlan {
+  push: string[]
+  pull: string[]
+  remove: string[]
+  recapPush: string[]
+  recapPull: string[]
 }
 
 /** 说书人那边的计时（中转按自己的时钟换算成时间点，玩家用 serverTime 校准本机时钟） */
@@ -190,6 +244,8 @@ export type ClientMessage =
   | { type: 'whisper'; id: string; kind: WhisperKind; text: string }
   | { type: 'reply'; id: string; text: string }
   | { type: 'leave' }
+  /** 登录了账号：这个座位的战绩记到这个账号（null 是退出登录，不再记） */
+  | { type: 'account'; token: string | null }
   /** 开通知：说书人找你、你又不在看这个页面时，推送一条提醒；null 是关掉 */
   | { type: 'push'; sub: PushSub | null }
   /** 页面在不在前台（在看就不推送） */
@@ -218,6 +274,8 @@ export type ServerMessage =
   | { type: 'seated'; seat: number; name: string; seatToken: string }
   | { type: 'inbox'; messages: RoomMessage[]; sent?: Whisper[] }
   | { type: 'kicked'; reason?: 'reset' }
+  /** 这个座位的战绩记到哪个账号（null 是不记） */
+  | { type: 'account'; username: string | null }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
 
