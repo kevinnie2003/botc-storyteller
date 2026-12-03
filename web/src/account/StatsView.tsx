@@ -1,7 +1,7 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
 import { useEffect, useState } from 'react'
-import { Activity, Armchair, ArrowLeftRight, Award, Axe, Baby, Backpack, BadgeCheck, Bell, Bomb, BookOpen, Brain, CalendarClock, CalendarDays, Castle, CloudLightning, Coffee, Crosshair, Crown, Dice3, Drama, Eye, EyeOff, Feather, Flame, FlaskConical, Footprints, Gavel, Gem, Ghost, Hand, Handshake, Heart, HeartCrack, HeartPulse, Hourglass, Key, Lamp, Layers, Library, LifeBuoy, Link2, Medal, Megaphone, Moon, MoonStar, RefreshCw, Rocket, Scale, Shapes, Shield, Shirt, Skull, Sparkles, Sprout, Star, Sun, Sunrise, Sword, Swords, Target, Theater, Timer, Trophy, UserX, Users, VenetianMask, Vote, Wine, Zap } from 'lucide-react'
+import { Activity, Armchair, ArrowLeftRight, Award, Axe, Baby, Backpack, BadgeCheck, Bell, Bomb, BookOpen, Brain, CalendarClock, CalendarDays, Castle, CloudLightning, Coffee, Crosshair, Crown, Dice3, Drama, Eye, EyeOff, Feather, Flame, FlaskConical, Footprints, Gavel, Gem, Ghost, Hand, Handshake, Heart, HeartCrack, HeartPulse, Hourglass, Key, Lamp, Layers, Library, LifeBuoy, Link2, Medal, Megaphone, Moon, MoonStar, PartyPopper, RefreshCw, Rocket, Scale, Shapes, Shield, Shirt, Skull, Sparkles, Spotlight, Sprout, Star, Sun, Sunrise, Sword, Swords, Target, Theater, ThumbsUp, Timer, Trophy, UserX, Users, VenetianMask, Vote, Wine, Zap } from 'lucide-react'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
@@ -283,7 +283,11 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord)
             <>
               <RoleIcon role={{ role: p.role || t('未知角色'), icon: p.icon, team: p.team, evil: p.evil }} size={40} />
               <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3, textAlign: 'left' }}>
-                <div style={{ ...rounded(16, 900), color: inkOf(p.evil), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role || t('未知角色')}</div>
+                <div style={{ ...rounded(16, 900), color: inkOf(p.evil), display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role || t('未知角色')}</span>
+                  {/* 同桌玩家评选的 MVP */}
+                  {p.peerMvp ? <Crown size={15} strokeWidth={2.6} aria-label={t('玩家评选 MVP')} style={{ flexShrink: 0, color: 'var(--ink)' }} /> : null}
+                </div>
                 <div style={{ ...rounded(12, 600), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
                 </div>
@@ -410,6 +414,11 @@ const BADGES: Record<string, BadgeInfo | BadgeInfo[]> = {
     B(Sparkles, () => t('MVP 常客'), () => t('被 AI 复盘评为 MVP 5 次')),
   ],
   loseMvp: B(BadgeCheck, () => t('虽败犹荣'), () => t('输了但被评为败方 MVP')),
+  peerMvp: [
+    B(ThumbsUp, () => t('众望所归'), () => t('被同桌玩家投票评为本局 MVP')),
+    B(PartyPopper, () => t('人气之星'), () => t('被同桌玩家评为 MVP 5 次')),
+    B(Spotlight, () => t('万众瞩目'), () => t('被同桌玩家评为 MVP 20 次')),
+  ],
   mates10: B(Users, () => t('广交朋友'), () => t('和 10 个不同的人一起玩过（要对方也登录）')),
   partner: B(Handshake, () => t('老搭档'), () => t('和同一个人一起玩 10 局')),
   nemesis: B(Sword, () => t('宿敌'), () => t('和同一个人对立 10 局')),
@@ -516,7 +525,7 @@ function Badges({ list }: { list: Achievement[] }) {
   )
 }
 
-/** 我的表现：MVP、提名投票、怎么死的、每局多长（只算记了表现的局） */
+/** 我的表现：MVP（玩家投的为主，AI 评的在下面）、提名投票、怎么死的、每局多长（只算记了表现的局） */
 function Perf({ s }: { s: PlayStats }) {
   const P = s.perf
   const per = (n: number) => t('每局 {n}', { n: one(n / P.games) })
@@ -530,12 +539,26 @@ function Perf({ s }: { s: PlayStats }) {
   return (
     <Section title={t('我的表现')}>
       <div style={card}>
-        {mvps ? (
+        {/* MVP：同桌玩家投的为主（当选次数、MVP 率、得票），下面是 AI 复盘评的 */}
+        {s.peerMvp.games ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)' }}>
-            <Star size={26} fill="currentColor" />
+            <Crown size={28} strokeWidth={2.4} />
             <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
-              <div style={rounded(17, 900)}>{t('AI 复盘 MVP {n} 次', { n: mvps })}</div>
-              <div style={{ ...rounded(12, 700), opacity: 0.75 }}>
+              <div style={rounded(17, 900)}>{t('MVP {n} 次', { n: s.peerMvp.mvp })}</div>
+              <div style={{ ...rounded(12, 700), opacity: 0.75 }}>{t('同桌玩家评选 {games} 局，共得 {votes} 票', { games: s.peerMvp.games, votes: s.peerMvp.votes })}</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.1, flexShrink: 0 }}>
+              <span style={rounded(24, 900)}>{Math.round((s.peerMvp.mvp * 100) / s.peerMvp.games)}%</span>
+              <span style={{ ...rounded(12, 700), opacity: 0.75 }}>{t('MVP 率')}</span>
+            </div>
+          </div>
+        ) : null}
+        {mvps ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', borderRadius: 14, border: `2px solid ${dim(30)}` }}>
+            <Star size={22} strokeWidth={2.4} style={{ color: dim(70) }} />
+            <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+              <div style={rounded(15, 900)}>{t('AI 评的 MVP {n} 次', { n: mvps })}</div>
+              <div style={{ ...rounded(12, 700), color: dim(60) }}>
                 {[s.mvp.win ? t('胜方 {n}', { n: s.mvp.win }) : '', s.mvp.lose ? t('败方 {n}', { n: s.mvp.lose }) : '', s.mvp.mvp ? t('其他 {n}', { n: s.mvp.mvp }) : ''].filter(Boolean).join(' · ')}
               </div>
             </div>

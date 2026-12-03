@@ -357,6 +357,11 @@ export function closeRoom() {
   window.setTimeout(stopHost, 200)
 }
 
+/** 公布玩家评选的 MVP（还有人没投也公布） */
+export function revealMvp() {
+  userSend({ type: 'mvpReveal' })
+}
+
 export function kickSeat(seat: number) {
   userSend({ type: 'kick', seat })
 }

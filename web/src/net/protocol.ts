@@ -99,6 +99,21 @@ export interface EndedInfo {
   winner: Winner
   results: boolean[]
   version: number
+  /** 玩家评选 MVP：中转按房间里的票算好再发（见 MvpInfo） */
+  mvp?: MvpInfo
+}
+
+/**
+ * 玩家评选的全场 MVP（和 AI 复盘的 MVP 分开）：游戏结束后入座的玩家每人投一票，可以投自己，公布前能改。
+ * 公布前只看得到几个人投了；所有入座的人都投了、或者说书人点“公布”，才有票数和当选的人（平票就并列）。说书人不投
+ */
+export interface MvpInfo {
+  voted: number
+  /** 入座的人数 */
+  total: number
+  /** 公布了才有：每个座位得了几票、当选的座位（从 0 开始；没人投就是空的） */
+  counts?: number[]
+  winners?: number[]
 }
 
 /**
@@ -162,6 +177,9 @@ export interface PlayRecord {
   perf?: SeatPerf
   /** AI 复盘里当了 MVP：win 胜方、lose 败方、mvp 旧版的 MVP */
   mvp?: ('win' | 'lose' | 'mvp')[]
+  /** 玩家评选：当选了全场 MVP（平票并列也算），没当选是 false；得了几票。评选公布了才有 */
+  peerMvp?: boolean
+  peerVotes?: number
   /** 同桌也登录了账号的人：账号编号、是不是邪恶。name 是读战绩时按编号查的现在的用户名，删了账号的没有 */
   mates?: { id: string; evil: boolean; name?: string }[]
 }
@@ -320,6 +338,8 @@ export type ClientMessage =
   | { type: 'whisper'; id: string; kind: WhisperKind; text: string }
   | { type: 'reply'; id: string; text: string }
   | { type: 'leave' }
+  /** 游戏结束后投全场 MVP（座位从 0 开始，null 是撤回） */
+  | { type: 'mvpVote'; seat: number | null }
   /** 登录了账号：这个座位的战绩记到这个账号（null 是退出登录，不再记） */
   | { type: 'account'; token: string | null }
   /** 开通知：说书人找你、你又不在看这个页面时，推送一条提醒；null 是关掉 */
@@ -338,6 +358,8 @@ export type ClientMessage =
   | { type: 'whisperRead'; ids: string[] }
   | { type: 'status'; alive: boolean[]; deadVote: boolean[] }
   | { type: 'kick'; seat: number }
+  /** 公布 MVP 评选的结果（还有人没投也公布） */
+  | { type: 'mvpReveal' }
   | { type: 'close' }
 
 // ——— 中转发给网页 ———
@@ -352,6 +374,8 @@ export type ServerMessage =
   | { type: 'kicked'; reason?: 'reset' }
   /** 这个座位的战绩记到哪个账号（null 是不记） */
   | { type: 'account'; username: string | null }
+  /** 我投了谁（MVP 评选），重新连上时也发 */
+  | { type: 'mvpPick'; seat: number | null }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
 

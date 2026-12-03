@@ -25,6 +25,8 @@ interface PlayerState {
   clockOffset: number
   /** 这个座位的战绩记到哪个账号（中转确认过的用户名），没登录是 null */
   accountName: string | null
+  /** MVP 评选我投了谁（座位从 0 开始），没投是 null */
+  mvpPick: number | null
   error: string
 }
 
@@ -37,7 +39,7 @@ function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, error: '' }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, error: '' }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 let socket: RoomSocket | null = null
@@ -69,19 +71,22 @@ function onMessage(msg: ServerMessage) {
       else if (usePlayer.getState().final) {
         // 说书人开了新的一局（沿用这个房间）
         finalVersion = 0
-        set({ final: null })
+        set({ final: null, mvpPick: null })
       }
       return
     case 'seated':
       seatToken = msg.seatToken
       writeSaved({ code: usePlayer.getState().code, seatToken })
-      set({ seat: msg.seat, name: msg.name, error: '', accountName: null })
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null })
       sendVisible()
       void syncPush()
       sendAccount()
       return
     case 'account':
       set({ accountName: msg.username })
+      return
+    case 'mvpPick':
+      set({ mvpPick: msg.seat })
       return
     case 'script':
       set({ script: msg.script })
@@ -186,6 +191,11 @@ useAccount.subscribe((s) => {
 })
 
 /** 发给说书人：文字（申请发动能力、申请私聊是以前的版本发的，说书人那边还认） */
+/** 游戏结束后投全场 MVP（公布前可以改） */
+export function voteMvp(seat: number): boolean {
+  return !!socket?.send({ type: 'mvpVote', seat })
+}
+
 export function sendWhisper(kind: WhisperKind, text: string): boolean {
   return !!socket?.send({ type: 'whisper', id: uuid(), kind, text })
 }

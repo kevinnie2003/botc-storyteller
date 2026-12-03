@@ -1,7 +1,8 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer } from '../net/player'
+import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer, voteMvp } from '../net/player'
+import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
 import { accountAvailable, useAccount } from '../net/account'
 import { AccountView } from '../account/AccountView'
@@ -881,6 +882,8 @@ function EndView() {
   const final = usePlayer((s) => s.final)
   const code = usePlayer((s) => s.code)
   const linked = usePlayer((s) => s.accountName)
+  const seats = usePlayer((s) => s.room?.seats)
+  const mine = usePlayer((s) => s.mvpPick)
   const [replay, setReplay] = useState(0)
 
   if (!ended) return null
@@ -905,8 +908,18 @@ function EndView() {
         <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : `${t('游戏结束')} · ${winnerText(ended.winner)}`}</span>
       </button>
       <AccountLine when="end" />
-      {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算 */}
-      {linked && final?.game ? <EndAchievements gameId={gameId} version={ended.version} /> : null}
+      {/* 玩家评选 MVP：入座的人投票，公布后显示结果 */}
+      {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (
+        <MvpCard
+          mvp={ended.mvp}
+          seats={(seats ?? []).map((s, i) => ({ nick: s.name, role: final?.roles?.[i] }))}
+          mine={mine}
+          me={seat}
+          onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
+        />
+      ) : null}
+      {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍 */}
+      {linked && final?.game ? <EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} /> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <FinalReview final={final} />}

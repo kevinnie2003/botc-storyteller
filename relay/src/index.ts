@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type ClientMessage, type EndedInfo, type FinalInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type ClientMessage, type EndedInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -132,6 +132,8 @@ interface RoomData {
   /** 说书人的推送订阅：玩家私信、回复时提醒说书人 */
   hostPush?: PushSub
   ended?: EndedInfo
+  /** 玩家评选 MVP：votes 是座位口令 → 投给哪个座位（换了人的座位那票就不算了）；公布后存下结果，不能再改 */
+  mvp?: { votes: Record<string, number>; result?: { counts: number[]; winners: number[] } }
   timer?: TimerInfo | null
   alive?: boolean[]
   deadVote?: boolean[]
@@ -222,6 +224,7 @@ export class Room extends DurableObject<Env> {
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     const detail = JSON.stringify(slimFinal({ ...final, results }))
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
+    const mvpResult = data.mvp?.result
     await Promise.all(data.seats.map(async (s, seat) => {
       if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
@@ -235,6 +238,9 @@ export class Room extends DurableObject<Env> {
           ...(Array.isArray(alive) && typeof alive[seat] === 'boolean' ? { alive: alive[seat] as boolean } : {}),
           perf: seatPerf(final.game, seat, final.roles),
           mvp: mvpOf(final.recap, seat),
+          // 评选公布了才有：没当选也记 false，好算 MVP 率
+          ...(mvpResult ? { peerMvp: mvpResult.winners.includes(seat) } : {}),
+          ...(mvpResult?.counts[seat] ? { peerVotes: mvpResult.counts[seat] } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
           mates: data.seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)
@@ -293,11 +299,39 @@ export class Room extends DurableObject<Env> {
       night: data.night,
       alive: data.alive ?? [],
       deadVote: data.deadVote ?? [],
-      ended: data.ended ?? null,
+      ended: data.ended ? { ...data.ended, mvp: this.mvpInfo(data) } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
       hostOnline,
       seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i) })),
+    }
+  }
+
+  /** 现在入座的人投的票（座位口令换了的不算） */
+  private mvpVotes(data: RoomData): number[] {
+    const votes = data.mvp?.votes ?? {}
+    return data.seats.flatMap((s) => (s.token && votes[s.token] !== undefined ? [votes[s.token]] : []))
+  }
+
+  private mvpInfo(data: RoomData): MvpInfo {
+    const result = data.mvp?.result
+    const total = data.seats.filter((s) => s.token).length
+    if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: result.winners }
+    return { voted: this.mvpVotes(data).length, total }
+  }
+
+  /** 公布 MVP：数票，票最多的当选（平票并列），然后记进登录了的玩家的战绩 */
+  private async revealMvp(data: RoomData) {
+    const counts = data.seats.map(() => 0)
+    for (const v of this.mvpVotes(data)) if (v >= 0 && v < counts.length) counts[v] += 1
+    const top = Math.max(0, ...counts)
+    const winners = top > 0 ? counts.flatMap((c, i) => (c === top ? [i] : [])) : []
+    data.mvp = { votes: data.mvp?.votes ?? {}, result: { counts, winners } }
+    await this.save()
+    this.broadcastRoom(data)
+    const raw = await this.ctx.storage.get<string>('final')
+    if (raw && data.ended) {
+      try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
     }
   }
 
@@ -451,6 +485,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'seated', seat, name: data.seats[seat].name, seatToken: msg.seatToken })
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
+          this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
           this.broadcastRoom(data)
           return
         }
@@ -575,6 +610,31 @@ export class Room extends DurableObject<Env> {
             } catch { /* 复盘坏了就不记 */ }
           }
         }
+        return
+      }
+
+      case 'mvpVote': {
+        if (who.role !== 'player' || !data.ended || data.mvp?.result) return
+        const token = data.seats[who.seat]?.token
+        if (!token) return
+        const votes = { ...(data.mvp?.votes ?? {}) }
+        const pick = msg.seat === null ? null : Math.floor(Number(msg.seat))
+        if (pick === null) delete votes[token]
+        else if (pick >= 0 && pick < data.seats.length) votes[token] = pick
+        else return
+        data.mvp = { votes }
+        this.send(ws, { type: 'mvpPick', seat: pick })
+        // 入座的人都投了就公布
+        const total = data.seats.filter((s) => s.token).length
+        if (total > 0 && this.mvpVotes(data).length >= total) { await this.revealMvp(data); return }
+        await this.save()
+        this.broadcastRoom(data)
+        return
+      }
+
+      case 'mvpReveal': {
+        if (who.role !== 'host' || !data.ended || data.mvp?.result) return
+        await this.revealMvp(data)
         return
       }
 
@@ -720,6 +780,7 @@ export class Room extends DurableObject<Env> {
         data.messages = []
         data.whispers = []
         delete data.ended
+        delete data.mvp
         delete data.alive
         delete data.deadVote
         data.timer = null
