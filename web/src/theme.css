@@ -108,3 +108,8 @@ button {
 @keyframes st-fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes st-rise { from { opacity: 0; transform: translateY(24px) } to { opacity: 1; transform: none } }
 @keyframes st-pop { from { opacity: 0; transform: scale(1.08) } to { opacity: 1; transform: none } }
+
+/* 首页的 logo：屏幕矮时不显示（ui/AppLogo.tsx） */
+@media (max-height: 560px) {
+  .app-logo-short-hide { display: none !important; }
+}
