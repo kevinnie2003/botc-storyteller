@@ -1,8 +1,9 @@
-// 账号、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
+// 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import type { AuthResult, ClientMessage, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
+import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
 
 const BASE = 'https://relay.test'
 let n = 0
@@ -20,104 +21,93 @@ async function call<T = unknown>(path: string, init: { method?: string; body?: u
   return { status: res.status, body: body as T }
 }
 
-async function register(username = uniq(), password = 'secret123') {
-  const r = await call<AuthResult>('/auth/register', { body: { username, password } })
+// ——— 假装是 Google：用测试密钥签一个 ID token ———
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const b64json = (v: unknown) => b64url(new TextEncoder().encode(JSON.stringify(v)))
+async function googleToken(claims: Record<string, unknown>, opts: { kid?: string; key?: JsonWebKey } = {}): Promise<string> {
+  const header = b64json({ alg: 'RS256', kid: opts.kid ?? TEST_PRIVATE_JWK.kid, typ: 'JWT' })
+  const now = Math.floor(Date.now() / 1000)
+  const payload = b64json({ iss: 'https://accounts.google.com', aud: TEST_CLIENT_ID, iat: now, exp: now + 3600, ...claims })
+  const key = await crypto.subtle.importKey('jwk', opts.key ?? TEST_PRIVATE_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${header}.${payload}`)))
+  return `${header}.${payload}.${b64url(sig)}`
+}
+const googleLogin = async (claims: Record<string, unknown>) =>
+  call<AuthResult & { newUser: boolean; error?: string }>('/auth/google', { body: { credential: await googleToken(claims) } })
+
+/** 一个登录好的账号（每次一个新的 Google 账号） */
+async function register(name = uniq()) {
+  const sub = `g-${crypto.randomUUID()}`
+  const r = await googleLogin({ sub, name })
   expect(r.status).toBe(200)
-  return { username, password, ...r.body }
+  return { sub, username: r.body.user.username, token: r.body.token }
 }
 
-describe('注册和登录', () => {
-  it('注册拿到登录口令和恢复码，用口令能查到自己', async () => {
-    const a = await register()
-    expect(a.token).toBeTruthy()
-    expect(a.recoveryCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/)
-    const me = await call<{ username: string }>('/me', { token: a.token })
-    expect(me.body.username).toBe(a.username)
+describe('Google 登录', () => {
+  it('第一次登录新建账号，用户名取 Google 上的名字；再登录还是这个账号', async () => {
+    const sub = `g-${crypto.randomUUID()}`
+    const name = uniq('小明')
+    const first = await googleLogin({ sub, name })
+    expect(first.status).toBe(200)
+    expect(first.body.newUser).toBe(true)
+    expect(first.body.user.username).toBe(name)
+    const again = await googleLogin({ sub, name: '改了名字' })
+    expect(again.body.newUser).toBe(false)
+    expect(again.body.user.id).toBe(first.body.user.id)
+    expect((await call<{ username: string }>('/me', { token: again.body.token })).body.username).toBe(name)
   })
 
-  it('用户名不分大小写，不能重复', async () => {
+  it('重名就在后面加数字；名字里不能用的字符去掉，剩不到两个字就叫“玩家”', async () => {
     const name = uniq('Alice')
-    await register(name)
-    const r = await call<{ error: string }>('/auth/register', { body: { username: name.toLowerCase(), password: 'secret123' } })
-    expect(r.status).toBe(400)
-    expect(r.body.error).toContain('已经有人用了')
+    const a = await register(name)
+    const b = await register(name)
+    expect(a.username).toBe(name)
+    expect(b.username).toBe(`${name}2`)
+    expect((await register('Bob Smith!')).username).toMatch(/^BobSmith\d*$/)
+    expect((await register('!')).username).toMatch(/^玩家\d*$/)
   })
 
-  it('用户名和密码的规则', async () => {
-    expect((await call<{ error: string }>('/auth/register', { body: { username: 'a', password: 'secret123' } })).body.error).toContain('2 到 20')
-    expect((await call<{ error: string }>('/auth/register', { body: { username: uniq(), password: '123' } })).body.error).toContain('至少 6 位')
-    expect((await call<{ error: string }>('/auth/register', { body: { username: '有 空格', password: 'secret123' } })).body.error).toContain('只能用')
+  it('签名不对、不是给我们的、过期了、签发方不对，都登录不了', async () => {
+    const sub = `g-${crypto.randomUUID()}`
+    const other = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])
+    const forged = await googleToken({ sub, name: 'x' }, { key: await crypto.subtle.exportKey('jwk', other.privateKey) as JsonWebKey })
+    const bad = async (credential: string) => (await call<{ error: string }>('/auth/google', { body: { credential } })).status
+    expect(await bad(forged)).toBe(400)
+    expect(await bad(await googleToken({ sub, aud: 'someone-else' }))).toBe(400)
+    expect(await bad(await googleToken({ sub, exp: Math.floor(Date.now() / 1000) - 3600 }))).toBe(400)
+    expect(await bad(await googleToken({ sub, iss: 'https://evil.example' }))).toBe(400)
+    expect(await bad(await googleToken({ sub }, { kid: 'unknown' }))).toBe(400)
+    expect(await bad('not-a-token')).toBe(400)
   })
 
-  it('密码对才能登录；连续输错多次会锁住', async () => {
-    const a = await register()
-    expect((await call('/auth/login', { body: { username: a.username, password: 'wrong!!' } })).status).toBe(400)
-    const ok = await call<AuthResult>('/auth/login', { body: { username: a.username, password: a.password } })
-    expect(ok.status).toBe(200)
-    expect(ok.body.recoveryCode).toBeUndefined()
-    for (let i = 0; i < 8; i++) await call('/auth/login', { body: { username: a.username, password: 'wrong!!' } })
-    const locked = await call<{ error: string }>('/auth/login', { body: { username: a.username, password: a.password } })
-    expect(locked.body.error).toContain('10 分钟')
-  })
-
-  it('退出后口令就不能用了', async () => {
+  it('退出后口令就不能用了；没带口令或者口令不对，/me 都不给看', async () => {
     const a = await register()
     await call('/auth/logout', { method: 'POST', token: a.token })
     expect((await call('/me', { token: a.token })).status).toBe(401)
-  })
-
-  it('没带口令或者口令不对，/me 都不给看', async () => {
     expect((await call('/me')).status).toBe(401)
     expect((await call('/me/plays', { token: 'nope' })).status).toBe(401)
   })
 
-  it('用恢复码重设密码：换新的恢复码，旧口令失效', async () => {
-    const a = await register()
-    const bad = await call('/auth/reset', { body: { username: a.username, recoveryCode: 'AAAA-AAAA-AAAA-AAAA', password: 'newpass1' } })
-    expect(bad.status).toBe(400)
-    const r = await call<AuthResult>('/auth/reset', { body: { username: a.username, recoveryCode: a.recoveryCode!.toLowerCase(), password: 'newpass1' } })
-    expect(r.status).toBe(200)
-    expect(r.body.recoveryCode).not.toBe(a.recoveryCode)
-    expect((await call('/me', { token: a.token })).status).toBe(401)
-    expect((await call('/auth/login', { body: { username: a.username, password: 'newpass1' } })).status).toBe(200)
-    // 旧的恢复码用过就不能再用
-    expect((await call('/auth/reset', { body: { username: a.username, recoveryCode: a.recoveryCode, password: 'again123' } })).status).toBe(400)
-  })
-
-  it('改密码要原来的密码，其他设备要重新登录', async () => {
-    const a = await register()
-    const other = (await call<AuthResult>('/auth/login', { body: { username: a.username, password: a.password } })).body.token
-    expect((await call('/me/password', { token: a.token, body: { oldPassword: 'wrong!!', password: 'newpass1' } })).status).toBe(400)
-    const r = await call<AuthResult>('/me/password', { token: a.token, body: { oldPassword: a.password, password: 'newpass1' } })
-    expect(r.status).toBe(200)
-    expect((await call('/me', { token: other })).status).toBe(401)
-    expect((await call('/me', { token: r.body.token })).status).toBe(200)
-  })
-
-  it('改用户名：之后用新名字登录，旧名字可以被别人注册；不能改成别人的', async () => {
+  it('改用户名：不能改成别人的，只改大小写可以', async () => {
     const a = await register()
     const b = await register()
     const next = uniq('新名字')
     expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: b.username } })).body.error).toContain('已经有人用了')
     expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: 'x' } })).body.error).toContain('2 到 20')
     const r = await call<{ username: string }>('/me/username', { token: a.token, body: { username: next } })
-    expect(r.status).toBe(200)
     expect(r.body.username).toBe(next)
     expect((await call<{ username: string }>('/me', { token: a.token })).body.username).toBe(next)
-    expect((await call('/auth/login', { body: { username: next, password: a.password } })).status).toBe(200)
-    expect((await call('/auth/login', { body: { username: a.username, password: a.password } })).status).toBe(400)
-    expect((await call('/auth/register', { body: { username: a.username, password: 'secret123' } })).status).toBe(200)
-    // 只改大小写可以
     expect((await call('/me/username', { token: b.token, body: { username: b.username.toUpperCase() } })).status).toBe(200)
   })
 
-  it('删除账号要密码，删完数据和登录都没了', async () => {
+  it('删除账号：数据和登录都没了，同一个 Google 账号再登录是新账号', async () => {
     const a = await register()
-    await call(`/me/games/g1`, { method: 'PUT', token: a.token, body: { savedAt: 1, data: '{"gameID":"g1"}' } })
-    expect((await call('/me/delete', { token: a.token, body: { password: 'wrong!!' } })).status).toBe(400)
-    expect((await call('/me/delete', { token: a.token, body: { password: a.password } })).status).toBe(200)
+    await call('/me/games/g1', { method: 'PUT', token: a.token, body: { savedAt: 1, data: '{"gameID":"g1"}' } })
+    expect((await call('/me/delete', { method: 'POST', token: a.token })).status).toBe(200)
     expect((await call('/me', { token: a.token })).status).toBe(401)
-    expect((await call('/auth/login', { body: { username: a.username, password: a.password } })).status).toBe(400)
+    const again = await googleLogin({ sub: a.sub, name: 'x' })
+    expect(again.body.newUser).toBe(true)
+    expect((await call('/me/games/g1', { token: again.body.token })).status).toBe(404)
   })
 })
 

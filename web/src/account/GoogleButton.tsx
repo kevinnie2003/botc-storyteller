@@ -1,0 +1,64 @@
+// Google 官方的“使用 Google 账号登录”按钮（Google Identity Services）。
+// 点了以后 Google 弹出选账号的窗口，选好给一个 ID token，交给中转验证（net/account.ts 的 googleSignIn）
+import { useEffect, useRef, useState } from 'react'
+import { GOOGLE_CLIENT_ID, googleSignIn } from '../net/account'
+import { rounded } from '../ui/kit'
+import { isDarkNow, useSettings } from '../settings/store'
+
+interface GoogleIdApi {
+  initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup'; auto_select?: boolean }) => void
+  renderButton: (el: HTMLElement, o: Record<string, unknown>) => void
+}
+declare global { interface Window { google?: { accounts?: { id?: GoogleIdApi } } } }
+
+let loading: Promise<GoogleIdApi> | null = null
+/** 当前要接收登录结果的按钮（页面上同时只会有一个账号页） */
+let onCredential: ((credential: string) => void) | null = null
+
+function loadGoogle(): Promise<GoogleIdApi> {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id)
+  loading ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = 'https://accounts.google.com/gsi/client'
+    s.async = true
+    s.onload = () => {
+      const api = window.google?.accounts?.id
+      if (!api) { loading = null; reject(new Error('Google 登录没有加载成功')); return }
+      api.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false })
+      resolve(api)
+    }
+    s.onerror = () => { loading = null; reject(new Error('Google 登录加载失败，请检查网络')) }
+    document.head.appendChild(s)
+  })
+  return loading
+}
+
+export function GoogleButton() {
+  const box = useRef<HTMLDivElement>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const dark = useSettings((s) => isDarkNow(s)) || (document.documentElement.dataset.theme === 'dark')
+
+  useEffect(() => {
+    let alive = true
+    onCredential = (credential) => {
+      setBusy(true)
+      setError('')
+      googleSignIn(credential).catch((e: Error) => { if (alive) setError(e.message) }).finally(() => { if (alive) setBusy(false) })
+    }
+    loadGoogle().then((api) => {
+      if (!alive || !box.current) return
+      box.current.innerHTML = ''
+      api.renderButton(box.current, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh_CN', width: 280 })
+    }).catch((e: Error) => { if (alive) setError(e.message) })
+    return () => { alive = false; onCredential = null }
+  }, [dark])
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+      <div ref={box} style={{ minHeight: 44, opacity: busy ? 0.4 : 1 }} />
+      {busy ? <div style={{ ...rounded(14, 700) }}>正在登录…</div> : null}
+      {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
+    </div>
+  )
+}

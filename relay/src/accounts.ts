@@ -1,64 +1,27 @@
-// 账号和数据：用户名加密码登录，说书人的存档同步，玩家的战绩。
-// - Accounts：全站一个，存用户、登录口令（只存哈希）、登录失败次数
+// 账号和数据：用 Google 账号登录，说书人的存档同步，玩家的战绩。
+// - Accounts：全站一个，存用户（Google 账号的固定编号对应哪个用户）和登录口令（只存哈希）
 // - UserData：每个用户一个，存他的存档、AI 复盘、战绩
-// 都是 SQLite 版的 Durable Object，不用另开数据库
+// 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AuthResult, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 
-/** 密码哈希的迭代次数（PBKDF2-SHA256） */
-const ITERATIONS = 100_000
-/** 连续输错这么多次，这个用户名锁一会儿 */
-const MAX_FAILS = 8
-const LOCK_MS = 10 * 60 * 1000
 /** 一局存档压缩后最大多少（Durable Object 的一行最多 2MB） */
 const MAX_BLOB = 1_900_000
-
-const RECOVERY_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 
 export type Result<T> = T | { error: string }
 
 const enc = new TextEncoder()
 const b64 = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf)))
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 
 async function sha256(text: string): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', enc.encode(text)))
 }
 
-async function pbkdf2(password: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits'])
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256))
-}
-
-/** 存起来的格式：pbkdf2$迭代次数$盐$哈希 */
-async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16))
-  return `pbkdf2$${ITERATIONS}$${b64(salt)}$${b64(await pbkdf2(password, salt, ITERATIONS))}`
-}
-
-async function checkPassword(password: string, stored: string): Promise<boolean> {
-  const [kind, iter, salt, hash] = stored.split('$')
-  if (kind !== 'pbkdf2') return false
-  const got = b64(await pbkdf2(password, unb64(salt), Number(iter)))
-  // 长度固定，逐位比较，不提前返回
-  let diff = got.length ^ hash.length
-  for (let i = 0; i < Math.min(got.length, hash.length); i++) diff |= got.charCodeAt(i) ^ hash.charCodeAt(i)
-  return diff === 0
-}
-
 function randomToken(): string {
   return b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
-
-/** 恢复码：16 位，四个一组，去掉了容易看错的字符 */
-function recoveryCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  const s = Array.from(bytes, (b) => RECOVERY_CHARS[b % RECOVERY_CHARS.length]).join('')
-  return s.match(/.{4}/g)!.join('-')
-}
-const normalizeRecovery = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, '')
 
 /** 用户名：2 到 20 个字，中文、字母、数字、下划线、点、减号都行；不分大小写 */
 export function usernameKey(name: string): string { return name.normalize('NFKC').trim().toLowerCase() }
@@ -68,10 +31,11 @@ export function checkUsername(name: string): string | null {
   if (!/^[\p{L}\p{N}_.-]+$/u.test(n)) return '用户名只能用中文、字母、数字和 _ . -'
   return null
 }
-export function checkPasswordRule(p: string): string | null {
-  if (typeof p !== 'string' || p.length < 6) return '密码至少 6 位'
-  if (p.length > 200) return '密码太长了'
-  return null
+
+/** 第一次用 Google 登录时的用户名：取 Google 上的名字，去掉不能用的字符；太短就叫“玩家” */
+export function nameFromGoogle(name: string): string {
+  const cleaned = Array.from(name.normalize('NFKC').replace(/[^\p{L}\p{N}_.-]/gu, '')).slice(0, 16).join('')
+  return cleaned.length >= 2 ? cleaned : '玩家'
 }
 
 async function gzip(text: string): Promise<ArrayBuffer> {
@@ -81,7 +45,8 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
 }
 
-type UserRow = { id: string; name: string; name_key: string; pass: string; recovery: string; created_at: number }
+// pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number }
 const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at })
 
 export class Accounts extends DurableObject<object> {
@@ -90,13 +55,15 @@ export class Accounts extends DurableObject<object> {
     const sql = ctx.storage.sql
     sql.exec(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, recovery TEXT NOT NULL, created_at INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL)`)
-    sql.exec(`CREATE TABLE IF NOT EXISTS fails (name_key TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL)`)
+    const cols = sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map((c) => c.name)
+    if (!cols.includes('google_sub')) sql.exec('ALTER TABLE users ADD COLUMN google_sub TEXT')
+    sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)')
   }
 
   private get sql() { return this.ctx.storage.sql }
 
   private userByKey(key: string): UserRow | null {
-    return (this.sql.exec<UserRow>('SELECT * FROM users WHERE name_key = ?', key).toArray()[0] as UserRow | undefined) ?? null
+    return (this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at FROM users WHERE name_key = ?', key).toArray()[0] as UserRow | undefined) ?? null
   }
 
   private async newSession(user: UserRow): Promise<string> {
@@ -106,65 +73,33 @@ export class Accounts extends DurableObject<object> {
     return token
   }
 
-  private locked(key: string): boolean {
-    const row = this.sql.exec<{ count: number; until: number }>('SELECT count, until FROM fails WHERE name_key = ?', key).toArray()[0]
-    return !!row && row.count >= MAX_FAILS && row.until > Date.now()
-  }
-  private fail(key: string) {
-    const row = this.sql.exec<{ count: number; until: number }>('SELECT count, until FROM fails WHERE name_key = ?', key).toArray()[0]
-    const count = row && row.until > Date.now() ? row.count + 1 : 1
-    this.sql.exec('INSERT OR REPLACE INTO fails (name_key, count, until) VALUES (?, ?, ?)', key, count, Date.now() + LOCK_MS)
-  }
-
-  async register(username: string, password: string): Promise<Result<AuthResult>> {
-    const bad = checkUsername(String(username ?? '')) ?? checkPasswordRule(password)
-    if (bad) return { error: bad }
-    const name = username.normalize('NFKC').trim()
-    const key = usernameKey(name)
-    if (this.userByKey(key)) return { error: '这个用户名已经有人用了' }
-    const code = recoveryCode()
-    const row: UserRow = { id: crypto.randomUUID(), name, name_key: key, pass: await hashPassword(password), recovery: await sha256(normalizeRecovery(code)), created_at: Date.now() }
-    this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at) VALUES (?, ?, ?, ?, ?, ?)', row.id, row.name, row.name_key, row.pass, row.recovery, row.created_at)
-    return { token: await this.newSession(row), user: toUser(row), recoveryCode: code }
-  }
-
-  async login(username: string, password: string): Promise<Result<AuthResult>> {
-    const key = usernameKey(String(username ?? ''))
-    if (this.locked(key)) return { error: '输错太多次了，请过 10 分钟再试' }
-    const row = this.userByKey(key)
-    if (!row || !(await checkPassword(String(password ?? ''), row.pass))) {
-      this.fail(key)
-      return { error: '用户名或密码不对' }
+  /** 一个没人用的用户名：Google 上的名字，重名就在后面加数字 */
+  private freeName(base: string): string {
+    if (!this.userByKey(usernameKey(base))) return base
+    for (let i = 2; i < 10_000; i++) {
+      const name = `${base}${i}`
+      if (!this.userByKey(usernameKey(name))) return name
     }
-    this.sql.exec('DELETE FROM fails WHERE name_key = ?', key)
-    return { token: await this.newSession(row), user: toUser(row) }
+    return `${base}${crypto.randomUUID().slice(0, 6)}`
   }
 
-  /** 忘了密码：用注册时给的恢复码重设，同时换一个新的恢复码，其他设备都要重新登录 */
-  async reset(username: string, code: string, password: string): Promise<Result<AuthResult>> {
-    const bad = checkPasswordRule(password)
-    if (bad) return { error: bad }
-    const key = usernameKey(String(username ?? ''))
-    if (this.locked(key)) return { error: '输错太多次了，请过 10 分钟再试' }
-    const row = this.userByKey(key)
-    if (!row || (await sha256(normalizeRecovery(String(code ?? '')))) !== row.recovery) {
-      this.fail(key)
-      return { error: '用户名或恢复码不对' }
+  /** 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true */
+  async googleLogin(sub: string, googleName: string): Promise<AuthResult & { newUser: boolean }> {
+    let row = this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at FROM users WHERE google_sub = ?', sub).toArray()[0] as UserRow | undefined
+    const newUser = !row
+    if (!row) {
+      const name = this.freeName(nameFromGoogle(googleName))
+      row = { id: crypto.randomUUID(), name, name_key: usernameKey(name), google_sub: sub, created_at: Date.now() }
+      this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub) VALUES (?, ?, ?, \'\', \'\', ?, ?)', row.id, row.name, row.name_key, row.created_at, sub)
     }
-    const next = recoveryCode()
-    row.pass = await hashPassword(password)
-    row.recovery = await sha256(normalizeRecovery(next))
-    this.sql.exec('UPDATE users SET pass = ?, recovery = ? WHERE id = ?', row.pass, row.recovery, row.id)
-    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', row.id)
-    this.sql.exec('DELETE FROM fails WHERE name_key = ?', key)
-    return { token: await this.newSession(row), user: toUser(row), recoveryCode: next }
+    return { token: await this.newSession(row), user: toUser(row), newUser }
   }
 
   /** 看登录口令对不对，对的话返回是谁 */
   async verify(token: string): Promise<AccountUser | null> {
     if (!token) return null
     const hash = await sha256(token)
-    const row = this.sql.exec<UserRow>('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?', hash).toArray()[0] as UserRow | undefined
+    const row = this.sql.exec<UserRow>('SELECT users.id, users.name, users.name_key, users.google_sub, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?', hash).toArray()[0] as UserRow | undefined
     if (!row) return null
     this.sql.exec('UPDATE sessions SET used_at = ? WHERE hash = ?', Date.now(), hash)
     return toUser(row)
@@ -172,20 +107,6 @@ export class Accounts extends DurableObject<object> {
 
   async logout(token: string): Promise<void> {
     if (token) this.sql.exec('DELETE FROM sessions WHERE hash = ?', await sha256(token))
-  }
-
-  /** 改密码：要旧密码；其他设备上的登录都失效，这台设备换一个新的口令 */
-  async changePassword(token: string, oldPassword: string, password: string): Promise<Result<AuthResult>> {
-    const user = await this.verify(token)
-    if (!user) return { error: '请重新登录' }
-    const bad = checkPasswordRule(password)
-    if (bad) return { error: bad }
-    const row = this.sql.exec<UserRow>('SELECT * FROM users WHERE id = ?', user.id).toArray()[0] as UserRow
-    if (!(await checkPassword(String(oldPassword ?? ''), row.pass))) return { error: '原来的密码不对' }
-    row.pass = await hashPassword(password)
-    this.sql.exec('UPDATE users SET pass = ? WHERE id = ?', row.pass, row.id)
-    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', row.id)
-    return { token: await this.newSession(row), user }
   }
 
   /** 改用户名：不能和别人重复（只改大小写可以），登录口令不变 */
@@ -202,15 +123,13 @@ export class Accounts extends DurableObject<object> {
     return { ...user, username: name }
   }
 
-  /** 删除账号：要密码。返回用户 id，好让调用的地方把他的数据也删掉 */
-  async deleteUser(token: string, password: string): Promise<Result<{ id: string }>> {
+  /** 删除账号（登录口令就是确认）。返回用户 id，好让调用的地方把他的数据也删掉 */
+  async deleteUser(token: string): Promise<Result<{ id: string }>> {
     const user = await this.verify(token)
     if (!user) return { error: '请重新登录' }
-    const row = this.sql.exec<UserRow>('SELECT * FROM users WHERE id = ?', user.id).toArray()[0] as UserRow
-    if (!(await checkPassword(String(password ?? ''), row.pass))) return { error: '密码不对' }
-    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', row.id)
-    this.sql.exec('DELETE FROM users WHERE id = ?', row.id)
-    return { id: row.id }
+    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
+    return { id: user.id }
   }
 }
 

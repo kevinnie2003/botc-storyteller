@@ -84,7 +84,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
             >
               <div style={{ display: 'flex' }}>
                 <STChoice selected={!account} onClick={() => setShowAccount(true)}>
-                  <span style={label17}>{account ? '账号和战绩' : '登录 / 注册'}</span>
+                  <span style={label17}>{account ? '账号和战绩' : '用 Google 登录'}</span>
                 </STChoice>
               </div>
             </STRow>

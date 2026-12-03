@@ -1,18 +1,16 @@
 // 账号的接口（都在中转上）：
-//   POST /auth/register {username, password}        注册，返回登录口令和恢复码
-//   POST /auth/login    {username, password}        登录
-//   POST /auth/reset    {username, recoveryCode, password}  用恢复码重设密码
+//   POST /auth/google   {credential}                用 Google 账号登录（credential 是 Google 给的 ID token），第一次就新建账号
 //   POST /auth/logout                               退出这台设备
 //   GET  /me                                        我是谁
-//   POST /me/password   {oldPassword, password}     改密码
 //   POST /me/username   {username}                  改用户名（登录也用新的）
-//   POST /me/delete     {password}                  删除账号和全部数据
+//   POST /me/delete                                 删除账号和全部数据
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
 //   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
 //   GET  /me/plays                                  我的战绩
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
+import { verifyGoogleToken } from './google'
 import type { SyncRequest } from '../../web/src/net/protocol'
 
 const headers = {
@@ -43,9 +41,13 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[0] === 'auth' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     switch (parts[1]) {
-      case 'register': return reply(await accounts.register(b.username, b.password))
-      case 'login': return reply(await accounts.login(b.username, b.password))
-      case 'reset': return reply(await accounts.reset(b.username, b.recoveryCode, b.password))
+      case 'google': {
+        if (!env.GOOGLE_CLIENT_ID) return json({ error: '还没有设置 Google 登录' }, 500)
+        let profile = null
+        try { profile = await verifyGoogleToken(String(b.credential ?? ''), env.GOOGLE_CLIENT_ID, env.GOOGLE_TEST_JWKS) } catch { /* 取不到公钥 */ }
+        if (!profile) return json({ error: 'Google 登录没有成功，请再试一次' }, 400)
+        return json(await accounts.googleLogin(profile.sub, profile.name))
+      }
       case 'logout': await accounts.logout(bearer(request)); return json({ ok: true })
     }
     return json({ error: 'not found' }, 404)
@@ -58,17 +60,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
-  if (parts[1] === 'password' && method === 'POST') {
-    const b = (await body<Record<string, string>>(request)) ?? {}
-    return reply(await accounts.changePassword(token, b.oldPassword, b.password))
-  }
   if (parts[1] === 'username' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     return reply(await accounts.changeUsername(token, b.username))
   }
   if (parts[1] === 'delete' && method === 'POST') {
-    const b = (await body<Record<string, string>>(request)) ?? {}
-    const r = await accounts.deleteUser(token, b.password)
+    const r = await accounts.deleteUser(token)
     if ('error' in r) return json(r, 400)
     await data.wipe()
     return json({ ok: true })

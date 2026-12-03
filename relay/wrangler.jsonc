@@ -13,7 +13,11 @@
     ]
   },
   // 推送通知的公钥；私钥用 `wrangler secret put VAPID_PRIVATE_JWK` 设置（本地开发放在 .dev.vars）
-  "vars": { "VAPID_PUBLIC": "BLO5_mgN3n0Hyp6V9z8J8FwwCrfg7eY5C5t0HDar3LfyvBnhC-T1-_AEnS4X7j4Qj74bTYiy_nxyZppmC_NUvdc" },
+  // GOOGLE_CLIENT_ID：“用 Google 账号登录”的客户端 ID（Google Cloud 项目 storyteller-login，公开的，不是密钥）
+  "vars": {
+    "VAPID_PUBLIC": "BLO5_mgN3n0Hyp6V9z8J8FwwCrfg7eY5C5t0HDar3LfyvBnhC-T1-_AEnS4X7j4Qj74bTYiy_nxyZppmC_NUvdc",
+    "GOOGLE_CLIENT_ID": "714189807838-ffha35a6tflfl7a9emhq8hu3hr6849i9.apps.googleusercontent.com"
+  },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] }
