@@ -24,6 +24,7 @@ const english = {
   'player-night.jpg': ['Receiving info', 'Choose players, read info and hold to see your character, no eyes closed'],
   'player-day.jpg': ['Notes', 'Jot down claims, lock your character, and check every ability any time'],
   'ending.jpg': ['End and recap', 'Confetti for the winners, and the recap goes to every phone'],
+  'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs, and 40+ achievements'],
 }
 const slides = [
   ['start.jpg', '开局，easy', 'iPad、手机、电脑打开网页就能用，玩家点“我是玩家”直接加入房间', ipad('ipad-start.png', 900) + phone('phone-start.png', 340)],
@@ -35,6 +36,7 @@ const slides = [
   ['player-night.jpg', '收信息，easy', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
   ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png') + phone('p-notes.png') + phone('p-script.png')],
   ['ending.jpg', '结束和复盘，easy', '胜利方放礼炮，复盘自动推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
+  ['stats.jpg', '查战绩，easy', '登录后每局自动记战绩，胜率、提名投票、MVP 一目了然，还有四十多个成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
 ]
 
 const page = (title, sub, devices) => `<!doctype html><html><head><meta charset="utf-8"><style>

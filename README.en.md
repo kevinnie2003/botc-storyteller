@@ -121,6 +121,13 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 ![End and recap](docs/images/en/ending.jpg)
 
+### My stats
+
+- Players who sign in before taking a seat get each game recorded in "My stats" when it ends: character, result, nominations, votes and whether they survived. The end screen also shows the achievements earned that game.
+- The account page shows win rate, streaks, teams and characters, AI recap MVPs, who you play with, your Storyteller record and 40+ achievements, and you can open any game to see its recap again.
+
+![My stats](docs/images/en/stats.jpg)
+
 ## AI features
 
 AI uses your own API key: Settings → AI, then choose a provider and enter your key and model. Supported: Claude, DeepSeek, OpenAI, Gemini, Qwen, Kimi, Zhipu, OpenRouter and any OpenAI-compatible API. In the browser, Claude or OpenRouter work best; some providers don't allow calls straight from a web page. The key is stored only in this browser and never uploaded anywhere else. Everything except AI works without a key. In English mode the AI answers in English.
