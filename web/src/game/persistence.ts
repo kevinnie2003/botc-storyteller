@@ -5,8 +5,8 @@ import type { GameSaveData } from './types'
 import { useGame, type GameState } from './store'
 import { uuid } from './uuid'
 
-const archiveDB = createStore('storytellerplus', 'archive')
-const recapDB = createStore('storytellerplus-recap', 'recap')
+export const archiveDB = createStore('storytellerplus', 'archive')
+export const recapDB = createStore('storytellerplus-recap', 'recap')
 
 export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
   return {
