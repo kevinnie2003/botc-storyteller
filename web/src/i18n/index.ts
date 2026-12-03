@@ -2,6 +2,8 @@
 // 写法：界面文字照旧写中文，外面包一层 t('中文')；英文模式下按中文原文去 en/*.ts 里查英文，查不到就显示中文。
 // 带变量的写 t('{n}号', { n: 3 })，英文那边写 '#{n}'。
 // 换语言要刷新页面（setLang 会自动刷新），所以模块里可以直接调用 t()，不用 hook。
+// 英文字典另外打包（english.ts），英文界面才下载：入口（main.tsx、player/main.tsx）先 await loadDictionary() 再加载界面，
+// 所以模块顶层的 t() 也能拿到英文。
 // 剧本 JSON 不翻译：角色名、能力都照剧本里写的显示。
 
 export type Lang = 'zh' | 'en'
@@ -9,8 +11,7 @@ export type Lang = 'zh' | 'en'
 /** localStorage 里存用户选的语言；没有就跟系统 */
 const KEY = 'Language'
 
-const dictModules = import.meta.glob<{ default: Record<string, string> }>('./en/*.ts', { eager: true })
-const en: Record<string, string> = Object.assign({}, ...Object.values(dictModules).map((m) => m.default))
+let en: Record<string, string> = {}
 
 export function savedLang(): Lang | null {
   try {
@@ -30,6 +31,12 @@ export function systemLang(): Lang {
 
 export const lang: Lang = savedLang() ?? systemLang()
 export const isEnglish = lang === 'en'
+
+/** 下载英文字典（中文界面不用下载）。force：不管界面是什么语言都下载（测试用） */
+export async function loadDictionary(force = false): Promise<void> {
+  if ((lang !== 'en' && !force) || Object.keys(en).length) return
+  en = (await import('./english')).default
+}
 
 /** 换语言（null 是跟系统），刷新页面生效 */
 export function setLang(next: Lang | null) {
@@ -69,7 +76,7 @@ export function tIn(l: Lang, zh: string, vars?: Record<string, string | number>)
 /** 给 toLocaleDateString 这类用的语言代码 */
 export const locale = lang === 'en' ? 'en-US' : 'zh-CN'
 
-/** 英文字典，测试用来检查有没有漏翻 */
-export const englishDictionary: Readonly<Record<string, string>> = en
+/** 英文字典（先 loadDictionary），测试用来检查有没有漏翻 */
+export const englishDictionary = (): Readonly<Record<string, string>> => en
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'

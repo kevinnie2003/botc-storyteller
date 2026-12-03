@@ -1,13 +1,42 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { resolve } from 'node:path'
+
+/**
+ * 入口（main.tsx）先下载英文字典再用 import() 加载界面（boot.tsx），见 src/i18n/index.ts。
+ * 这样浏览器要等入口跑起来才知道要下载界面，多等一轮。这里在 html 里加上 modulepreload，
+ * 打开页面时就和入口一起下载界面的代码（只下载，等字典好了才执行）
+ */
+function preloadBoot(): Plugin {
+  return {
+    name: 'preload-boot',
+    apply: 'build',
+    transformIndexHtml(_html, ctx) {
+      const bundle = ctx.bundle
+      const entry = ctx.chunk
+      if (!bundle || !entry) return
+      const boot = entry.dynamicImports.map((f) => bundle[f]).find((c) => c?.type === 'chunk' && /boot\.tsx$/.test(c.facadeModuleId ?? ''))
+      if (!boot || boot.type !== 'chunk') return
+      const files = new Set<string>()
+      const walk = (name: string) => {
+        const c = bundle[name]
+        if (!c || c.type !== 'chunk' || files.has(name) || name === entry.fileName || entry.imports.includes(name)) return
+        files.add(name)
+        c.imports.forEach(walk)
+      }
+      walk(boot.fileName)
+      const base = process.env.BASE_PATH || '/'
+      return [...files].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: base + f }, injectTo: 'head' as const }))
+    },
+  }
+}
 
 // https://vite.dev/config/
 // 部署到 GitHub Pages 时网站在 /botc-storyteller/ 下面，由部署流程传 BASE_PATH 进来；本机开发还是 /
 // 两个页面：index.html 是说书人用的魔典，online/index.html 是玩家用的“说书人联机”
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
-  plugins: [react()],
+  plugins: [react(), preloadBoot()],
   build: {
     rolldownOptions: {
       input: {

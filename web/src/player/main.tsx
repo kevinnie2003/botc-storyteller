@@ -1,14 +1,5 @@
-// 说书人联机：玩家用的联机页面（online/index.html）
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+// 玩家联机页的入口：英文界面先下载英文字典，再加载界面（boot.tsx）
 import '../index.css'
-import { PlayerApp } from './PlayerApp'
-import { refreshAccount } from '../net/account'
+import { loadDictionary } from '../i18n'
 
-void refreshAccount()
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <PlayerApp />
-  </StrictMode>,
-)
+void loadDictionary().catch(() => {}).then(() => import('./boot'))
