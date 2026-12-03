@@ -1,0 +1,201 @@
+// 战绩分享图：账号页“分享战绩图”画的一张 900 宽的卡片（胜率、输赢、阵营、MVP、常玩的角色、成就），可以保存或发到群里。
+// 和 AI 复盘长图一样用 html-to-image 画，永远是浅色；角色图标先下载成 data URL（下载不到写名字第一个字）
+import { createRoot } from 'react-dom/client'
+import type { AccountUser } from '../net/protocol'
+import { snapshotBlob } from '../ui/snapshot'
+import { rounded } from '../ui/kit'
+import { teamColor } from '../game/teams'
+import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
+import { isEnglish, locale, t } from '../i18n'
+import { winRate, type Achievement, type PlayStats, type RoleTally, type Tally } from './stats'
+import { Badge, BADGES } from './StatsView'
+
+const W = 900
+const BG = '#dedacd'
+const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
+const card: React.CSSProperties = {
+  display: 'flex', flexDirection: 'column', gap: 16, padding: 22, minWidth: 0, boxSizing: 'border-box',
+  background: 'var(--paper)', borderRadius: 24, border: '4px solid var(--ink)',
+}
+const label: React.CSSProperties = { ...rounded(17, 700), color: dim(60) }
+const SITE = 'kevinnie2003.github.io/botc-storyteller'
+
+/** 分享图上放的成就：达成了的，级别高的、次数多的在前，最多 8 个 */
+function topBadges(list: Achievement[]): Achievement[] {
+  return list
+    .filter((a) => a.done && BADGES[a.id])
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => y.a.level / y.a.levels - x.a.level / x.a.levels || y.a.levels - x.a.levels || (y.a.times ?? 0) - (x.a.times ?? 0) || x.i - y.i)
+    .slice(0, 8)
+    .map((x) => x.a)
+}
+
+function Ring({ pct, size = 180 }: { pct: number; size?: number }) {
+  const stroke = 18
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', display: 'block' }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(0,0,0,0.14)" strokeWidth={stroke} />
+        {pct ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#000" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} /> : null}
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.05 }}>
+        <span style={rounded(46, 900)}>{pct}%</span>
+        <span style={label}>{t('胜率')}</span>
+      </div>
+    </div>
+  )
+}
+
+function RoleIcon({ r, icons }: { r: RoleTally; icons: Record<string, string | null> }) {
+  const src = r.icon ? icons[r.icon] : null
+  if (src) return <img src={src} alt="" style={{ width: 92, height: 92, objectFit: 'contain', display: 'block' }} />
+  const color = r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)'
+  return (
+    <span style={{ width: 80, height: 80, margin: 6, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: '#f6f1e2', ...rounded(36, 900) }}>
+      {[...r.role][0] ?? '?'}
+    </span>
+  )
+}
+
+export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: PlayStats; badges: Achievement[]; icons: Record<string, string | null> }) {
+  const fact = (value: string, name: string) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...rounded(40, 900), lineHeight: 1.1 }}>{value}</div>
+      <div style={label}>{name}</div>
+    </div>
+  )
+  const side = (name: string, tally: Tally, color: string) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <span style={{ ...rounded(24, 900), color }}>{name}</span>
+        <span style={label}>{t('{n} 局', { n: tally.games })}</span>
+        <span style={{ flex: 1 }} />
+        <span style={rounded(21, 800)}>{tally.games ? t('胜率 {pct}%', { pct: winRate(tally) }) : '—'}</span>
+      </div>
+      <div style={{ height: 14, borderRadius: 14, background: 'rgba(0,0,0,0.12)', overflow: 'hidden' }}>
+        <div style={{ width: `${winRate(tally)}%`, height: '100%', borderRadius: 14, background: color }} />
+      </div>
+    </div>
+  )
+  const peer = s.peerMvp
+  const aiMvps = s.mvp.win + s.mvp.lose + s.mvp.mvp
+  const roles = s.roles.slice(0, 5)
+  const date = new Date().toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
+  return (
+    <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#000', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
+      {/* 谁的战绩 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+        <span style={{ width: 96, height: 96, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#f6f1e2', ...rounded(46, 900) }}>
+          {[...user.username][0]?.toUpperCase() ?? '?'}
+        </span>
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+          <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
+          <div style={label}>{t('我的战绩 · {date}', { date })}</div>
+        </div>
+        <div style={{ ...rounded(26, 900), padding: '10px 20px', borderRadius: 999, background: '#000', color: '#f6f1e2', flexShrink: 0 }}>{t('说书人')}</div>
+      </div>
+
+      {/* 总览 */}
+      <div style={card}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 30 }}>
+          <Ring pct={winRate(s)} />
+          <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px 20px' }}>
+            {fact(String(s.games), t('总场次'))}
+            {fact(`${s.wins} / ${s.games - s.wins}`, t('胜 / 负'))}
+            {fact(String(s.bestStreak), t('最长连胜'))}
+            {fact(String(s.scripts), t('玩过的剧本'))}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={label}>{t('最近 {n} 局', { n: s.recent.length })}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {s.recent.map((win, i) => (
+              <span key={i} style={{
+                flex: '1 1 0', maxWidth: 74, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(21, 900), boxSizing: 'border-box',
+                background: win ? '#000' : 'transparent', color: win ? '#f6f1e2' : 'rgba(0,0,0,0.55)', border: `3px solid ${win ? '#000' : 'rgba(0,0,0,0.3)'}`,
+              }}>{win ? t('胜') : t('负')}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 阵营和 MVP */}
+      <div style={{ display: 'flex', gap: 22, alignItems: 'stretch' }}>
+        <div style={{ ...card, flex: 1, justifyContent: 'center', gap: 22 }}>
+          {side(t('善良'), s.good, 'var(--townsfolk)')}
+          {side(t('邪恶'), s.evil, 'var(--minion)')}
+        </div>
+        {peer.games || aiMvps ? (
+          <div style={{ ...card, flex: 1, background: '#000', color: '#f6f1e2', justifyContent: 'center', gap: 10 }}>
+            {peer.games ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+                  <span style={rounded(52, 900)}>{Math.round((peer.mvp * 100) / peer.games)}%</span>
+                  <span style={{ ...rounded(20, 800), opacity: 0.75 }}>{t('MVP 率')}</span>
+                </div>
+                <div style={rounded(24, 900)}>{t('MVP {n} 次', { n: peer.mvp })}</div>
+                <div style={{ ...rounded(16, 700), opacity: 0.7 }}>{t('同桌玩家评选 {games} 局，共得 {votes} 票', { games: peer.games, votes: peer.votes })}</div>
+              </>
+            ) : null}
+            {aiMvps ? <div style={{ ...rounded(peer.games ? 16 : 26, peer.games ? 700 : 900), opacity: peer.games ? 0.7 : 1 }}>{t('AI 评的 MVP {n} 次', { n: aiMvps })}</div> : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* 常玩的角色 */}
+      {roles.length ? (
+        <div style={card}>
+          <span style={{ ...rounded(24, 900) }}>{t('常玩的角色')}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 10 }}>
+            {roles.map((r) => (
+              <div key={r.role} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, textAlign: 'center' }}>
+                <RoleIcon r={r} icons={icons} />
+                <span style={{ ...rounded(21, 900), color: r.evil ? 'var(--demonInk)' : '#000', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.role}</span>
+                <span style={label}>{t('{n} 局 · 赢 {w}', { n: r.games, w: r.wins })}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* 成就 */}
+      {badges.length ? (
+        <div style={card}>
+          <span style={{ ...rounded(24, 900) }}>{t('成就')}</span>
+          {/* 徽章是账号页的那个，放大一点 */}
+          <div style={{ zoom: 1.45, display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '10px 4px' }}>
+            {badges.map((a) => <Badge key={a.id} a={a} count={false} note="" />)}
+          </div>
+        </div>
+      ) : null}
+
+      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('说书人 · {site}', { site: SITE })}</div>
+    </div>
+  )
+}
+
+/** 画成 PNG（2 倍）。角色图标最多等几秒下载，下载不到的写名字第一个字 */
+export async function renderStatsPoster(user: AccountUser, s: PlayStats, list: Achievement[]): Promise<Blob | null> {
+  const urls = [...new Set(s.roles.slice(0, 5).map((r) => r.icon).filter((u): u is string => !!u))]
+  await fetchIcons(urls, 6000)
+  const host = document.createElement('div')
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;pointer-events:none;`
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  try {
+    root.render(<StatsPoster user={user} s={s} badges={topBadges(list)} icons={cachedIcons(urls)} />)
+    for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
+    const node = host.firstElementChild as HTMLElement | null
+    if (!node) return null
+    await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
+    if (document.fonts?.ready) await document.fonts.ready
+    return await snapshotBlob(node, { pixelRatio: 2, width: W, backgroundColor: BG, skipFonts: true, cacheBust: false })
+  } catch {
+    return null
+  } finally {
+    root.unmount()
+    host.remove()
+  }
+}

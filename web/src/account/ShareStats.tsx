@@ -1,0 +1,101 @@
+// 账号页“我的战绩”旁边的“分享”：画一张战绩分享图（StatsPoster），弹出来预览，可以保存到相册或者分享出去。
+// 手机、iPad 上用系统分享（里面有“存储图像”），电脑上下载；画图的代码点了才加载
+import { useEffect, useState } from 'react'
+import { Share2 } from 'lucide-react'
+import { useAccount } from '../net/account'
+import { Sheet } from '../ui/Sheet'
+import { rounded, STChoice, STPageHeader } from '../ui/kit'
+import { showAlert } from '../ui/Alert'
+import { t } from '../i18n'
+import type { Achievement, PlayStats } from './stats'
+
+const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+
+export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achievement[]; style: React.CSSProperties }) {
+  const user = useAccount((x) => x.user)
+  const [busy, setBusy] = useState(false)
+  const [image, setImage] = useState<Blob | null>(null)
+  const make = async () => {
+    if (!user || busy) return
+    setBusy(true)
+    try {
+      const { renderStatsPoster } = await import('./StatsPoster')
+      const blob = await renderStatsPoster(user, s, list)
+      if (blob) setImage(blob)
+      else showAlert({ title: t('没有画出来'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+    } catch {
+      showAlert({ title: t('没有画出来'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <button style={style} disabled={busy} onClick={() => { void make() }}>
+        <Share2 size={14} strokeWidth={2.4} />{busy ? t('正在画…') : t('分享')}
+      </button>
+      <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
+        {image && user ? <Preview image={image} name={t('{name}的战绩.png', { name: user.username })} onClose={() => setImage(null)} /> : null}
+      </Sheet>
+    </>
+  )
+}
+
+function Preview({ image, name, onClose }: { image: Blob; name: string; onClose: () => void }) {
+  const [url, setURL] = useState('')
+  const [message, setMessage] = useState('')
+  useEffect(() => {
+    const u = URL.createObjectURL(image)
+    setURL(u)
+    return () => URL.revokeObjectURL(u)
+  }, [image])
+  const file = () => new File([image], name, { type: 'image/png' })
+  /** 保存：能调系统分享的设备（手机、iPad）弹出分享，里面有“存储图像”；电脑上直接下载 */
+  const save = async () => {
+    const f = file()
+    if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); setMessage(t('已保存到相册')) } catch { /* 取消了 */ }
+      return
+    }
+    download(image, name)
+    setMessage(t('已保存图片'))
+  }
+  const share = async () => {
+    const f = file()
+    if (navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: t('我的战绩') }) } catch { /* 取消了 */ }
+      return
+    }
+    // 不能分享文件的浏览器：复制到剪贴板，再不行就下载
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
+      setMessage(t('已复制图片，可以粘贴发送'))
+    } catch {
+      download(image, name)
+      setMessage(t('已保存图片'))
+    }
+  }
+  return (
+    <div style={{ flex: 1, minHeight: 0, padding: '16px 18px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <STPageHeader title={t('战绩分享图')} onClose={onClose} />
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <STChoice selected onClick={() => { void save() }}><span style={rounded(16, 800)}>{t('保存到相册')}</span></STChoice>
+        <STChoice selected={false} onClick={() => { void share() }}><span style={rounded(16, 800)}>{t('分享')}</span></STChoice>
+        {message ? <span style={{ ...rounded(14, 700), color: dim(60) }}>{message}</span> : null}
+      </div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 18 }}>
+        {url ? <img src={url} alt={t('战绩分享图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, border: '2px solid var(--ink)' }} /> : null}
+      </div>
+    </div>
+  )
+}

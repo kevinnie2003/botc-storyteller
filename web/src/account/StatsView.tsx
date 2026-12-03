@@ -6,6 +6,7 @@ import type { HostedGame, PlayRecord } from '../net/protocol'
 import { fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { CachedImage } from '../ui/CachedImage'
+import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { teamColor } from '../game/teams'
@@ -87,15 +88,16 @@ function ShownStats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
   if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
   const s = plays.length ? playStats(plays) : null
   const h = hosted.length ? hostedStats(hosted) : null
+  const list = s || h?.finished ? achievements(s ?? playStats([]), h, plays) : []
   return (
     <>
       {s ? (
-        <Section title={t('我的战绩')} action={hide}>
+        <Section title={t('我的战绩')} action={<div style={{ display: 'flex', gap: 8 }}><ShareStatsButton s={s} list={list} style={smallPill} />{hide}</div>}>
           <Overview s={s} />
           <Sides s={s} />
         </Section>
       ) : box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>)}
-      {s || h?.finished ? <Badges list={achievements(s ?? playStats([]), h, plays)} /> : null}
+      {list.length ? <Badges list={list} /> : null}
       {s?.perf.games ? <Perf s={s} /> : null}
       {s ? <Roles roles={s.roles} /> : null}
       {s?.mates.length ? <Mates mates={s.mates} /> : null}
@@ -337,7 +339,7 @@ const B = (icon: typeof Star, name: () => string, desc: () => string): BadgeInfo
  * 成就的图标、名字、说明（按 stats.ts 的 achievements 的 id）。分级的写成数组，一级一级和 stats.ts 的 TIERS 对上：
  * 到了哪一级就显示那一级的图标和名字
  */
-const BADGES: Record<string, BadgeInfo | BadgeInfo[]> = {
+export const BADGES: Record<string, BadgeInfo | BadgeInfo[]> = {
   games: [
     B(Footprints, () => t('初次登场'), () => t('玩完第一局')),
     B(CalendarDays, () => t('常客'), () => t('玩满 10 局')),

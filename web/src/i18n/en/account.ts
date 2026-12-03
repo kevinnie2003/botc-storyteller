@@ -258,4 +258,12 @@ export default {
   '同桌玩家评选 {games} 局，共得 {votes} 票': '{games:game|games} voted, {votes:vote|votes} total',
   'MVP 率': 'MVP rate',
   'AI 评的 MVP {n} 次': 'AI recap MVP {n:time|times}',
+  '没有画出来': "Couldn't draw the image",
+  '请再试一次。': 'Please try again.',
+  '正在画…': 'Drawing…',
+  '{name}的战绩.png': '{name} stats.png',
+  '战绩分享图': 'Stats card',
+  '我的战绩 · {date}': 'My stats · {date}',
+  '成就': 'Achievements',
+  '说书人 · {site}': 'Storyteller · {site}',
 } satisfies Record<string, string>
