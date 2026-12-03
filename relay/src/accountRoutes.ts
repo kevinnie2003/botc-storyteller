@@ -3,6 +3,7 @@
 //   POST /auth/logout                               退出这台设备
 //   GET  /me                                        我是谁
 //   POST /me/username   {username}                  改用户名（登录也用新的）
+//   POST /me/prefs      {hideStats}                 隐藏或显示自己的战绩（战绩照样记）
 //   POST /me/delete                                 删除账号和全部数据
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
@@ -65,6 +66,10 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'username' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     return reply(await accounts.changeUsername(token, b.username))
+  }
+  if (parts[1] === 'prefs' && method === 'POST') {
+    const b = (await body<{ hideStats?: unknown }>(request)) ?? {}
+    return reply(await accounts.setHideStats(token, b.hideStats === true))
   }
   if (parts[1] === 'delete' && method === 'POST') {
     const r = await accounts.deleteUser(token)
