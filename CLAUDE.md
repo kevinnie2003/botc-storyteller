@@ -17,6 +17,7 @@
 
 - `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
   - `index.html` 是说书人页，`online/index.html` 是玩家联机页（多页面打包，见 `vite.config.ts`）。
+  - 两个页面的入口 `src/main.tsx`、`src/player/main.tsx` 只先加载英文字典（英文界面才下载），再 `import('./boot')` 启动；有模块顶层就调用 `t()` 的，所以字典要在别的模块之前就绪。`vite.config.ts` 的 `preloadBoot` 给 boot 用到的文件加 modulepreload，不多一轮等待。玩家页（`player/PlayerApp.tsx`）的账号页、战绩成就、结算复盘、全部角色存图都是用到时才加载，入座几秒后空闲时提前下载结算要用的；往玩家页加大块功能时也这样按需加载，别直接 import 进首屏。
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
   - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
   - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。
@@ -50,7 +51,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 ## 中英文
 
 - 界面跟系统语言（首选语言是中文就中文，否则英文），说书人在设置里（账号下面）改，玩家页没有设置、在账号页改（跟随系统、中文、English），存在 localStorage 的 `Language`，换了刷新页面。玩家页默认跟玩家自己的手机。
-- 写法：界面文字照旧写中文，包一层 `t('中文')`（`src/i18n/index.ts`），英文写在 `src/i18n/en/*.ts`，键就是中文原文。带变量写 `t('{n}号', { n })`，英文单复数写 `{n:game|games}`。日期用 `locale`。
+- 写法：界面文字照旧写中文，包一层 `t('中文')`（`src/i18n/index.ts`），英文写在 `src/i18n/en/*.ts`（由 `english.ts` 合成一份，英文界面才加载），键就是中文原文。带变量写 `t('{n}号', { n })`，英文单复数写 `{n:game|games}`。日期用 `locale`。
 - 新加或改了界面文字，跑 `cd web && node scripts/i18n-check.mjs` 查漏翻（缺英文、没包 t() 的中文都要清零，故意不翻的行尾写 `// i18n-ignore`）。
 - 不翻的：剧本 JSON（角色名、能力照剧本显示，老外有英文 JSON），`ai/prompts.ts` 和 `ai/knowledge.ts`（提示词保持中文，英文模式下 `client.ts` 让 AI 用英文回答），`game/builtins.ts`。存下来或拿来比较的值（投票的“负”“正”、消息状态等）不翻，只在显示时翻。
 - 英文官方剧本里官方角色只写 id（`"washerwoman"`），读剧本时从英文官方角色库补全（`game/officialRoles.ts`）。数据来自 TPI 给社区工具作者公开的 botc-release 仓库 `resources/data`，按 Community Created Content Policy 使用（非商用，要显示 CCC 标志）。

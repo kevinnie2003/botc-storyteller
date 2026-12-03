@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { englishDictionary, t, tIn } from './index'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { englishDictionary, loadDictionary, t, tIn } from './index'
+
+beforeAll(() => loadDictionary(true))
 
 describe('中英文', () => {
   it('测试里是中文', () => {
@@ -19,7 +21,7 @@ describe('中英文', () => {
     expect(tIn('en', '这句没有翻译')).toBe('这句没有翻译')
   })
   it('英文里没有漏掉变量', () => {
-    for (const [zh, en] of Object.entries(englishDictionary)) {
+    for (const [zh, en] of Object.entries(englishDictionary())) {
       const vars = (s: string) => [...s.matchAll(/\{(\w+)(?::[^}]*)?\}/g)].map((m) => m[1]).sort().join(',')
       expect(vars(en), zh).toBe(vars(zh))
     }

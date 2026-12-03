@@ -1,22 +1,19 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer, voteMvp } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
 import { accountAvailable, useAccount } from '../net/account'
-import { AccountView } from '../account/AccountView'
-import { EndAchievements } from '../account/StatsView'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { FinalReview } from '../ai/FinalReview'
 import { AlertHost, showAlert } from '../ui/Alert'
 import { makeCharacter, type Team } from '../game/types'
-import { PhoneAllCharacterInfos, saveCharacterInfosImage, type LayoutData } from '../overlays/AllCharacterInfos'
+import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { phaseText } from '../game/phase'
 import { t } from '../i18n'
 
@@ -82,12 +79,44 @@ function useNightTheme(night: boolean) {
   }, [night])
 }
 
+// 用到时才下载的部分（玩家页打开时只下载入座、收信息要用的）：账号页和战绩、结算页的复盘、全部角色能力。
+// 入座后趁手机闲着先把结算要用的下载好（prefetchEnd），游戏结束时不用等
+const loadAccount = () => import('../account/AccountView')
+const loadStats = () => import('../account/StatsView')
+const loadFinal = () => import('../ai/FinalReview')
+const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
+const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.AccountView })))
+const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
+const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
+const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
+
+let prefetched = false
+function prefetchEnd() {
+  if (prefetched) return
+  prefetched = true
+  const run = () => { void loadFinal().catch(() => {}); void loadStats().catch(() => {}) }
+  // 等几秒，别和刚入座时的连接、收件箱抢网速
+  setTimeout(() => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 8000 })
+    else run()
+  }, 5000)
+}
+
+/** 账号页：第一次打开时才下载，下载好以后一直挂着（关上时有动画） */
+function AccountView(props: React.ComponentProps<typeof AccountViewLazy>) {
+  const [used, setUsed] = useState(props.open)
+  useEffect(() => { if (props.open) setUsed(true) }, [props.open])
+  if (!used && !props.open) return null
+  return <Suspense fallback={null}><AccountViewLazy {...props} /></Suspense>
+}
+
 export function PlayerApp() {
   const code = usePlayer((s) => s.code)
   const seat = usePlayer((s) => s.seat)
   const night = usePlayer((s) => !!s.room?.night && s.seat >= 0)
   useNightTheme(night)
   useWakeLock(seat >= 0)
+  useEffect(() => { if (seat >= 0) prefetchEnd() }, [seat])
 
   // 打开时：网址里带了房间号就进那个房间，否则回到上次的房间
   useEffect(() => {
@@ -867,10 +896,11 @@ function ScriptPage({ onClose }: { onClose: () => void }) {
   }, [script])
   const save = async () => {
     setSaving(true)
+    const { saveCharacterInfosImage } = await loadCharacterInfos()
     await saveCharacterInfosImage(data, script?.name ?? '')
     setSaving(false)
   }
-  return <PhoneAllCharacterInfos data={data} isSavingImage={saving} onSave={() => { void save() }} onClose={onClose} />
+  return <Suspense fallback={null}><PhoneAllCharacterInfos data={data} isSavingImage={saving} onSave={() => { void save() }} onClose={onClose} /></Suspense>
 }
 
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
@@ -919,10 +949,10 @@ function EndView() {
         />
       ) : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍 */}
-      {linked && final?.game ? <EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} /> : null}
+      {linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} /></Suspense> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
-      ) : <FinalReview final={final} />}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} /></Suspense>}
     </div>
   )
 }
