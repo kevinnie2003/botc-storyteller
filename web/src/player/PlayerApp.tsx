@@ -8,7 +8,7 @@ import { AccountView } from '../account/AccountView'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { mono, rounded, STChoiceRow } from '../ui/kit'
+import { mono, rounded, STChoice, STChoiceRow, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { ReviewTimeline } from '../ai/ReviewTimeline'
@@ -315,16 +315,14 @@ function SeatedScreen() {
         >
           <SFIcon name="list.bullet.clipboard" size={20} />
         </button>
-        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；登录了的话实心显示 */}
-        {accountAvailable() ? (
-          <button
-            aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('登录账号')}
-            onClick={() => setShowAccount(true)}
-            style={headerButton}
-          >
-            <SFIcon name="person.crop.circle" size={20} />
-          </button>
-        ) : null}
+        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；离开座位也在这里 */}
+        <button
+          aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')}
+          onClick={() => setShowAccount(true)}
+          style={headerButton}
+        >
+          <SFIcon name="person.crop.circle" size={20} />
+        </button>
       </div>
 
       {!ended ? <TimerBar /> : null}
@@ -348,7 +346,18 @@ function SeatedScreen() {
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
-      <AccountView open={showAccount} onClose={() => setShowAccount(false)} />
+      <AccountView open={showAccount} onClose={() => setShowAccount(false)} top={(
+        <STSection title={t('你的座位')}>
+          <div style={{ display: 'flex' }}>
+            <STChoice selected={false} onClick={() => showAlert({
+              title: t('离开座位？'), message: t('离开后座位会空出来，回来要重新选座位。'),
+              buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('离开'), role: 'destructive', action: () => { setShowAccount(false); leaveRoom(true) } }],
+            })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
+              <span style={rounded(16, 800)}>{t('离开座位')}</span>
+            </STChoice>
+          </div>
+        </STSection>
+      )} />
     </div>
   )
 }
@@ -797,10 +806,6 @@ function History({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         ))}
-        <button onClick={() => showAlert({
-          title: t('离开座位？'), message: t('离开后座位会空出来，回来要重新选座位。'),
-          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('离开'), role: 'destructive', action: () => { leaveRoom(true); onClose() } }],
-        })} style={{ ...bigButton(false), marginTop: 20 }}>{t('离开座位')}</button>
       </div>
     </div>
   )
@@ -826,7 +831,7 @@ function PushPrompt() {
     setState(next)
   }
   const text = state === 'ios-install'
-    ? t('iPhone 要先添加到主屏幕才能收提醒：先在这里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
+    ? t('iPhone 要先添加到主屏幕才能收提醒：先在右上角的账号页里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
     : state === 'denied'
       ? t('通知已关闭，可以在系统设置里为这个网页打开')
       : t('开启通知：切到别的 app 时，说书人找你也会提醒')

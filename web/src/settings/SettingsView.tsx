@@ -9,7 +9,7 @@ import { AISettingsView } from '../ai/AISettingsView'
 import { defaultNotepadTags, useSettings } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
-import { AccountView } from '../account/AccountView'
+import { AccountView, LanguagePicker } from '../account/AccountView'
 import { useAccount } from '../net/account'
 import { t } from '../i18n'
 
@@ -90,6 +90,8 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
               </div>
             </STRow>
           </STSection>
+
+          <LanguagePicker />
 
           <STSection title={t('外观')}>
             <STRow title={t('深色模式')} hint={s.appearance === 'game' ? t('入夜自动变深色，天亮变回浅色') : ''}>

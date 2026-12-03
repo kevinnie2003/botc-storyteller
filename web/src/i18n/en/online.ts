@@ -109,7 +109,8 @@ export default {
   '离开座位': 'Leave seat',
   // 通知
   '没开成，等一下再试': 'Could not turn it on. Try again in a moment.',
-  'iPhone 要先添加到主屏幕才能收提醒：先在这里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间': 'On iPhone, add this page to the Home Screen to get alerts: leave your seat here, tap Share in Safari, choose "Add to Home Screen", then open it from the Home Screen and rejoin.',
+  '你的座位': 'Your seat',
+  'iPhone 要先添加到主屏幕才能收提醒：先在右上角的账号页里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间': 'On iPhone, add this page to the Home Screen to get alerts: leave your seat on the Account page (top right), tap Share in Safari, choose "Add to Home Screen", then open it from the Home Screen and rejoin.',
   '通知已关闭，可以在系统设置里为这个网页打开': 'Notifications are off. You can turn them on for this site in system settings.',
   '开启通知：切到别的 app 时，说书人找你也会提醒': 'Turn on notifications to get alerts from the Storyteller while in other apps',
   '开启': 'Turn on',

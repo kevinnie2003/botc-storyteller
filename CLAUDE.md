@@ -49,7 +49,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 中英文
 
-- 界面跟系统语言（首选语言是中文就中文，否则英文），账号页里可以改（跟随系统、中文、English），存在 localStorage 的 `Language`，换了刷新页面。玩家页跟玩家自己的手机。
+- 界面跟系统语言（首选语言是中文就中文，否则英文），说书人在设置里（账号下面）改，玩家页没有设置、在账号页改（跟随系统、中文、English），存在 localStorage 的 `Language`，换了刷新页面。玩家页默认跟玩家自己的手机。
 - 写法：界面文字照旧写中文，包一层 `t('中文')`（`src/i18n/index.ts`），英文写在 `src/i18n/en/*.ts`，键就是中文原文。带变量写 `t('{n}号', { n })`，英文单复数写 `{n:game|games}`。日期用 `locale`。
 - 新加或改了界面文字，跑 `cd web && node scripts/i18n-check.mjs` 查漏翻（缺英文、没包 t() 的中文都要清零，故意不翻的行尾写 `// i18n-ignore`）。
 - 不翻的：剧本 JSON（角色名、能力照剧本显示，老外有英文 JSON），`ai/prompts.ts` 和 `ai/knowledge.ts`（提示词保持中文，英文模式下 `client.ts` 让 AI 用英文回答），`game/builtins.ts`。存下来或拿来比较的值（投票的“负”“正”、消息状态等）不翻，只在显示时翻。
