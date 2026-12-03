@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FinalInfo, PlayRecord } from '../net/protocol'
 import { fetchPlayDetail } from '../net/account'
 import { FinalReview } from '../ai/FinalReview'
+import { MyGame } from '../online/MyGame'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -40,6 +41,8 @@ export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => v
           {play.playName || t('无名剧本')}
         </div>
       </div>
+      {/* 下面整页一起滑：输赢、我的这局、时间线和 AI 复盘 */}
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
       <div style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '12px', borderRadius: 18, flexShrink: 0,
         background: play.win ? color : 'transparent', color: play.win ? 'var(--goodTextBg)' : 'var(--ink)', border: play.win ? 'none' : '3px solid var(--ink)',
@@ -49,11 +52,14 @@ export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => v
           {play.winner === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利')} · {t('{n}号', { n: play.seat + 1 })} {play.role || t('未知角色')} · {date}
         </span>
       </div>
+      {/* 我的这局：记战绩时算好存下的表现（旧战绩没有） */}
+      {play.perf ? <MyGame perf={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} /> : null}
       {error ? (
         <div style={{ ...rounded(15, 700), color: 'var(--warningRed)', textAlign: 'center' }}>{error}</div>
       ) : !final ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
+      </div>
     </>
   )
 }

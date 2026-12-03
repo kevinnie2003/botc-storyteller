@@ -1,6 +1,126 @@
-// 说书人联机（玩家端）的 service worker：只负责收推送、弹通知、点通知回到页面。不缓存页面（要联网才能玩）
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+// 说书人联机（玩家端）的 service worker
+// 1. 缓存页面的程序文件，第二次打开不用重新下载（房间、消息这些照样走网络，要联网才能玩）
+//    页面本身先上网取（拿到的总是最新版，程序文件按新的取），取不到（断网、4 秒没回）才用存下的
+//    打包出来的 assets/ 带哈希，内容不会变，存过就直接用；发了新版本时把旧版本的清掉
+// 2. 收推送、弹通知、点通知回到页面
+const SHELL_CACHE = 'online-shell-v1'
+const SCOPE = self.registration.scope
+const BASE = new URL('../', SCOPE).href
+const ASSETS = BASE + 'assets/'
+/** 按网址找，不看 Vary（有的服务器写 Vary: Origin，脚本请求带了 Origin 就对不上） */
+const MATCH = { ignoreVary: true }
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  event.waitUntil(cachePage().catch(() => {}))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('online-') && name !== SHELL_CACHE) await caches.delete(name)
+    }
+    await self.clients.claim()
+  })())
+})
+
+/** 页面里直接引用的文件（入口脚本、css、图标） */
+function linkedFiles(html) {
+  return [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map((m) => new URL(m[1], SCOPE))
+    .filter((u) => u.origin === self.location.origin && cacheable(u))
+    .map((u) => u.href)
+}
+
+/** 只存打包出来的文件和玩家页自己的图标、manifest；sw.js 和开发服务器的路径不存 */
+function cacheable(url) {
+  if (url.href.startsWith(ASSETS)) return true
+  return url.href.startsWith(SCOPE) && url.pathname !== new URL(SCOPE).pathname && !url.pathname.endsWith('/sw.js')
+}
+
+/** 存一份最新的页面和它引用的文件；发了新版本（入口脚本换了）就把旧版本的 assets 清掉 */
+async function cachePage(res) {
+  const cache = await caches.open(SHELL_CACHE)
+  const fresh = res ?? await fetch(new Request(SCOPE, { cache: 'reload' }))
+  if (!fresh.ok || fresh.type !== 'basic') return
+  const html = await fresh.clone().text()
+  const old = await cache.match(SCOPE, MATCH)
+  const oldFiles = old ? linkedFiles(await old.text()) : []
+  await cache.put(SCOPE, fresh)
+  const files = linkedFiles(html)
+  if (oldFiles.length && files.some((f) => f.startsWith(ASSETS) && !oldFiles.includes(f))) {
+    for (const req of await cache.keys()) {
+      if (req.url.startsWith(ASSETS) && !files.includes(req.url)) await cache.delete(req)
+    }
+  }
+  await Promise.all(files.map(async (f) => { if (!(await cache.match(f, MATCH))) await cache.add(f).catch(() => {}) }))
+}
+
+// 页面告诉我们它第一次打开时（service worker 接管之前）用到的文件
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'cache-urls' || !Array.isArray(data.urls)) return
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE)
+    for (const u of data.urls) {
+      try {
+        const url = new URL(u)
+        url.hash = ''
+        if (url.origin !== self.location.origin || !cacheable(url) || await cache.match(url.href, MATCH)) continue
+        await cache.add(url.href)
+      } catch { /* 跳过 */ }
+    }
+  })())
+})
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  // 中转（房间、账号）、别的网站的图片都直接走网络
+  if (url.origin !== self.location.origin) return
+  if (req.mode === 'navigate') {
+    if (url.href.startsWith(SCOPE)) event.respondWith(page(event, req))
+    return
+  }
+  if (cacheable(url)) event.respondWith(file(req, url))
+})
+
+/** 页面：先上网取最新的，取不到再用存下的（网址里的 ?room= 不影响，页面自己读） */
+async function page(event, req) {
+  try {
+    const res = await withTimeout(fetch(req), 4000)
+    if (res.ok) event.waitUntil(cachePage(res.clone()).catch(() => {}))
+    return res
+  } catch {
+    const cache = await caches.open(SHELL_CACHE)
+    return (await cache.match(SCOPE, MATCH)) || Response.error()
+  }
+}
+
+/** 程序文件：存过就直接用（不带哈希的图标、manifest 同时在后台更新） */
+async function file(req, url) {
+  const cache = await caches.open(SHELL_CACHE)
+  const cached = await cache.match(req, MATCH)
+  const update = () => fetch(req).then((res) => {
+    if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {})
+    return res
+  })
+  if (cached) {
+    if (!url.href.startsWith(ASSETS)) update().catch(() => {})
+    return cached
+  }
+  return update()
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+}
+
+// ---------- 推送通知 ----------
 
 self.addEventListener('push', (event) => {
   let data = {}

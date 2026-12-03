@@ -3,8 +3,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PlayerApp } from './PlayerApp'
 import { refreshAccount } from '../net/account'
+import { cachePlayerPage } from './offline'
 
 void refreshAccount()
+cachePlayerPage()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
