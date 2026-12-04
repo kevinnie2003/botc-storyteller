@@ -259,6 +259,7 @@ function SeatScreen() {
   const code = usePlayer((s) => s.code)
   const room = usePlayer((s) => s.room)
   const error = usePlayer((s) => s.error)
+  const lastSeat = usePlayer((s) => s.lastSeat)
   const [name, setName] = useState(() => { try { return localStorage.getItem('RoomPlayerName') ?? '' } catch { return '' } })
   const named = name.trim() !== ''
   const pick = (i: number) => {
@@ -284,6 +285,10 @@ function SeatScreen() {
             <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} placeholder={t('大家都认得的名字')} style={field} />
             <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('其他玩家选人时会看到“几号 · 昵称”')}</div>
           </div>
+          {/* 新的一局重新选座位：上一局的座位还空着，一键坐回去 */}
+          {lastSeat >= 0 && lastSeat < room.seats.length && !room.seats[lastSeat].taken ? (
+            <button style={bigButton(true, !named)} disabled={!named} onClick={() => pick(lastSeat)}>{t('坐回 {n} 号', { n: lastSeat + 1 })}</button>
+          ) : null}
           <AccountLine when="seat" />
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>
           {room.seats.length === 0 ? (
