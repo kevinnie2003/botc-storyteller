@@ -29,7 +29,7 @@ function fate(p: SeatPerf): string {
 /** 全场表格里的短写法 */
 function shortFate(p: SeatPerf): string {
   const n = p.deathDay ?? 0
-  if (p.death === 'executed') return n ? t('第 {n} 天处决', { n }) : t('被处决')
+  if (p.death === 'executed') return n ? t('第 {n} 天被处决##短', { n }) : t('被处决')
   if (p.death === 'night') return n ? t('第 {n} 夜死', { n }) : t('夜里死')
   if (p.death === 'day') return n ? t('第 {n} 天死', { n }) : t('白天死')
   return t('存活')
@@ -78,9 +78,9 @@ function Mine({ perf: p, role }: { perf: SeatPerf; role?: SeatRole }) {
         }}>{fate(p)}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <Fact value={p.nominations} name={t('发起提名')} />
+        <Fact value={p.nominations} name={t('提名##我的表现')} />
         <Fact value={p.nominated} name={t('被提名')} />
-        <Fact value={p.votes} name={t('举手投票')} />
+        <Fact value={p.votes} name={t('投票##我的表现')} />
         <Fact value={p.votedOut} name={t('投票处决了人')} sub={p.votedDemon ? t('其中恶魔 {n} 次', { n: p.votedDemon }) : undefined} />
       </div>
       {more.length ? (
@@ -93,7 +93,7 @@ function Mine({ perf: p, role }: { perf: SeatPerf; role?: SeatRole }) {
   )
 }
 
-const cols = 'minmax(0, 1fr) 42px 42px 42px 76px'
+const cols = 'minmax(0, 1fr) 38px 38px 38px 88px'
 
 /** 全场表现：每个座位一行；提名、被提名、投票最多的加粗反白 */
 function All({ final, me, names }: { final: FinalInfo; me: number; names?: string[] }) {
@@ -117,9 +117,9 @@ function All({ final, me, names }: { final: FinalInfo; me: number; names?: strin
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'end', gap: 4, paddingBottom: 6 }}>
           <span />
-          <span style={head}>{t('提名数')}</span>
-          <span style={head}>{t('被提名数')}</span>
-          <span style={head}>{t('投票数')}</span>
+          <span style={head}>{t('提名##全场表现')}</span>
+          <span style={head}>{t('被提名##全场表现')}</span>
+          <span style={head}>{t('投票##全场表现')}</span>
           <span />
         </div>
         {perfs.map((p, i) => {

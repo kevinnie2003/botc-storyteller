@@ -42,9 +42,7 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
       </div>
       {revealed ? <Result mvp={mvp} seats={seats} me={me} /> : (
         <>
-          <div style={{ ...rounded(13), color: dim(60), lineHeight: 1.45 }}>
-            {onPick ? t('投给这局你觉得最出彩的人，可以投自己。大家都投完或者说书人公布后揭晓，之前可以改。') : t('玩家在手机上投票，都投完自动揭晓，也可以提前公布。')}
-          </div>
+          {onPick ? null : <div style={{ ...rounded(13), color: dim(60), lineHeight: 1.45 }}>{t('玩家在手机上投票，都投完自动揭晓，也可以提前公布。')}</div>}
           {onPick ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
               {seats.map((s, i) => <SeatChip key={i} i={i} s={s} selected={mine === i} onClick={() => onPick(i)} />)}
