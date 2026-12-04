@@ -1,6 +1,6 @@
 // 结算页下面的复盘：“时间线”和“AI 复盘”两页，AI 复盘画成长图，可以保存。
 // 玩家页游戏结束时（player/PlayerApp 的 EndView）和账号页战绩里点开一局（account/PlayDetail）都用这一个
-// 自己不单独滑动：放在能滑的页面里，和上面的输赢、MVP、我的这局一起往下滑（上面东西多了，单独滑会挤得看不见）
+// 自己不单独滑动：放在能滑的页面里，和上面的输赢、MVP、我的表现一起往下滑（上面东西多了，单独滑会挤得看不见）
 import { useEffect, useMemo, useState } from 'react'
 import type { FinalInfo } from '../net/protocol'
 import type { GameSaveData } from '../game/types'

@@ -22,7 +22,7 @@
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
   - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
   - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。
-  - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。玩家结算页和战绩里点开一局都有“我的这局”（`online/MyGame.tsx`，结算页用 `playMetrics.ts` 的 `seatPerf` 现算，战绩里用存下的 `perf`）；这两个页面整页一起滑，`ai/FinalReview.tsx` 自己不单独滑。
+  - `src/online/` 说书人这边的联机界面（房间面板、夜晚顺序里的按钮、结束游戏），`src/player/` 玩家页。玩家结算页和战绩里点开一局都有“我的表现 / 全场表现”卡片（`online/PerfCard.tsx`，用 `playMetrics.ts` 的 `seatPerf` 算，战绩里“我的”用存下的 `perf`）；这两个页面整页一起滑，`ai/FinalReview.tsx` 自己不单独滑。
   - `src/ai/` AI 功能（配版、顾问、复盘）。
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知和程序文件缓存（页面先上网取，assets 存过就用，发新版时清掉旧的；`player/offline.ts` 打开页面时注册，开发服务器上不注册）。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
