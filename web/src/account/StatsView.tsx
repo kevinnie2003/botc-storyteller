@@ -567,9 +567,9 @@ function Perf({ s }: { s: PlayStats }) {
           </div>
         ) : null}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 12px' }}>
-          <Fact value={String(P.nominations)} name={t('发起提名')} sub={per(P.nominations)} />
+          <Fact value={String(P.nominations)} name={t('提名##我的表现')} sub={per(P.nominations)} />
           <Fact value={String(P.nominated)} name={t('被提名')} sub={per(P.nominated)} />
-          <Fact value={String(P.votes)} name={t('举手投票')} sub={per(P.votes)} />
+          <Fact value={String(P.votes)} name={t('投票##我的表现')} sub={per(P.votes)} />
           <Fact value={String(P.votedOut)} name={t('投票处决了人')} sub={t('其中恶魔 {n} 次', { n: P.votedDemon })} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -196,7 +196,7 @@ function AccountCard() {
   if (!accountAvailable()) return null
   const wins = plays?.filter((p) => p.win).length ?? 0
   const sub = !user ? t('登录账号，可以记下每局的角色和输赢')
-    : !showStats ? t('账号')
+    : !showStats ? ''
     : !plays ? ''
     : plays.length ? t('{games} · 胜率 {rate}%', { games: t('{n} 局', { n: plays.length }), rate: Math.round((wins * 100) / plays.length) })
     : t('还没有战绩')
@@ -980,8 +980,8 @@ function EndView() {
           border: won ? 'none' : '3px solid var(--ink)', animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)',
         }}
       >
-        <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? t('胜利！') : t('失败')}</span>
-        <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : `${t('游戏结束')} · ${winnerText(ended.winner)}`}</span>
+        <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
+        <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
       <AccountLine when="end" />
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果 */}
@@ -1003,6 +1003,13 @@ function EndView() {
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} /></Suspense>}
     </div>
   )
+}
+
+/** 结尾的感叹号挂在外面，不占居中的宽度：“胜利！”的“胜利”和下面一行对齐（全角“！”右边还空着半个字） */
+function HangingMark({ text }: { text: string }) {
+  const m = /^(.*?)([！!]+)$/.exec(text)
+  if (!m) return <>{text}</>
+  return <span style={{ position: 'relative' }}>{m[1]}<span style={{ position: 'absolute', left: '100%' }}>{m[2]}</span></span>
 }
 
 const clock = (seconds: number) => {
