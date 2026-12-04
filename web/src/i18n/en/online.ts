@@ -306,8 +306,16 @@ export default {
   '并列': 'Tied',
   '你是本局 MVP！': "You're the MVP!",
   '{seat} {n} 票': '{seat}: {n:vote|votes}',
-  // 结算页“我的这局”（online/MyGame.tsx）
-  '我的这局': 'My game',
+  // 结算页“我的表现 / 全场表现”（online/PerfCard.tsx）
+  '全场表现': 'Everyone',
+  '提名数': 'Noms',
+  '被提名数': "Nom'd",
+  '投票数': 'Votes',
+  '我': 'you',
+  '第 {n} 天处决': 'Executed D{n}',
+  '第 {n} 夜死': 'Died N{n}',
+  '第 {n} 天死': 'Died D{n}',
+  '白天死': 'Died by day',
   '第 {n} 天被处决': 'Executed on day {n}',
   '第 {n} 夜死亡': 'Died on night {n}',
   '第 {n} 天死亡': 'Died on day {n}',
