@@ -28,6 +28,7 @@ export default {
   '点你坐的座位号': 'Tap your seat number',
   '先填昵称，再点座位号': 'Enter a nickname, then tap your seat',
   '说书人还没定人数，请稍等': 'The Storyteller has not set the player count yet. Please wait.',
+  '坐回 {n} 号': 'Back to seat {n}',
   '是我，坐回去': 'Me, sit back',
   '有人': 'Taken',
   '空': 'Empty',

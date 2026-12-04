@@ -27,6 +27,8 @@ interface PlayerState {
   accountName: string | null
   /** MVP 评选我投了谁（座位从 0 开始），没投是 null */
   mvpPick: number | null
+  /** 说书人开新的一局、让大家重新选座位时，上一局坐的座位（选座位页给个“坐回去”按钮），没有是 -1 */
+  lastSeat: number
   error: string
 }
 
@@ -39,7 +41,19 @@ function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, error: '' }))
+/** 上一局的座位存一份，刷新了页面重新进房间也还在 */
+const LAST_SEAT_KEY = 'RoomLastSeat'
+function readLastSeat(code: string): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_SEAT_KEY) ?? 'null') as { code: string; seat: number } | null
+    return v && v.code === code && Number.isInteger(v.seat) ? v.seat : -1
+  } catch { return -1 }
+}
+function writeLastSeat(code: string, seat: number) {
+  try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
+}
+
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, lastSeat: -1, error: '' }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 let socket: RoomSocket | null = null
@@ -77,7 +91,8 @@ function onMessage(msg: ServerMessage) {
     case 'seated':
       seatToken = msg.seatToken
       writeSaved({ code: usePlayer.getState().code, seatToken })
-      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null })
+      writeLastSeat('', -1)
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, lastSeat: -1 })
       sendVisible()
       void syncPush()
       sendAccount()
@@ -94,11 +109,16 @@ function onMessage(msg: ServerMessage) {
     case 'inbox':
       set({ inbox: msg.messages, sent: msg.sent ?? [] })
       return
-    case 'kicked':
+    case 'kicked': {
       seatToken = ''
       writeSaved(null)
-      set({ seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
+      // 新的一局重新选座位：记下原来的座位，好一键坐回去；被说书人移出座位就不给
+      const { seat, code } = usePlayer.getState()
+      const lastSeat = msg.reason === 'reset' ? seat : -1
+      writeLastSeat(code, lastSeat)
+      set({ lastSeat, seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
       return
+    }
     case 'error': {
       // 中转写的是中文，这里翻译；“几号已经有人了”带座位号，按 code 认
       const error = msg.code === 'seat-taken' && lastClaim >= 0 ? t('{n}号已经有人了', { n: lastClaim + 1 }) : t(msg.message)
@@ -122,7 +142,7 @@ export function joinRoom(code: string) {
   const saved = readSaved()
   seatToken = saved && saved.code === code ? saved.seatToken : ''
   finalVersion = 0
-  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, error: '' })
+  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), error: '' })
   socket = new RoomSocket(
     code,
     () => (seatToken ? { type: 'hello', seatToken } : { type: 'hello' }),
@@ -215,5 +235,6 @@ export function leaveRoom(freeSeat = false) {
   window.setTimeout(() => { socket?.stop(); socket = null }, freeSeat ? 150 : 0)
   seatToken = ''
   writeSaved(null)
-  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null })
+  writeLastSeat('', -1)
+  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1 })
 }
