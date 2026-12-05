@@ -1,11 +1,14 @@
 // 说书人结束游戏后的“结算”：和玩家结算页看到的一样（玩家评选 MVP、全场表现），再加上这局玩家达成了哪些成就（有几个稀有的），
-// 可以存成一张图分享。放在结束游戏后的复盘页里（ai/ReviewView 的 summary）。成就统计和画图的代码用到时才加载
+// 可以存成一张图分享。放在结束游戏后的复盘页里（ai/ReviewView 的 summary）。成就统计和画图的代码用到时才加载。
+// 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
-import type { FinalInfo, Winner } from '../net/protocol'
+import type { FinalInfo, MvpInfo, Winner } from '../net/protocol'
 import { useHost } from '../net/host'
+import { useGame } from '../game/store'
 import { HostMvp } from './HostMvp'
+import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
 import { seatRoles } from './endGame'
 import { ImagePreview } from '../account/ShareStats'
@@ -17,13 +20,22 @@ import { t } from '../i18n'
 const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
 
 export function HostEndSummary({ game }: { game: GameSaveData }) {
-  const online = useHost((s) => s.status !== 'off')
-  const ended = useHost((s) => s.room?.ended)
+  const roomEnded = useHost((s) => (s.status !== 'off' ? s.room?.ended : undefined))
   const seats = useHost((s) => s.room?.seats)
+  // 房间里结束的是不是这一局（以前的中转没写 gameId，就当是）
+  const ended = roomEnded && (!roomEnded.gameId || roomEnded.gameId === game.gameID) ? roomEnded : undefined
+  // 存下的结算：这一局正开着就看小镇里最新的（复盘页打开时读的存档可能还没有）
+  const saved = useGame((s) => (s.gameID === game.gameID ? s.endSummary : undefined)) ?? game.endSummary
   const winner: Winner = game.winner === 'evil' ? 'evil' : 'good'
   const final = useMemo<FinalInfo>(() => ({ winner, results: [], recap: null, game, roles: seatRoles() }), [game, winner])
-  const names = useMemo(() => (online ? (seats ?? []).map((s) => (s.taken ? s.name : '')) : []), [online, seats])
-  const lists = online ? ended?.achievements : undefined
+  const names = useMemo(() => (ended ? (seats ?? []).map((s) => (s.taken ? s.name : '')) : saved?.names ?? []), [ended, seats, saved])
+  const lists = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
+  const savedMvp = useMemo<MvpInfo | undefined>(() => {
+    if (!saved?.mvp) return undefined
+    const total = saved.mvp.counts.reduce((a, b) => a + b, 0)
+    return { voted: total, total, counts: saved.mvp.counts, winners: saved.mvp.winners }
+  }, [saved])
+  const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
 
@@ -32,7 +44,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
     setBusy(true)
     try {
       const { renderEndPoster } = await import('./EndPoster')
-      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp: online ? ended?.mvp : undefined, achievements: lists })
+      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists })
       if (blob) setImage(blob)
       else throw new Error('empty')
     } catch {
@@ -50,7 +62,8 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
           </span>
         </STChoice>
       </div>
-      <HostMvp />
+      {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
+      {ended ? <HostMvp /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
         <Suspense fallback={null}><AchievementStats lists={lists} names={names} /></Suspense>

@@ -99,6 +99,8 @@ export interface EndedInfo {
   winner: Winner
   results: boolean[]
   version: number
+  /** 结束的是哪一局（存档的 gameID）：说书人打开别的存档时不拿这一局的 MVP、成就。以前的没有 */
+  gameId?: string
   /** 玩家评选 MVP：中转按房间里的票算好再发（见 MvpInfo） */
   mvp?: MvpInfo
   /** 每个座位这局新达成的成就（登录了的玩家手机上算好发来的，按座位排，没发是 null）；只发给说书人 */
@@ -160,6 +162,9 @@ export interface FinalInfo {
   recap: unknown
   /** 每个座位最后的真实身份（挂着“是酒鬼”的写酒鬼）和是不是邪恶，记进登录玩家的战绩 */
   roles?: SeatRole[]
+  /** 下面两个只有战绩里存的复盘有（中转记战绩时加上）：玩家评选 MVP 的结果（公布了才有）、各座位的昵称 */
+  mvp?: { counts: number[]; winners: number[] }
+  names?: string[]
 }
 
 export interface SeatRole {

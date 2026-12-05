@@ -1,6 +1,6 @@
 // 游戏规则里的判断，写成不碰界面、不碰 store 的纯函数，方便测试（见 rules.test.ts）。
 // 规则的约定写在仓库的 CLAUDE.md“游戏规则上的约定”一节
-import type { Character, Reminder } from './types'
+import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'
 
@@ -70,6 +70,25 @@ export function trueRoleName(c: Character | undefined, states: Reminder[] | unde
     if (name && name !== c?.name) return name
   }
   return c?.name ?? ''
+}
+
+/**
+ * 复盘的座位一行、时间线、AI 复盘长图上显示的角色：挂着“是酒鬼”这类标记的显示真实身份（酒鬼的名字、类型、图标），不显示手上那张镇民牌。
+ * roles 是结束游戏时算好的真实身份（玩家页、战绩里的复盘只有这个，存档精简过没有标记）；没有就按存档里的标记现算
+ */
+export function withTrueRoles(game: GameSaveData, roles?: { name: string; team?: string; icon?: string }[] | null): GameSaveData {
+  const all = [...(game.playableCharacters ?? []), ...(game.travelers ?? []), ...(game.characters ?? [])]
+  const names = new Set(all.map((c) => c.name).filter(Boolean))
+  let changed = false
+  const seats = (game.playersAssignedCharacters ?? []).map((c, i) => {
+    const r = roles?.[i]
+    const name = r?.name || trueRoleName(c, game.playersStates?.[i], names)
+    if (!name || name === c.name) return c
+    const real = all.find((x) => x.name === name)
+    changed = true
+    return { ...c, name, team: r?.team || real?.team || c.team, imageURL: r?.icon || real?.imageURL || c.imageURL }
+  })
+  return changed ? { ...game, playersAssignedCharacters: seats } : game
 }
 
 /** 挂着“善良”或“邪恶”标记（英文是 Good / Evil） */

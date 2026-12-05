@@ -137,6 +137,10 @@ describe('战绩统计', () => {
     // 第 5 局：投出恶魔第 5 次，从猎魔人升到火眼金睛
     const five = plays.slice(5)
     expect(gameAchievements(five, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2, times: 5 })
+    // 战绩里点开以前的一局：只看那局和更早的，第 5 局（g5）当时升到火眼金睛，第 1 局（g9）是第一次赢、第一次投出恶魔
+    expect(gameAchievements(plays, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2, times: 5 })
+    expect(gameAchievements(plays, [], 'g9').find((a) => a.id === 'wins')).toMatchObject({ change: 'new', level: 1 })
+    expect(gameAchievements(plays, [], 'g9').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'new', level: 1 })
     expect(got.find((a) => a.id === 'streak')).toMatchObject({ change: 'up', level: 3, levels: 3 })
   })
   it('新成就：角色、换角色换阵营、表现、一起玩的人、说书人', () => {

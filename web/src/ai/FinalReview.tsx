@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FinalInfo } from '../net/protocol'
 import type { GameSaveData } from '../game/types'
+import { withTrueRoles } from '../game/rules'
 import { rounded, STChoiceRow } from '../ui/kit'
 import { ReviewTimeline } from './ReviewTimeline'
 import { fetchIcons, iconIsCached, normalizeRecap, renderRecapPoster } from './RecapPoster'
@@ -16,7 +17,8 @@ const saveButton: React.CSSProperties = {
 
 /** noRecap：没有 AI 复盘时那一页写什么（结算页还在等说书人生成，战绩里的就是没有了） */
 export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里') }: { final: FinalInfo; noRecap?: string }) {
-  const game = final.game as GameSaveData
+  // 挂着“是酒鬼”的座位显示酒鬼，不显示手上那张牌（结束游戏时算好的 roles）
+  const game = useMemo(() => withTrueRoles(final.game as GameSaveData, final.roles), [final])
   const recap = useMemo(() => normalizeRecap(final.recap ?? null), [final])
   const [tab, setTab] = useState<'timeline' | 'recap'>('timeline')
   const [poster, setPoster] = useState<Blob | null>(null)

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import WebSocket from 'ws'
 const B = process.env.WEB || 'http://localhost:5190'
-// README_LANG=en 拍英文版：浏览器语言设成 en-US，界面自动变英文，剧本用只写 id 的英文暗流涌动，截图存在 shots-en/
+// README_LANG=en 拍英文版：浏览器语言设成 en-US，localStorage 的 Language 设成 en（界面默认中文，不跟系统），剧本用只写 id 的英文暗流涌动，截图存在 shots-en/
 const EN = process.env.README_LANG === 'en'
 const D = EN ? 'shots-en/' : 'shots/'
 // 对局里用到的文字。酒鬼不发牌（酒鬼是“是酒鬼”标记），板子里放管家当外来者
@@ -87,7 +87,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok', name) } c
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
-  await c.addInitScript(() => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomPushHint', Notification.permission) } catch {} })
+  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomPushHint', Notification.permission); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }
 const st = await ctx(1180, 820)

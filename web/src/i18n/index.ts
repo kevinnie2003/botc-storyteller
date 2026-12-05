@@ -8,7 +8,7 @@
 
 export type Lang = 'zh' | 'en'
 
-/** localStorage 里存用户选的语言；没有就跟系统 */
+/** localStorage 里存用户选的语言；没有就用中文 */
 const KEY = 'Language'
 
 let en: Record<string, string> = {}
@@ -20,7 +20,7 @@ export function savedLang(): Lang | null {
   } catch { return null }
 }
 
-/** 系统语言：首选语言是中文就用中文，其他一律英文 */
+/** 系统语言：首选语言是中文就用中文，其他一律英文。暂时不用（现在只有中国人用，默认中文），以后要跟系统就把 lang 换回 savedLang() ?? systemLang() */
 export function systemLang(): Lang {
   // 规则测试按中文写（Node 自带的 navigator.language 是 en-US）
   if (import.meta.env.MODE === 'test') return 'zh'
@@ -29,7 +29,7 @@ export function systemLang(): Lang {
   return first.startsWith('zh') ? 'zh' : 'en'
 }
 
-export const lang: Lang = savedLang() ?? systemLang()
+export const lang: Lang = savedLang() ?? 'zh'
 export const isEnglish = lang === 'en'
 
 /** 下载英文字典（中文界面不用下载）。force：不管界面是什么语言都下载（测试用） */
@@ -38,7 +38,7 @@ export async function loadDictionary(force = false): Promise<void> {
   en = (await import('./english')).default
 }
 
-/** 换语言（null 是跟系统），刷新页面生效 */
+/** 换语言（null 是用默认的中文），刷新页面生效 */
 export function setLang(next: Lang | null) {
   try {
     if (next) localStorage.setItem(KEY, next)

@@ -4,6 +4,7 @@ import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
 import { archiveLoad, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamColor } from '../game/teams'
+import { withTrueRoles } from '../game/rules'
 import { Sheet } from '../ui/Sheet'
 import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
@@ -44,6 +45,8 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
   const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
+  // 座位一行、时间线、长图上挂着“是酒鬼”的显示酒鬼（AI 生成复盘、结算还用原来的存档）
+  const shown = useMemo(() => (game ? withTrueRoles(game) : null), [game])
   const [recap, setRecap] = useState<RecapData | null>(null)
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
@@ -80,6 +83,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const renderPoster = async (g: GameSaveData | null, r: RecapData | null) => {
     const token = ++renderToken.current
     if (!g || !r) { setPoster(null); return }
+    g = withTrueRoles(g)
     const urls = [...new Set(g.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
     const missing = urls.filter((u) => !iconIsCached(u))
     const first = await renderRecapPoster(g, r)
@@ -221,7 +225,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
             />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
               {tab === 'summary' && summary ? summary(game) : tab === 'timeline' ? (
-                <ReviewTimeline game={game} />
+                <ReviewTimeline game={shown ?? game} />
               ) : (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -332,7 +336,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
           <div style={{ width: 430, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
             <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
               <div style={{ display: 'flex', gap: 6, padding: 10, width: 'max-content' }}>
-                {game.playersAssignedCharacters.map((c, i) => {
+                {(shown ?? game).playersAssignedCharacters.map((c, i) => {
                   const isAlive = i < game.playersIsAlive.length ? game.playersIsAlive[i] : true
                   return (
                     <div key={i} style={{ width: 54, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>

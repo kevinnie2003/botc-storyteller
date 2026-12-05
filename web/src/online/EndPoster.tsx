@@ -34,6 +34,8 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
   const players = d.final.roles?.length ?? 0
   const winners = d.mvp?.winners ?? []
   const counts = d.mvp?.counts ?? []
+  // 没当选但有票的，票多的在前（和结算页一样写在下面一行）
+  const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c || a.i - b.i)
   const rows = tallyAchievements(d.achievements ?? [])
   const date = new Date().toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
   return (
@@ -68,6 +70,11 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
               </div>
             )
           })}
+          {others.length ? (
+            <div style={{ ...rounded(20, 700), opacity: 0.75, lineHeight: 1.5 }}>
+              {others.map(({ c, i }) => t('{seat} {n} 票', { seat: seatName(i, d.names), n: c })).join(isEnglish ? ', ' : '，')}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

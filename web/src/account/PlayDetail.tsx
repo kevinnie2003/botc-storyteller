@@ -1,10 +1,14 @@
-// 战绩里点开的一局：上面是这局的输赢，下面和结算页一样是“时间线”“AI 复盘”（ai/FinalReview）。
+// 战绩里点开的一局：上面是这局的输赢、玩家评选 MVP、我的表现、这局达成的成就，下面和结算页一样是“时间线”“AI 复盘”（ai/FinalReview）。
 // 在账号页里打开，左上角返回账号页；不放礼炮（结算页那一下就够了）
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Crown } from 'lucide-react'
 import type { FinalInfo, PlayRecord } from '../net/protocol'
-import { fetchPlayDetail } from '../net/account'
+import { fetchPlayDetail, useAccount } from '../net/account'
 import { FinalReview } from '../ai/FinalReview'
 import { PerfCard } from '../online/PerfCard'
+import { MvpCard } from '../online/MvpCard'
+import { gameAchievements } from './stats'
+import { GameAchievementGrid, type OpenPlay } from './StatsView'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -13,8 +17,12 @@ import { locale, t } from '../i18n'
 /** 同一局点开过就不再下载 */
 const cache = new Map<string, FinalInfo>()
 
-export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => void }) {
+export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => void }) {
+  const { play, plays, hosted } = open
   const compact = useCompact()
+  const hideStats = useAccount((s) => !!s.user?.hideStats)
+  // 这局达成的成就：按战绩算到这一局为止（和结算页一样）
+  const got = useMemo(() => (hideStats ? [] : gameAchievements(plays, hosted, play.gameId)), [plays, hosted, play.gameId, hideStats])
   const [final, setFinal] = useState<FinalInfo | null>(() => cache.get(play.gameId) ?? null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -53,7 +61,9 @@ export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => v
         </span>
       </div>
       {/* 我的表现（记战绩时算好存下的，旧战绩没有）/ 全场表现（复盘下载好了才有） */}
-      <PerfCard mine={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} final={final} seat={play.seat} />
+      <PlayMvp play={play} final={final} />
+      <PerfCard mine={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} final={final} seat={play.seat} names={final?.names} />
+      <GameAchievementGrid list={got} />
       {error ? (
         <div style={{ ...rounded(15, 700), color: 'var(--warningRed)', textAlign: 'center' }}>{error}</div>
       ) : !final ? (
@@ -61,5 +71,34 @@ export function PlayDetail({ play, onBack }: { play: PlayRecord; onBack: () => v
       ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
       </div>
     </>
+  )
+}
+
+/**
+ * 玩家评选 MVP：复盘里存了评选结果的（2026-12 以后的）和结算页一样画谁当选；
+ * 以前的只记了我有没有当选、得了几票，就写一行
+ */
+function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null }) {
+  const mvp = final?.mvp
+  if (mvp) {
+    const total = mvp.counts.reduce((a, b) => a + b, 0)
+    return (
+      <MvpCard
+        mvp={{ voted: total, total, counts: mvp.counts, winners: mvp.winners }}
+        seats={mvp.counts.map((_, i) => ({ nick: final?.names?.[i] ?? '', role: final?.roles?.[i] }))}
+        me={play.seat}
+      />
+    )
+  }
+  if (!play.peerMvp && !play.peerVotes) return null
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 18, flexShrink: 0,
+      border: '3px solid var(--ink)', background: play.peerMvp ? 'var(--ink)' : 'var(--paper)', color: play.peerMvp ? 'var(--paper)' : 'var(--ink)',
+    }}>
+      <Crown size={22} strokeWidth={2.4} style={{ flexShrink: 0 }} />
+      <span style={{ ...rounded(17, 900), flex: 1, minWidth: 0 }}>{play.peerMvp ? t('你是本局 MVP！') : t('本局 MVP 评选')}</span>
+      <span style={{ ...rounded(15, 800), flexShrink: 0, opacity: 0.8 }}>{t('你得了 {n} 票', { n: play.peerVotes ?? 0 })}</span>
+    </div>
   )
 }

@@ -6,9 +6,8 @@ import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, useAccount } from '../net/account'
-import type { PlayRecord } from '../net/protocol'
 import { syncNow, useSync } from '../game/cloudSync'
-import { StatsView } from './StatsView'
+import { StatsView, type OpenPlay } from './StatsView'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
 import { isEnglish, locale, savedLang, setLang, t } from '../i18n'
@@ -34,10 +33,10 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
-  const [openPlay, setOpenPlay] = useState<PlayRecord | null>(null)
+  const [openPlay, setOpenPlay] = useState<OpenPlay | null>(null)
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
-      {openPlay ? <PlayDetail play={openPlay} onBack={() => setOpenPlay(null)} /> : null}
+      {openPlay ? <PlayDetail open={openPlay} onBack={() => setOpenPlay(null)} /> : null}
       <div style={{ display: openPlay ? 'none' : 'contents' }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
@@ -65,7 +64,7 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
   )
 }
 
-function SignedIn({ storyteller, onOpen }: { storyteller: boolean; onOpen: (p: PlayRecord) => void }) {
+function SignedIn({ storyteller, onOpen }: { storyteller: boolean; onOpen: (o: OpenPlay) => void }) {
   return (
     <>
       <Profile storyteller={storyteller} />
@@ -178,10 +177,10 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
   )
 }
 
-/** 语言：跟随系统、中文、English。标题中英都写，看不懂当前语言的人也找得到。说书人页放在设置里，玩家页放在账号页里 */
+/** 语言：中文、English（默认中文，不跟系统）。标题中英都写，看不懂当前语言的人也找得到。说书人页放在设置里，玩家页放在账号页里 */
 export function LanguagePicker() {
-  const [current] = useState<Lang | null>(() => savedLang())
-  const option = (value: Lang | null, label: string) => (
+  const [current] = useState<Lang>(() => savedLang() ?? 'zh')
+  const option = (value: Lang, label: string) => (
     <STChoice selected={current === value} onClick={() => { if (current !== value) setLang(value) }}>
       <span style={rounded(16, 800)}>{label}</span>
     </STChoice>
@@ -189,7 +188,6 @@ export function LanguagePicker() {
   return (
     <STSection title="语言 · Language"> {/* i18n-ignore */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {option(null, t('跟随系统'))}
         {option('zh', '中文')} {/* i18n-ignore */}
         {option('en', 'English')}
       </div>

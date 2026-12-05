@@ -1,5 +1,7 @@
 // 和原版 iPad app（txstc55/storytellerplus 的 Structs）一一对应的数据结构，字段名保持一致，方便对照移植
 
+import type { AchievementNote } from '../net/protocol'
+
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 
 export interface Character {
@@ -66,6 +68,13 @@ export interface GameLogEntry {
   exile?: boolean
 }
 
+/** 联机时结束游戏后的结算（说书人复盘页的“结算”用；房间一天后就删了，所以存进存档）：座位昵称、玩家评选 MVP 的结果、这局玩家达成的成就 */
+export interface EndSummary {
+  names: string[]
+  mvp?: { counts: number[]; winners: number[] }
+  achievements?: (AchievementNote[] | null)[]
+}
+
 export interface GameSaveData {
   playName: string
   playAuthor: string
@@ -95,6 +104,8 @@ export interface GameSaveData {
   gameID?: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
+  /** 联机的结算，没开房间、以前的存档没有 */
+  endSummary?: EndSummary
 }
 
 export const defaultCharacter: Character = {

@@ -11,6 +11,8 @@ export default {
   '{n} 个': '{n}',
   '这局没有人达成新成就': 'No one unlocked a new achievement this game',
   '只统计登录了账号的玩家（{n}/{total} 人）': 'Only signed-in players count ({n}/{total})',
+  '本局 MVP 评选': 'MVP vote',
+  '你得了 {n} 票': 'You got {n:vote|votes}',
 
   // 群
   '群聊': 'Group chat',

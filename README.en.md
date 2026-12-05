@@ -22,7 +22,7 @@
 
 Open the link above in a browser on a phone, tablet or computer. Nothing to install. In Safari, tap Share → Add to Home Screen to open it full screen like an app. After the first visit it also works offline.
 
-The app follows your system language. To switch, use Language in Settings, just below Account (System, 中文, English). The player page follows each player's own phone, and players can switch it from the account button at the top right.
+The app opens in Chinese by default. To switch to English, use Language in Settings, just below Account. The player page also opens in Chinese, and players can switch it from the account button at the top right.
 
 ![Start screen](docs/images/en/start.jpg)
 

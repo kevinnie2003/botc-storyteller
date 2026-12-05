@@ -137,6 +137,8 @@ interface RoomData {
   ended?: EndedInfo
   /** 玩家评选 MVP：votes 是座位口令 → 投给哪个座位（换了人的座位那票就不算了）；公布后存下结果，不能再改 */
   mvp?: { votes: Record<string, number>; result?: { counts: number[]; winners: number[] } }
+  /** 战绩里的复盘已经存了评选结果。2026-12-05 以前公布的没存，说书人重新连上时补记一次（见 backfillMvp） */
+  mvpDetail?: boolean
   timer?: TimerInfo | null
   alive?: boolean[]
   deadVote?: boolean[]
@@ -218,7 +220,11 @@ export class Room extends DurableObject<Env> {
     if (final.winner !== 'good' && final.winner !== 'evil') return '没有胜利方'
     const first = !data.ended
     const results = Array.from({ length: data.seats.length }, (_, i) => !!final.results?.[i])
-    data.ended = { winner: final.winner, results, version: (data.ended?.version ?? 0) + 1 }
+    const gameID = (final.game as { gameID?: unknown } | null)?.gameID
+    data.ended = {
+      winner: final.winner, results, version: (data.ended?.version ?? 0) + 1,
+      ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
+    }
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results }))
     await this.save()
     this.broadcastRoom(data)
@@ -235,9 +241,11 @@ export class Room extends DurableObject<Env> {
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
-    const detail = JSON.stringify(slimFinal({ ...final, results }))
-    const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
+    // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
     const mvpResult = data.mvp?.result
+    const names = data.seats.map((s) => (s.token !== null ? s.name ?? '' : ''))
+    const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}) }))
+    const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
     await Promise.all(data.seats.map(async (s, seat) => {
       if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
@@ -348,12 +356,23 @@ export class Room extends DurableObject<Env> {
     const top = Math.max(0, ...counts)
     const winners = top > 0 ? counts.flatMap((c, i) => (c === top ? [i] : [])) : []
     data.mvp = { votes: data.mvp?.votes ?? {}, result: { counts, winners } }
+    data.mvpDetail = true
     await this.save()
     this.broadcastRoom(data)
     const raw = await this.ctx.storage.get<string>('final')
     if (raw && data.ended) {
       try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
     }
+  }
+
+  /** 以前公布的评选结果没存进战绩里的复盘：房间还在的话补记一次（同桌登录了的人的战绩里点开这局就能看到谁当选、各几票） */
+  private async backfillMvp(data: RoomData) {
+    if (!data.ended || !data.mvp?.result || data.mvpDetail) return
+    data.mvpDetail = true
+    await this.save()
+    const raw = await this.ctx.storage.get<string>('final')
+    if (!raw) return
+    try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
   }
 
   private broadcastRoom(data: RoomData, except?: WebSocket) {
@@ -536,6 +555,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, this.hostMsg(data))
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, -1) })
           this.broadcastRoom(data)
+          await this.backfillMvp(data)
           return
         }
         if (msg.watchToken) {
@@ -975,6 +995,7 @@ export class Room extends DurableObject<Env> {
         data.whispers = []
         delete data.ended
         delete data.mvp
+        delete data.mvpDetail
         delete data.alive
         delete data.deadVote
         delete data.achievements
