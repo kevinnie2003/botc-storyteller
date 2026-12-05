@@ -53,13 +53,25 @@ export type SocketStatus = 'connecting' | 'online' | 'offline' | 'closed'
 
 /**
  * 一条连到房间的 WebSocket。断了自动重连（1 秒起，最多隔 10 秒），每次连上都先发 hello 表明身份。
- * 手机锁屏回来、网络恢复时马上重连
+ * 手机锁屏回来、网络恢复时马上重连。
+ * 网络不好时连接可能“假死”：看着还连着，其实收不到东西，浏览器也不报断开。所以每 15 秒 ping 一次，
+ * 中转会回 pong；超过 35 秒什么都没收到就当断了重连。回到前台时也 ping 一次，4 秒没回就重连；
+ * 一直连不上（8 秒还在连）也重来
  */
+export const HEARTBEAT_MS = 15_000
+export const SILENT_MS = 35_000
+export const PROBE_MS = 4_000
+export const CONNECT_TIMEOUT_MS = 8_000
+
 export class RoomSocket {
   private ws: WebSocket | null = null
   private retry = 0
   private timer = 0
   private pinger = 0
+  private probe = 0
+  private openTimer = 0
+  /** 最后一次收到中转的东西（任何消息，包括 pong） */
+  private lastHeard = 0
   private stopped = false
   private readonly code: string
   private readonly hello: () => ClientMessage
@@ -84,9 +96,34 @@ export class RoomSocket {
       window.clearTimeout(this.timer)
       this.connect()
     } else if (this.ws.readyState === WebSocket.OPEN) {
-      // 锁屏回来时连接可能已经是假的，发一次 ping 试试
+      // 锁屏回来时连接可能已经是假的：发一次 ping，几秒内没回音就重连
+      const ws = this.ws
+      const sent = Date.now()
       this.raw({ type: 'ping' })
+      window.clearTimeout(this.probe)
+      this.probe = window.setTimeout(() => { if (this.lastHeard < sent) this.drop(ws) }, PROBE_MS)
     }
+    // 还在连（CONNECTING）的交给 connect 里的超时
+  }
+
+  /** 这条连接不能用了：不等它慢慢关，马上换一条新的 */
+  private drop(ws: WebSocket) {
+    if (this.ws !== ws || this.stopped) return
+    this.ws = null
+    window.clearInterval(this.pinger)
+    window.clearTimeout(this.probe)
+    window.clearTimeout(this.openTimer)
+    try { ws.close() } catch { /* 已经断了 */ }
+    this.onStatus('offline')
+    window.clearTimeout(this.timer)
+    this.retry = 0
+    this.timer = window.setTimeout(() => this.connect(), 300)
+  }
+
+  private heartbeat(ws: WebSocket) {
+    if (this.ws !== ws) return
+    if (Date.now() - this.lastHeard > SILENT_MS) { this.drop(ws); return }
+    this.raw({ type: 'ping' })
   }
 
   private connect() {
@@ -96,19 +133,31 @@ export class RoomSocket {
     this.onStatus('connecting')
     const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rooms/${encodeURIComponent(this.code)}/ws`)
     this.ws = ws
+    window.clearTimeout(this.openTimer)
+    this.openTimer = window.setTimeout(() => { if (ws.readyState === WebSocket.CONNECTING) this.drop(ws) }, CONNECT_TIMEOUT_MS)
     ws.onopen = () => {
+      if (this.ws !== ws) return
+      window.clearTimeout(this.openTimer)
       this.retry = 0
+      this.lastHeard = Date.now()
       this.raw(this.hello())
       this.onStatus('online')
       window.clearInterval(this.pinger)
-      this.pinger = window.setInterval(() => this.raw({ type: 'ping' }), 20_000)
+      this.pinger = window.setInterval(() => this.heartbeat(ws), HEARTBEAT_MS)
     }
     ws.onmessage = (e) => {
-      try { this.onMessage(JSON.parse(String(e.data)) as ServerMessage) } catch { /* 不认识的消息 */ }
+      if (this.ws !== ws) return
+      this.lastHeard = Date.now()
+      try {
+        const msg = JSON.parse(String(e.data)) as ServerMessage
+        if (msg.type === 'pong') return
+        this.onMessage(msg)
+      } catch { /* 不认识的消息 */ }
     }
     ws.onclose = () => {
-      window.clearInterval(this.pinger)
       if (this.ws !== ws) return
+      window.clearInterval(this.pinger)
+      window.clearTimeout(this.openTimer)
       this.ws = null
       if (this.stopped) return
       this.onStatus('offline')
@@ -134,6 +183,8 @@ export class RoomSocket {
     this.stopped = true
     window.clearTimeout(this.timer)
     window.clearInterval(this.pinger)
+    window.clearTimeout(this.probe)
+    window.clearTimeout(this.openTimer)
     document.removeEventListener('visibilitychange', this.wake)
     window.removeEventListener('online', this.wake)
     window.removeEventListener('pageshow', this.wake)

@@ -38,7 +38,7 @@ import { uuid } from '../game/uuid'
 import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
 import { RoomPanel } from '../online/RoomPanel'
-import { HostMvp } from '../online/HostMvp'
+import { HostEndSummary } from '../online/HostEndSummary'
 import { ReviewView } from '../ai/ReviewView'
 import { sendFinal } from '../online/endGame'
 import { resumeHost, stopHost } from '../net/host'
@@ -325,7 +325,7 @@ function EndReview() {
       autoGenerate
       onClose={() => setGame({ showEndReview: false })}
       onRecap={(recap) => { void sendFinal(recap) }}
-      top={<HostMvp />}
+      summary={(g) => <HostEndSummary game={g} />}
     />
   )
 }

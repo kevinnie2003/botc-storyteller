@@ -28,8 +28,8 @@ interface ReviewProps {
   autoGenerate?: boolean
   /** AI 复盘有了（生成好了，或者以前就有）：说书人联机拿去发给玩家 */
   onRecap?: (recap: RecapData) => void
-  /** 放在最上面的东西（结束游戏后：玩家评选 MVP） */
-  top?: React.ReactNode
+  /** 结束游戏后的“结算”（玩家评选 MVP、全场表现、成就统计）：有的话放在第一页 */
+  summary?: (game: GameSaveData) => React.ReactNode
 }
 
 export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) {
@@ -40,7 +40,7 @@ export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) 
   )
 }
 
-function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: ReviewProps) {
+function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }: ReviewProps) {
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
   const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
@@ -55,7 +55,9 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: Rev
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
-  const [tab, setTab] = useState<'timeline' | 'recap'>(autoGenerate ? 'recap' : 'timeline')
+  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  /** 宽屏：左边是结算还是时间线（右边是 AI 复盘） */
+  const [left, setLeft] = useState<'summary' | 'timeline'>(summary ? 'summary' : 'timeline')
   const onRecapRef = useRef(onRecap)
   onRecapRef.current = onRecap
   /** 画图是异步的，只认最后一次 */
@@ -210,12 +212,15 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: Rev
           >{t('完成')}</button>
         </div>
 
-        {top}
         {game ? (
           <>
-            <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
+            <STChoiceRow<'summary' | 'timeline' | 'recap'>
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ['recap', t('AI 复盘')]]}
+              value={tab}
+              onChange={setTab}
+            />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
-              {tab === 'timeline' ? (
+              {tab === 'summary' && summary ? summary(game) : tab === 'timeline' ? (
                 <ReviewTimeline game={game} />
               ) : (
                 <>
@@ -283,8 +288,15 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: Rev
 
       {game ? (
         <div style={{ display: 'flex', gap: 18, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
-          {/* 时间线 */}
-          <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
+          <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {summary ? <STChoiceRow<'summary' | 'timeline'> options={[['summary', t('结算')], ['timeline', t('时间线')]]} value={left} onChange={setLeft} /> : null}
+          {left === 'summary' && summary ? (
+            <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
+              {summary(game)}
+            </div>
+          ) : (
+          /* 时间线 */
+          <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: 18, alignItems: 'flex-start' }}>
               {ReviewBuilder.segments(game.allLogs).map((segment) => (
                 <div key={segment.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', width: '100%' }}>
@@ -313,10 +325,11 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, top }: Rev
               ))}
             </div>
           </div>
+          )}
+          </div>
 
           {/* 座位和 AI 复盘 */}
           <div style={{ width: 430, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
-            {top}
             <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
               <div style={{ display: 'flex', gap: 6, padding: 10, width: 'max-content' }}>
                 {game.playersAssignedCharacters.map((c, i) => {

@@ -96,7 +96,7 @@ function Mine({ perf: p, role }: { perf: SeatPerf; role?: SeatRole }) {
 const cols = 'minmax(0, 1fr) 38px 38px 38px 88px'
 
 /** 全场表现：每个座位一行；提名、被提名、投票最多的加粗反白 */
-function All({ final, me, names }: { final: FinalInfo; me: number; names?: string[] }) {
+export function EveryoneTable({ final, me, names }: { final: FinalInfo; me: number; names?: string[] }) {
   const cards = (final.game as { playersAssignedCharacters?: { name?: string; team?: string }[] } | null)?.playersAssignedCharacters ?? []
   const seats = Math.max(cards.length, final.roles?.length ?? 0)
   const perfs = useMemo(() => Array.from({ length: seats }, (_, i) => seatPerf(final.game, i, final.roles)), [final, seats])
@@ -188,7 +188,7 @@ export function PerfCard({ mine, role, final, seat, names }: {
       ) : (
         <div style={rounded(18, 900)}>{shown === 'mine' ? t('我的表现') : t('全场表现')}</div>
       )}
-      {shown === 'mine' && mine ? <Mine perf={mine} role={role} /> : final ? <All final={final} me={seat} names={names} /> : null}
+      {shown === 'mine' && mine ? <Mine perf={mine} role={role} /> : final ? <EveryoneTable final={final} me={seat} names={names} /> : null}
     </div>
   )
 }

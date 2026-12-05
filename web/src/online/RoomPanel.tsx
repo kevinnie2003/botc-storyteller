@@ -1,6 +1,6 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
 import { HostMvp } from './HostMvp'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
 import type { Character } from '../game/types'
 import { Sheet } from '../ui/Sheet'
@@ -9,8 +9,10 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { changedRoleSeats, closeRoom, kickSeat, lastRoleFor, markWhispersRead, messageStatus, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, sendRoles, syncHostPush, useHost, whisperText } from '../net/host'
-import type { RoomMessage, Whisper } from '../net/protocol'
+import { changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, saveGroup, sayInGroup, sendRoles, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import type { GroupInfo, RoomMessage, Whisper } from '../net/protocol'
+import { uuid } from '../game/uuid'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
@@ -50,6 +52,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const [dealing, setDealing] = useState(false)
   /** 正在看哪个座位的往来记录（-1 是没在看） */
   const [historySeat, setHistorySeat] = useState(-1)
+  /** 正在拉群（new）或者改哪个群 */
+  const [editing, setEditing] = useState<GroupInfo | 'new' | null>(null)
+  const openGroup = useHost((s) => s.openGroup)
   const changed = new Set(changedRoleSeats(dealt, players, room))
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   // 上一局的房间还在的话，这一局可以接着用
@@ -191,6 +196,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             </STSection>
 
             <Whispers />
+            <Groups onEdit={setEditing} />
+            <Spectators />
 
             <STSection title={t('角色')}>
               <STRow title={t('把角色发到玩家手机')} hint={t('分好角色后发一次。中途换了角色（比如舞蛇人和恶魔交换），可以单独重发。')}>
@@ -212,6 +219,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       </div>
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
       {historySeat >= 0 ? <SeatHistory seat={historySeat} onClose={() => setHistorySeat(-1)} /> : null}
+      {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} /> : null}
     </div>
   )
 
@@ -453,6 +462,177 @@ function HostPush() {
         ) : null}
         {note ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{note}</div> : null}
       </STRow>
+    </STSection>
+  )
+}
+
+const seatLabel = (i: number, nick?: string) => (nick ? t('{n}号 {name}', { n: i + 1, name: nick }) : t('{n}号', { n: i + 1 }))
+
+/** 拉群：说书人挑几个座位进群，群里的人和说书人都能发（比如邪恶阵营夜里商量）。新的一局自动解散 */
+function Groups({ onEdit }: { onEdit: (g: GroupInfo | 'new') => void }) {
+  const groups = useHost((s) => s.groups)
+  const roomSeats = useHost((s) => s.room?.seats)
+  return (
+    <STSection title={t('拉群')}>
+      <STRow title={t('把几个玩家拉进一个群')} hint={t('群里的人和你都能发消息，别人看不到。比如让邪恶阵营夜里商量。新的一局自动解散。')}>
+        <div><STChoice selected={false} onClick={() => onEdit('new')}><span style={rounded(16, 800)}>{t('拉群…')}</span></STChoice></div>
+      </STRow>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {groups.map((g) => {
+          const last = g.messages.at(-1)
+          return (
+            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button onClick={() => openGroupChat(g.id)} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3, textAlign: 'left', color: 'inherit', padding: 0 }}>
+                <span style={{ ...rounded(16, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {g.name || t('群聊')} <span style={{ opacity: 0.55, fontWeight: 700 }}>· {t('{n} 人', { n: g.seats.length })}</span>
+                </span>
+                <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {last ? `${last.from < 0 ? t('说书人') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、'))}
+                </span>
+              </button>
+              <button onClick={() => openGroupChat(g.id)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('聊天')}</button>
+              <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('编辑')}</button>
+            </div>
+          )
+        })}
+      </div>
+    </STSection>
+  )
+}
+
+/** 拉群、改群：群名和成员（点座位选） */
+function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () => void }) {
+  const roomSeats = useHost((s) => s.room?.seats)
+  const players = useGame((s) => s.playersAssignedCharacters)
+  const [name, setName] = useState(group?.name ?? '')
+  const [picked, setPicked] = useState<number[]>(group?.seats ?? [])
+  const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))
+  // 一键选邪恶阵营（爪牙、恶魔）
+  const evil = players.flatMap((c, i) => (c.team === 'minion' || c.team === 'demon' ? [i] : []))
+  const save = () => { if (saveGroup(group?.id ?? uuid(), name.trim(), picked)) onClose() }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
+      <STPageHeader title={group ? t('编辑群') : t('拉群')} onClose={onClose} />
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 20 }}>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value.slice(0, 20))}
+          placeholder={t('群名（比如：邪恶阵营）')}
+          style={{ ...rounded(17, 700), padding: '10px 14px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ ...rounded(16, 800), flex: 1 }}>{t('成员（已选 {n} 人）', { n: picked.length })}</div>
+          {evil.length ? <STChoice selected={false} onClick={() => setPicked(evil)}><span style={rounded(14, 800)}>{t('选邪恶阵营')}</span></STChoice> : null}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8 }}>
+          {players.map((c, i) => {
+            const on = picked.includes(i)
+            const nick = roomSeats?.[i]?.taken ? roomSeats[i].name : ''
+            return (
+              <button key={i} onClick={() => toggle(i)} style={{
+                display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 14, textAlign: 'left', minWidth: 0,
+                border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+                opacity: roomSeats?.[i]?.taken ? 1 : 0.55,
+              }}>
+                <span style={{ ...rounded(17, 900), width: 22, textAlign: 'center', flexShrink: 0 }}>{i + 1}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
+                  <span style={{ ...rounded(15, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nick || t('没入座')}</span>
+                  <span style={{ ...rounded(12, 700), opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {group ? (
+          <div>
+            <STChoice selected={false} onClick={() => showAlert({
+              title: t('解散这个群？'), message: t('群里的消息也会删掉。'),
+              buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('解散'), role: 'destructive', action: () => { deleteGroup(group.id); onClose() } }],
+            })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
+              <span style={rounded(15, 800)}>{t('解散群')}</span>
+            </STChoice>
+          </div>
+        ) : null}
+      </div>
+      <div style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <STChoice selected disabled={!picked.length} onClick={save} style={{ width: '100%' }}>
+          <span style={rounded(18, 900)}>{group ? t('保存') : t('拉群')}</span>
+        </STChoice>
+      </div>
+    </div>
+  )
+}
+
+/** 说书人在群里聊天 */
+function GroupChat({ id, onClose }: { id: string; onClose: () => void }) {
+  const g = useHost((s) => s.groups.find((x) => x.id === id))
+  const roomSeats = useHost((s) => s.room?.seats)
+  const [text, setText] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const count = g?.messages.length ?? 0
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [count])
+  // 群被解散了（比如开了新的一局）
+  useEffect(() => { if (!g) onClose() }, [g, onClose])
+  if (!g) return null
+  const send = () => { if (text.trim() && sayInGroup(g.id, text.trim())) setText('') }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
+      <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {g.messages.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {g.messages.map((m) => {
+          const me = m.from < 0
+          return (
+            <div key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
+              {me ? null : <span style={{ ...rounded(12, 800), opacity: 0.6 }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span>}
+              <span style={{
+                ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+              }}>{m.text}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
+      </div>
+    </div>
+  )
+}
+
+/** 旁观的人：不入座、不能发言投票；允许后能一直看魔典（说书人这边魔典一变就同步） */
+function Spectators() {
+  const spectators = useHost((s) => s.room?.spectators ?? [])
+  const allow = useHost((s) => !!s.room?.watchGrimoire)
+  return (
+    <STSection title={t('旁观')}>
+      <STRow title={t('允许旁观的人看魔典')} hint={t('玩家页选座位时点“旁观”就是旁观的人。允许后他们能看到完整的魔典，跟着你这边实时变。')}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
+          <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
+        </div>
+      </STRow>
+      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人旁观')}</div> : null}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {spectators.map((s) => (
+          <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} />
+            <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name || t('（没填昵称）')}</span>
+            <button
+              onClick={() => showAlert({
+                title: t('请 {name} 离开旁观？', { name: s.name || t('这个人') }), message: t('他会回到选座位的页面。'),
+                buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSpectator(s.id) }],
+              })}
+              style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}
+            >{t('移除')}</button>
+          </div>
+        ))}
+      </div>
     </STSection>
   )
 }

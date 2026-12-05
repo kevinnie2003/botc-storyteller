@@ -101,6 +101,39 @@ export interface EndedInfo {
   version: number
   /** 玩家评选 MVP：中转按房间里的票算好再发（见 MvpInfo） */
   mvp?: MvpInfo
+  /** 每个座位这局新达成的成就（登录了的玩家手机上算好发来的，按座位排，没发是 null）；只发给说书人 */
+  achievements?: (AchievementNote[] | null)[]
+}
+
+/** 玩家这局新达成的一个成就（account/stats.ts 的 gameAchievements 算的） */
+export interface AchievementNote {
+  id: string
+  level: number
+  change: 'new' | 'up' | 'again'
+  times?: number
+}
+
+/** 旁观的人（说书人面板里看到） */
+export interface SpectatorInfo {
+  id: string
+  name: string
+  online: boolean
+}
+
+/** 说书人拉的群：成员是座位号（从 0 开始），成员和说书人都能发；新的一局清掉 */
+export interface GroupInfo {
+  id: string
+  name: string
+  seats: number[]
+  messages: GroupMessage[]
+}
+
+export interface GroupMessage {
+  id: string
+  /** 谁发的：座位号，说书人是 -1 */
+  from: number
+  text: string
+  at: number
 }
 
 /**
@@ -298,6 +331,10 @@ export interface RoomInfo {
   timer?: TimerInfo | null
   /** 中转发这条消息时的时间，玩家拿来校准本机时钟 */
   serverTime?: number
+  /** 旁观的人（只发给说书人） */
+  spectators?: SpectatorInfo[]
+  /** 说书人允许旁观的人看魔典 */
+  watchGrimoire?: boolean
 }
 
 /** 剧本里的一个角色：能力加上夜晚顺序（0 是不在夜里行动） */
@@ -326,10 +363,13 @@ export interface PushSub {
 
 // ——— 网页发给中转 ———
 export type ClientMessage =
-  | { type: 'hello'; hostToken?: string; seatToken?: string }
+  | { type: 'hello'; hostToken?: string; seatToken?: string; watchToken?: string }
   | { type: 'ping' }
   // 玩家（还没入座）
   | { type: 'claim'; seat: number; name: string }
+  /** 旁观（不入座，不能发言、投票）；说书人允许了才看得到魔典 */
+  | { type: 'watch'; name: string }
+  | { type: 'unwatch' }
   // 玩家
   | { type: 'ack'; id: string }
   /** 这条已经显示在玩家手机上、他在看（选人、发动能力要想一会儿，说书人知道他收到了） */
@@ -346,6 +386,10 @@ export type ClientMessage =
   | { type: 'push'; sub: PushSub | null }
   /** 页面在不在前台（在看就不推送） */
   | { type: 'visible'; visible: boolean }
+  /** 游戏结束后，这局新达成的成就（说书人那边做成就统计） */
+  | { type: 'achievements'; list: AchievementNote[] }
+  /** 在群里发言（成员和说书人） */
+  | { type: 'groupSay'; group: string; id: string; text: string }
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
@@ -360,6 +404,13 @@ export type ClientMessage =
   | { type: 'kick'; seat: number }
   /** 公布 MVP 评选的结果（还有人没投也公布） */
   | { type: 'mvpReveal' }
+  /** 拉群、改群（按 id，没有就新建）、解散 */
+  | { type: 'group'; id: string; name: string; seats: number[] }
+  | { type: 'groupDelete'; id: string }
+  /** 允许旁观的人看魔典；允许时说书人把魔典的数据随时发过来（grimoireLive） */
+  | { type: 'watchGrimoire'; allow: boolean }
+  | { type: 'grimoireLive'; grimoire: GrimoireInfo | null }
+  | { type: 'unwatchKick'; id: string }
   | { type: 'close' }
 
 // ——— 中转发给网页 ———
@@ -371,11 +422,17 @@ export type ServerMessage =
   // 给玩家
   | { type: 'seated'; seat: number; name: string; seatToken: string }
   | { type: 'inbox'; messages: RoomMessage[]; sent?: Whisper[] }
-  | { type: 'kicked'; reason?: 'reset' }
+  | { type: 'kicked'; reason?: 'reset' | 'unwatch' }
   /** 这个座位的战绩记到哪个账号（null 是不记） */
   | { type: 'account'; username: string | null }
   /** 我投了谁（MVP 评选），重新连上时也发 */
   | { type: 'mvpPick'; seat: number | null }
+  /** 我所在的群（说书人收到全部） */
+  | { type: 'groups'; groups: GroupInfo[] }
+  // 给旁观的人
+  | { type: 'watching'; id: string; name: string; watchToken: string }
+  /** 说书人允许看魔典时是魔典的数据，不允许是 null */
+  | { type: 'live'; grimoire: GrimoireInfo | null }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
 

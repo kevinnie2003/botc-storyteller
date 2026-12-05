@@ -45,13 +45,14 @@ export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achie
         <Share2 size={14} strokeWidth={2.4} />{busy ? t('正在画…') : t('分享')}
       </button>
       <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
-        {image && user ? <Preview image={image} name={t('{name}的战绩.png', { name: user.username })} onClose={() => setImage(null)} /> : null}
+        {image && user ? <ImagePreview image={image} name={t('{name}的战绩.png', { name: user.username })} title={t('战绩分享图')} shareTitle={t('我的战绩')} onClose={() => setImage(null)} /> : null}
       </Sheet>
     </>
   )
 }
 
-function Preview({ image, name, onClose }: { image: Blob; name: string; onClose: () => void }) {
+/** 画好的图：预览，保存到相册（手机上是系统分享）、分享（不能分享文件就复制或下载）。说书人结算图也用 */
+export function ImagePreview({ image, name, title, shareTitle, onClose }: { image: Blob; name: string; title: string; shareTitle: string; onClose: () => void }) {
   const [url, setURL] = useState('')
   const [message, setMessage] = useState('')
   useEffect(() => {
@@ -73,7 +74,7 @@ function Preview({ image, name, onClose }: { image: Blob; name: string; onClose:
   const share = async () => {
     const f = file()
     if (navigator.canShare?.({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: t('我的战绩') }) } catch { /* 取消了 */ }
+      try { await navigator.share({ files: [f], title: shareTitle }) } catch { /* 取消了 */ }
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载
@@ -87,14 +88,14 @@ function Preview({ image, name, onClose }: { image: Blob; name: string; onClose:
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: '16px 18px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <STPageHeader title={t('战绩分享图')} onClose={onClose} />
+      <STPageHeader title={title} onClose={onClose} />
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <STChoice selected onClick={() => { void save() }}><span style={rounded(16, 800)}>{t('保存到相册')}</span></STChoice>
         <STChoice selected={false} onClick={() => { void share() }}><span style={rounded(16, 800)}>{t('分享')}</span></STChoice>
         {message ? <span style={{ ...rounded(14, 700), color: dim(60) }}>{message}</span> : null}
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 18 }}>
-        {url ? <img src={url} alt={t('战绩分享图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, border: '2px solid var(--ink)' }} /> : null}
+        {url ? <img src={url} alt={title} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, border: '2px solid var(--ink)' }} /> : null}
       </div>
     </div>
   )
