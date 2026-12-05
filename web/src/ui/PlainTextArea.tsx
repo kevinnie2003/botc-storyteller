@@ -35,10 +35,12 @@ export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(func
 ) {
   const ref = useRef<HTMLDivElement>(null)
   useImperativeHandle(outer, () => ref.current!, [])
-  // 外面改了内容（比如清空、发送后、点了预设词）才写回去；自己打字时不动，免得光标跳走
+  // 外面改了内容（比如清空、发送后、点了预设词）才写回去；自己打字时不动，免得光标跳走。
+  // 比的时候把不换行空格当普通空格（iPhone 打连续空格会插不换行空格，read 里换成了普通空格），
+  // 不然每次都会把整段字重写一遍，字多了很卡
   useEffect(() => {
     const el = ref.current
-    if (el && el.innerText !== value) {
+    if (el && el.innerText.replace(/ /g, ' ') !== value) {
       const focused = document.activeElement === el
       el.innerText = value
       if (focused) caretToEnd(el)

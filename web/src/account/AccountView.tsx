@@ -21,16 +21,16 @@ const field: React.CSSProperties = {
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ? '#en' : ''}`, location.href).href
 
-/** top：放在最上面的一节，玩家入座后用来放“离开座位” */
-export function AccountView({ open, onClose, storyteller = false, top }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode }) {
+/** top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在语言上面 */
+export function AccountView({ open, onClose, storyteller = false, top, settings }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
-      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} /> : null}
+      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} /> : null}
     </Sheet>
   )
 }
 
-function AccountContent({ onClose, storyteller, top }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode }) {
+function AccountContent({ onClose, storyteller, top, settings }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
@@ -52,6 +52,7 @@ function AccountContent({ onClose, storyteller, top }: { onClose: () => void; st
           </STSection>
         )}
         {/* 说书人的语言在设置里，玩家页没有设置，放这里 */}
+        {settings}
         {storyteller ? null : <LanguagePicker />}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
           {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}

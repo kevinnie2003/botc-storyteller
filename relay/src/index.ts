@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type ClientMessage, type EndedInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -30,6 +30,9 @@ export interface Env {
 
 const MAX_SEATS = 20
 const MAX_MESSAGES = 500
+const MAX_SPECTATORS = 30
+const MAX_GROUPS = 12
+const MAX_GROUP_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 
@@ -139,11 +142,20 @@ interface RoomData {
   deadVote?: boolean[]
   messages: RoomMessage[]
   whispers?: Whisper[]
+  /** 旁观的人：id 给说书人看（移出旁观用），token 是旁观的人自己存着重连用的 */
+  spectators?: { id: string; token: string; name: string }[]
+  /** 说书人允许旁观的人看魔典；live 是说书人发来的魔典此刻的数据 */
+  watchGrimoire?: boolean
+  live?: GrimoireInfo | null
+  /** 说书人拉的群 */
+  groups?: GroupInfo[]
+  /** 游戏结束后玩家发来的这局新达成的成就：座位口令 → 列表（换了人的座位不算） */
+  achievements?: Record<string, AchievementNote[]>
   updatedAt: number
 }
 
 /** 每条连接自己记着是谁 */
-type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; hidden?: boolean }
+type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; hidden?: boolean } | { role: 'spectator'; id: string; hidden?: boolean }
 
 /** 通知的标题统一是这一句，没有正文，不说是什么事（锁屏上旁边的人也看得到） */
 /** 推送只写这几句，不写内容；按订阅时那台设备的语言写 */
@@ -151,6 +163,7 @@ const PUSH_TEXT = {
   nudge: { zh: '说书人拍了拍你', en: 'The Storyteller nudged you' },
   reply: { zh: '有玩家回复了你', en: 'A player replied' },
   call: { zh: '有玩家在找你', en: 'A player is looking for you' },
+  group: { zh: '群里有新消息', en: 'New group message' },
 } as const
 const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
 /** 存订阅时只留需要的字段 */
@@ -191,7 +204,7 @@ export class Room extends DurableObject<Env> {
 
   async info(): Promise<RoomInfo | null> {
     const data = await this.load()
-    return data ? this.roomInfo(data) : null
+    return data ? this.publicRoom(data, false) : null
   }
 
   /** 说书人结束游戏、或者 AI 复盘好了：存下复盘，告诉所有人。第一次结束时给每个人推送提醒 */
@@ -287,23 +300,31 @@ export class Room extends DurableObject<Env> {
 
   private roomInfo(data: RoomData, except?: WebSocket): RoomInfo {
     const online = new Set<number>()
+    const watching = new Set<string>()
     let hostOnline = false
     for (const ws of this.sockets(except)) {
       const w = this.who(ws)
       if (w.role === 'player') online.add(w.seat)
       if (w.role === 'host') hostOnline = true
+      if (w.role === 'spectator') watching.add(w.id)
     }
+    const achievements = data.achievements ?? {}
     return {
       code: data.code,
       phase: data.phase,
       night: data.night,
       alive: data.alive ?? [],
       deadVote: data.deadVote ?? [],
-      ended: data.ended ? { ...data.ended, mvp: this.mvpInfo(data) } : null,
+      ended: data.ended ? {
+        ...data.ended, mvp: this.mvpInfo(data),
+        achievements: data.seats.map((s) => (s.token && achievements[s.token] ? achievements[s.token] : null)),
+      } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
       hostOnline,
       seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i) })),
+      spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
+      watchGrimoire: !!data.watchGrimoire,
     }
   }
 
@@ -339,8 +360,50 @@ export class Room extends DurableObject<Env> {
     const room = this.roomInfo(data, except)
     // 入座的玩家看不到别人在不在线：夜里谁的手机亮着、谁掉线，会让人猜出谁被唤醒了。
     // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
-    const hidden: RoomInfo = { ...room, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
-    for (const ws of this.sockets(except)) this.send(ws, { type: 'room', room: this.who(ws).role === 'player' ? hidden : room })
+    // 旁观的人名单和成就统计只给说书人
+    const ended = room.ended ? { ...room.ended, achievements: undefined } : room.ended
+    const pub: RoomInfo = { ...room, ended, spectators: undefined }
+    const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
+    for (const ws of this.sockets(except)) {
+      const role = this.who(ws).role
+      this.send(ws, { type: 'room', room: role === 'host' ? room : role === 'guest' ? pub : hidden })
+    }
+  }
+
+  /** 给说书人以外的人看的房间信息（hello 时单独发） */
+  private publicRoom(data: RoomData, hide: boolean): RoomInfo {
+    const room = this.roomInfo(data)
+    const ended = room.ended ? { ...room.ended, achievements: undefined } : room.ended
+    return { ...room, ended, spectators: undefined, ...(hide ? { seats: room.seats.map((s) => ({ ...s, online: s.taken })) } : {}) }
+  }
+
+  /** 某个座位所在的群（说书人是 -1，收到全部） */
+  private groupsFor(data: RoomData, seat: number): GroupInfo[] {
+    const all = data.groups ?? []
+    return seat < 0 ? all : all.filter((g) => g.seats.includes(seat))
+  }
+
+  /** 群变了：说书人收到全部，每个玩家只收到自己在的群 */
+  private pushGroups(data: RoomData) {
+    for (const ws of this.sockets()) {
+      const w = this.who(ws)
+      if (w.role === 'host') this.send(ws, { type: 'groups', groups: this.groupsFor(data, -1) })
+      else if (w.role === 'player') this.send(ws, { type: 'groups', groups: this.groupsFor(data, w.seat) })
+    }
+  }
+
+  /** 开始旁观（或旁观的人重新连上）：发剧本和魔典（说书人允许了才有） */
+  private startWatching(ws: WebSocket, data: RoomData, s: { id: string; token: string; name: string }) {
+    ws.serializeAttachment({ role: 'spectator', id: s.id } satisfies Who)
+    this.send(ws, { type: 'watching', id: s.id, name: s.name, watchToken: s.token })
+    this.send(ws, { type: 'script', script: data.script ?? null })
+    this.send(ws, { type: 'live', grimoire: data.watchGrimoire ? data.live ?? null : null })
+  }
+
+  /** 魔典发给旁观的人（说书人不允许时是 null） */
+  private pushLive(data: RoomData) {
+    const grimoire = data.watchGrimoire ? data.live ?? null : null
+    for (const ws of this.sockets()) if (this.who(ws).role === 'spectator') this.send(ws, { type: 'live', grimoire })
   }
 
   /**
@@ -405,10 +468,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 给不在看页面的人推送一条提醒；订阅失效了就删掉 */
-  private notify(data: RoomData, seat: number) {
+  private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' = 'nudge') {
     const sub = data.seats[seat]?.push
     if (!sub || this.watching(seat) || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
-    const task = sendPush(sub, { title: pushText('nudge', sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
+    const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
       .then(async (gone) => {
         if (gone && data.seats[seat]?.push?.endpoint === sub.endpoint) {
           delete data.seats[seat].push
@@ -420,7 +483,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 玩家找说书人：说书人没在看页面时推送提醒；订阅失效了就删掉 */
-  private notifyHost(data: RoomData, kind: 'reply' | 'call') {
+  private notifyHost(data: RoomData, kind: 'reply' | 'call' | 'group') {
     const sub = data.hostPush
     if (!sub || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     const watching = this.sockets().some((ws) => {
@@ -471,6 +534,18 @@ export class Room extends DurableObject<Env> {
           }
           ws.serializeAttachment({ role: 'host' } satisfies Who)
           this.send(ws, this.hostMsg(data))
+          this.send(ws, { type: 'groups', groups: this.groupsFor(data, -1) })
+          this.broadcastRoom(data)
+          return
+        }
+        if (msg.watchToken) {
+          const s = (data.spectators ?? []).find((x) => x.token === msg.watchToken)
+          if (!s) {
+            this.send(ws, { type: 'kicked', reason: 'unwatch' })
+            this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
+            return
+          }
+          this.startWatching(ws, data, s)
           this.broadcastRoom(data)
           return
         }
@@ -478,7 +553,7 @@ export class Room extends DurableObject<Env> {
           const seat = data.seats.findIndex((s) => s.token === msg.seatToken)
           if (seat < 0) {
             this.send(ws, { type: 'error', code: 'bad-token', message: '说书人把你移出了座位，请重新选座位' })
-            this.send(ws, { type: 'room', room: this.roomInfo(data) })
+            this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
             return
           }
           ws.serializeAttachment({ role: 'player', seat } satisfies Who)
@@ -486,10 +561,32 @@ export class Room extends DurableObject<Env> {
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
           this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
+          this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
           this.broadcastRoom(data)
           return
         }
-        this.send(ws, { type: 'room', room: this.roomInfo(data) })
+        this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
+        return
+      }
+
+      case 'watch': {
+        if (who.role !== 'guest') return
+        const list = data.spectators ?? (data.spectators = [])
+        if (list.length >= MAX_SPECTATORS) list.shift()
+        const s = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: String(msg.name ?? '').trim().slice(0, 20) }
+        list.push(s)
+        await this.save()
+        this.startWatching(ws, data, s)
+        this.broadcastRoom(data)
+        return
+      }
+
+      case 'unwatch': {
+        if (who.role !== 'spectator') return
+        data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
+        await this.save()
+        ws.serializeAttachment({ role: 'guest' } satisfies Who)
+        this.broadcastRoom(data)
         return
       }
 
@@ -506,11 +603,12 @@ export class Room extends DurableObject<Env> {
         const reclaim = data.seats[seat].token !== null && name !== '' && data.seats[seat].name.trim() === name && !seatOnline
         if (data.seats[seat].token !== null && !reclaim) {
           this.send(ws, { type: 'error', code: 'seat-taken', message: `${seat + 1}号已经有人了` })
-          this.send(ws, { type: 'room', room: this.roomInfo(data) })
+          this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
           return
         }
-        // 换座位：先让出原来的
+        // 换座位：先让出原来的；旁观的人入座了就不再旁观
         if (who.role === 'player') data.seats[who.seat] = { token: null, name: '' }
+        if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
         const seatToken = crypto.randomUUID()
         data.seats[seat] = { token: seatToken, name: String(msg.name ?? '').slice(0, 20) }
         await this.save()
@@ -518,6 +616,7 @@ export class Room extends DurableObject<Env> {
         this.send(ws, { type: 'seated', seat, name: data.seats[seat].name, seatToken })
         this.send(ws, this.inboxMsg(data, seat))
         this.send(ws, { type: 'script', script: data.script ?? null })
+        this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
         this.broadcastRoom(data)
         return
       }
@@ -638,6 +737,100 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'achievements': {
+        if (who.role !== 'player' || !data.ended) return
+        const token = data.seats[who.seat]?.token
+        if (!token || !Array.isArray(msg.list)) return
+        const changes = new Set(['new', 'up', 'again'])
+        const list: AchievementNote[] = msg.list.slice(0, 60).flatMap((a) => {
+          const id = String(a?.id ?? '').slice(0, 40)
+          const level = Math.floor(Number(a?.level))
+          if (!id || !(level >= 0 && level < 20) || !changes.has(a?.change)) return []
+          const times = Math.floor(Number(a?.times))
+          return [{ id, level, change: a.change, ...(times > 0 ? { times: Math.min(times, 100_000) } : {}) }]
+        })
+        data.achievements = { ...(data.achievements ?? {}), [token]: list }
+        await this.save()
+        this.broadcastRoom(data)
+        return
+      }
+
+      // ——— 群 ———
+      case 'group': {
+        if (who.role !== 'host') return
+        const id = String(msg.id ?? '').slice(0, 64)
+        if (!id) return
+        const seats = [...new Set((Array.isArray(msg.seats) ? msg.seats : []).map((s) => Math.floor(Number(s))))]
+          .filter((s) => s >= 0 && s < data.seats.length).sort((a, b) => a - b)
+        const name = String(msg.name ?? '').trim().slice(0, 20)
+        const groups = data.groups ?? (data.groups = [])
+        const g = groups.find((x) => x.id === id)
+        if (g) { g.name = name; g.seats = seats }
+        else if (groups.length < MAX_GROUPS) groups.push({ id, name, seats, messages: [] })
+        else return
+        await this.save()
+        this.pushGroups(data)
+        return
+      }
+
+      case 'groupDelete': {
+        if (who.role !== 'host') return
+        data.groups = (data.groups ?? []).filter((g) => g.id !== msg.id)
+        await this.save()
+        this.pushGroups(data)
+        return
+      }
+
+      case 'groupSay': {
+        if (who.role !== 'host' && who.role !== 'player') return
+        const from = who.role === 'host' ? -1 : who.seat
+        const g = (data.groups ?? []).find((x) => x.id === msg.group)
+        const text = String(msg.text ?? '').trim().slice(0, 500)
+        const id = String(msg.id ?? '').slice(0, 64)
+        if (!g || !text || !id || (from >= 0 && !g.seats.includes(from)) || g.messages.some((m) => m.id === id)) return
+        g.messages.push({ id, from, text, at: Date.now() })
+        if (g.messages.length > MAX_GROUP_MESSAGES) g.messages = g.messages.slice(-MAX_GROUP_MESSAGES)
+        await this.save()
+        this.pushGroups(data)
+        for (const seat of g.seats) if (seat !== from) this.notify(data, seat, 'group')
+        if (from >= 0) this.notifyHost(data, 'group')
+        return
+      }
+
+      // ——— 旁观 ———
+      case 'watchGrimoire': {
+        if (who.role !== 'host') return
+        data.watchGrimoire = !!msg.allow
+        if (!data.watchGrimoire) data.live = null
+        await this.save()
+        this.pushLive(data)
+        this.broadcastRoom(data)
+        return
+      }
+
+      case 'grimoireLive': {
+        if (who.role !== 'host' || !data.watchGrimoire) return
+        data.live = msg.grimoire ? cleanGrimoire(msg.grimoire) ?? null : null
+        await this.save()
+        this.pushLive(data)
+        return
+      }
+
+      case 'unwatchKick': {
+        if (who.role !== 'host') return
+        data.spectators = (data.spectators ?? []).filter((s) => s.id !== msg.id)
+        await this.save()
+        for (const x of this.sockets()) {
+          const w = this.who(x)
+          if (w.role === 'spectator' && w.id === msg.id) {
+            x.serializeAttachment({ role: 'guest' } satisfies Who)
+            this.send(x, { type: 'kicked', reason: 'unwatch' })
+          }
+        }
+        this.broadcastRoom(data)
+        return
+      }
+
       case 'leave': {
         if (who.role !== 'player') return
         data.seats[who.seat] = { token: null, name: '' }
@@ -719,7 +912,8 @@ export class Room extends DurableObject<Env> {
         data.script = { name: String(s?.name ?? '').slice(0, 60), characters: clean(s?.characters), travelers: clean(s?.travelers), fabled: clean(s?.fabled) }
         await this.save()
         for (const ws of this.sockets()) {
-          if (this.who(ws).role === 'player') this.send(ws, { type: 'script', script: data.script })
+          const role = this.who(ws).role
+          if (role === 'player' || role === 'spectator') this.send(ws, { type: 'script', script: data.script })
         }
         return
       }
@@ -783,6 +977,8 @@ export class Room extends DurableObject<Env> {
         delete data.mvp
         delete data.alive
         delete data.deadVote
+        delete data.achievements
+        data.groups = []
         data.timer = null
         await this.ctx.storage.delete('final')
         if (msg.reseat) {
@@ -793,6 +989,7 @@ export class Room extends DurableObject<Env> {
         this.broadcastRoom(data)
         data.seats.forEach((_, i) => this.pushInbox(data, i))
         this.pushHost(data)
+        this.pushGroups(data)
         return
       }
 

@@ -276,3 +276,95 @@ describe('MVP 评选', () => {
     expect(r.room.ended?.mvp).toEqual({ voted: 0, total: 2 })
   })
 })
+
+describe('成就统计', () => {
+  it('玩家发来的新成就只给说书人，换了人的座位不算，新的一局清掉', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    players[0].send({ type: 'achievements', list: [{ id: 'games', level: 0, change: 'new' }] })
+    await host.settle()
+    expect(host.room()?.ended).toBeNull()
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'achievements', list: [{ id: 'games', level: 1, change: 'up' }, { id: 'bad', level: 99, change: 'new' }] })
+    const r = await host.waitFor('room', (m) => !!m.room.ended?.achievements?.[0])
+    expect(r.room.ended?.achievements).toEqual([[{ id: 'games', level: 1, change: 'up' }], null, null])
+    await players[1].settle()
+    expect(players[1].room()?.ended?.achievements).toBeUndefined()
+    host.send({ type: 'kick', seat: 0 })
+    expect((await host.waitFor('room', (m) => !m.room.seats[0].taken, host.log.length)).room.ended?.achievements?.[0]).toBeNull()
+    host.send({ type: 'reset', reseat: false })
+    await host.waitFor('room', (m) => !m.room.ended)
+    players[1].send({ type: 'achievements', list: [{ id: 'games', level: 0, change: 'new' }] })
+    await endGame(code, hostToken, 3)
+    expect((await host.waitFor('room', (m) => !!m.room.ended)).room.ended?.achievements).toEqual([null, null, null])
+  })
+})
+
+describe('拉群', () => {
+  it('只发给群里的人，成员和说书人能发，别人不能；新的一局解散', async () => {
+    const { host, players } = await openRoom(3)
+    host.send({ type: 'group', id: 'g1', name: '邪恶', seats: [0, 2, 2, 9] })
+    const hg = await host.waitFor('groups', (m) => m.groups.length === 1)
+    expect(hg.groups[0]).toMatchObject({ name: '邪恶', seats: [0, 2] })
+    expect((await players[0].waitFor('groups', (m) => m.groups.length === 1)).groups[0].id).toBe('g1')
+    await players[1].settle()
+    expect(players[1].log.filter((m) => m.type === 'groups').every((m) => (m as { groups: unknown[] }).groups.length === 0)).toBe(true)
+
+    players[1].send({ type: 'groupSay', group: 'g1', id: 'x', text: '偷看' })
+    players[0].send({ type: 'groupSay', group: 'g1', id: 'a', text: '我是小恶魔' })
+    host.send({ type: 'groupSay', group: 'g1', id: 'b', text: '说书人来了' })
+    const got = await players[2].waitFor('groups', (m) => m.groups[0]?.messages.length === 2)
+    expect(got.groups[0].messages.map((m) => [m.from, m.text])).toEqual([[0, '我是小恶魔'], [-1, '说书人来了']])
+
+    // 把 0 号移出群：他就收不到这个群了
+    host.send({ type: 'group', id: 'g1', name: '邪恶', seats: [2] })
+    await players[0].waitFor('groups', (m) => m.groups.length === 0)
+    host.send({ type: 'reset', reseat: false })
+    await host.waitFor('groups', (m) => m.groups.length === 0)
+  })
+})
+
+describe('旁观', () => {
+  it('说书人允许了才看得到魔典，不允许就收回；看不到别人在不在线，不能投票', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    const s = await connect(code)
+    s.send({ type: 'hello' })
+    s.send({ type: 'watch', name: '路人' })
+    const w = await s.waitFor('watching')
+    expect((await s.waitFor('live')).grimoire).toBeNull()
+    const r = await host.waitFor('room', (m) => m.room.spectators?.length === 1)
+    expect(r.room.spectators?.[0]).toMatchObject({ name: '路人', online: true })
+    expect(players[0].room()?.spectators).toBeUndefined()
+
+    // 不允许时说书人发的魔典不转发
+    host.send({ type: 'grimoireLive', grimoire: grimoire() })
+    host.send({ type: 'watchGrimoire', allow: true })
+    await host.waitFor('room', (m) => !!m.room.watchGrimoire)
+    host.send({ type: 'grimoireLive', grimoire: grimoire('男爵') })
+    expect((await s.waitFor('live', (m) => !!m.grimoire)).grimoire?.seats[0].role.name).toBe('男爵')
+    host.send({ type: 'watchGrimoire', allow: false })
+    await s.waitFor('live', (m) => !m.grimoire, s.log.length)
+
+    // 重新连上还是旁观；玩家掉线旁观的人看不出来
+    s.close()
+    const again = await connect(code)
+    again.send({ type: 'hello', watchToken: w.watchToken })
+    await again.waitFor('watching')
+    players[1].close()
+    await host.waitFor('room', (m) => !m.room.seats[1].online)
+    await again.settle()
+    expect(again.room()?.seats[1].online).toBe(true)
+
+    // 不能投 MVP
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    again.send({ type: 'mvpVote', seat: 0 })
+    await host.settle()
+    expect(host.room()?.ended?.mvp?.voted).toBe(0)
+
+    // 说书人移出旁观
+    host.send({ type: 'unwatchKick', id: w.id })
+    expect((await again.waitFor('kicked')).reason).toBe('unwatch')
+    expect((await host.waitFor('room', (m) => m.room.spectators?.length === 0)).room.spectators).toEqual([])
+  })
+})

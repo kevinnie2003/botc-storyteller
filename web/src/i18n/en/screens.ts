@@ -65,7 +65,7 @@ export default {
   '输入聊天内容': 'Type a message',
   '说': 'ST',
   '，来源为：': ', from ',
-  '获得角色:': 'Gets character:',
+  '获得角色': 'gets this character',
   '获得标签:': 'Gets reminder:',
   '失去标签:': 'Loses reminder:',
   '倒置标签:': 'Flips reminder:',

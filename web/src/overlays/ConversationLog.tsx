@@ -143,10 +143,10 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 0:
       return (
         <div style={row(z, 'flex-start', { padding: '3px 0' })}>
-          <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />
+          {/* 和提名一行一样，座位号和角色连成一个标签 */}
+          <Who num={entry.messager} name={char0} team={team0} />
           <div style={boxed(z)}>
-            <span style={{ ...t20(600), whiteSpace: 'pre' }}>{t('获得角色:')} </span>
-            <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
+            <span style={{ ...t20(600), whiteSpace: 'pre' }}>{t('获得角色')}</span>
           </div>
         </div>
       )
@@ -162,9 +162,9 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       )
     case 2:
       return (
-        <Banded line={2} inner={z.band} outer={entry.messager < 0 ? 5 : 10}>
-          {entry.messager < 0 ? null : <PlayerNumberCircle playerNumber={entry.messager} playerTeam={team0} />}
-          <PlayerCharacterBox playerCharacter={entry.characterName} playerTeam={team0} />
+        <Banded line={2} inner={z.band} outer={entry.messager < 1 ? 5 : 10}>
+          {/* 和提名一行一样，座位号和角色连成一个标签；没有座位（比如全局唤醒）就只写角色 */}
+          <Who num={entry.messager < 1 ? undefined : entry.messager} name={entry.characterName} team={team0} />
           {word(t('被唤醒了'))}
         </Banded>
       )

@@ -1,7 +1,7 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sendWhisper, syncPush, usePlayer, voteMvp } from '../net/player'
+import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
+import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
 import { accountAvailable, fetchPlays, useAccount } from '../net/account'
@@ -91,6 +91,7 @@ const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.Accou
 const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
 const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
 const PerfFromFinal = lazy(() => loadPerf().then((m) => ({ default: m.PerfFromFinal })))
+const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
 const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
 
 let prefetched = false
@@ -110,16 +111,70 @@ function AccountView(props: React.ComponentProps<typeof AccountViewLazy>) {
   const [used, setUsed] = useState(props.open)
   useEffect(() => { if (props.open) setUsed(true) }, [props.open])
   if (!used && !props.open) return null
-  return <Suspense fallback={null}><AccountViewLazy {...props} /></Suspense>
+  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} /></Suspense>
+}
+
+/**
+ * 账号页里的“通知”：现在开没开（在系统设置里改了，切回来就更新），没开可以在这里开。
+ * 玩家页没有设置页，和语言放在一起
+ */
+function PushSettings() {
+  const [state, setState] = useState<PushState>(() => pushState())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const check = () => setState(pushState())
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    // 浏览器支持的话，权限一变马上知道
+    let status: PermissionStatus | null = null
+    navigator.permissions?.query({ name: 'notifications' as PermissionName }).then((s) => { status = s; s.onchange = check }).catch(() => {})
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+      if (status) status.onchange = null
+    }
+  }, [])
+  const enable = async () => {
+    setBusy(true)
+    setError('')
+    const next = await askPermission()
+    // 入座了就把订阅交给中转；还没入座的话，入座时会交
+    if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('没开成，等一下再试'))
+    setBusy(false)
+    setState(next)
+    window.dispatchEvent(new Event('push-state'))
+  }
+  const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你会弹通知。')
+    : state === 'denied' ? t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。')
+    : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开才能收通知。')
+    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : t('还没开启。开启后切到别的 app 时，说书人找你也会提醒。')
+  return (
+    <STSection title={t('通知')}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: state === 'granted' ? '#34c759' : state === 'default' ? '#ff9f0a' : '#ff3b30' }} />
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={rounded(17, 800)}>{state === 'granted' ? t('通知已开启') : t('通知未开启')}</span>
+          <span style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>{hint}</span>
+          {error ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{error}</span> : null}
+        </div>
+        {state === 'default' ? (
+          <STChoice selected disabled={busy} onClick={() => { void enable() }}><span style={rounded(16, 800)}>{t('开启')}</span></STChoice>
+        ) : null}
+      </div>
+    </STSection>
+  )
 }
 
 export function PlayerApp() {
   const code = usePlayer((s) => s.code)
   const seat = usePlayer((s) => s.seat)
-  const night = usePlayer((s) => !!s.room?.night && s.seat >= 0)
+  const watching = usePlayer((s) => s.watching)
+  const night = usePlayer((s) => !!s.room?.night && (s.seat >= 0 || s.watching))
   useNightTheme(night)
-  useWakeLock(seat >= 0)
-  useEffect(() => { if (seat >= 0) prefetchEnd() }, [seat])
+  useWakeLock(seat >= 0 || watching)
+  useEffect(() => { if (seat >= 0 || watching) prefetchEnd() }, [seat, watching])
 
   // 打开时：网址里带了房间号就进那个房间，否则回到上次的房间
   useEffect(() => {
@@ -130,7 +185,7 @@ export function PlayerApp() {
 
   return (
     <>
-      {!code ? <JoinScreen /> : seat < 0 ? <SeatScreen /> : <SeatedScreen />}
+      {!code ? <JoinScreen /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       <AlertHost />
     </>
   )
@@ -319,8 +374,60 @@ function SeatScreen() {
             </div>
           )}
           {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
+          {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            <button style={bigButton(false)} onClick={() => {
+              try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
+              watchRoom(name.trim())
+            }}>{t('旁观')}</button>
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能发言和投票；说书人允许后能看魔典')}</div>
+          </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ——— 旁观 ———
+function WatchScreen() {
+  const code = usePlayer((s) => s.code)
+  const name = usePlayer((s) => s.name)
+  const room = usePlayer((s) => s.room)
+  const live = usePlayer((s) => s.live)
+  const [showPlayers, setShowPlayers] = useState(false)
+  const [showScript, setShowScript] = useState(false)
+  const ended = !!room?.ended
+  return (
+    <div style={{ ...page, gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+          <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name ? t('旁观中 · {name}', { name }) : t('旁观中')}</div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
+            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{t('房间 {code}', { code })}</span>
+            <StatusDot />
+          </div>
+        </div>
+        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button>
+        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="person.2.crop.square.stack" size={20} /></button>
+        <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>
+      </div>
+      {!ended ? <TimerBar /> : null}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {ended ? <EndView /> : live ? (
+          <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <GrimoireGrid grimoire={live} />
+          </div>
+        ) : (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+            <SFIcon name="eye" size={56} />
+            <div style={rounded(24, 900)}>{t('正在旁观')}</div>
+            <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>{t('说书人允许后，这里会显示魔典')}</div>
+          </div>
+        )}
+      </div>
+      {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
+      {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
     </div>
   )
 }
@@ -340,6 +447,8 @@ function SeatedScreen() {
   const [showAccount, setShowAccount] = useState(false)
   const accountName = usePlayer((s) => s.accountName)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
+  const groups = usePlayer((s) => s.groups)
+  const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
 
   // 还没回复的，最早的那条先处理
@@ -355,6 +464,7 @@ function SeatedScreen() {
     setShowScript(false)
     setShowNotes(false)
     setShowAccount(false)
+    setShowGroup(false)
   }, [pendingId])
 
   return (
@@ -415,6 +525,7 @@ function SeatedScreen() {
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
+      {!pending && !ended && groups.length ? <GroupButton onClick={() => setShowGroup(true)} /> : null}
       {!pending && !ended ? (
         <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
           <button style={{ ...bigButton(false), flex: 1 }} onClick={() => setShowWhisper(true)}>
@@ -424,6 +535,7 @@ function SeatedScreen() {
         </div>
       ) : null}
       {showNotes ? <NotesPage onClose={() => setShowNotes(false)} /> : null}
+      {showGroup && groups.length ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
@@ -718,9 +830,6 @@ const reminderText = (r: GrimoireReminder) => `${r.from && !fromStoryteller(r.fr
 
 /** 魔典：每个座位的号码、昵称、角色、死活和标记，下面是恶魔伪装和全局标记。格子按内容高矮排，放不下就上下滑 */
 function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: () => void }) {
-  // 只取座位列表本身（在 store 里取新数组会让页面不停重画）
-  const roomSeats = usePlayer((s) => s.room?.seats)
-  const names = (roomSeats ?? []).map((x) => x.name)
   return (
     <div style={{ ...page, zIndex: 50, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
@@ -731,6 +840,19 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
         <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('看完了')}</button>
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <GrimoireGrid grimoire={grimoire} />
+      </div>
+    </div>
+  )
+}
+
+/** 魔典的内容（间谍、寡妇看一次的，和旁观的人一直看的） */
+function GrimoireGrid({ grimoire }: { grimoire: GrimoireInfo }) {
+  // 只取座位列表本身（在 store 里取新数组会让页面不停重画）
+  const roomSeats = usePlayer((s) => s.room?.seats)
+  const names = (roomSeats ?? []).map((x) => x.name)
+  return (
+    <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(108px, 1fr))', gap: 6 }}>
           {grimoire.seats.map((s, i) => {
             const ink = grimoireInk(s.role.team)
@@ -764,8 +886,7 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
         {grimoire.globals.length ? (
           <div style={{ ...rounded(14, 700), lineHeight: 1.35, opacity: 0.8 }}>{t('全局标记：{names}', { names: grimoire.globals.map(reminderText).join(t('、')) })}</div>
         ) : null}
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -899,6 +1020,13 @@ function PushPrompt() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('RoomPushHint') === state } catch { return false } })
+  // 在账号页里开了、或者在系统设置里改了：跟着更新
+  useEffect(() => {
+    const check = () => setState(pushState())
+    window.addEventListener('push-state', check)
+    document.addEventListener('visibilitychange', check)
+    return () => { window.removeEventListener('push-state', check); document.removeEventListener('visibilitychange', check) }
+  }, [])
   if (hidden || state === 'granted' || state === 'unsupported') return null
   const dismiss = () => {
     try { localStorage.setItem('RoomPushHint', state) } catch { /* 存不了就算了 */ }
@@ -988,7 +1116,7 @@ function EndView() {
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
         <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
-      <AccountLine when="end" />
+      {seat >= 0 ? <AccountLine when="end" /> : null}
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果 */}
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (
         <MvpCard
@@ -999,10 +1127,11 @@ function EndView() {
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
         />
       ) : null}
-      {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样） */}
+      {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={seats?.map((x) => x.name)} /></Suspense> : null}
-      {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍 */}
-      {linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} /></Suspense> : null}
+      {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}
+      {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
+      {seat >= 0 && linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} /></Suspense>}
@@ -1103,11 +1232,130 @@ function NotesPage({ onClose }: { onClose: () => void }) {
       <button
         style={bigButton(false, !text)}
         disabled={!text}
-        onClick={() => showAlert({
-          title: t('清空笔记？'), message: t('清空后找不回来。'),
-          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('清空'), role: 'destructive', action: () => change('') }],
-        })}
+        onClick={() => {
+          // 先收起键盘再弹确认框：iPhone 上键盘开着时弹窗，关掉后页面可能卡在半截
+          ;(document.activeElement as HTMLElement | null)?.blur?.()
+          showAlert({
+            title: t('清空笔记？'), message: t('清空后找不回来。'),
+            buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('清空'), role: 'destructive', action: () => change('') }],
+          })
+        }}
       >{t('清空')}</button>
+    </div>
+  )
+}
+
+// ——— 群（说书人拉的） ———
+/** 每个群看到了哪条（时间），算未读用；存在这台手机上 */
+const GROUP_READ_KEY = 'RoomGroupRead'
+function readGroupSeen(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(GROUP_READ_KEY) ?? '{}') as Record<string, number> } catch { return {} }
+}
+function markGroupSeen(id: string, at: number) {
+  const seen = readGroupSeen()
+  if ((seen[id] ?? 0) >= at) return
+  try { localStorage.setItem(GROUP_READ_KEY, JSON.stringify({ ...seen, [id]: at })) } catch { /* 存不了就算了 */ }
+}
+const groupTitle = (g: GroupInfo) => g.name || t('群聊')
+
+/** 别人发的、还没看的条数 */
+function useGroupUnread(version: number) {
+  const groups = usePlayer((s) => s.groups)
+  const seat = usePlayer((s) => s.seat)
+  return useMemo(() => {
+    const seen = readGroupSeen()
+    const out: Record<string, number> = {}
+    for (const g of groups) out[g.id] = g.messages.filter((m) => m.from !== seat && m.at > (seen[g.id] ?? 0)).length
+    return out
+    // version：看过以后重新算
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, seat, version])
+}
+
+/** 主页面上的群入口：写群名和几条新消息 */
+function GroupButton({ onClick }: { onClick: () => void }) {
+  const groups = usePlayer((s) => s.groups)
+  const unread = useGroupUnread(0)
+  const total = Object.values(unread).reduce((a, b) => a + b, 0)
+  const label = groups.length === 1 ? t('群聊：{name}', { name: groupTitle(groups[0]) }) : t('群聊（{n} 个）', { n: groups.length })
+  return (
+    <button onClick={onClick} style={{ ...bigButton(total > 0), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 14px' }}>
+      <SFIcon name="bubble.left.and.bubble.right" size={20} />
+      <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      {total ? <span style={{ flexShrink: 0 }}>{t('· {n} 条新消息', { n: total })}</span> : null}
+    </button>
+  )
+}
+
+/** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换 */
+function GroupPage({ onClose }: { onClose: () => void }) {
+  const groups = usePlayer((s) => s.groups)
+  const seat = usePlayer((s) => s.seat)
+  const seats = usePlayer((s) => s.room?.seats)
+  const [current, setCurrent] = useState(groups[0]?.id ?? '')
+  const [version, setVersion] = useState(0)
+  const unread = useGroupUnread(version)
+  const g = groups.find((x) => x.id === current) ?? groups[0]
+  const [text, setText] = useState('')
+  const [flash, setFlash] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const last = g?.messages.at(-1)?.at ?? 0
+  // 打开着就算看过了；新消息来了滑到最下面
+  useEffect(() => {
+    if (!g) return
+    markGroupSeen(g.id, last)
+    setVersion((v) => v + 1)
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [g?.id, last]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!g) return null
+  const who = (from: number) => (from < 0 ? t('说书人') : seats?.[from]?.name ? t('{n}号 {name}', { n: from + 1, name: seats[from].name }) : t('{n}号', { n: from + 1 }))
+  const send = () => {
+    const body = text.trim()
+    if (!body) return
+    if (sayInGroup(g.id, body)) { setText(''); setFlash('') } else setFlash(t('没连上，等一下再发'))
+  }
+  return (
+    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupTitle(g)}</div>
+        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <SFIcon name="xmark" size={22} weight="bold" />
+        </button>
+      </div>
+      {groups.length > 1 ? (
+        <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>
+          {groups.map((x) => (
+            <button key={x.id} onClick={() => setCurrent(x.id)} style={{
+              ...rounded(15, 900), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
+              background: x.id === g.id ? 'var(--ink)' : 'transparent', color: x.id === g.id ? 'var(--mainbg)' : 'var(--ink)',
+            }}>{groupTitle(x)}{unread[x.id] && x.id !== g.id ? ` · ${unread[x.id]}` : ''}</button>
+          ))}
+        </div>
+      ) : null}
+      <div style={{ ...rounded(13, 700), opacity: 0.6 }}>
+        {t('成员：{names}', { names: g.seats.map((s) => who(s)).join(t('、')) || t('（没有人）') })}
+      </div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {g.messages.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {g.messages.map((m) => {
+          const me = m.from === seat
+          return (
+            <div key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
+              {me ? null : <span style={{ ...rounded(12, 800), opacity: 0.6 }}>{who(m.from)}</span>}
+              <span style={{
+                ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+              }}>{m.text}</span>
+            </div>
+          )
+        })}
+      </div>
+      {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
+      </div>
     </div>
   )
 }

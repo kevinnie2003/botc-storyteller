@@ -10,7 +10,7 @@ import { team2Int } from '../game/loadScript'
 import type { Character, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, GroupInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
@@ -31,13 +31,17 @@ interface HostState {
   showPanel: boolean
   /** 记事本里“发给”默认选的座位（从夜晚顺序点“发信息”打开时） */
   notepadTarget: number
+  /** 拉的群（全部） */
+  groups: GroupInfo[]
+  /** 联机面板里打开着哪个群的聊天（空是没打开） */
+  openGroup: string
 }
 
 const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, notepadTarget: -1,
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, notepadTarget: -1, groups: [], openGroup: '',
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -170,10 +174,72 @@ function announceWhispers(next: Whisper[]) {
   }
 }
 
+/** 群里玩家发的新消息：顶上弹通知条（同一个群合并成一条），点“回复”打开那个群。第一次收到的是以前的，不弹 */
+let groupsPrimed = false
+const groupSeen = new Set<string>()
+function announceGroups(groups: GroupInfo[]) {
+  const fresh: { g: GroupInfo; m: GroupInfo['messages'][number] }[] = []
+  for (const g of groups) {
+    for (const m of g.messages) {
+      if (groupSeen.has(m.id)) continue
+      groupSeen.add(m.id)
+      if (groupsPrimed && m.from >= 0) fresh.push({ g, m })
+    }
+  }
+  groupsPrimed = true
+  const { openGroup, showPanel } = useHost.getState()
+  for (const { g, m } of fresh) {
+    // 正开着这个群的聊天就不弹
+    if (showPanel && openGroup === g.id) continue
+    const name = g.name || t('群聊')
+    showToast({
+      id: `group-${m.id}`,
+      group: `group-${g.id}`,
+      title: t('{group}：{who}', { group: name, who: who(m.from) }),
+      titleFor: (n) => t('{group}：{n} 条新消息', { group: name, n }),
+      message: m.text,
+      onReply: () => openGroupChat(g.id),
+    })
+  }
+}
+
+/** 打开联机面板里某个群的聊天 */
+export function openGroupChat(id: string) {
+  set({ showPanel: true, openGroup: id })
+}
+
+/**
+ * 允许旁观的人看魔典时，魔典一变就把此刻的数据发过去（停下来一会儿再发，免得拖标记时发一大串）。
+ * 不允许时不发；中转也会把旧的删掉
+ */
+let liveTimer = 0
+let lastLive = ''
+function scheduleLive(now = false) {
+  if (!useHost.getState().room?.watchGrimoire) { lastLive = ''; return }
+  // 已经排着一次了就等它（魔典一直在变也最多 0.8 秒发一次）
+  if (liveTimer && !now) return
+  window.clearTimeout(liveTimer)
+  liveTimer = window.setTimeout(() => {
+    liveTimer = 0
+    if (!useHost.getState().room?.watchGrimoire) return
+    const grimoire = grimoireSnapshot(game())
+    const key = JSON.stringify(grimoire)
+    if (key === lastLive) return
+    if (socket?.send({ type: 'grimoireLive', grimoire })) lastLive = key
+  }, now ? 50 : 800)
+}
+
 function onMessage(msg: ServerMessage) {
   switch (msg.type) {
-    case 'room':
+    case 'room': {
+      const before = useHost.getState().room?.watchGrimoire
       set({ room: msg.room, error: '' })
+      if (msg.room.watchGrimoire && !before) { lastLive = ''; scheduleLive(true) }
+      return
+    }
+    case 'groups':
+      announceGroups(msg.groups)
+      set({ groups: msg.groups })
       return
     case 'host': {
       // 沿用上一局的房间：连上后先清掉上一局的东西
@@ -253,6 +319,7 @@ function watchGame() {
   // 计时器开始、暂停、归零、换白天黑夜时同步一次（平时玩家手机自己走秒）
   const unsubTimer = useTimerVersion.subscribe(() => window.setTimeout(sendTimer, 0))
   const unsubGameOnly = useGame.subscribe((s) => {
+    scheduleLive()
     const phase = phaseLabel(s.gameState, s.allLogs)
     const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
@@ -266,12 +333,16 @@ function watchGame() {
 function connect(code: string, hostToken: string, demo = false) {
   socket?.stop()
   primed = false
+  groupsPrimed = false
+  lastLive = ''
   set({ code, error: '', dealt: readDealt(code) })
   const push = watchGame()
   const onStatus = (status: SocketStatus) => {
     set({ status })
     if (status === 'online') {
       window.setTimeout(push, 50)
+      lastLive = ''
+      scheduleLive(true)
       sendVisible()
       if (!demo) void syncHostPush()
     }
@@ -348,7 +419,9 @@ export function stopHost() {
   socket = null
   unsubGame?.()
   unsubGame = null
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '' })
+  window.clearTimeout(liveTimer)
+  liveTimer = 0
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], openGroup: '' })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */
@@ -365,6 +438,28 @@ export function revealMvp() {
 
 export function kickSeat(seat: number) {
   userSend({ type: 'kick', seat })
+}
+
+/** 拉群、改群（成员是座位号） */
+export function saveGroup(id: string, name: string, seats: number[]): boolean {
+  return userSend({ type: 'group', id, name, seats })
+}
+
+export function deleteGroup(id: string) {
+  userSend({ type: 'groupDelete', id })
+}
+
+export function sayInGroup(group: string, text: string): boolean {
+  return userSend({ type: 'groupSay', group, id: uuid(), text })
+}
+
+/** 允许旁观的人看魔典（允许了魔典一变就发过去） */
+export function setWatchGrimoire(allow: boolean) {
+  userSend({ type: 'watchGrimoire', allow })
+}
+
+export function kickSpectator(id: string) {
+  userSend({ type: 'unwatchKick', id })
 }
 
 /**

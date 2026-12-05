@@ -2,7 +2,7 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { FinalInfo, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
+import type { AchievementNote, FinalInfo, GrimoireInfo, GroupInfo, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { accountToken, useAccount } from './account'
@@ -29,6 +29,11 @@ interface PlayerState {
   mvpPick: number | null
   /** 说书人开新的一局、让大家重新选座位时，上一局坐的座位（选座位页给个“坐回去”按钮），没有是 -1 */
   lastSeat: number
+  /** 我在的群（说书人拉的） */
+  groups: GroupInfo[]
+  /** 在旁观（不入座）：昵称，和说书人允许时看到的魔典 */
+  watching: boolean
+  live: GrimoireInfo | null
   error: string
 }
 
@@ -39,6 +44,18 @@ function readSaved(): Saved | null {
 }
 function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
+}
+
+/** 旁观的口令：刷新页面还是旁观 */
+const WATCH_KEY = 'RoomWatch'
+function readWatch(code: string): string {
+  try {
+    const v = JSON.parse(localStorage.getItem(WATCH_KEY) ?? 'null') as { code: string; watchToken: string } | null
+    return v && v.code === code ? v.watchToken : ''
+  } catch { return '' }
+}
+function writeWatch(v: { code: string; watchToken: string } | null) {
+  try { if (v) localStorage.setItem(WATCH_KEY, JSON.stringify(v)); else localStorage.removeItem(WATCH_KEY) } catch { /* 存不了就算了 */ }
 }
 
 /** 上一局的座位存一份，刷新了页面重新进房间也还在 */
@@ -53,11 +70,12 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, lastSeat: -1, error: '' }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, lastSeat: -1, groups: [], watching: false, live: null, error: '' }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 let socket: RoomSocket | null = null
 let seatToken = ''
+let watchToken = ''
 
 /** 上次加入的房间（开始页上显示“回到房间”） */
 export const savedPlayerRoom = () => readSaved()?.code ?? ''
@@ -90,9 +108,11 @@ function onMessage(msg: ServerMessage) {
       return
     case 'seated':
       seatToken = msg.seatToken
+      watchToken = ''
+      writeWatch(null)
       writeSaved({ code: usePlayer.getState().code, seatToken })
       writeLastSeat('', -1)
-      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, lastSeat: -1 })
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, lastSeat: -1, watching: false, live: null })
       sendVisible()
       void syncPush()
       sendAccount()
@@ -103,6 +123,17 @@ function onMessage(msg: ServerMessage) {
     case 'mvpPick':
       set({ mvpPick: msg.seat })
       return
+    case 'groups':
+      set({ groups: msg.groups })
+      return
+    case 'watching':
+      watchToken = msg.watchToken
+      writeWatch({ code: usePlayer.getState().code, watchToken })
+      set({ watching: true, name: msg.name, error: '' })
+      return
+    case 'live':
+      set({ live: msg.grimoire })
+      return
     case 'script':
       set({ script: msg.script })
       return
@@ -110,13 +141,19 @@ function onMessage(msg: ServerMessage) {
       set({ inbox: msg.messages, sent: msg.sent ?? [] })
       return
     case 'kicked': {
+      if (msg.reason === 'unwatch') {
+        watchToken = ''
+        writeWatch(null)
+        set({ watching: false, live: null, error: t('说书人请你离开了旁观') })
+        return
+      }
       seatToken = ''
       writeSaved(null)
       // 新的一局重新选座位：记下原来的座位，好一键坐回去；被说书人移出座位就不给
       const { seat, code } = usePlayer.getState()
       const lastSeat = msg.reason === 'reset' ? seat : -1
       writeLastSeat(code, lastSeat)
-      set({ lastSeat, seat: -1, inbox: [], sent: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
+      set({ lastSeat, seat: -1, inbox: [], sent: [], groups: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
       return
     }
     case 'error': {
@@ -141,11 +178,12 @@ export function joinRoom(code: string) {
   socket?.stop()
   const saved = readSaved()
   seatToken = saved && saved.code === code ? saved.seatToken : ''
+  watchToken = seatToken ? '' : readWatch(code)
   finalVersion = 0
-  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), error: '' })
+  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], watching: false, live: null, error: '' })
   socket = new RoomSocket(
     code,
-    () => (seatToken ? { type: 'hello', seatToken } : { type: 'hello' }),
+    () => (seatToken ? { type: 'hello', seatToken } : watchToken ? { type: 'hello', watchToken } : { type: 'hello' }),
     onMessage,
     (status) => set({ status }),
   )
@@ -158,6 +196,30 @@ export function claimSeat(seat: number, name: string) {
   lastClaim = seat
   set({ error: '' })
   socket?.send({ type: 'claim', seat, name })
+}
+
+/** 旁观：不入座，不能发言、投票；说书人允许了才看得到魔典 */
+export function watchRoom(name: string) {
+  set({ error: '' })
+  socket?.send({ type: 'watch', name })
+}
+
+/** 不旁观了（回到选座位） */
+export function stopWatching() {
+  socket?.send({ type: 'unwatch' })
+  watchToken = ''
+  writeWatch(null)
+  set({ watching: false, live: null })
+}
+
+/** 在群里发言 */
+export function sayInGroup(group: string, text: string): boolean {
+  return !!socket?.send({ type: 'groupSay', group, id: uuid(), text })
+}
+
+/** 游戏结束后，把这局新达成的成就告诉说书人（他那边做成就统计） */
+export function sendAchievements(list: AchievementNote[]) {
+  if (usePlayer.getState().seat >= 0) socket?.send({ type: 'achievements', list })
 }
 
 /** 这条已经显示在手机上、玩家在看 */
@@ -231,10 +293,12 @@ export function respondMessage(id: string, picks: number[]) {
 
 /** 离开房间：让出座位、断开 */
 export function leaveRoom(freeSeat = false) {
-  if (freeSeat) socket?.send({ type: 'leave' })
+  if (freeSeat) socket?.send({ type: usePlayer.getState().watching ? 'unwatch' : 'leave' })
   window.setTimeout(() => { socket?.stop(); socket = null }, freeSeat ? 150 : 0)
   seatToken = ''
+  watchToken = ''
   writeSaved(null)
+  writeWatch(null)
   writeLastSeat('', -1)
-  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1 })
+  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], watching: false, live: null })
 }

@@ -1,8 +1,8 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, Armchair, ArrowLeftRight, Award, Axe, Baby, Backpack, BadgeCheck, Bell, Bomb, BookOpen, Brain, CalendarClock, CalendarDays, Castle, CloudLightning, Coffee, Crosshair, Crown, Dice3, Drama, Eye, EyeOff, Feather, Flame, FlaskConical, Footprints, Gavel, Gem, Ghost, Hand, Handshake, Heart, HeartCrack, HeartPulse, Hourglass, Key, Lamp, Layers, Library, LifeBuoy, Link2, Medal, Megaphone, Moon, MoonStar, PartyPopper, RefreshCw, Rocket, Scale, Shapes, Shield, Shirt, Skull, Sparkles, Spotlight, Sprout, Star, Sun, Sunrise, Sword, Swords, Target, Theater, ThumbsUp, Timer, Trophy, UserX, Users, VenetianMask, Vote, Wine, Zap } from 'lucide-react'
-import type { HostedGame, PlayRecord } from '../net/protocol'
+import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { CachedImage } from '../ui/CachedImage'
@@ -667,7 +667,9 @@ function Hosted({ h }: { h: HostedStats }) {
  * 结算页里这一局达成的成就。只在游戏结束后、这个座位登录了账号时显示（PlayerApp 的 EndView）。
  * 中转先广播结束、再记战绩，所以战绩里还没有这一局就过一会儿再读几次；AI 复盘好了（version 变了）再算一遍，MVP 那时才有
  */
-export function EndAchievements({ gameId, version }: { gameId: string; version: number }) {
+export function EndAchievements({ gameId, version, onList }: { gameId: string; version: number; onList?: (list: AchievementNote[]) => void }) {
+  const onListRef = useRef(onList)
+  onListRef.current = onList
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
   useEffect(() => {
@@ -681,7 +683,10 @@ export function EndAchievements({ gameId, version }: { gameId: string; version: 
           if (++tries < 6) timer = window.setTimeout(run, 1500)
           return
         }
-        setList(gameAchievements(plays, hosted, gameId))
+        const got = gameAchievements(plays, hosted, gameId)
+        setList(got)
+        // 告诉说书人（他的结算页做成就统计）
+        onListRef.current?.(got.filter((a) => BADGES[a.id]).map((a) => ({ id: a.id, level: a.level, change: a.change, ...(a.times ? { times: a.times } : {}) })))
       } catch { /* 读不到就不显示 */ }
     }
     // 中转广播完才记战绩（AI 复盘好了也是再记一遍），等一下再读
