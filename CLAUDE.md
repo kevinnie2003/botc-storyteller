@@ -51,7 +51,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 中英文
 
-- 界面跟系统语言（首选语言是中文就中文，否则英文），说书人在设置里（账号下面）改，玩家页没有设置、在账号页改（跟随系统、中文、English），存在 localStorage 的 `Language`，换了刷新页面。玩家页默认跟玩家自己的手机。
+- 界面默认中文，不管设备是什么语言（2026-12-05 用户定的，现在只有中国人用；以后要跟系统，`i18n/index.ts` 里留着 `systemLang`）。说书人在设置里（账号下面）改，玩家页没有设置、在账号页改（中文、English），存在 localStorage 的 `Language`，换了刷新页面。
 - 写法：界面文字照旧写中文，包一层 `t('中文')`（`src/i18n/index.ts`），英文写在 `src/i18n/en/*.ts`（由 `english.ts` 合成一份，英文界面才加载），键就是中文原文。带变量写 `t('{n}号', { n })`，英文单复数写 `{n:game|games}`。日期用 `locale`。
 - 新加或改了界面文字，跑 `cd web && node scripts/i18n-check.mjs` 查漏翻（缺英文、没包 t() 的中文都要清零，故意不翻的行尾写 `// i18n-ignore`）。
 - 不翻的：剧本 JSON（角色名、能力照剧本显示，老外有英文 JSON），`ai/prompts.ts` 和 `ai/knowledge.ts`（提示词保持中文，英文模式下 `client.ts` 让 AI 用英文回答），`game/builtins.ts`。存下来或拿来比较的值（投票的“负”“正”、消息状态等）不翻，只在显示时翻。
@@ -93,7 +93,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 通知只写“说书人拍了拍你”“有玩家在找你”，不写内容；页面在前台时不推送。
 - 拉群：说书人在联机面板里挑座位拉群（可以几个群），群里的人和说书人都能发，中转只把群发给群里的座位；有新消息推送“群里有新消息”（不写内容，页面在前台不推送），说书人那边弹通知条。新的一局自动解散。用户那桌的本地规矩是邪恶阵营可以拉群、夜里也能沟通。
 - 旁观：玩家页选座位时点“旁观”，不占座位，不能发言、投票、投 MVP；说书人在联机面板里点“允许”后才看得到完整魔典（说书人这边魔典一变就发 `grimoireLive`，不允许时中转删掉）。旁观的人和玩家一样看不到别人在不在线，旁观名单只发给说书人。
-- 说书人结算页（复盘页的“结算”，`online/HostEndSummary.tsx`）：玩家评选 MVP、全场表现、成就统计，能存图分享（`online/EndPoster.tsx`）。成就统计靠登录了的玩家手机上算好这局新达成的发给中转（`achievements`，隐藏了战绩的不发），只给说书人看；稀有成就是 `account/EndStats.tsx` 里按经验挑的。
+- 说书人结算页（复盘页的“结算”，`online/HostEndSummary.tsx`）：玩家评选 MVP、全场表现、成就统计，能存图分享（`online/EndPoster.tsx`）。成就统计靠登录了的玩家手机上算好这局新达成的发给中转（`achievements`，隐藏了战绩的不发），只给说书人看；稀有成就是 `account/EndStats.tsx` 里按经验挑的。MVP 结果、成就统计、座位昵称收到后存进这一局的存档（`GameSaveData.endSummary`，`net/host.ts` 的 `keepEndSummary`，按 `ended.gameId` 认是不是这一局），房间关了、从存档打开也看得到。玩家战绩里点开一局也显示玩家评选 MVP（复盘里存了 `mvp`、`names`，以前的只写我得了几票）和那局达成的成就（`gameAchievements` 只算到那一局为止）。
 
 ## 协议
 

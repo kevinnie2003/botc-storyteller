@@ -2,7 +2,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { AuthResult, ClientMessage, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
+import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
 import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
 
@@ -342,6 +342,33 @@ describe('玩家战绩', () => {
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
     expect(b[0].peerMvp).toBe(false)
     expect(b[0].peerVotes).toBe(1)
+    // 战绩里点开这一局：存着评选结果和各座位的昵称
+    const d = (await call<FinalInfo>('/me/plays/peer-1', { token: alice.token })).body
+    expect(d.mvp).toEqual({ counts: [2, 1, 0], winners: [0] })
+    expect(d.names).toEqual(['玩家1', '玩家2', '玩家3'])
+
+    // 以前的版本公布时没把评选结果存进战绩里的复盘：房间还在的话，说书人重新连上时补记一次
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (room, state) => {
+      const data = (room as unknown as { data: Record<string, unknown> }).data
+      delete data.mvpDetail
+      await state.storage.put('room', data)
+    })
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
+      state.storage.sql.exec('DELETE FROM play_details')
+    })
+    expect((await call('/me/plays/peer-1', { token: alice.token })).status).toBe(404)
+    const host = await connect(code)
+    host.send({ type: 'hello', hostToken })
+    let back: FinalInfo | undefined
+    for (let i = 0; i < 50 && !back?.mvp; i++) {
+      const r = await call<FinalInfo>('/me/plays/peer-1', { token: alice.token })
+      if (r.status === 200) back = r.body
+      if (!back?.mvp) await new Promise((r2) => setTimeout(r2, 20))
+    }
+    expect(back?.mvp).toEqual({ counts: [2, 1, 0], winners: [0] })
+    // 战绩的时间不变（还是当时结束的时间）
+    const after = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+    expect(after[0].endedAt).toBe(a[0].endedAt)
   })
 
   it('记下个人表现和 AI 复盘里的 MVP', async () => {

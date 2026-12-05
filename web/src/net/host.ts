@@ -2,12 +2,13 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
+import { saveGame } from '../game/persistence'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { isNight, shareableStatus } from '../game/rules'
 import { grimoireSnapshot } from './grimoire'
 import { team2Int } from '../game/loadScript'
-import type { Character, GameLogEntry } from '../game/types'
+import type { Character, EndSummary, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
@@ -329,6 +330,23 @@ function watchGame() {
   unsubGame = () => { unsubGameOnly(); unsubTimer() }
   return push
 }
+
+/**
+ * 结束游戏后玩家评选的 MVP、这局的成就统计、座位昵称存进这一局的存档：房间一天后就删了，开了新的一局也会清掉，
+ * 以后从存档打开复盘页还要看。只存房间里结束的那一局（ended.gameId 对得上；以前的中转没写，就看这一局结束了没有）
+ */
+function keepEndSummary(room: RoomInfo | null) {
+  const ended = room?.ended
+  const s = game()
+  if (!room || !ended || !s.gameWinner || (ended.gameId && ended.gameId !== s.gameID)) return
+  const mvp = ended.mvp?.winners ? { counts: ended.mvp.counts ?? [], winners: ended.mvp.winners } : s.endSummary?.mvp
+  const achievements = ended.achievements?.some((l) => l !== null) ? ended.achievements : s.endSummary?.achievements
+  const summary: EndSummary = { names: room.seats.map((x) => (x.taken ? x.name : '')), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}) }
+  if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return
+  setGame({ endSummary: summary })
+  saveGame()
+}
+useHost.subscribe((s, prev) => { if (s.room !== prev.room) keepEndSummary(s.room) })
 
 function connect(code: string, hostToken: string, demo = false) {
   socket?.stop()

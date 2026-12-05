@@ -309,13 +309,18 @@ export function achievements(s: PlayStats, h: HostedStats | null, plays: PlayRec
 /** 这局怎么达成的：new 第一次达成、up 升了级（换了名字）、again 能多次达成的又一次 */
 export type AchievementChange = 'new' | 'up' | 'again'
 
-/** 这一局达成的成就：去掉这局算一遍、加上这局算一遍，比较等级和次数。只在游戏结束后的结算页用 */
+/** 这一局达成的成就：只算到这一局为止，去掉这局算一遍、加上这局算一遍，比较等级和次数。结算页和战绩里点开一局用 */
 export function gameAchievements(plays: PlayRecord[], hosted: HostedGame[], gameId: string): (Achievement & { change: AchievementChange })[] {
-  if (!plays.some((p) => p.gameId === gameId)) return []
-  const others = plays.filter((p) => p.gameId !== gameId)
-  const h = hosted.length ? hostedStats(hosted) : null
+  // 战绩是新的在前：只看这一局和更早的（战绩里点开以前的一局，算的是那时新达成的）
+  const at = plays.findIndex((p) => p.gameId === gameId)
+  if (at < 0) return []
+  const upto = plays.slice(at)
+  const others = upto.slice(1)
+  const endedAt = plays[at].endedAt
+  const hostedThen = hosted.filter((g) => g.savedAt <= endedAt)
+  const h = hostedThen.length ? hostedStats(hostedThen) : null
   const before = new Map(achievements(playStats(others), h, others).map((a) => [a.id, a]))
-  return achievements(playStats(plays), h, plays).flatMap((a): (Achievement & { change: AchievementChange })[] => {
+  return achievements(playStats(upto), h, upto).flatMap((a): (Achievement & { change: AchievementChange })[] => {
     const b = before.get(a.id)
     if (!a.done) return []
     if (!b?.done) return [{ ...a, change: 'new' }]

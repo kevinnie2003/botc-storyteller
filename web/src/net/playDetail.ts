@@ -24,6 +24,8 @@ function slimLog(v: unknown) {
   }
 }
 
+const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
+
 export function slimFinal(final: FinalInfo): FinalInfo {
   const g = obj(final.game)
   return {
@@ -31,6 +33,9 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     results: final.results,
     roles: final.roles,
     recap: final.recap ?? null,
+    // 玩家评选 MVP、座位昵称（战绩里点开一局显示谁当选）
+    ...(final.mvp ? { mvp: { counts: nums(final.mvp.counts), winners: nums(final.mvp.winners) } } : {}),
+    ...(final.names ? { names: list(final.names).map((n) => String(n ?? '').slice(0, 40)) } : {}),
     game: {
       playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,
       playersIsAlive: list(g.playersIsAlive),

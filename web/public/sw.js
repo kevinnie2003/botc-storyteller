@@ -194,9 +194,8 @@ function withTimeout(promise, ms) {
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }
-  // 中转发来的标题已经按说书人的语言写好；没有标题时按系统语言（service worker 用不了 i18n）
-  const zh = (self.navigator?.language || '').toLowerCase().startsWith('zh')
-  event.waitUntil(self.registration.showNotification(data.title || (zh ? '有玩家在找你' : 'A player is looking for you'), {
+  // 中转发来的标题已经按说书人的语言写好；没有标题时写中文（界面默认中文）
+  event.waitUntil(self.registration.showNotification(data.title || '有玩家在找你', {
     body: data.body ?? '',
     tag: 'storyteller-host',
     renotify: true,

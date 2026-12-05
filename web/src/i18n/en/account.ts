@@ -2,7 +2,6 @@
 export default {
   '账号': 'Account',
   '登录': 'Sign in',
-  '跟随系统': 'System',
   '联机服务未配置，暂时无法使用账号': 'Online service is not configured, accounts are unavailable',
   '登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。': 'Signing in syncs your Storyteller saves and AI recaps, and records your stats as a player. Everything works without signing in too. ',
   '只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。': 'We only store your Google account ID, username, saves and stats. No email, and your AI key never leaves this device. ',

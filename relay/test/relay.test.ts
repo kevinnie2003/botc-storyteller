@@ -212,6 +212,8 @@ describe('MVP 评选', () => {
     await endGame(code, hostToken, 4)
     await host.waitFor('room', (m) => !!m.room.ended)
     expect(host.room()?.ended?.mvp).toEqual({ voted: 0, total: 4 })
+    // 写着结束的是哪一局（说书人打开别的存档时不拿这一局的 MVP、成就）
+    expect(host.room()?.ended?.gameId).toBe('mvp-game')
 
     players[0].send({ type: 'mvpVote', seat: 1 })
     expect((await players[0].waitFor('mvpPick')).seat).toBe(1)

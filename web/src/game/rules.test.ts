@@ -1,9 +1,9 @@
 // 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
 // 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
-import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, type FirstNightTable } from './rules'
+import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, withTrueRoles, type FirstNightTable } from './rules'
 import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
-import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type Reminder } from './types'
+import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type GameSaveData, type Reminder } from './types'
 
 const char = (name: string, team: string): Character => ({ ...defaultCharacter, id: name, name, team })
 /** 角色自己的标记，比如提线木偶的“是提线木偶” */
@@ -407,6 +407,20 @@ describe('真实身份（记战绩用）', () => {
   })
   it('没有标记就是手里的牌', () => {
     expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('投毒者', '中毒')], names)).toBe('洗衣妇')
+  })
+  it('复盘、时间线上的座位显示真实身份：按存档里的标记现算，或者用结束游戏时算好的', () => {
+    const drunk = { ...char('酒鬼', 'outsider'), imageURL: 'drunk.png' }
+    const game = {
+      playableCharacters: [洗衣妇, 厨师, drunk], travelers: [], characters: [],
+      playersAssignedCharacters: [洗衣妇, 厨师], playersStates: [[makeReminder('酒鬼', '是酒鬼', 1, true)], []],
+    } as unknown as GameSaveData
+    const shown = withTrueRoles(game).playersAssignedCharacters
+    expect(shown.map((c) => [c.name, c.team, c.imageURL])).toEqual([['酒鬼', 'outsider', 'drunk.png'], ['厨师', 'townsfolk', '']])
+    // 战绩里存的复盘精简过，没有标记和剧本角色，只有结束游戏时算好的 roles
+    const slim = { playersAssignedCharacters: [洗衣妇, 厨师] } as unknown as GameSaveData
+    expect(withTrueRoles(slim, [{ name: '酒鬼', team: 'outsider', icon: 'drunk.png' }, { name: '厨师' }]).playersAssignedCharacters[0]).toMatchObject({ name: '酒鬼', team: 'outsider', imageURL: 'drunk.png' })
+    // 没有要换的就原样返回
+    expect(withTrueRoles(slim)).toBe(slim)
   })
 })
 

@@ -26,8 +26,11 @@ const TEAM_NAMES: Record<string, string> = {
   townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', // i18n-ignore 显示时再 t()
 }
 
+/** 战绩里点开的一局，带上全部战绩（算那一局达成的成就） */
+export interface OpenPlay { play: PlayRecord; plays: PlayRecord[]; hosted: HostedGame[] }
+
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
-export function StatsView({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
+export function StatsView({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
   return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} />
 }
@@ -64,7 +67,7 @@ function HiddenStats() {
   )
 }
 
-function ShownStats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
+function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
   const [busy, setBusy] = useState(false)
   const hide = (
     <button style={smallPill} disabled={busy} onClick={() => toggleHidden(true, setBusy)}>
@@ -103,7 +106,7 @@ function ShownStats({ onOpen }: { onOpen: (p: PlayRecord) => void }) {
       {s?.mates.length ? <Mates mates={s.mates} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
-      {s ? <Games plays={plays} onOpen={onOpen} /> : null}
+      {s ? <Games plays={plays} onOpen={(play) => onOpen({ play, plays, hosted })} /> : null}
     </>
   )
 }
@@ -693,9 +696,15 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
     timer = window.setTimeout(run, 1200)
     return () => { alive = false; window.clearTimeout(timer) }
   }, [user, gameId, version])
-  const shown = list.filter((a) => BADGES[a.id])
   // 隐藏了战绩就不显示（结算页上中途改了也马上收起来）
-  if (!shown.length || user?.hideStats) return null
+  if (user?.hideStats) return null
+  return <GameAchievementGrid list={list} />
+}
+
+/** “这局达成的成就”卡片（结算页、战绩里点开一局）。一个都没有就不显示 */
+export function GameAchievementGrid({ list }: { list: ReturnType<typeof gameAchievements> }) {
+  const shown = list.filter((a) => BADGES[a.id])
+  if (!shown.length) return null
   return (
     <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={rounded(17, 900)}>{t('这局达成的成就')}</div>

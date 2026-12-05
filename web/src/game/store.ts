@@ -1,7 +1,7 @@
 // 小镇的全部状态，对应 iPad 版 StoryTellerView 里的 @State，名字保持一致。
 // 各个界面直接读写这里；需要组合逻辑的操作放在 game/actions.ts。
 import { create } from 'zustand'
-import type { Character, GameLogEntry, Jinx, Reminder } from './types'
+import type { Character, EndSummary, GameLogEntry, Jinx, Reminder } from './types'
 import { defaultCharacter } from './types'
 
 export interface GameState {
@@ -36,6 +36,8 @@ export interface GameState {
   gameID: string
   /** 结束游戏时选的胜利方：good / evil，没结束是空（结束后不能撤销） */
   gameWinner: string
+  /** 联机的结算（玩家评选 MVP、成就统计），中转发来后存下（net/host.ts 的 keepEndSummary） */
+  endSummary?: EndSummary
 
   // 弹出的面板
   selectNewCharacter: boolean
