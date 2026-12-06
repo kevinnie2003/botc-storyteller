@@ -315,4 +315,5 @@ export default {
   '稀有成就': 'Rare achievement',
   '你不在任何群里': "You're not in any group",
   '说书人拉你进群后，群里的消息会在这里。': 'If the Storyteller adds you to a group, its messages show up here.',
+  '群聊，有新消息': 'Group chat, new messages',
 }

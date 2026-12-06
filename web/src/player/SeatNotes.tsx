@@ -185,7 +185,8 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
           maxLength={200}
           enterKeyHint="done"
           placeholder={t('备注，比如“报了洗衣妇，说 3 号是镇民”')}
-          style={{ ...rounded(16, 700), width: '100%', padding: '10px 12px', borderRadius: 12, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+          // 单行框是 overflow: hidden，在能滑动的竖排里会被压扁（角色多的时候），所以不让它缩
+          style={{ ...rounded(16, 700), lineHeight: 1.4, minHeight: 46, flexShrink: 0, width: '100%', padding: '10px 12px', borderRadius: 12, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         />
         {groups.length ? groups.map(([team, list]) => (
           <div key={team} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
