@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STChoiceRow, STPageHeader, STRow, STSection } from '../ui/kit'
 import { AISettingsView } from '../ai/AISettingsView'
@@ -177,11 +178,12 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: compact ? 'wrap' : undefined }}>
-                <input
+                <PlainTextArea
+                  singleLine
                   value={newTag}
                   placeholder={t('加一个常用词')}
-                  onChange={(e) => setNewTag(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addTag() }}
+                  onChange={setNewTag}
+                  onEnter={addTag}
                   style={{
                     ...rounded(17), flex: compact ? '1 1 0' : '1 1 320px', minWidth: 0, maxWidth: compact ? undefined : 320, padding: 8, outline: 'none',
                     background: fieldBg, borderRadius: 12, border: '2px solid var(--ink)',
