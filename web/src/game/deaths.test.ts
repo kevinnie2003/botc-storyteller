@@ -1,6 +1,6 @@
 // 被处决、被流放的判断：npm test
 import { describe, expect, it } from 'vitest'
-import { deathKinds, executionOf } from './deaths'
+import { deathKinds, executionOf, publicDeaths } from './deaths'
 import type { GameLogEntry } from './types'
 
 let n = 0
@@ -26,5 +26,30 @@ describe('被处决', () => {
     expect(executionOf(today, 0, 5)?.nominee).toBe(5)
     expect(executionOf(today, 2, 6)).toBeUndefined()
     expect(executionOf(today, 1, 3)).toBeUndefined()
+  })
+})
+
+describe('给玩家看的死亡', () => {
+  const at = (e: GameLogEntry, ms: number) => ({ ...e, timestamp: ms })
+  it('被处决、夜里死、天亮后马上点死的算昨晚，复活了的不算', () => {
+    const logs = [
+      at(log(9), 0), at(log(10), 1000),
+      at(log(4, 1, [1, 3]), 2000), at(log(5, 1, [1, 2, 4], ['a', 'b', 'c']), 3000), at(log(6, 3, [3]), 4000),
+      at(log(11), 5000), at(log(6, 5, [5]), 6000), at(log(6, 2, [2]), 6500),
+      at(log(10), 10_000), at(log(6, 4, [4]), 20_000), at(log(12, 2, [2]), 21_000),
+      // 有人提名之后白天死的（比如猎手开枪）是白天死的
+      at(log(4, 6, [6, 1]), 30_000), at(log(6, 7, [7]), 40_000),
+    ]
+    const alive = [true, true, false, false, false, true, false, true]
+    expect(publicDeaths(logs, alive)).toEqual([
+      { seat: 2, cause: 'executed', night: false, n: 1 },
+      { seat: 3, cause: 'died', night: true, n: 2 },
+      { seat: 4, cause: 'died', night: true, n: 2 },
+      { seat: 6, cause: 'died', night: false, n: 2 },
+    ])
+  })
+  it('天亮 3 分钟后才点死的算白天；没有死亡记录的只写死了', () => {
+    const logs = [at(log(9), 0), at(log(10), 1000), at(log(6, 1, [1]), 1000 + 4 * 60_000)]
+    expect(publicDeaths(logs, [false, false])).toEqual([{ seat: 0, cause: 'died', night: false, n: 1 }, { seat: 1, cause: 'died' }])
   })
 })

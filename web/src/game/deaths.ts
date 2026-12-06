@@ -1,5 +1,6 @@
 // 从整局记录里看出谁是被处决、被流放死的，以及投票写成文字。整局记录、复盘时间线和给 AI 的记录文字共用
 import type { GameLogEntry } from './types'
+import type { PublicDeath } from '../net/protocol'
 import { t } from '../i18n'
 
 export { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
@@ -53,4 +54,34 @@ export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
     }
   }
   return kinds
+}
+
+/** 天亮后多久之内（还没人提名）记下的死亡算前一晚的：说书人天亮后才在魔典上点死昨晚死的人 */
+const DAWN_MS = 3 * 60_000
+
+/**
+ * 给玩家看的死亡（PublicDeath）：现在死着的每个座位，最后一次死是被处决、被流放还是别的，第几夜或第几天死的。
+ * 处决的判断用 deathKinds；天亮后马上记下的（还没人提名、DAWN_MS 之内）算前一晚的
+ */
+export function publicDeaths(logs: GameLogEntry[], alive: boolean[]): PublicDeath[] {
+  const kinds = deathKinds(logs)
+  const last = new Map<number, PublicDeath>()
+  let night = 0, day = 0, isDay = false, dayStart = 0, nominated = false
+  for (const e of logs) {
+    switch (e.type) {
+      case 9: case 11: night += 1; isDay = false; break
+      case 10: day += 1; isDay = true; dayStart = e.timestamp; nominated = false; break
+      case 4: nominated = true; break
+      case 6: {
+        const seat = e.messager - 1
+        const kind = kinds.get(e.id)
+        const cause = kind === '被处决' ? 'executed' : kind === '被流放' ? 'exiled' : 'died' // i18n-ignore 数据值
+        const dawn = isDay && !kind && !nominated && e.timestamp - dayStart < DAWN_MS
+        last.set(seat, isDay && !dawn ? { seat, cause, night: false, n: day } : { seat, cause, night: true, n: night })
+        break
+      }
+      case 12: last.delete(e.messager - 1); break
+    }
+  }
+  return alive.flatMap((a, i) => (a === false ? [last.get(i) ?? { seat: i, cause: 'died' as const }] : []))
 }

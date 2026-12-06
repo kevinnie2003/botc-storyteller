@@ -429,3 +429,22 @@ describe('旁观', () => {
     expect((await host.waitFor('room', (m) => m.room.spectators?.length === 0)).room.spectators).toEqual([])
   })
 })
+
+describe('死亡同步', () => {
+  it('死因跟着死活一起发给玩家：只留死着的座位，字段不像样的修好；新的一局清掉', async () => {
+    const { host, players } = await openRoom(3)
+    host.send({
+      type: 'status', alive: [false, true, false], deadVote: [true, true, false],
+      deaths: [
+        { seat: 0, cause: 'executed', night: false, n: 1 },
+        { seat: 1, cause: 'died', night: true, n: 2 },
+        { seat: 2, cause: 'bogus' as 'died', night: true, n: 999 },
+        { seat: 0, cause: 'died', night: true, n: 1 },
+      ],
+    })
+    const r = await players[1].waitFor('room', (m) => !!m.room.deaths?.length)
+    expect(r.room.deaths).toEqual([{ seat: 0, cause: 'executed', night: false, n: 1 }, { seat: 2, cause: 'died' }])
+    host.send({ type: 'reset', reseat: false })
+    expect((await players[1].waitFor('room', (m) => !m.room.deaths?.length, players[1].log.length)).room.deaths).toEqual([])
+  })
+})

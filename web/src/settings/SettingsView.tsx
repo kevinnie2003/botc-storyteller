@@ -94,8 +94,6 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
             </STRow>
           </STSection>
 
-          <LanguagePicker />
-
           <STSection title={t('外观')}>
             <STRow title={t('深色模式')} hint={s.appearance === 'game' ? t('入夜自动变深色，天亮变回浅色') : ''}>
               <STChoiceRow<'light' | 'dark' | 'game'>
@@ -248,6 +246,8 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
               <STChoiceRow options={savantTrueOptions} value={s.savantBatchTrue} onChange={(v) => set('savantBatchTrue', v)} />
             </STRow>
           </STSection>
+
+          <LanguagePicker />
 
           <STSection title={t('存储')}>
             <STRow

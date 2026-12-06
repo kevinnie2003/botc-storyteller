@@ -21,3 +21,10 @@ export function phaseText(label: string): string {
   if (!m) return label
   return m[2] === '天' ? t('第{n}天', { n: m[1] }) : t('第{n}夜', { n: m[1] }) // i18n-ignore 同上
 }
+
+/** 阶段名（phaseLabel 给的）是第几夜还是第几天；配版、认不出的是 null */
+export function phaseOrder(label: string): { night: boolean; n: number } | null {
+  if (label === '第一夜') return { night: true, n: 1 } // i18n-ignore 比较的是数据
+  const m = /^第(\d+)([天夜])$/.exec(label) // i18n-ignore 同上
+  return m ? { night: m[2] === '夜', n: Number(m[1]) } : null // i18n-ignore 同上
+}
