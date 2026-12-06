@@ -315,5 +315,4 @@ export default {
   '当一次炼金术师': 'Play the Alchemist once',
   '当间谍或寡妇，在手机上看了说书人发的魔典': 'As the Spy or Widow, viewed the Grimoire the Storyteller sent to your phone',
   '稀有成就': 'Rare achievement',
-  '带星的是稀有成就': 'Starred ones are rare',
 }

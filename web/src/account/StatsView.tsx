@@ -415,10 +415,6 @@ function Badges({ list }: { list: Achievement[] }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 4px' }}>
           {shown.map((a) => <Badge key={a.id} a={a} />)}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...rounded(12, 700), color: dim(50) }}>
-          <span style={{ width: 16, height: 16, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--fabled)', color: '#000' }}><Star size={9} strokeWidth={2.5} fill="currentColor" /></span>
-          {t('带星的是稀有成就')}
-        </div>
         {sorted.length > SHOWN_BADGES ? (
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <STChoice selected={false} onClick={() => setAll(!all)}>
