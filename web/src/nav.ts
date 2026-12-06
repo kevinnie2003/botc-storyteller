@@ -15,4 +15,22 @@ export interface AppNav {
   demoMode: 'hold' | 'phone'
 }
 
-export const useNav = create<AppNav>(() => ({ viewNumber: 0, loadLast: false, playJSON: [], demo: false, demoMode: 'hold' }))
+/**
+ * 在小镇里时记一下（localStorage 的 ResumeTown）：说书人游戏中途关掉网页、划掉主屏幕 app，
+ * 再打开直接回到这一局（和玩家页重进回到房间一样），不用再点“开始游戏”“继续上一局”。
+ * 点“离开城镇”回到开始页时清掉。演示小镇不记。存档本身切到后台时就存好了（TownScreen 的 saveGame）
+ */
+const RESUME_KEY = 'ResumeTown'
+function resumeTown(): boolean {
+  try { return localStorage.getItem(RESUME_KEY) === '1' && !!localStorage.getItem('SavedGameState') } catch { return false }
+}
+
+const resume = resumeTown()
+export const useNav = create<AppNav>(() => ({ viewNumber: resume ? 1 : 0, loadLast: resume, playJSON: [], demo: false, demoMode: 'hold' }))
+
+useNav.subscribe((s) => {
+  try {
+    if (s.viewNumber === 1 && !s.demo) localStorage.setItem(RESUME_KEY, '1')
+    else localStorage.removeItem(RESUME_KEY)
+  } catch { /* 存不了就算了 */ }
+})
