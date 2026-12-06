@@ -9,6 +9,7 @@ import {
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
 import { handleAccount } from './accountRoutes'
+import { handleAdmin } from './admin'
 import { slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
@@ -26,6 +27,8 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string
   /** 测试用：Google 公钥换成这里的（JSON 格式的 JWKS），见 vitest.config.ts */
   GOOGLE_TEST_JWKS?: string
+  /** 管理接口的口令（secret，见 admin.ts）；没设就没有管理接口 */
+  ADMIN_TOKEN?: string
 }
 
 const MAX_SEATS = 20
@@ -159,6 +162,8 @@ export default {
 
     // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
     if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
+    // 管理：修正记错的战绩（admin.ts）
+    if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)
 
     // 玩家开通知时要用的公钥
     if (url.pathname === '/push-key') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: '没有设置推送' }, 404)
@@ -186,6 +191,10 @@ interface RoomData {
   mvpDetail?: boolean
   /** 玩家给说书人的赞（true）、踩（false）：座位口令 → 赞还是踩（换了人的座位不算），新的一局清掉 */
   rating?: Record<string, boolean>
+  /** 说书人公布了赞踩，不能再改 */
+  ratingClosed?: boolean
+  /** 这个房间一共结束过几局：ended.version 跟着它往上加，新的一局也不从 1 重来（玩家手机按 version 认复盘，重来会拿到上一局的） */
+  endedSeq?: number
   timer?: TimerInfo | null
   alive?: boolean[]
   deadVote?: boolean[]
@@ -273,7 +282,7 @@ export class Room extends DurableObject<Env> {
     const results = Array.from({ length: data.seats.length }, (_, i) => !!final.results?.[i])
     const gameID = (final.game as { gameID?: unknown } | null)?.gameID
     data.ended = {
-      winner: final.winner, results, version: (data.ended?.version ?? 0) + 1,
+      winner: final.winner, results, version: (data.endedSeq = (data.endedSeq ?? data.ended?.version ?? 0) + 1),
       ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
     }
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results }))
@@ -384,6 +393,7 @@ export class Room extends DurableObject<Env> {
         ...data.ended, mvp: this.mvpInfo(data),
         achievements: data.seats.map((s) => (s.token && achievements[s.token] ? achievements[s.token] : null)),
         rating: { up: rated.filter((x) => x).length, down: rated.filter((x) => !x).length },
+        ...(data.ratingClosed ? { ratingClosed: true } : {}),
       } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
@@ -730,7 +740,8 @@ export class Room extends DurableObject<Env> {
       case 'reply': {
         if (who.role !== 'player') return
         const m = data.messages.find((x) => x.id === msg.id && x.seat === who.seat)
-        if (!m || m.cancelled) return
+        // 没有这条、收回了：也回一份 inbox，玩家手机等着回音（等不到会以为断线了），看到收回了就不再重发
+        if (!m || m.cancelled) { this.pushInbox(data, who.seat); return }
         if (!m.readAt) m.readAt = Date.now()
         // 魔典只能看一次：看完就删掉内容，刷新页面也看不到了
         if (m.kind === 'grimoire') delete m.grimoire
@@ -748,7 +759,8 @@ export class Room extends DurableObject<Env> {
       case 'whisper': {
         if (who.role !== 'player') return
         const list = data.whispers ?? (data.whispers = [])
-        if (list.some((w) => w.id === msg.id)) return
+        // 重新连上后补发的：已经有了就只回一份 inbox
+        if (list.some((w) => w.id === msg.id)) { this.pushInbox(data, who.seat); return }
         const kind = msg.kind === 'ability' || msg.kind === 'talk' ? msg.kind : 'text'
         list.push({ id: String(msg.id).slice(0, 64), seat: who.seat, kind, text: String(msg.text ?? '').slice(0, 500), phase: data.phase, sentAt: Date.now() })
         if (list.length > MAX_MESSAGES) data.whispers = list.slice(-MAX_MESSAGES)
@@ -831,8 +843,16 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'ratingReveal': {
+        if (who.role !== 'host' || !data.ended || data.ratingClosed) return
+        data.ratingClosed = true
+        await this.save()
+        this.broadcastRoom(data)
+        return
+      }
+
       case 'rateHost': {
-        if (who.role !== 'player' || !data.ended) return
+        if (who.role !== 'player' || !data.ended || data.ratingClosed) return
         const token = data.seats[who.seat]?.token
         if (!token) return
         const rating = { ...(data.rating ?? {}) }
@@ -1003,6 +1023,8 @@ export class Room extends DurableObject<Env> {
           seats.set(m.seat, m.kind)
         }
         if (data.messages.length > MAX_MESSAGES) data.messages = data.messages.slice(-MAX_MESSAGES)
+        // 说书人给这个座位发了东西，就算看过他之前的私信了（不管是点通知条“回复”、从夜晚顺序还是记事本发的）
+        for (const w of data.whispers ?? []) if (!w.readAt && seats.has(w.seat)) w.readAt = now
         await this.save()
         for (const seat of seats.keys()) this.pushInbox(data, seat)
         this.pushHost(data)
@@ -1018,7 +1040,10 @@ export class Room extends DurableObject<Env> {
           imageURL: String(c.imageURL ?? '').slice(0, 300), team: String(c.team ?? '').slice(0, 20),
           firstNightOrder: Number(c.firstNightOrder) || 0, otherNightOrder: Number(c.otherNightOrder) || 0,
         }))
-        data.script = { name: String(s?.name ?? '').slice(0, 60), characters: clean(s?.characters), travelers: clean(s?.travelers), fabled: clean(s?.fabled) }
+        data.script = {
+          name: String(s?.name ?? '').slice(0, 60), characters: clean(s?.characters), travelers: clean(s?.travelers), fabled: clean(s?.fabled),
+          travelerSeats: Math.max(0, Math.min(20, Math.floor(Number(s?.travelerSeats)) || 0)),
+        }
         await this.save()
         for (const ws of this.sockets()) {
           const role = this.who(ws).role
@@ -1080,7 +1105,10 @@ export class Room extends DurableObject<Env> {
 
       case 'reset': {
         if (who.role !== 'host') return
-        // 新的一局：清掉信息、私信、结果和复盘；座位和昵称留着（reseat 时大家重新选座位）
+        // 上一局 MVP 还没公布、有人投了：先公布，记进战绩，免得票白投
+        if (data.ended && !data.mvp?.result && this.mvpVotes(data).length) await this.revealMvp(data)
+        // 新的一局：清掉信息、私信、结果和复盘，大家重新选座位。
+        // 以前可以沿用座位，但大家换了位置、手机上还是上一局的座位号，结算和战绩就记到别的座位上了，所以一律重新选
         data.messages = []
         data.whispers = []
         delete data.ended
@@ -1091,13 +1119,12 @@ export class Room extends DurableObject<Env> {
         delete data.deaths
         delete data.achievements
         delete data.rating
+        delete data.ratingClosed
         data.groups = []
         data.timer = null
         await this.ctx.storage.delete('final')
-        if (msg.reseat) {
-          data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
-          data.seats = data.seats.map(() => ({ token: null, name: '' }))
-        }
+        data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
+        data.seats = data.seats.map(() => ({ token: null, name: '' }))
         await this.save()
         this.broadcastRoom(data)
         data.seats.forEach((_, i) => this.pushInbox(data, i))

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
-import { fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
+import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { CachedImage } from '../ui/CachedImage'
 import { ShareStatsButton } from './ShareStats'
@@ -81,19 +81,26 @@ function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
-    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
-    // 说书人战绩取不到就不显示，不报错
-    fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { if (alive) setHosted([]) })
-    return () => { alive = false }
+    const load = () => {
+      fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
+      // 说书人战绩取不到就不显示，不报错
+      fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { if (alive) setHosted([]) })
+    }
+    load()
+    // 设了不计入战绩、恢复计入：重新读
+    window.addEventListener('plays-changed', load)
+    return () => { alive = false; window.removeEventListener('plays-changed', load) }
   }, [])
   const box = (body: React.ReactNode) => (
     <Section title={t('我的战绩')} action={hide}><div style={card}>{body}</div></Section>
   )
   if (error) return box(<div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>)
   if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
-  const s = plays.length ? playStats(plays) : null
-  const h = hosted.length ? hostedStats(hosted) : null
-  const list = s || h?.finished ? achievements(s ?? playStats([]), h, plays) : []
+  // 统计、成就不算设了不计入的局；对局列表里照样列出来（标着不计入，点开能恢复）
+  const mine = counted(plays), ran = counted(hosted)
+  const s = mine.length ? playStats(mine) : null
+  const h = ran.length ? hostedStats(ran) : null
+  const list = s || h?.finished ? achievements(s ?? playStats([]), h, mine) : []
   return (
     <>
       {s ? (
@@ -108,7 +115,8 @@ function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
       {s?.mates.length ? <Mates mates={s.mates} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
-      {s ? <Games plays={plays} onOpen={(play) => onOpen({ play, plays, hosted })} /> : null}
+      {hosted.length ? <HostedGames list={hosted} /> : null}
+      {plays.length ? <Games plays={plays} onOpen={(play) => onOpen({ play, plays: mine, hosted: ran })} /> : null}
     </>
   )
 }
@@ -299,17 +307,21 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord)
                   {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
                 </div>
               </div>
-              <span style={{
-                ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
-                background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
-              }}>{p.win ? t('胜') : t('负')}</span>
+              {p.hidden ? (
+                <span style={{ ...rounded(12.5, 800), flexShrink: 0, color: dim(55) }}>{t('不计入')}</span>
+              ) : (
+                <span style={{
+                  ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
+                  background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
+                }}>{p.win ? t('胜') : t('负')}</span>
+              )}
               {/* 存了复盘的才能点开（以前记的没有），没有的留出同样的位置对齐 */}
               <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span>
             </>
           )
           const line: React.CSSProperties = {
             display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', width: '100%', color: 'var(--ink)',
-            borderTop: i ? `1.5px solid ${dim(14)}` : 'none',
+            borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: p.hidden ? 0.55 : 1,
           }
           return p.detail
             ? <button key={p.gameId} onClick={() => onOpen(p)} style={line}>{row}</button>
@@ -320,6 +332,49 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord)
             {t('显示全部 {n} 局', { n: plays.length })}
           </button>
         ) : null}
+      </div>
+    </Section>
+  )
+}
+
+/**
+ * 说书人带过的局（同步上来的存档）：每局可以设成不计入说书人战绩，比如别人发来查问题的存档。
+ * 默认收起，只写几局；展开后每行一个开关
+ */
+function HostedGames({ list }: { list: HostedGame[] }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState('')
+  const toggle = async (g: HostedGame) => {
+    setBusy(g.id)
+    try {
+      await setHostedHidden(g.id, !g.hidden)
+      window.dispatchEvent(new Event('plays-changed'))
+    } catch (e) {
+      showAlert({ title: t('没改成'), message: (e as Error).message, buttons: [{ label: t('好') }] })
+    }
+    setBusy('')
+  }
+  const hiddenCount = list.filter((g) => g.hidden).length
+  return (
+    <Section title={t('带过的局')}>
+      <div style={{ ...card, gap: 0, padding: '4px 14px' }}>
+        {open ? list.map((g, i) => (
+          <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: g.hidden ? 0.55 : 1 }}>
+            <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+              <div style={{ ...rounded(15.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.playName || t('无名剧本')}</div>
+              <div style={{ ...rounded(12, 600), color: dim(60) }}>
+                {t('{n} 人', { n: g.players })} · {new Date(g.savedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
+                {g.winner ? ` · ${g.winner === 'good' ? t('善良胜') : t('邪恶胜')}` : ` · ${t('没结束')}`}
+              </div>
+            </div>
+            <button disabled={busy === g.id} onClick={() => { void toggle(g) }} style={{ ...smallPill, opacity: busy === g.id ? 0.5 : 1 }}>
+              {g.hidden ? t('恢复计入') : t('不计入')}
+            </button>
+          </div>
+        )) : null}
+        <button onClick={() => setOpen(!open)} style={{ ...rounded(15, 800), padding: '12px 0', borderTop: open ? `1.5px solid ${dim(14)}` : 'none', color: 'var(--ink)' }}>
+          {open ? t('收起') : hiddenCount ? t('{n} 局，{h} 局不计入', { n: list.length, h: hiddenCount }) : t('{n} 局，点开可以设不计入', { n: list.length })}
+        </button>
       </div>
     </Section>
   )
@@ -577,8 +632,9 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
     let alive = true, tries = 0, timer = 0
     const run = async () => {
       try {
-        const [plays, hosted] = await Promise.all([fetchPlays(), fetchHosted().catch(() => [] as HostedGame[])])
+        const [all, allHosted] = await Promise.all([fetchPlays(), fetchHosted().catch(() => [] as HostedGame[])])
         if (!alive) return
+        const plays = counted(all), hosted = counted(allHosted)
         if (!plays.some((p) => p.gameId === gameId)) {
           if (++tries < 6) timer = window.setTimeout(run, 1500)
           return

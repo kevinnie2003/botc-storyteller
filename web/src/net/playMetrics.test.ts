@@ -28,7 +28,7 @@ describe('个人表现', () => {
     expect(Object.keys(ROLE_FEATS).filter((k) => !(k in ROLES))).toEqual([])
   })
   it('占卜师：提名两次，三次投票都处决了人，其中一次是恶魔（自己提名的），活到最后', () => {
-    expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: 3 })
+    expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: 4 })
   })
   it('角色专属：猎手开枪、贞洁者、舞蛇人', () => {
     const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
@@ -304,14 +304,25 @@ describe('个人表现', () => {
     const turn = log(1, 3); turn.message = '邪恶' // i18n-ignore 测试用的标记
     const swap = log(0, 3, [], ['猎手']); swap.playerTeams = [0]
     const swap2 = log(0, 3, [], ['僧侣']); swap2.playerTeams = [0]
-    const g = { playersAssignedCharacters: [{}, {}, {}], allLogs: [...start, log(8), log(9), log(10), log(6, 1, [1]), log(11), become, turn, swap, swap2, log(6, 3, [3]), log(12, 3, [3])] }
+    const g = { playersAssignedCharacters: [{}, {}, {}], allLogs: [...start, log(8), log(9), log(10), log(6, 1, [1]), log(11), become, turn, swap, log(10), swap2, log(6, 3, [3]), log(12, 3, [3])] }
     expect(seatPerf(g, 0)).toMatchObject({ passedDemon: true })
     expect(seatPerf(g, 1)).toMatchObject({ roleChanges: 1, becameDemon: true })
     expect(seatPerf(g, 2)).toMatchObject({ roleChanges: 2, turned: 'evil', revived: 1 })
     expect(seatPerf(g, 2).becameDemon).toBeUndefined()
   })
+  it('说书人点错角色再改：同一个阶段里改来改去只算换了一次，改回原样不算', () => {
+    const start = log(0, 1, [], ['洗衣妇']); start.playerTeams = [0]
+    const wrong = log(0, 1, [], ['小恶魔']); wrong.playerTeams = [3]
+    const right = log(0, 1, [], ['猎手']); right.playerTeams = [0]
+    const back = log(0, 1, [], ['洗衣妇']); back.playerTeams = [0]
+    const once = { playersAssignedCharacters: [{}], allLogs: [start, log(8), log(9), log(10), log(11), wrong, right, log(10)] }
+    expect(seatPerf(once, 0).roleChanges).toBe(1)
+    expect(seatPerf(once, 0).becameDemon).toBeUndefined()
+    const none = { playersAssignedCharacters: [{}], allLogs: [start, log(8), log(9), wrong, back, log(10)] }
+    expect(seatPerf(none, 0).roleChanges).toBeUndefined()
+  })
   it('没有记录的旧存档：都是 0', () => {
-    expect(seatPerf({}, 0)).toEqual({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, v: 3 })
+    expect(seatPerf({}, 0)).toEqual({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, v: 4 })
   })
 })
 

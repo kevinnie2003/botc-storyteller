@@ -2,7 +2,7 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { AchievementNote, FinalInfo, GrimoireInfo, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
+import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { accountToken, useAccount } from './account'
@@ -17,6 +17,8 @@ interface PlayerState {
   inbox: RoomMessage[]
   /** 自己发给说书人的 */
   sent: Whisper[]
+  /** 发了还没确认送到的私信（网不好时），显示“发送中” */
+  sending: { id: string; kind: WhisperKind; text: string }[]
   /** 这一局的剧本（看全部角色能力） */
   script: ScriptInfo | null
   /** 游戏结束后的复盘（整局记录和 AI 复盘） */
@@ -74,7 +76,7 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], watching: false, live: null, story: null, error: '' }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], watching: false, live: null, story: null, error: '', sending: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 let socket: RoomSocket | null = null
@@ -120,6 +122,8 @@ function onMessage(msg: ServerMessage) {
       sendVisible()
       void syncPush()
       sendAccount()
+      // 断线前没确认送到的再发一次
+      for (const m of outbox.values()) socket?.send(m)
       return
     case 'account':
       set({ accountName: msg.username })
@@ -131,6 +135,7 @@ function onMessage(msg: ServerMessage) {
       set({ ratePick: msg.up })
       return
     case 'groups':
+      confirmGroups(msg.groups)
       set({ groups: msg.groups })
       return
     case 'watching':
@@ -145,6 +150,7 @@ function onMessage(msg: ServerMessage) {
       set({ script: msg.script })
       return
     case 'inbox':
+      confirmInbox(msg.messages, msg.sent ?? [])
       set({ inbox: msg.messages, sent: msg.sent ?? [] })
       return
     case 'kicked': {
@@ -156,11 +162,12 @@ function onMessage(msg: ServerMessage) {
       }
       seatToken = ''
       writeSaved(null)
-      // 新的一局重新选座位：记下原来的座位，好一键坐回去；被说书人移出座位就不给
-      const { seat, code } = usePlayer.getState()
-      const lastSeat = msg.reason === 'reset' ? seat : -1
-      writeLastSeat(code, lastSeat)
-      set({ lastSeat, seat: -1, inbox: [], sent: [], groups: [], error: msg.reason === 'reset' ? t('新的一局开始了，请重新选座位') : t('说书人把你移出了座位，请重新选座位') })
+      // 新的一局重新选座位：不给“坐回几号”，大家常换位置，要按现在坐的位置选（手机上的座位号和桌上不一样，结算、战绩就记错了）。
+      // 上一局的复盘、评选、赞踩也清掉
+      writeLastSeat(usePlayer.getState().code, -1)
+      if (msg.reason === 'reset') { finalVersion = 0; set({ final: null, mvpPick: null, ratePick: null }) }
+      clearOutbox()
+      set({ lastSeat: -1, seat: -1, inbox: [], sent: [], groups: [], error: msg.reason === 'reset' ? t('新的一局开始了，请按现在坐的位置重新选座位') : t('说书人把你移出了座位，请重新选座位') })
       return
     }
     case 'error': {
@@ -187,6 +194,7 @@ export function joinRoom(code: string) {
   seatToken = saved && saved.code === code ? saved.seatToken : ''
   watchToken = seatToken ? '' : readWatch(code)
   finalVersion = 0
+  clearOutbox()
   set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], watching: false, live: null, story: null, error: '' })
   socket = new RoomSocket(
     code,
@@ -221,7 +229,8 @@ export function stopWatching() {
 
 /** 在群里发言 */
 export function sayInGroup(group: string, text: string): boolean {
-  return !!socket?.send({ type: 'groupSay', group, id: uuid(), text })
+  const id = uuid()
+  return sendSure(`g:${id}`, { type: 'groupSay', group, id, text })
 }
 
 /** 游戏结束后，把这局新达成的成就告诉说书人（他那边做成就统计） */
@@ -235,7 +244,7 @@ export function seenMessage(id: string) {
 }
 
 export function ackMessage(id: string) {
-  socket?.send({ type: 'ack', id })
+  sendSure(`m:${id}`, { type: 'ack', id })
 }
 
 /**
@@ -290,20 +299,78 @@ export function voteMvp(seat: number): boolean {
   return !!socket?.send({ type: 'mvpVote', seat })
 }
 
+/** 发私信：返回 true 是已经发出去了，false 是现在没连上，记着等连上再发 */
 export function sendWhisper(kind: WhisperKind, text: string): boolean {
-  return !!socket?.send({ type: 'whisper', id: uuid(), kind, text })
+  const id = uuid()
+  return sendSure(`w:${id}`, { type: 'whisper', id, kind, text })
 }
 
 /** 回复说书人“请你发动能力”，空字符串就是这次不发动 */
 export function replyMessage(id: string, text: string) {
-  socket?.send({ type: 'reply', id, text })
+  sendSure(`m:${id}`, { type: 'reply', id, text })
 }
 
 export function respondMessage(id: string, picks: number[]) {
-  socket?.send({ type: 'respond', id, picks })
+  sendSure(`m:${id}`, { type: 'respond', id, picks })
+}
+
+/**
+ * 还没确认送到的私信、群聊、确认、回复、选人。网不好时连接可能是假的，发出去就丢了：
+ * 先记着，中转回的 inbox / groups 里有了才删；重新连上入座后再发一次（中转按 id 去重，回复、选人重发也一样）。
+ * 同一条信息的确认、回复、选人用同一个键，后发的替换先发的
+ */
+const outbox = new Map<string, ClientMessage>()
+function syncSending() {
+  set({ sending: [...outbox.values()].flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text }] : [])) })
+}
+function sendSure(key: string, msg: ClientMessage): boolean {
+  outbox.set(key, msg)
+  if (msg.type === 'whisper') syncSending()
+  const ok = !!socket?.send(msg)
+  if (ok) socket?.expectReply()
+  return ok
+}
+function clearOutbox() {
+  outbox.clear()
+  syncSending()
+}
+function confirmInbox(messages: RoomMessage[], sent: Whisper[]) {
+  if (!outbox.size) return
+  const sentIds = new Set(sent.map((w) => w.id))
+  const byId = new Map(messages.map((m) => [m.id, m]))
+  for (const [key, m] of outbox) {
+    if (m.type === 'whisper' && sentIds.has(m.id)) outbox.delete(key)
+    if (m.type === 'ack' || m.type === 'reply' || m.type === 'respond') {
+      const x = byId.get(m.id)
+      // 没有这条了、收回了，也不用再发
+      if (!x || x.cancelled || (m.type === 'respond' ? x.picks !== undefined : !!x.readAt)) outbox.delete(key)
+    }
+  }
+  syncSending()
+}
+function confirmGroups(groups: GroupInfo[]) {
+  for (const [key, m] of outbox) {
+    if (m.type !== 'groupSay') continue
+    const g = groups.find((x) => x.id === m.group)
+    if (!g || g.messages.some((x) => x.id === m.id)) outbox.delete(key)
+  }
 }
 
 /** 离开房间：让出座位、断开 */
+/**
+ * 换座位：空出现在的座位，留在房间里回到选座位（不用退出房间重新输房间号）。
+ * 这个座位收到的信息、私信不跟过去，是按座位发的
+ */
+export function changeSeat() {
+  if (!socket?.send({ type: 'leave' })) return false
+  seatToken = ''
+  writeSaved(null)
+  writeLastSeat(usePlayer.getState().code, -1)
+  clearOutbox()
+  set({ seat: -1, lastSeat: -1, inbox: [], sent: [], groups: [], mvpPick: null, ratePick: null, error: '' })
+  return true
+}
+
 export function leaveRoom(freeSeat = false) {
   if (freeSeat) socket?.send({ type: usePlayer.getState().watching ? 'unwatch' : 'leave' })
   window.setTimeout(() => { socket?.stop(); socket = null }, freeSeat ? 150 : 0)
@@ -312,5 +379,6 @@ export function leaveRoom(freeSeat = false) {
   writeSaved(null)
   writeWatch(null)
   writeLastSeat('', -1)
+  clearOutbox()
   set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], watching: false, live: null, story: null })
 }

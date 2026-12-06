@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
 import type { FinalInfo, MvpInfo, Winner } from '../net/protocol'
-import { useHost } from '../net/host'
+import { revealRating, useHost } from '../net/host'
 import { useGame } from '../game/store'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
@@ -66,7 +66,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
       </div>
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended ? <HostMvp /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
-      {rating ? <RatingCard rating={rating} /> : null}
+      {rating ? <RatingCard rating={rating} closed={!ended || !!ended.ratingClosed} /> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
         <Suspense fallback={null}><AchievementStats lists={lists} names={names} /></Suspense>
@@ -79,7 +79,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
 }
 
 /** 玩家给说书人点的赞、踩（匿名，只有数量） */
-function RatingCard({ rating }: { rating: { up: number; down: number } }) {
+function RatingCard({ rating, closed }: { rating: { up: number; down: number }; closed: boolean }) {
   const item = (up: boolean, n: number) => {
     const Icon = up ? ThumbsUp : ThumbsDown
     return (
@@ -95,6 +95,13 @@ function RatingCard({ rating }: { rating: { up: number; down: number } }) {
         <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{t('匿名')}</span>
       </div>
       <div style={{ display: 'flex', gap: 10 }}>{item(true, rating.up)}{item(false, rating.down)}</div>
+      {/* 公布前玩家可以一直改；公布后定下来 */}
+      {closed ? null : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ ...rounded(13, 700), opacity: 0.6, flex: 1 }}>{t('公布前玩家还能改')}</span>
+          <STChoice selected onClick={revealRating}><span style={rounded(15, 800)}>{t('公布')}</span></STChoice>
+        </div>
+      )}
     </div>
   )
 }

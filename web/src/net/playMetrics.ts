@@ -31,7 +31,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 3
+export const PERF_VERSION = 4
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -51,6 +51,7 @@ function aliveAtEnd(game: unknown): number | undefined {
  * 一个座位（seat 从 0 开始）这一局的表现。记录里的座位号从 1 开始。
  * 处决的判断和 deaths.ts 的 deathKinds 共用 deathRules 的 executionOf：白天死的人是当天（上一次处决之后）得票最多的被提名者就是被处决（流放也算）。
  * 阵营按游戏结束时算（roles 的 evil）；角色变化看开局以后的“获得角色”记录，阵营变化看开局以后挂上的“善良”“邪恶”标记。
+ * 我换角色按阶段算：一个夜晚或白天结束时手上的牌和这个阶段开始时不一样才算换了一次（说书人点错再改、改回原样都不算，以前会算成换了两次）。
  * 这里只算谁都有的项，角色专属的在 roleFeats.ts 的表里
  */
 export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatPerf {
@@ -94,12 +95,26 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   }
   /** 我现在拿的牌、开局拿的牌（记录里的“获得角色”）；角色表里我现在这张牌的那一行 */
   let myCard = '', myStart = ''
+  /** 这个阶段开始时我拿的牌、我现在这张牌的角色类型 */
+  let myPhaseCard = '', myTeam: number | undefined
   const mine = () => featsOf(myCard)
   let started = false
   /** 今天被处决的人；上一次处决之后的提名从 today 的第几项起；今天有没有外来者死 */
   let executedToday = new Set<number>(), execFrom = 0, outsiderDiedToday = false
   /** 最近一个白天没有处决，而且之后没人死（涡流） */
   let lastDayClean = false
+
+  /** 一个阶段结束：我手上的牌和阶段开始时不一样，算换了一次角色 */
+  const closePhase = () => {
+    if (!started || !myCard || !myPhaseCard || myCard === myPhaseCard) { if (myCard) myPhaseCard = myCard; return }
+    myPhaseCard = myCard
+    bump('roleChanges')
+    if (myTeam === DEMON && startTeams.get(me) !== DEMON) p.becameDemon = true
+    if (myTeam === DEMON && startTeams.get(me) === OUTSIDER) p.possessed = true
+    // 恶魔被舞蛇人换走了
+    if (startTeams.get(me) === DEMON && isRoleName(myCard, '舞蛇人')) p.charmedAway = true // i18n-ignore
+    give(featsOf(myStart)?.myGain?.(c, myCard, myTeam))
+  }
 
   /** 一天结束（天黑、或者记录完了） */
   const closeDay = () => {
@@ -126,24 +141,18 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   for (const e of logs) {
     switch (e.type) {
       case 8: started = true; break
-      case 9: case 11: closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
-      case 10: closeDay(); started = true; c.isDay = true; c.day += 1; lastDayClean = false; break
+      case 9: case 11: closePhase(); closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
+      case 10: closePhase(); closeDay(); started = true; c.isDay = true; c.day += 1; lastDayClean = false; break
       case 0: {
         const who = e.messager
         const team = nums(e.playerTeams)[0]
         const card = Array.isArray(e.playerCharacters) ? String(e.playerCharacters[0] ?? '') : ''
-        if (who === me && card) myCard = card
+        if (who === me && card) { myCard = card; myTeam = team }
         const prevCard = c.cardOf(who), prevTeam = curTeams.get(who) ?? (c.isDemon(who) ? DEMON : undefined)
         if (card) { curCards.set(who, card); curTeams.set(who, team) }
-        if (!started) { startTeams.set(who, team); startCards.set(who, card); if (who === me) myStart = card; break }
-        if (who === me) {
-          bump('roleChanges')
-          if (team === DEMON && startTeams.get(me) !== DEMON) p.becameDemon = true
-          if (team === DEMON && startTeams.get(me) === OUTSIDER) p.possessed = true
-          // 恶魔被舞蛇人换走了
-          if (startTeams.get(me) === DEMON && isRoleName(card, '舞蛇人')) p.charmedAway = true // i18n-ignore
-          give(featsOf(myStart)?.myGain?.(c, card, team))
-        } else {
+        if (!started) { startTeams.set(who, team); startCards.set(who, card); if (who === me) myStart = myPhaseCard = card; break }
+        // 我的在阶段结束时算（closePhase）
+        if (who !== me) {
           if (team === DEMON) c.othersBecameDemon = true
           if (card) c.gains.push({ who, card, night: c.night })
           give(mine()?.otherGain?.(c, { who, card, team, prevCard, prevTeam }))
@@ -233,6 +242,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         break
     }
   }
+  closePhase()
   closeDay()
   if (startTeams.get(me) === DEMON && c.othersBecameDemon) p.passedDemon = true
   give(mine()?.end?.(c))

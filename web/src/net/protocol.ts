@@ -148,6 +148,8 @@ export interface EndedInfo {
   achievements?: (AchievementNote[] | null)[]
   /** 玩家给说书人点的赞、踩（匿名，只有数量）；只发给说书人 */
   rating?: { up: number; down: number }
+  /** 说书人公布了赞踩：玩家不能再改（发给所有人，数量还是只给说书人） */
+  ratingClosed?: boolean
 }
 
 /** 玩家这局新达成的一个成就（account/stats.ts 的 gameAchievements 算的） */
@@ -237,6 +239,8 @@ export interface AuthResult {
 /** 登录的玩家打完一局，记下的一条战绩 */
 export interface PlayRecord {
   gameId: string
+  /** 玩家设了不计入战绩（比如串了座位记错的局）：列表里还在，统计、成就不算 */
+  hidden?: boolean
   roomCode: string
   playName: string
   seat: number
@@ -445,6 +449,8 @@ export interface SeatPerf {
 /** 说书人带的一局（同步上来的存档算出的摘要） */
 export interface HostedGame {
   id: string
+  /** 说书人设了不计入说书人战绩（比如别人发来查问题的存档） */
+  hidden?: boolean
   savedAt: number
   playName: string
   players: number
@@ -553,6 +559,8 @@ export interface ScriptInfo {
   characters: ScriptCharacter[]
   travelers?: ScriptCharacter[]
   fabled?: ScriptCharacter[]
+  /** 几个座位是旅行者（公开的）：玩家页按其余人数显示默认配置 */
+  travelerSeats?: number
 }
 
 /** 浏览器给的推送订阅（PushSubscription.toJSON()） */
@@ -601,13 +609,15 @@ export type ClientMessage =
   | { type: 'cancel'; ids: string[] }
   | { type: 'script'; script: ScriptInfo }
   | { type: 'timer'; timer: TimerReport | null }
-  /** 下一局继续用这个房间：清掉上一局的信息和结果；reseat 是让大家重新选座位 */
-  | { type: 'reset'; reseat: boolean }
+  /** 下一局继续用这个房间：清掉上一局的信息和结果，大家重新选座位（reseat 是旧版发的，以前可以选 false 沿用座位，现在不看，一律重新选） */
+  | { type: 'reset'; reseat?: boolean }
   | { type: 'whisperRead'; ids: string[] }
   | { type: 'status'; alive: boolean[]; deadVote: boolean[]; deaths?: PublicDeath[] }
   | { type: 'kick'; seat: number }
   /** 公布 MVP 评选的结果（还有人没投也公布） */
   | { type: 'mvpReveal' }
+  /** 公布赞踩：之后玩家不能再改 */
+  | { type: 'ratingReveal' }
   /** 拉群、改群（按 id，没有就新建）、解散 */
   | { type: 'group'; id: string; name: string; seats: number[] }
   | { type: 'groupDelete'; id: string }

@@ -1,6 +1,6 @@
 // 左边的图标栏，对应 iPad 版 SubViews/menus/MenuView.swift
 import { useGame, setGame } from '../game/store'
-import { goDay, goNight } from '../game/actions'
+import { askGoDay, askGoNight } from './phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'
 
 function MenuButton({ icon, tour, onClick, color, style }: {
@@ -29,8 +29,8 @@ export function MenuView({ onExit }: { onExit: () => void }) {
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0, width: 70, height: '100%',
       background: 'var(--mainbg)', borderRadius: 10, outline: '3px solid var(--ink)', outlineOffset: -1.5,
     }}>
-      <MenuButton icon={night ? 'moon.fill' : 'moon'} tour="menu.moon" onClick={goNight} style={{ marginTop: 30, marginBottom: 35 }} />
-      <MenuButton icon={gameState === 2 ? 'sun.min.fill' : 'sun.min'} tour="menu.sun" onClick={goDay} />
+      <MenuButton icon={night ? 'moon.fill' : 'moon'} tour="menu.moon" onClick={askGoNight} style={{ marginTop: 30, marginBottom: 35 }} />
+      <MenuButton icon={gameState === 2 ? 'sun.min.fill' : 'sun.min'} tour="menu.sun" onClick={askGoDay} />
       <div style={{ flex: 1 }} />
       <MenuButton icon="sparkles" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} style={{ marginBottom: 35 }} />
       <MenuButton icon="person.2.crop.square.stack" tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} style={{ marginBottom: 35 }} />

@@ -7,6 +7,6 @@ export default defineConfig({
   plugins: [cloudflareTest({
     wrangler: { configPath: './wrangler.jsonc' },
     // Google 登录：测试里用自己的密钥假装是 Google
-    miniflare: { bindings: { GOOGLE_CLIENT_ID: TEST_CLIENT_ID, GOOGLE_TEST_JWKS: JSON.stringify(TEST_PUBLIC_JWKS) } },
+    miniflare: { bindings: { GOOGLE_CLIENT_ID: TEST_CLIENT_ID, GOOGLE_TEST_JWKS: JSON.stringify(TEST_PUBLIC_JWKS), ADMIN_TOKEN: 'test-admin' } },
   })],
 })

@@ -30,10 +30,10 @@ function assignWithUndo(character: Character) {
   if (slot < players.length) players[slot] = character
   if (slot > 20) bluffs[slot - 21] = character
 
-  // 不是配版阶段才记录
+  // 不是配版阶段才记录；选回原来那个角色不记（战绩会算成换了角色）
   let added: string | null = null
   const logs = [...s.allLogs]
-  if (s.gameState !== 0) {
+  if (s.gameState !== 0 && !(previous && sameCharacter(previous, character))) {
     const entry = slot <= 20
       ? makeLog({ message: `获得角色：${character.name}`, messager: slot + 1, source: '说书人', type: 0, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
       : makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
