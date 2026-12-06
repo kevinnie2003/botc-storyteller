@@ -73,6 +73,8 @@ export interface EndSummary {
   names: string[]
   mvp?: { counts: number[]; winners: number[] }
   achievements?: (AchievementNote[] | null)[]
+  /** 玩家给说书人点的赞、踩（匿名，只有数量） */
+  rating?: { up: number; down: number }
 }
 
 export interface GameSaveData {

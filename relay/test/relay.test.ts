@@ -2,7 +2,7 @@
 // 规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import type { ClientMessage, GrimoireInfo, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
+import type { ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
 
 const BASE = 'https://relay.test'
 
@@ -71,6 +71,14 @@ const grimoire = (name = '间谍'): GrimoireInfo => ({
   ],
   bluffs: [{ name: '士兵', imageURL: '', team: 'townsfolk' }],
   globals: [],
+})
+
+/** 说书人的夜晚顺序和记录（旁观的人看） */
+const story = (awake = 0): LiveStory => ({
+  firstNight: true, awake,
+  night: [{ order: 1, reminder: '得知一个恶魔', playerID: 0, imageURL: '', characterName: '间谍', team: 'minion' }],
+  idle: [], unassigned: [], alive: [true, false],
+  logs: [{ id: 'l1', timestamp: 1, type: 4, messager: 0, playerNumbers: [1, 2], playerCharacters: [], message: '', source: '', characterName: '', logText: '1号提名2号', playerTeams: [] }],
 })
 
 const send = (host: Client, messages: Extract<ClientMessage, { type: 'send' }>['messages']) => host.send({ type: 'send', messages })
@@ -271,8 +279,9 @@ describe('MVP 评选', () => {
     const again = await connect(code)
     again.send({ type: 'hello', seatToken: token })
     expect((await again.waitFor('mvpPick')).seat).toBe(1)
+    const since = host.log.length
     host.send({ type: 'reset', reseat: false })
-    await host.waitFor('room', (m) => !m.room.ended)
+    await host.waitFor('room', (m) => !m.room.ended, since)
     await endGame(code, hostToken, 2)
     const r = await host.waitFor('room', (m) => !!m.room.ended)
     expect(r.room.ended?.mvp).toEqual({ voted: 0, total: 2 })
@@ -326,6 +335,44 @@ describe('拉群', () => {
   })
 })
 
+describe('给说书人点赞点踩', () => {
+  it('游戏结束后才能打分，可以改、可以取消；只有说书人看到数量，看不到谁打的；新的一局清掉', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    players[0].send({ type: 'rateHost', up: true })
+    await host.settle()
+    expect(players[0].log.some((m) => m.type === 'ratePick')).toBe(false)
+
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'rateHost', up: true })
+    expect((await players[0].waitFor('ratePick')).up).toBe(true)
+    players[1].send({ type: 'rateHost', up: false })
+    players[2].send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 2 && m.room.ended?.rating?.down === 1)
+    // 改成踩、再取消
+    players[2].send({ type: 'rateHost', up: false })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1 && m.room.ended?.rating?.down === 2)
+    players[2].send({ type: 'rateHost', up: null })
+    expect((await players[2].waitFor('ratePick', (m) => m.up === null)).up).toBeNull()
+    const r = await host.waitFor('room', (m) => m.room.ended?.rating?.down === 1)
+    expect(r.room.ended?.rating).toEqual({ up: 1, down: 1 })
+    // 玩家看不到数量
+    await players[0].settle()
+    for (const p of players) expect(p.room()?.ended?.rating).toBeUndefined()
+    // 重新连上还记得自己打的
+    const tok = (players[0].log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken
+    players[0].close()
+    const again = await connect(code)
+    again.send({ type: 'hello', seatToken: tok })
+    expect((await again.waitFor('ratePick')).up).toBe(true)
+
+    const since = host.log.length
+    host.send({ type: 'reset', reseat: false })
+    await host.waitFor('room', (m) => !m.room.ended, since)
+    expect(host.room()?.ended?.rating).toBeUndefined()
+  })
+})
+
 describe('旁观', () => {
   it('说书人允许了才看得到魔典，不允许就收回；看不到别人在不在线，不能投票', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
@@ -342,10 +389,22 @@ describe('旁观', () => {
     host.send({ type: 'grimoireLive', grimoire: grimoire() })
     host.send({ type: 'watchGrimoire', allow: true })
     await host.waitFor('room', (m) => !!m.room.watchGrimoire)
-    host.send({ type: 'grimoireLive', grimoire: grimoire('男爵') })
-    expect((await s.waitFor('live', (m) => !!m.grimoire)).grimoire?.seats[0].role.name).toBe('男爵')
+    host.send({ type: 'grimoireLive', grimoire: grimoire('男爵'), story: story(1) })
+    const live = await s.waitFor('live', (m) => !!m.grimoire)
+    expect(live.grimoire?.seats[0].role.name).toBe('男爵')
+    // 夜晚顺序、正在唤醒谁、记录也一起发过来
+    expect(live.story).toMatchObject({ awake: 1, firstNight: true, alive: [true, false] })
+    expect(live.story?.logs[0].logText).toBe('1号提名2号')
+    // 玩家收不到
+    expect(players[0].log.some((m) => m.type === 'live')).toBe(false)
+    // 重新连上的旁观也马上拿到（存着的）
+    const s2 = await connect(code)
+    s2.send({ type: 'hello', watchToken: w.watchToken })
+    expect((await s2.waitFor('live', (m) => !!m.story)).story?.awake).toBe(1)
+    s2.close()
     host.send({ type: 'watchGrimoire', allow: false })
-    await s.waitFor('live', (m) => !m.grimoire, s.log.length)
+    const off = await s.waitFor('live', (m) => !m.grimoire, s.log.length)
+    expect(off.story ?? null).toBeNull()
 
     // 重新连上还是旁观；玩家掉线旁观的人看不出来
     s.close()

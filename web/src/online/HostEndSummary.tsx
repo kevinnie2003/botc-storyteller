@@ -16,6 +16,7 @@ import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
 const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
 
@@ -36,6 +37,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
     return { voted: total, total, counts: saved.mvp.counts, winners: saved.mvp.winners }
   }, [saved])
   const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
+  const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
 
@@ -44,7 +46,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
     setBusy(true)
     try {
       const { renderEndPoster } = await import('./EndPoster')
-      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists })
+      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists, rating })
       if (blob) setImage(blob)
       else throw new Error('empty')
     } catch {
@@ -64,6 +66,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
       </div>
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended ? <HostMvp /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
+      {rating ? <RatingCard rating={rating} /> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
         <Suspense fallback={null}><AchievementStats lists={lists} names={names} /></Suspense>
@@ -72,5 +75,26 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
         {image ? <ImagePreview image={image} name={t('{name}结算.png', { name: game.playName || t('说书人') })} title={t('结算图')} shareTitle={t('结算')} onClose={() => setImage(null)} /> : null}
       </Sheet>
     </>
+  )
+}
+
+/** 玩家给说书人点的赞、踩（匿名，只有数量） */
+function RatingCard({ rating }: { rating: { up: number; down: number } }) {
+  const item = (up: boolean, n: number) => {
+    const Icon = up ? ThumbsUp : ThumbsDown
+    return (
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px 0', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+        <Icon size={22} strokeWidth={2.4} /><span style={rounded(24, 900)}>{n}</span>
+      </div>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ ...rounded(18, 900), flex: 1 }}>{t('玩家评价')}</span>
+        <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{t('匿名')}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 10 }}>{item(true, rating.up)}{item(false, rating.down)}</div>
+    </div>
   )
 }

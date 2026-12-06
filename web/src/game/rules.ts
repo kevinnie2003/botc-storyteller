@@ -3,28 +3,8 @@
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'
-
-/**
- * 规则里要认的角色。中文剧本按中文名认（中文剧本的 id 是“1_22”这种），英文剧本按官方 id 或英文名认。
- * 调用时一律传中文名，比如 seatIs(c, states, '疯子')
- */
-const ROLES: Record<string, [id: string, english: string]> = {
-  酒鬼: ['drunk', 'Drunk'], // i18n-ignore
-  疯子: ['lunatic', 'Lunatic'], // i18n-ignore
-  提线木偶: ['marionette', 'Marionette'], // i18n-ignore
-  炼金术师: ['alchemist', 'Alchemist'], // i18n-ignore
-  罂粟种植者: ['poppygrower', 'Poppy Grower'], // i18n-ignore
-  魔术师: ['magician', 'Magician'], // i18n-ignore
-  间谍: ['spy', 'Spy'], // i18n-ignore
-  寡妇: ['widow', 'Widow'], // i18n-ignore
-  僧侣: ['monk', 'Monk'], // i18n-ignore
-}
-
-/** 这个角色的各种叫法：中文名，加上英文名 */
-const namesOf = (name: string) => (ROLES[name] ? [name, ROLES[name][1]] : [name])
-
-/** 这个名字是不是这个角色（中文名或英文名） */
-export const isRoleName = (name: string, role: string) => namesOf(role).includes(name)
+import { namesOf, ROLES } from './roleNames'
+export { isRoleName } from './roleNames'
 
 /** 这张牌是不是这个角色（只看牌，不看标记） */
 export function cardIs(c: Character | undefined, name: string): boolean {

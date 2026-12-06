@@ -255,7 +255,15 @@ export class UserData extends DurableObject<object> {
         try {
           const final = JSON.parse(detail ?? 'null') as FinalInfo | null
           if (final) {
-            p = { ...p, perf: seatPerf(final.game, p.seat, final.roles), mvp: mvpOf(final.recap, p.seat) }
+            // 精简过的复盘没有时间戳，算不出时长：用以前记的
+            const perf = seatPerf(final.game, p.seat, final.roles)
+            if (!perf.minutes && p.perf?.minutes) perf.minutes = p.perf.minutes
+            p = { ...p, perf, mvp: mvpOf(final.recap, p.seat) }
+            // 玩家评选 MVP 一共几个人投（复盘里存了票数的才有）
+            const counts = (final as { mvp?: { counts?: unknown } }).mvp?.counts
+            if (p.peerMvp !== undefined && p.peerVoters === undefined && Array.isArray(counts)) {
+              p.peerVoters = counts.reduce((a: number, b) => a + (typeof b === 'number' ? b : 0), 0)
+            }
             this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify(p), p.gameId)
           }
         } catch { /* 复盘坏了就不补 */ }

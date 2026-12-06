@@ -611,7 +611,7 @@ function Spectators() {
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>
-      <STRow title={t('允许旁观的人看魔典')} hint={t('玩家页选座位时点“旁观”就是旁观的人。允许后他们能看到完整的魔典，跟着你这边实时变。')}>
+      <STRow title={t('允许旁观的人看魔典')} hint={t('玩家页选座位时点“旁观”就是旁观的人。允许后他们看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁、记录，跟着你这边实时变。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>

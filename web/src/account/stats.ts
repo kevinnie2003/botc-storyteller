@@ -1,6 +1,5 @@
 // 玩家战绩的统计（纯函数，测试在 stats.test.ts）。plays 是从新到旧排的（中转按结束时间倒序给）
 import { t } from '../i18n'
-import { isRoleName } from '../game/rules'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 
 export interface Tally { games: number; wins: number }
@@ -157,6 +156,19 @@ export interface HostedStats {
   bigGames: number
   /** 打到只剩 3 人以内才分胜负的局数 */
   closeGames: number
+  /** 玩家给的赞、踩一共几个；收到 5 个以上赞、没有踩的局数；赞和踩都有 2 个以上的局数 */
+  likes: number
+  dislikes: number
+  praised: number
+  mixed: number
+  /** 挂了传奇角色“失败的上帝”的局数 */
+  fiasco: number
+  /** 结束了的局里最长的几天、打到第 6 天以上的局数 */
+  maxDays: number
+  longGames: number
+  /** 全桌都点了赞（至少 5 人、没有踩）的局数；打了 3 小时以上的局数 */
+  allLikes: number
+  epicGames: number
 }
 
 export function hostedStats(list: HostedGame[]): HostedStats {
@@ -174,6 +186,13 @@ export function hostedStats(list: HostedGame[]): HostedStats {
     maxPlayers: Math.max(0, ...done.map((g) => g.players)),
     bigGames: done.filter((g) => g.players >= BIG_TABLE).length,
     closeGames: done.filter((g) => g.aliveEnd !== undefined && g.aliveEnd <= FINAL).length,
+    likes: list.reduce((n, g) => n + (g.up ?? 0), 0), dislikes: list.reduce((n, g) => n + (g.down ?? 0), 0),
+    praised: list.filter((g) => (g.up ?? 0) >= 5 && !g.down).length,
+    mixed: list.filter((g) => (g.up ?? 0) >= 2 && (g.down ?? 0) >= 2).length,
+    fiasco: list.filter((g) => g.fiasco).length,
+    maxDays: Math.max(0, ...done.map((g) => g.days)), longGames: done.filter((g) => g.days >= LONG).length,
+    allLikes: list.filter((g) => g.players >= 5 && (g.up ?? 0) >= g.players && !g.down).length,
+    epicGames: done.filter((g) => (g.minutes ?? 0) >= EPIC_MINUTES).length,
   }
 }
 
@@ -181,150 +200,7 @@ export function hostedStats(list: HostedGame[]): HostedStats {
 export const BIG_TABLE = 15
 /** 只剩几个人算决战（成就“最后三人”“势均力敌”） */
 export const FINAL = 3
-
-export interface Achievement {
-  id: string
-  /** 分级的成就（比如局数：初次登场、常客、老玩家、老戏骨）一共几级、到了第几级（0 是还没达成）；不分级的 levels 是 1 */
-  level: number
-  levels: number
-  /** 能多次达成的（比如大义灭亲）达成了几次；只能达成一次的没有 */
-  times?: number
-  /** 达成了没有（至少到了第一级） */
-  done: boolean
-  /** 进度：have/need，need 是下一级要的数（到顶了就是最高一级的） */
-  have: number
-  need: number
-}
-
-/** 分级成就每一级要的数（名字、说明在 StatsView 的 BADGES，按这里的顺序一级一级写） */
-export const TIERS = {
-  games: [1, 10, 50, 100],
-  wins: [1, 25],
-  streak: [3, 5, 10],
-  demonWin: [1, 5],
-  scripts: [3, 10],
-  demonHunter: [1, 5],
-  mvp: [1, 5],
-  peerMvp: [1, 5, 20],
-  hours: [10, 24, 100],
-  host: [1, 10, 50],
-} as const
-
-/**
- * 成就：每次打开时按战绩现算，不另外存。名字、说明、图标在 StatsView 里（要翻译）。
- * 同一个数的（局数、赢的局数、连胜、当恶魔赢、剧本、投出恶魔、MVP、带完的局）合成一个分级成就，到了更高的数就升级换名字；
- * 数的东西不一样的分开。按类别排：局数、输赢、阵营和角色、表现、MVP、一起玩的人、说书人。plays 从新到旧
- */
-export function achievements(s: PlayStats, h: HostedStats | null, plays: PlayRecord[] = []): Achievement[] {
-  const a = (id: string, have: number, need: number): Achievement => ({ id, level: have >= need ? 1 : 0, levels: 1, have: Math.min(have, need), need, done: have >= need })
-  /** 能多次达成的：做到一次算一次，进度就是有没有做到过（n 是次数）；进度另算的（比如最多几人）传 have */
-  const many = (id: string, n: number, need = 1, have = n): Achievement => ({ ...a(id, have, need), ...(n >= 1 && have >= need ? { times: n } : {}) })
-  /** 分级的：value 到了第几级；repeat 的（当恶魔赢、投出恶魔、MVP）达成后也写次数 */
-  const tier = (id: keyof typeof TIERS, value: number, repeat = false): Achievement => {
-    const needs = TIERS[id]
-    const level = needs.filter((n) => value >= n).length
-    const need = needs[Math.min(level, needs.length - 1)]
-    return { id, level, levels: needs.length, have: Math.min(value, need), need, done: level > 0, ...(repeat && level > 0 && value >= 1 ? { times: value } : {}) }
-  }
-  const count = (f: (p: PlayRecord) => boolean) => plays.filter(f).length
-  const teamWin = (k: (typeof TEAMS)[number]) => s.byTeam[k].wins
-  const allTeams = (['townsfolk', 'outsider', 'minion', 'demon'] as const).filter((k) => s.byTeam[k].games > 0).length
-  const mvps = s.mvp.win + s.mvp.lose + s.mvp.mvp
-  const perf = (f: (x: NonNullable<PlayRecord['perf']>, p: PlayRecord) => boolean) => count((p) => !!p.perf && f(p.perf, p))
-  const maxOf = (xs: number[]) => Math.max(0, ...xs)
-  const LONG = 6
-  const isRole = (zh: string) => count((p) => isRoleName(p.role, zh))
-  const byDay = new Map<string, number>()
-  for (const p of plays) if (p.endedAt > 0) { const d = new Date(p.endedAt).toDateString(); byDay.set(d, (byDay.get(d) ?? 0) + 1) }
-  const sum = (f: (x: NonNullable<PlayRecord['perf']>, p: PlayRecord) => number) => plays.reduce((n, p) => n + (p.perf ? f(p.perf, p) : 0), 0)
-  return [
-    // 局数、输赢
-    tier('games', s.games),
-    tier('wins', s.wins),
-    tier('streak', s.bestStreak),
-    a('goodWin10', s.good.wins, 10),
-    a('evilWin10', s.evil.wins, 10),
-    // 阵营和角色
-    tier('demonWin', teamWin('demon'), true),
-    many('minionWin', teamWin('minion')),
-    many('outsiderWin', teamWin('outsider')),
-    many('traveler', s.byTeam.traveler.games),
-    many('drunk', isRole('酒鬼')), // i18n-ignore 角色名（英文名也认）
-    many('lunatic', isRole('疯子')), // i18n-ignore
-    many('marionette', isRole('提线木偶')), // i18n-ignore
-    a('allTeams', allTeams, 4),
-    a('roles20', s.roles.length, 20),
-    a('mainRole', maxOf(s.roles.map((r) => r.games)), 10),
-    tier('scripts', s.scripts),
-    // 游戏中途换角色、换阵营
-    many('reborn', perf((f) => (f.roleChanges ?? 0) > 0)),
-    many('thrice', perf((f) => (f.roleChanges ?? 0) >= 2)),
-    many('crowned', perf((f) => !!f.becameDemon)),
-    many('heir', perf((f, p) => !!f.passedDemon && p.win)),
-    many('redeemed', perf((f) => f.turned === 'good')),
-    many('fallen', perf((f) => f.turned === 'evil')),
-    many('turncoat', perf((f, p) => !!f.turned && p.win)),
-    // 表现
-    tier('demonHunter', s.perf.votedDemon, true),
-    many('betrayal', perf((f, p) => p.evil && f.votedDemon > 0)),
-    many('ghostVote', sum((f) => f.deadVoteDemon ?? 0)),
-    many('keyVote', sum((f) => f.keyVote ?? 0)),
-    many('selfVote', sum((f) => f.selfVote ?? 0)),
-    many('friendlyFire', sum((f, p) => (p.evil ? 0 : f.votedTeammate ?? 0))),
-    a('nominator', s.perf.nominations, 30),
-    many('target', perf((f) => f.nominated >= 3)),
-    many('dodge', perf((f) => f.nominated > 0 && !f.death)),
-    many('firstBlood', perf((f) => f.death === 'executed' && f.deathDay === 1)),
-    many('goldenCicada', perf((f, p) => p.team === 'demon' && f.death === 'executed' && p.win)),
-    many('invisible', perf((f, p) => p.team === 'demon' && p.win && f.nominated === 0)),
-    many('disguise', perf((f, p) => p.team === 'minion' && p.win && f.nominated === 0)),
-    many('revive', perf((f) => (f.revived ?? 0) > 0)),
-    a('martyr', perf((f, p) => !!f.death && p.win), 5),
-    a('survivor', s.perf.death.alive, 10),
-    many('finalThree', perf((f, p) => f.aliveEnd !== undefined && f.aliveEnd <= FINAL && !f.death && p.win)),
-    // 一局的长短、一天玩几局
-    many('quickWin', perf((f, p) => p.win && f.days > 0 && f.days <= 2)),
-    many('longGame', perf((f) => f.days >= LONG), LONG, maxOf(plays.map((p) => p.perf?.days ?? 0))),
-    many('bigTable', count((p) => p.playerCount >= BIG_TABLE), BIG_TABLE, maxOf(plays.map((p) => p.playerCount))),
-    tier('hours', Math.floor(s.perf.minutes / 60)),
-    a('marathonDay', maxOf([...byDay.values()]), 5),
-    many('nightOwl', count((p) => p.endedAt > 0 && new Date(p.endedAt).getHours() < 5)),
-    // MVP
-    tier('mvp', mvps, true),
-    many('loseMvp', s.mvp.lose),
-    tier('peerMvp', s.peerMvp.mvp, true),
-    // 一起玩的人
-    a('mates10', s.mates.length, 10),
-    a('partner', maxOf(s.mates.map((m) => m.games)), 10),
-    a('nemesis', maxOf(s.mates.map((m) => m.against.games)), 10),
-    a('evilPact', maxOf(s.mates.map((m) => m.evilWins)), 3),
-    // 说书人
-    tier('host', h?.finished ?? 0),
-    many('hostBig', h?.bigGames ?? 0, BIG_TABLE, h?.maxPlayers ?? 0),
-    many('hostClose', h?.closeGames ?? 0),
-    a('hostBalance', Math.min(h?.goodWins ?? 0, h?.evilWins ?? 0), 5),
-  ]
-}
-
-/** 这局怎么达成的：new 第一次达成、up 升了级（换了名字）、again 能多次达成的又一次 */
-export type AchievementChange = 'new' | 'up' | 'again'
-
-/** 这一局达成的成就：只算到这一局为止，去掉这局算一遍、加上这局算一遍，比较等级和次数。结算页和战绩里点开一局用 */
-export function gameAchievements(plays: PlayRecord[], hosted: HostedGame[], gameId: string): (Achievement & { change: AchievementChange })[] {
-  // 战绩是新的在前：只看这一局和更早的（战绩里点开以前的一局，算的是那时新达成的）
-  const at = plays.findIndex((p) => p.gameId === gameId)
-  if (at < 0) return []
-  const upto = plays.slice(at)
-  const others = upto.slice(1)
-  const endedAt = plays[at].endedAt
-  const hostedThen = hosted.filter((g) => g.savedAt <= endedAt)
-  const h = hostedThen.length ? hostedStats(hostedThen) : null
-  const before = new Map(achievements(playStats(others), h, others).map((a) => [a.id, a]))
-  return achievements(playStats(upto), h, upto).flatMap((a): (Achievement & { change: AchievementChange })[] => {
-    const b = before.get(a.id)
-    if (!a.done) return []
-    if (!b?.done) return [{ ...a, change: 'new' }]
-    if (a.level > b.level) return [{ ...a, change: 'up' }]
-    return (a.times ?? 0) > (b.times ?? 0) ? [{ ...a, change: 'again' }] : []
-  })
-}
+/** 打到第几天算持久战（成就“持久战”“漫漫长夜”） */
+export const LONG = 6
+/** 一局打了多少分钟算史诗之战（成就“史诗之战”“熬鹰”） */
+export const EPIC_MINUTES = 180

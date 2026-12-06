@@ -7,11 +7,12 @@ import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { isNight, shareableStatus } from '../game/rules'
 import { grimoireSnapshot } from './grimoire'
+import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, GroupInfo, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
@@ -223,11 +224,24 @@ function scheduleLive(now = false) {
   liveTimer = window.setTimeout(() => {
     liveTimer = 0
     if (!useHost.getState().room?.watchGrimoire) return
-    const grimoire = grimoireSnapshot(game())
-    const key = JSON.stringify(grimoire)
+    const s = game()
+    const grimoire = grimoireSnapshot(s)
+    const story = liveStory(s)
+    const key = JSON.stringify([grimoire, story])
     if (key === lastLive) return
-    if (socket?.send({ type: 'grimoireLive', grimoire })) lastLive = key
+    if (socket?.send({ type: 'grimoireLive', grimoire, story })) lastLive = key
   }, now ? 50 : 800)
+}
+
+/** 旁观的人看的夜晚顺序（和说书人现在看的那一晚一样）和记录（去掉录音） */
+function liveStory(s: ReturnType<typeof game>): LiveStory {
+  const order = nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.firstNightOrder)
+  return {
+    firstNight: s.firstNightOrder, awake: s.currentlyAwakePlayerIndex,
+    night: order.night, idle: order.idle, unassigned: [...order.unassigned],
+    alive: s.playersIsAlive,
+    logs: s.allLogs.map((e) => { const { audioURL, ...rest } = e; void audioURL; return rest }),
+  }
 }
 
 function onMessage(msg: ServerMessage) {
@@ -341,7 +355,10 @@ function keepEndSummary(room: RoomInfo | null) {
   if (!room || !ended || !s.gameWinner || (ended.gameId && ended.gameId !== s.gameID)) return
   const mvp = ended.mvp?.winners ? { counts: ended.mvp.counts ?? [], winners: ended.mvp.winners } : s.endSummary?.mvp
   const achievements = ended.achievements?.some((l) => l !== null) ? ended.achievements : s.endSummary?.achievements
-  const summary: EndSummary = { names: room.seats.map((x) => (x.taken ? x.name : '')), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}) }
+  const rating = ended.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : s.endSummary?.rating
+  const summary: EndSummary = {
+    names: room.seats.map((x) => (x.taken ? x.name : '')), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
+  }
   if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return
   setGame({ endSummary: summary })
   saveGame()

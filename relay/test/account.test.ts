@@ -326,6 +326,17 @@ describe('玩家战绩', () => {
     players[1].send({ type: 'account', token: bob.token })
     await players[0].waitFor('account')
     await players[1].waitFor('account')
+    // 1号（间谍）看了说书人发的魔典，2号的那份没看
+    const st = await connect(code)
+    st.send({ type: 'hello', hostToken })
+    await st.waitFor('host')
+    st.send({ type: 'send', messages: [
+      { id: 'g1', seat: 0, kind: 'grimoire', text: '', grimoire: { seats: [], bluffs: [], globals: [] } },
+      { id: 'g2', seat: 1, kind: 'grimoire', text: '', grimoire: { seats: [], bluffs: [], globals: [] } },
+    ] })
+    await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'g1'))
+    players[0].send({ type: 'ack', id: 'g1' })
+    await st.waitFor('host', (m) => m.messages.some((x) => x.id === 'g1' && !!x.readAt))
     await exports.default.fetch(`${BASE}/rooms/${code}/final`, {
       method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
       body: JSON.stringify({ winner: 'good', results: [true, true, false], recap: null, game: { gameID: 'peer-1' }, roles: [{ name: '厨师', evil: false }, { name: '僧侣', evil: false }, { name: '小恶魔', evil: true }] }),
@@ -338,8 +349,9 @@ describe('玩家战绩', () => {
       a = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
       if (!a[0]?.peerMvp) await new Promise((r) => setTimeout(r, 20))
     }
-    expect(a[0]).toMatchObject({ gameId: 'peer-1', peerMvp: true, peerVotes: 2, mvp: [] })
+    expect(a[0]).toMatchObject({ gameId: 'peer-1', peerMvp: true, peerVotes: 2, peerVoters: 3, mvp: [], sawGrimoire: true })
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
+    expect(b[0].sawGrimoire).toBeUndefined()
     expect(b[0].peerMvp).toBe(false)
     expect(b[0].peerVotes).toBe(1)
     // 战绩里点开这一局：存着评选结果和各座位的昵称
@@ -395,13 +407,15 @@ describe('玩家战绩', () => {
     expect(plays[0].perf?.death).toBeUndefined()
     expect(plays[0].mvp).toEqual(['win'])
     // 2 个人 1 个活着，1 票刚好够：关键一票；游戏结束时活着 1 个
-    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 2 })
+    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 3 })
     // 旧版本算的表现（没有 v）：读的时候从存下的复盘重算
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
-      state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0 } }))
+      state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, minutes: 42 } }))
     })
     const again = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
-    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 2 })
+    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 3 })
+    // 精简过的复盘没有时间戳：时长用以前记的
+    expect(again[0].perf?.minutes).toBe(42)
   })
 
   it('退出登录（发 null）以后不再记', async () => {
@@ -434,8 +448,8 @@ describe('说书人战绩', () => {
     await call('/me/games/h3', { method: 'DELETE', token: alice.token })
     const hosted = (await call<{ id: string }[]>('/me/hosted', { token: alice.token })).body
     expect(hosted).toEqual([
-      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, v: 2 },
-      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, v: 2 },
+      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, v: 3 },
+      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, v: 3 },
     ])
   })
   it('旧版本的摘要读的时候重算', async () => {
@@ -447,6 +461,6 @@ describe('说书人战绩', () => {
       state.storage.sql.exec('UPDATE game_summaries SET json = ?', JSON.stringify({ id: 'h1', savedAt: 10, playName: '暗流涌动', players: 3, winner: 'good', days: 0, nights: 0 }))
     })
     const hosted = (await call<{ aliveEnd?: number; v?: number }[]>('/me/hosted', { token: alice.token })).body
-    expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: 2 })
+    expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: 3 })
   })
 })

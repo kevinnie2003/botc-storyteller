@@ -1,6 +1,7 @@
 // 玩家战绩的统计：npm test
 import { describe, expect, it } from 'vitest'
-import { achievements, gameAchievements, hostedStats, playStats, winRate } from './stats'
+import { hostedStats, playStats, winRate } from './stats'
+import { achievements, gameAchievements, isRare } from './achievements'
 import type { PlayRecord } from '../net/protocol'
 
 const play = (role: string, evil: boolean, win: boolean, playName = '暗流涌动'): PlayRecord => ({
@@ -67,7 +68,7 @@ describe('战绩统计', () => {
       { id: '2', savedAt: 2, playName: '暗流涌动', players: 10, winner: 'evil', days: 4, nights: 4 },
       { id: '3', savedAt: 3, playName: '黯月初升', players: 12, days: 1, nights: 1 },
     ])
-    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0 })
+    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0, likes: 0, dislikes: 0, praised: 0, mixed: 0, fiasco: 0, maxDays: 4, longGames: 0, allLikes: 0, epicGames: 0 })
   })
   it('成就：达成的、没达成的进度', () => {
     const s = playStats([{ ...play('小恶魔', true, true), team: 'demon' }, play('厨师', false, false)])
@@ -169,6 +170,180 @@ describe('战绩统计', () => {
     expect(get('invisible')?.done).toBe(false)
     expect(get('hours')).toMatchObject({ level: 0, levels: 3, need: 10 })
     expect(new Set(list.map((x) => x.id)).size).toBe(list.length)
+  })
+  it('更多成就：吃瓜、冷眼旁观、首日斩首、引颈就戮、刀下留人、说书人的赞踩和失败的上帝', () => {
+    const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
+    const plays: PlayRecord[] = [
+      // 没提名、没被提名、一票没投，活到最后
+      { ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0 } },
+      { ...play('洗衣妇', false, true), perf: { ...perf, demonDay1: true, calledDemon: 1, roleChanges: 3 } },
+      // 邪恶时第一天恶魔被处决不算首日斩首
+      { ...play('投毒者', true, false), team: 'minion', perf: { ...perf, demonDay1: true, death: 'executed', deathDay: 1, selfNomExecuted: 1, blockSaved: 2 } },
+    ]
+    const hosted = [
+      { id: '1', savedAt: 1, playName: '', players: 7, winner: 'good' as const, days: 2, nights: 2, up: 6, down: 0, fiasco: true },
+      { id: '2', savedAt: 2, playName: '', players: 7, winner: 'evil' as const, days: 2, nights: 2, up: 3, down: 2 },
+      { id: '3', savedAt: 3, playName: '', players: 7, winner: 'evil' as const, days: 2, nights: 2, up: 2, down: 1 },
+    ]
+    const h = hostedStats(hosted)
+    expect(h).toMatchObject({ likes: 11, dislikes: 3, praised: 1, mixed: 1, fiasco: 1 })
+    const list = achievements(playStats(plays), h, plays)
+    const get = (id: string) => list.find((a) => a.id === id)
+    for (const id of ['bystander', 'abstainer', 'swiftJustice', 'calledDemon', 'shapeshifter', 'selfSacrifice', 'hostPraised', 'hostMixed', 'hostFiasco']) expect(get(id)?.done, id).toBe(true)
+    expect(get('swiftJustice')?.times).toBe(1)
+    expect(get('blockSaved')).toMatchObject({ done: true, times: 2 })
+    expect(get('hostLikes')).toMatchObject({ level: 1, levels: 3, have: 11, need: 50 })
+    // 一天就结束的局不算吃瓜、冷眼旁观
+    const short = [{ ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0, days: 1 } }]
+    const s = achievements(playStats(short), null, short)
+    expect(s.find((a) => a.id === 'bystander')?.done).toBe(false)
+    expect(s.find((a) => a.id === 'abstainer')?.done).toBe(false)
+  })
+  it('再多一批：连败、翻身、两面派、连着当恶魔、同一个剧本、投票提名、说书人的长局和剧本', () => {
+    const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
+    const day = new Date(2026, 10, 20, 20).getTime()
+    // 从旧到新：连输 5 局，然后当恶魔赢、再当恶魔赢（同一天善良也赢过）
+    const old: PlayRecord[] = [
+      ...Array.from({ length: 5 }, (_, i) => ({ ...play('厨师', false, false), endedAt: day - 86400000 * (10 - i) })),
+      { ...play('小恶魔', true, true), team: 'demon', endedAt: day, perf: { ...perf, nominated: 3, votes: 3, votedOut: 3 } },
+      { ...play('小恶魔', true, false), team: 'demon', endedAt: day + 1000, perf: { ...perf, death: 'executed' as const, deathDay: 1 } },
+      { ...play('洗衣妇', false, true), endedAt: day + 2000, perf: { ...perf, nominations: 4, votes: 8, votedOut: 2 } },
+    ]
+    const plays = old.reverse()
+    const hosted = [
+      ...['a', 'b', 'c', 'd', 'e'].map((n, i) => ({ id: n, savedAt: i, playName: n, players: 7, winner: 'good' as const, days: 2, nights: 2 })),
+      { id: 'f', savedAt: 9, playName: 'a', players: 7, winner: 'evil' as const, days: 6, nights: 6 },
+    ]
+    const h = hostedStats(hosted)
+    expect(h).toMatchObject({ maxDays: 6, longGames: 1 })
+    const list = achievements(playStats(plays), h, plays)
+    const get = (id: string) => list.find((a) => a.id === id)
+    for (const id of ['loseStreak', 'comeback', 'twoFaced', 'demonTwice', 'sharpshooter', 'ironWall', 'demonDown1', 'nomSpree', 'handRaiser', 'hostLong', 'hostScripts']) {
+      expect(get(id)?.done, id).toBe(true)
+    }
+    expect(get('oneScript')).toMatchObject({ done: false, have: 8, need: 20 })
+    for (const id of ['loneHero', 'nomExecuted', 'unanimous']) expect(get(id)?.done, id).toBe(false)
+    // 孤胆英雄要赢；一致好评要全票、至少 5 票；一呼百应累计 10 次
+    const more: PlayRecord[] = [
+      { ...play('厨师', false, true), perf: { ...perf, soleGood: true, nomExecuted: 6 }, peerMvp: true, peerVotes: 5, peerVoters: 5 },
+      { ...play('厨师', false, false), perf: { ...perf, soleGood: true, nomExecuted: 4 }, peerMvp: true, peerVotes: 3, peerVoters: 3 },
+      { ...play('厨师', false, true), peerMvp: true, peerVotes: 5, peerVoters: 6 },
+    ]
+    const l2 = achievements(playStats(more), null, more)
+    expect(l2.find((a) => a.id === 'loneHero')).toMatchObject({ done: true, times: 1 })
+    expect(l2.find((a) => a.id === 'unanimous')).toMatchObject({ done: true, times: 1 })
+    expect(l2.find((a) => a.id === 'nomExecuted')).toMatchObject({ done: true, have: 10 })
+    expect(get('comeback')?.times).toBe(1)
+    // 每一票都处决了人才算弹无虚发
+    expect(get('sharpshooter')?.times).toBe(1)
+  })
+  it('角色专属、提名投票、时长、一起玩的人、说书人（第三批）', () => {
+    const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
+    const day = new Date(2026, 10, 20, 9).getTime()
+    const D = 86400000
+    const mate = (evil: boolean) => [{ id: 'm', evil }]
+    // 从旧到新，连着 7 天每天一局
+    const old: PlayRecord[] = [
+      { ...play('猎手', false, true), endedAt: day, perf: { ...perf, slayerShot: true, minutes: 25 }, mates: mate(true) },
+      { ...play('Virgin', false, true), endedAt: day + D, perf: { ...perf, virginKill: true, minutes: 200 }, mates: mate(true) },
+      { ...play('小恶魔', true, true), team: 'demon', endedAt: day + 2 * D, perf: { ...perf, charmedDemon: true }, mates: mate(false) },
+      { ...play('圣徒', false, false), endedAt: day + 3 * D, perf: { ...perf, death: 'executed' as const, deathDay: 1 }, mates: mate(true) },
+      { ...play('镇长', false, true), endedAt: day + 4 * D, perf: { ...perf, aliveEnd: 3 }, mates: mate(false) },
+      { ...play('投毒者', true, true), team: 'minion', endedAt: day + 5 * D, perf: { ...perf, death: 'executed' as const, deathDay: 2, nominations: 1, calledDemon: 1, clutchDemon: 1, blockSaved: 2 }, mates: mate(true) },
+      { ...play('乞丐', false, false), team: 'traveler', playName: 'Bad Moon Rising', endedAt: day + 6 * D, perf: { ...perf, death: 'executed' as const, deathDay: 2, firstNoms: 3, nomDays: 3, votes: 6, nomsTotal: 6, executedByTeam: true }, mates: mate(false) },
+    ]
+    const plays = old.reverse()
+    const h = hostedStats([
+      { id: 'a', savedAt: 1, playName: 'x', players: 6, winner: 'good', days: 3, nights: 3, up: 6, down: 0, minutes: 190 },
+    ])
+    expect(h).toMatchObject({ allLikes: 1, epicGames: 1 })
+    const list = achievements(playStats(plays), h, plays)
+    const get = (id: string) => list.find((a) => a.id === id)
+    for (const id of ['slayerShot', 'virginSword', 'snakeCharmer', 'saintMartyr', 'scapegoat', 'exiled', 'oneShot', 'clutch', 'vanguard', 'fence', 'closeCall', 'teamSacrifice', 'blitz', 'epic', 'dayStreak', 'earlyBird', 'rivals', 'hostAllLikes', 'hostEpic']) {
+      expect(get(id)?.done, id).toBe(true)
+    }
+    // 和 m 前三局都对立（相爱相杀）；同阵营都赢最长连着 2 局（镇长、投毒者），不够 3 局
+    expect(get('allies')?.done).toBe(false)
+    expect(get('baseThree')).toMatchObject({ done: false, have: 2 })
+    expect(get('hostMainScript')).toMatchObject({ done: false, have: 1 })
+  })
+  it('角色专属（第二批）', () => {
+    const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 5, nights: 5 }
+    const plays: PlayRecord[] = [
+      { ...play('小恶魔', true, true), team: 'demon', perf: { ...perf, scarletHeir: true, possessed: true } },
+      { ...play('舞蛇人', false, false), perf: { ...perf, charmedAway: true, hagChanges: 3, witchCurse: true, golemKill: true, professorRevive: true, gunKill: true, philosopherGained: true } },
+      { ...play('Mastermind', true, true), team: 'minion', perf: { ...perf, demonExecuted: true }, sawGrimoire: true },
+      { ...play('利维坦', true, true), team: 'demon', perf },
+    ]
+    const list = achievements(playStats(plays), null, plays)
+    for (const id of ['scarletHeir', 'charmedAway', 'possessed', 'hagChef', 'witchCurse', 'golemPunch', 'professorRevive', 'mastermind', 'leviathan', 'gunKill', 'philosopher', 'grimoirePeek']) {
+      expect(list.find((a) => a.id === id)?.done, id).toBe(true)
+    }
+    // 利维坦只撑到第 4 天不算
+    const short = [{ ...play('利维坦', true, true), team: 'demon', perf: { ...perf, days: 4 } }]
+    expect(achievements(playStats(short), null, short).find((a) => a.id === 'leviathan')?.done).toBe(false)
+  })
+  it('角色专属（第四批）', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
+    const plays: PlayRecord[] = [
+      { ...play('小恶魔', true, false), team: 'demon', perf: { ...perf, starPass: true, death: 'night' } },
+      { ...play('方古', true, true), team: 'demon', perf: { ...perf, fangJump: true } },
+      { ...play('政客', true, true), team: 'outsider', perf },
+      { ...play('涡流', true, true), team: 'demon', perf: { ...perf, noExecEnd: true } },
+      { ...play('农夫', false, true), perf: { ...perf, farmerPass: true, death: 'night' } },
+      { ...play('守鸦人', false, true), perf: { ...perf, death: 'night' } },
+      { ...play('贤者', false, false), perf: { ...perf, death: 'night' } },
+      { ...play('精神病患者', true, true), team: 'minion', perf: { ...perf, psychoKill: true } },
+      { ...play('隐士', false, false), team: 'outsider', perf: { ...perf, death: 'executed' } },
+      { ...play('畸形秀演员', false, true), team: 'outsider', perf: { ...perf, mutantExecuted: true, death: 'day' } },
+      { ...play('莽夫', true, true), team: 'outsider', perf: { ...perf, turned: 'evil' } },
+      { ...play('茶艺师', false, true), perf: { ...perf, neighborsAlive: true } },
+      { ...play('炼金术师', false, true), perf },
+    ]
+    const list = achievements(playStats(plays), null, plays)
+    for (const id of ['starPass', 'fangJump', 'politician', 'vortox', 'farmerPass', 'ravenkeeper', 'sage', 'psychopath', 'recluse', 'mutant', 'goon', 'teaLady', 'alchemist']) {
+      expect(list.find((a) => a.id === id)?.done, id).toBe(true)
+    }
+    // 政客没有邪恶标记（还是善良）不算；涡流赢了但最后一天处决了人不算
+    const no: PlayRecord[] = [
+      { ...play('政客', false, true), team: 'outsider', perf },
+      { ...play('涡流', true, true), team: 'demon', perf },
+    ]
+    const none = achievements(playStats(no), null, no)
+    for (const id of ['politician', 'vortox']) expect(none.find((a) => a.id === id)?.done, id).toBe(false)
+  })
+  it('角色专属（第五批）', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
+    const flags = { atheistExec: true, voudonExec: true, harpyExec: true, yaggaBurst: true, gnomeKill: true, pacifistSave: true, lleechSurvive: true, advocateSave: true, foolSurvive: true, zombuulSurvive: true, judgeCall: true, mezTurn: true, hadikhiaBurst: true, engineerDemon: true, vigorMinion: true, moonchildCurse: true, harlotPair: true, gangsterKill: true, riotBurst: true, choirKing: true, godfatherKill: true, cerenovusExec: true, grandmaPair: true, hatterSwap: true, scapegoatExec: true, poBurst: true, doubleExec: true, bansheeNoms: true, princessSave: true, vizierExec: true, huntsmanSave: true, damselSaved: true, shabalothRevive: true, minstrelHit: true, tinkerDeath: true, barberSwap: true }
+    const plays: PlayRecord[] = [
+      { ...play('珀', false, false), perf: { ...perf, ...flags } },
+      { ...play('无神论者', false, true), perf: { ...perf, atheistExec: true } },
+      { ...play('哥布林', true, true), team: 'minion', perf: { ...perf, death: 'executed' } },
+      { ...play('Boomdandy', true, false), team: 'minion', perf: { ...perf, death: 'executed', aliveEnd: 3 } },
+      { ...play('呆瓜', false, true), team: 'outsider', perf: { ...perf, death: 'day' } },
+      { ...play('召唤师', true, true), team: 'minion', perf: { ...perf, summoned: true } },
+      { ...play('半兽人', true, true), team: 'outsider', perf },
+      { ...play('镇长', false, true), perf: { ...perf, noExecEnd: true, aliveEnd: 3 } },
+      { ...play('异教领袖', true, true), perf: { ...perf, turned: 'evil' } },
+      { ...play('疯子', false, true), team: 'outsider', perf: { ...perf, death: 'executed' } },
+    ]
+    const list = achievements(playStats(plays), null, plays)
+    for (const id of ['poBurst', 'butcher', 'banshee', 'princess', 'goblin', 'vizier', 'boomdandy', 'huntsman', 'damsel', 'shabaloth', 'minstrel', 'tinker', 'klutz', 'barber', 'summoner', 'riot', 'choirboy', 'godfather', 'cerenovus', 'grandmother', 'hatter', 'ogre', 'scapegoatTraveler', 'mayorStandoff', 'hadikhia', 'engineer', 'vigormortis', 'moonchild', 'cultLeader', 'harlot', 'gangster', 'lunaticExecuted', 'pacifist', 'lleech', 'devilsAdvocate', 'fool', 'zombuul', 'judge', 'mezepheles', 'atheist', 'voudon', 'harpy', 'yaggababble', 'gnome']) {
+      expect(list.find((a) => a.id === id)?.done, id).toBe(true)
+    }
+    // 哥布林被处决但邪恶输了、呆瓜死了善良也输了不算
+    const no: PlayRecord[] = [
+      { ...play('哥布林', true, false), team: 'minion', perf: { ...perf, death: 'executed' } },
+      { ...play('呆瓜', false, false), team: 'outsider', perf: { ...perf, death: 'day' } },
+    ]
+    const none = achievements(playStats(no), null, no)
+    for (const id of ['goblin', 'klutz']) expect(none.find((a) => a.id === id)?.done, id).toBe(false)
+  })
+  it('稀有：手挑的；分级的到了最高一级', () => {
+    expect(isRare('golemPunch', 0)).toBe(true)
+    expect(isRare('hagChef', 1)).toBe(false)
+    expect(isRare('games', 3)).toBe(false)
+    expect(isRare('games', 4)).toBe(true)
   })
   it('玩家评选的 MVP 和 AI 的分开算：次数、得票、分级成就', () => {
     const plays: PlayRecord[] = [

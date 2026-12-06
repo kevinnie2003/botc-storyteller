@@ -7,8 +7,9 @@ import { rounded } from '../ui/kit'
 import { teamColor } from '../game/teams'
 import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { isEnglish, locale, t } from '../i18n'
-import { winRate, type Achievement, type PlayStats, type RoleTally, type Tally } from './stats'
-import { Badge, BADGES } from './StatsView'
+import { winRate, type PlayStats, type RoleTally, type Tally } from './stats'
+import { BADGES, type Achievement } from './achievements'
+import { Badge } from './StatsView'
 
 const W = 900
 const BG = '#dedacd'

@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -62,6 +62,37 @@ function cleanGrimoire(g: unknown): GrimoireInfo | undefined {
     })),
     bluffs: (Array.isArray(src.bluffs) ? src.bluffs : []).slice(0, 6).map(role),
     globals: reminders(src.globals),
+  }
+}
+
+/** 旁观的人看的夜晚顺序和记录：只留要的字段、限制长短（记录太多只留最近的） */
+const MAX_LIVE_LOGS = 1500
+function cleanStory(v: unknown): LiveStory | null {
+  if (!v || typeof v !== 'object') return null
+  const s = v as Partial<LiveStory>
+  const str = (x: unknown, n: number) => String(x ?? '').slice(0, n)
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0)
+  const nums = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n).map(num)
+  const order = (r: unknown): LiveOrder => {
+    const x = (r ?? {}) as Partial<LiveOrder>
+    return { order: num(x.order), reminder: str(x.reminder, 400), playerID: num(x.playerID), imageURL: str(x.imageURL, 300), characterName: str(x.characterName, 30), team: str(x.team, 20) }
+  }
+  const log = (e: unknown): LiveLog => {
+    const x = (e ?? {}) as Partial<LiveLog>
+    return {
+      id: str(x.id, 40), timestamp: num(x.timestamp), message: str(x.message, 600), messager: num(x.messager), source: str(x.source, 30), type: num(x.type),
+      characterName: str(x.characterName, 30), logText: str(x.logText, 600), playerNumbers: nums(x.playerNumbers, MAX_SEATS + 2),
+      playerCharacters: (Array.isArray(x.playerCharacters) ? x.playerCharacters : []).slice(0, MAX_SEATS + 2).map((c) => str(c, 30)), playerTeams: nums(x.playerTeams, MAX_SEATS + 2),
+      ...(x.exile ? { exile: true } : {}),
+    }
+  }
+  return {
+    firstNight: !!s.firstNight, awake: num(s.awake),
+    night: (Array.isArray(s.night) ? s.night : []).slice(0, 80).map(order),
+    idle: (Array.isArray(s.idle) ? s.idle : []).slice(0, 80).map(order),
+    unassigned: (Array.isArray(s.unassigned) ? s.unassigned : []).slice(0, 60).map((n) => str(n, 30)),
+    alive: (Array.isArray(s.alive) ? s.alive : []).slice(0, MAX_SEATS).map((a) => a !== false),
+    logs: (Array.isArray(s.logs) ? s.logs : []).slice(-MAX_LIVE_LOGS).map(log),
   }
 }
 
@@ -139,6 +170,8 @@ interface RoomData {
   mvp?: { votes: Record<string, number>; result?: { counts: number[]; winners: number[] } }
   /** 战绩里的复盘已经存了评选结果。2026-12-05 以前公布的没存，说书人重新连上时补记一次（见 backfillMvp） */
   mvpDetail?: boolean
+  /** 玩家给说书人的赞（true）、踩（false）：座位口令 → 赞还是踩（换了人的座位不算），新的一局清掉 */
+  rating?: Record<string, boolean>
   timer?: TimerInfo | null
   alive?: boolean[]
   deadVote?: boolean[]
@@ -146,7 +179,7 @@ interface RoomData {
   whispers?: Whisper[]
   /** 旁观的人：id 给说书人看（移出旁观用），token 是旁观的人自己存着重连用的 */
   spectators?: { id: string; token: string; name: string }[]
-  /** 说书人允许旁观的人看魔典；live 是说书人发来的魔典此刻的数据 */
+  /** 说书人允许旁观的人看魔典（魔典、夜晚顺序、记录单独存在 live 键里）；live 字段是旧版本存的，不再用 */
   watchGrimoire?: boolean
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
@@ -173,6 +206,8 @@ const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p2
 
 export class Room extends DurableObject<Env> {
   private data: RoomData | null | undefined
+  /** 说书人发来的魔典、夜晚顺序和记录（旁观的人看），单独存一个键（记录可能很长，不跟着房间每次都写） */
+  private liveData: { grimoire: GrimoireInfo; story: LiveStory | null } | null | undefined
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -262,6 +297,9 @@ export class Room extends DurableObject<Env> {
           // 评选公布了才有：没当选也记 false，好算 MVP 率
           ...(mvpResult ? { peerMvp: mvpResult.winners.includes(seat) } : {}),
           ...(mvpResult?.counts[seat] ? { peerVotes: mvpResult.counts[seat] } : {}),
+          ...(mvpResult ? { peerVoters: mvpResult.counts.reduce((a, b) => a + b, 0) } : {}),
+          // 间谍、寡妇在手机上看了魔典（看完了的，没看就被收回的不算）
+          ...(data.messages.some((m) => m.kind === 'grimoire' && m.seat === seat && m.readAt && !m.cancelled) ? { sawGrimoire: true } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
           mates: data.seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)
@@ -283,6 +321,7 @@ export class Room extends DurableObject<Env> {
     this.closeAll()
     await this.ctx.storage.deleteAll()
     this.data = null
+    this.liveData = null
   }
 
   async fetch(): Promise<Response> {
@@ -317,6 +356,7 @@ export class Room extends DurableObject<Env> {
       if (w.role === 'spectator') watching.add(w.id)
     }
     const achievements = data.achievements ?? {}
+    const rated = data.seats.flatMap((s) => (s.token && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
     return {
       code: data.code,
       phase: data.phase,
@@ -326,6 +366,7 @@ export class Room extends DurableObject<Env> {
       ended: data.ended ? {
         ...data.ended, mvp: this.mvpInfo(data),
         achievements: data.seats.map((s) => (s.token && achievements[s.token] ? achievements[s.token] : null)),
+        rating: { up: rated.filter((x) => x).length, down: rated.filter((x) => !x).length },
       } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
@@ -379,8 +420,8 @@ export class Room extends DurableObject<Env> {
     const room = this.roomInfo(data, except)
     // 入座的玩家看不到别人在不在线：夜里谁的手机亮着、谁掉线，会让人猜出谁被唤醒了。
     // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
-    // 旁观的人名单和成就统计只给说书人
-    const ended = room.ended ? { ...room.ended, achievements: undefined } : room.ended
+    // 旁观的人名单、成就统计、赞踩只给说书人
+    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: undefined } : room.ended
     const pub: RoomInfo = { ...room, ended, spectators: undefined }
     const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
     for (const ws of this.sockets(except)) {
@@ -392,7 +433,7 @@ export class Room extends DurableObject<Env> {
   /** 给说书人以外的人看的房间信息（hello 时单独发） */
   private publicRoom(data: RoomData, hide: boolean): RoomInfo {
     const room = this.roomInfo(data)
-    const ended = room.ended ? { ...room.ended, achievements: undefined } : room.ended
+    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: undefined } : room.ended
     return { ...room, ended, spectators: undefined, ...(hide ? { seats: room.seats.map((s) => ({ ...s, online: s.taken })) } : {}) }
   }
 
@@ -411,18 +452,33 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** 开始旁观（或旁观的人重新连上）：发剧本和魔典（说书人允许了才有） */
-  private startWatching(ws: WebSocket, data: RoomData, s: { id: string; token: string; name: string }) {
+  private async loadLive() {
+    if (this.liveData === undefined) this.liveData = (await this.ctx.storage.get<{ grimoire: GrimoireInfo; story: LiveStory | null }>('live')) ?? null
+    return this.liveData
+  }
+
+  private async saveLive(live: { grimoire: GrimoireInfo; story: LiveStory | null } | null) {
+    this.liveData = live
+    if (live) await this.ctx.storage.put('live', live)
+    else await this.ctx.storage.delete('live')
+  }
+
+  private liveMsg(data: RoomData, live: { grimoire: GrimoireInfo; story: LiveStory | null } | null): ServerMessage {
+    return data.watchGrimoire && live ? { type: 'live', grimoire: live.grimoire, story: live.story } : { type: 'live', grimoire: null, story: null }
+  }
+
+  /** 开始旁观（或旁观的人重新连上）：发剧本和魔典、夜晚顺序、记录（说书人允许了才有） */
+  private async startWatching(ws: WebSocket, data: RoomData, s: { id: string; token: string; name: string }) {
     ws.serializeAttachment({ role: 'spectator', id: s.id } satisfies Who)
     this.send(ws, { type: 'watching', id: s.id, name: s.name, watchToken: s.token })
     this.send(ws, { type: 'script', script: data.script ?? null })
-    this.send(ws, { type: 'live', grimoire: data.watchGrimoire ? data.live ?? null : null })
+    this.send(ws, this.liveMsg(data, await this.loadLive()))
   }
 
-  /** 魔典发给旁观的人（说书人不允许时是 null） */
-  private pushLive(data: RoomData) {
-    const grimoire = data.watchGrimoire ? data.live ?? null : null
-    for (const ws of this.sockets()) if (this.who(ws).role === 'spectator') this.send(ws, { type: 'live', grimoire })
+  /** 魔典、夜晚顺序、记录发给旁观的人（说书人不允许时是 null） */
+  private async pushLive(data: RoomData) {
+    const msg = this.liveMsg(data, await this.loadLive())
+    for (const ws of this.sockets()) if (this.who(ws).role === 'spectator') this.send(ws, msg)
   }
 
   /**
@@ -565,7 +621,7 @@ export class Room extends DurableObject<Env> {
             this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
             return
           }
-          this.startWatching(ws, data, s)
+          await this.startWatching(ws, data, s)
           this.broadcastRoom(data)
           return
         }
@@ -581,6 +637,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
           this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
+          this.send(ws, { type: 'ratePick', up: data.rating?.[msg.seatToken] ?? null })
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
           this.broadcastRoom(data)
           return
@@ -596,7 +653,7 @@ export class Room extends DurableObject<Env> {
         const s = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: String(msg.name ?? '').trim().slice(0, 20) }
         list.push(s)
         await this.save()
-        this.startWatching(ws, data, s)
+        await this.startWatching(ws, data, s)
         this.broadcastRoom(data)
         return
       }
@@ -757,6 +814,20 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'rateHost': {
+        if (who.role !== 'player' || !data.ended) return
+        const token = data.seats[who.seat]?.token
+        if (!token) return
+        const rating = { ...(data.rating ?? {}) }
+        if (msg.up === null) delete rating[token]
+        else rating[token] = !!msg.up
+        data.rating = rating
+        await this.save()
+        this.send(ws, { type: 'ratePick', up: msg.up === null ? null : !!msg.up })
+        this.broadcastRoom(data)
+        return
+      }
+
       case 'achievements': {
         if (who.role !== 'player' || !data.ended) return
         const token = data.seats[who.seat]?.token
@@ -821,18 +892,19 @@ export class Room extends DurableObject<Env> {
       case 'watchGrimoire': {
         if (who.role !== 'host') return
         data.watchGrimoire = !!msg.allow
-        if (!data.watchGrimoire) data.live = null
+        delete data.live
+        if (!data.watchGrimoire) await this.saveLive(null)
         await this.save()
-        this.pushLive(data)
+        await this.pushLive(data)
         this.broadcastRoom(data)
         return
       }
 
       case 'grimoireLive': {
         if (who.role !== 'host' || !data.watchGrimoire) return
-        data.live = msg.grimoire ? cleanGrimoire(msg.grimoire) ?? null : null
-        await this.save()
-        this.pushLive(data)
+        const grimoire = msg.grimoire ? cleanGrimoire(msg.grimoire) : undefined
+        await this.saveLive(grimoire ? { grimoire, story: cleanStory(msg.story) } : null)
+        await this.pushLive(data)
         return
       }
 
@@ -999,6 +1071,7 @@ export class Room extends DurableObject<Env> {
         delete data.alive
         delete data.deadVote
         delete data.achievements
+        delete data.rating
         data.groups = []
         data.timer = null
         await this.ctx.storage.delete('final')
@@ -1030,6 +1103,7 @@ export class Room extends DurableObject<Env> {
         this.closeAll()
         await this.ctx.storage.deleteAll()
         this.data = null
+        this.liveData = null
         return
       }
     }
