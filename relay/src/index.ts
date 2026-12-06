@@ -195,6 +195,12 @@ interface RoomData {
   ratingClosed?: boolean
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
   endIds?: Record<string, string>
+  /**
+   * 结束游戏那一刻每个座位是谁（座位口令、账号、昵称）。之后再记战绩（AI 复盘好了再传、公布 MVP、结束后才登录）只认这份名单：
+   * 结束后换了座位、换了人、改了座位数，都不会把这局记到别人头上。key 认是不是同一次结束（存档编号 + 结束记录编号），新的一局清掉。
+   * 座位口令不能发给别人（roomInfo 不发它）
+   */
+  endSeats?: { key: string; seats: SeatData[] }
   /** 这个房间一共结束过几局：ended.version 跟着它往上加，新的一局也不从 1 重来（玩家手机按 version 认复盘，重来会拿到上一局的） */
   endedSeq?: number
   timer?: TimerInfo | null
@@ -281,8 +287,13 @@ export class Room extends DurableObject<Env> {
     try { final = JSON.parse(body) as FinalInfo } catch { return '格式不对' }
     if (final.winner !== 'good' && final.winner !== 'evil') return '没有胜利方'
     const first = !data.ended
-    const results = Array.from({ length: data.seats.length }, (_, i) => !!final.results?.[i])
     const gameID = (final.game as { gameID?: unknown } | null)?.gameID
+    // 同一次结束再传（比如 AI 复盘好了）沿用第一次的座位名单，别的就是新的一次结束，按现在的座位记
+    const key = `${typeof gameID === 'string' ? gameID.slice(0, 64) : ''}|${typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''}`
+    if (!data.endSeats || !data.ended || data.endSeats.key !== key) {
+      data.endSeats = { key, seats: data.seats.map((s) => ({ token: s.token, name: s.name, ...(s.userId ? { userId: s.userId } : {}) })) }
+    }
+    const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
     data.ended = {
       winner: final.winner, results, version: (data.endedSeq = (data.endedSeq ?? data.ended?.version ?? 0) + 1),
       ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
@@ -315,16 +326,18 @@ export class Room extends DurableObject<Env> {
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
     const mvpResult = data.mvp?.result
-    const names = data.seats.map((s) => (s.token !== null ? s.name ?? '' : ''))
+    // 按结束时的座位名单记（以前的房间没有名单，按现在的座位）
+    const seats = data.endSeats?.seats ?? data.seats
+    const names = seats.map((s) => (s.token !== null ? s.name ?? '' : ''))
     const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}) }))
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
-    await Promise.all(data.seats.map(async (s, seat) => {
+    await Promise.all(seats.map(async (s, seat) => {
       if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
       const icon = typeof role?.icon === 'string' && /^https?:\/\//.test(role.icon) && role.icon.length <= 500 ? role.icon : undefined
       try {
         await this.env.USERDATA.get(this.env.USERDATA.idFromName(s.userId)).recordPlay({
-          gameId, roomCode: data.code, playName, seat, playerCount: data.seats.length, nickname: s.name,
+          gameId, roomCode: data.code, playName, seat, playerCount: seats.length, nickname: s.name,
           role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: results[seat], winner: final.winner as 'good' | 'evil', endedAt: now,
           ...(typeof role?.team === 'string' && role.team ? { team: role.team.slice(0, 20) } : {}),
           ...(icon ? { icon } : {}),
@@ -338,7 +351,7 @@ export class Room extends DurableObject<Env> {
           // 间谍、寡妇在手机上看了魔典（看完了的，没看就被收回的不算）
           ...(data.messages.some((m) => m.kind === 'grimoire' && m.seat === seat && m.readAt && !m.cancelled) ? { sawGrimoire: true } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
-          mates: data.seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
+          mates: seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)
       } catch (e) { console.log('record play failed', String(e)) }
     }))
@@ -393,7 +406,8 @@ export class Room extends DurableObject<Env> {
       if (w.role === 'spectator') watching.add(w.id)
     }
     const achievements = data.achievements ?? {}
-    const rated = data.seats.flatMap((s) => (s.token && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
+    const played = this.playedEnd(data)
+    const rated = data.seats.flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
     return {
       code: data.code,
       phase: data.phase,
@@ -417,21 +431,29 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 现在入座的人投的票（座位口令换了的不算） */
+  /** 结束时就坐着的人（座位口令认）：结束后才坐下的人没打这局，不能投 MVP、点赞点踩 */
+  private playedEnd(data: RoomData): (token: string) => boolean {
+    const set = data.endSeats ? new Set(data.endSeats.seats.map((s) => s.token)) : null
+    return (token) => !set || set.has(token)
+  }
+
   private mvpVotes(data: RoomData): number[] {
     const votes = data.mvp?.votes ?? {}
-    return data.seats.flatMap((s) => (s.token && votes[s.token] !== undefined ? [votes[s.token]] : []))
+    const played = this.playedEnd(data)
+    return data.seats.flatMap((s) => (s.token && played(s.token) && votes[s.token] !== undefined ? [votes[s.token]] : []))
   }
 
   private mvpInfo(data: RoomData): MvpInfo {
     const result = data.mvp?.result
-    const total = data.seats.filter((s) => s.token).length
+    const played = this.playedEnd(data)
+    const total = data.seats.filter((s) => s.token && played(s.token)).length
     if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: result.winners }
     return { voted: this.mvpVotes(data).length, total }
   }
 
   /** 公布 MVP：数票，票最多的当选（平票并列），然后记进登录了的玩家的战绩 */
   private async revealMvp(data: RoomData) {
-    const counts = data.seats.map(() => 0)
+    const counts = (data.endSeats?.seats ?? data.seats).map(() => 0)
     for (const v of this.mvpVotes(data)) if (v >= 0 && v < counts.length) counts[v] += 1
     const top = Math.max(0, ...counts)
     const winners = top > 0 ? counts.flatMap((c, i) => (c === top ? [i] : [])) : []
@@ -817,8 +839,10 @@ export class Room extends DurableObject<Env> {
         else delete data.seats[seat].userId
         await this.save()
         this.send(ws, { type: 'account', username: user?.username ?? null })
-        // 游戏结束以后才登录：这一局也记进去
-        if (user && data.ended) {
+        // 游戏结束以后才登录：这一局也记进去。只记结束时就坐在这个座位上的人（同一个座位口令），结束后才坐下的人没打这局
+        const atEnd = data.endSeats?.seats[seat]
+        if (user && data.ended && (!data.endSeats || atEnd?.token === data.seats[seat].token)) {
+          if (atEnd) { atEnd.userId = user.id; await this.save() }
           const raw = await this.ctx.storage.get<string>('final')
           if (raw) {
             try {
@@ -837,12 +861,13 @@ export class Room extends DurableObject<Env> {
         const votes = { ...(data.mvp?.votes ?? {}) }
         const pick = msg.seat === null ? null : Math.floor(Number(msg.seat))
         if (pick === null) delete votes[token]
-        else if (pick >= 0 && pick < data.seats.length) votes[token] = pick
+        else if (pick >= 0 && pick < (data.endSeats?.seats ?? data.seats).length) votes[token] = pick
         else return
         data.mvp = { votes }
         this.send(ws, { type: 'mvpPick', seat: pick })
-        // 入座的人都投了就公布
-        const total = data.seats.filter((s) => s.token).length
+        // 打了这局、还坐着的人都投了就公布
+        const played = this.playedEnd(data)
+        const total = data.seats.filter((s) => s.token && played(s.token)).length
         if (total > 0 && this.mvpVotes(data).length >= total) { await this.revealMvp(data); return }
         await this.save()
         this.broadcastRoom(data)
@@ -1124,6 +1149,7 @@ export class Room extends DurableObject<Env> {
         data.messages = []
         data.whispers = []
         delete data.ended
+        delete data.endSeats
         delete data.mvp
         delete data.mvpDetail
         delete data.alive

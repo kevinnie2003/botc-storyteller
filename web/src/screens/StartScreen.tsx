@@ -1,5 +1,5 @@
 // 开始页，对应 iPad 版 ContentView 里 viewNumber == 0 的部分和 StartChooser
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { useNav } from '../nav'
 import { rounded, STBigButton } from '../ui/kit'
@@ -10,11 +10,15 @@ import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
 import { AIScriptImport } from '../ai/AIScriptImport'
 import { startTutorial } from '../tutorial'
+import { AccountCard } from '../account/AccountCard'
 import { archiveLoad, loadLastGame, saveLastGame } from '../game/persistence'
 import { setupPWA } from '../pwa'
 import { t } from '../i18n'
 
 setupPWA()
+
+// 账号页（连着战绩、成就）点开才下载
+const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 
 /** 上一局（“继续上一局”用）的剧本名，没有就是空 */
 function lastGameName(): string {
@@ -75,6 +79,7 @@ export function StartScreen() {
   const [showSettings, setShowSettings] = useState(false)
   const [showAIImport, setShowAIImport] = useState(false)
   const [showArchive, setShowArchive] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const chooser = usePresence(showStartChooser, 200)
   const compact = useCompact()
@@ -101,41 +106,39 @@ export function StartScreen() {
   }
 
   const name = showStartChooser || chooser.mounted ? lastGameName() : ''
+  const width = compact ? 'min(320px, calc(100vw - 48px))' : 320
 
   return (
     <div className="dot-bg" style={{ position: 'fixed', inset: 0, color: 'var(--ink)', overflow: 'hidden' }}>
-      {/* 底部：新手教程 */}
       <div style={{
         position: 'absolute', inset: 0, paddingTop: safeTop, paddingBottom: safeBottom,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 10,
-        pointerEvents: 'none',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
       }}>
+        {/* 中间：标题和三个大按钮（屏幕太矮时这一块自己滚，不压到底下） */}
+        <div className="scroll-hidden" style={{
+          flex: 1, minHeight: 0, width: '100%', overflowY: 'auto',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 18,
+        }}>
+          <AppLogo size={compact ? 76 : 96} hideShort />
+          <div style={{ ...rounded(compact ? 40 : 52, 900), marginTop: compact ? -6 : -4, marginBottom: compact ? 14 : 26 }}>{t('说书人')}</div>
+          <STBigButton title={t('开始游戏')} systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width, flexShrink: 0 }} />
+          <STBigButton title={t('设置')} systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width, flexShrink: 0 }} />
+          {/* 玩家走错了地方：带他去说书人联机 */}
+          <STBigButton title={t('我是玩家，加入房间')} systemImage="person.2.fill" onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{ width, flexShrink: 0 }} />
+        </div>
+        {/* 底部：新手教程、账号（和玩家页首页底下的一样） */}
         <button
           onClick={() => startTutorial()}
           style={{
-            ...rounded(18, 700), pointerEvents: 'auto',
+            ...rounded(18, 700), flexShrink: 0,
             display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ink)',
             padding: '7.5px 17.5px' /* 10/20 - 描边 2.5 */, background: 'var(--paper)', borderRadius: 999, border: '2.5px solid var(--ink)',
-            marginBottom: 14,
           }}
         >
           <FilledQuestionCircle size={20} />
           <span>{t('新手教程')}</span>
         </button>
-      </div>
-
-      {/* 中间：标题和两个大按钮 */}
-      <div style={{
-        position: 'absolute', inset: 0, paddingTop: safeTop, paddingBottom: safeBottom,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18,
-        pointerEvents: 'none',
-      }}>
-        <AppLogo size={compact ? 76 : 96} hideShort />
-        <div style={{ ...rounded(compact ? 40 : 52, 900), marginTop: compact ? -6 : -4, marginBottom: compact ? 14 : 26 }}>{t('说书人')}</div>
-        <STBigButton title={t('开始游戏')} systemImage="play.fill" filled onClick={() => setShowStartChooser(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
-        <STBigButton title={t('设置')} systemImage="gearshape.fill" onClick={() => setShowSettings(true)} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
-        {/* 玩家走错了地方：带他去说书人联机 */}
-        <STBigButton title={t('我是玩家，加入房间')} systemImage="person.2.fill" onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{ width: compact ? 'min(320px, calc(100vw - 48px))' : 320, pointerEvents: 'auto' }} />
+        <AccountCard storyteller onOpen={() => setShowAccount(true)} style={{ width }} />
       </div>
 
       {chooser.mounted ? (
@@ -193,6 +196,7 @@ export function StartScreen() {
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
       <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={enterNewGame} />
+      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </div>
   )

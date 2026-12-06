@@ -286,14 +286,57 @@ describe('玩家战绩', () => {
     expect((await call('/me/plays/detail-1', { token: bob.token })).status).toBe(404)
     expect((await call('/me/plays/nope', { token: alice.token })).status).toBe(404)
 
-    // 设成不计入战绩：记录还在，标着 hidden；同一局再记一次也还是不计入；能恢复
-    expect((await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(200)
-    expect((await call('/me/plays/nope/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(404)
-    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0]).toMatchObject({ gameId: 'detail-1', hidden: true })
-    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
-    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0].hidden).toBe(true)
-    await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: false } })
-    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0].hidden).toBeUndefined()
+    // 玩家这边不能设“不计入战绩”（说书人战绩才能）
+    expect((await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(404)
+  })
+
+  it('结束后换了座位、改了座位数，再记战绩（重新登录、AI 复盘再传、公布 MVP）也按结束时的座位记', async () => {
+    const users = [await register(), await register(), await register()]
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const ps: Client[] = []
+    for (let seat = 0; seat < 3; seat++) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: users[seat].token })
+      await p.waitFor('account')
+      ps.push(p)
+    }
+    const st = await connect(code)
+    st.send({ type: 'hello', hostToken })
+    await st.waitFor('host')
+    const final = { winner: 'good', results: [false, true, true], recap: null, endId: 'end-a', game: { gameID: 'shift-1', playName: '归乡' }, roles: [{ name: '小恶魔', evil: true }, { name: '厨师', evil: false }, { name: '僧侣', evil: false }] }
+    const post = () => exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    await post()
+    // 结束后：说书人把座位改成 2 个（3 号被请下去），1 号、2 号互换位置（新的座位口令），各自又登录了一次
+    st.send({ type: 'seats', count: 2 })
+    ps[0].send({ type: 'leave' })
+    await st.waitFor('room', (m) => m.room.seats.length === 2 && !m.room.seats[0].taken)
+    ps[1].send({ type: 'claim', seat: 0, name: '玩家2' })
+    await st.waitFor('room', (m) => m.room.seats[0].taken && !m.room.seats[1].taken)
+    ps[0].send({ type: 'claim', seat: 1, name: '玩家1' })
+    await st.waitFor('room', (m) => m.room.seats[1].taken)
+    const accounts = (p: Client) => p.log.filter((m) => m.type === 'account').length
+    ps[1].send({ type: 'account', token: users[1].token })
+    ps[0].send({ type: 'account', token: users[0].token })
+    for (let i = 0; i < 100 && (accounts(ps[0]) < 2 || accounts(ps[1]) < 2); i++) await new Promise((r) => setTimeout(r, 20))
+    // 换了座位以后投的 MVP 不算（他们现在的座位口令不是结束时的），公布时一票都没有
+    ps[0].send({ type: 'mvpVote', seat: 1 })
+    await post()
+    st.send({ type: 'mvpReveal' })
+    await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect((await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.voted).toBe(0)
+    for (let seat = 0; seat < 3; seat++) {
+      let plays: PlayRecord[] = []
+      for (let i = 0; i < 50 && plays[0]?.peerMvp === undefined; i++) {
+        plays = (await call<PlayRecord[]>('/me/plays', { token: users[seat].token })).body
+        if (plays[0]?.peerMvp === undefined) await new Promise((r) => setTimeout(r, 20))
+      }
+      expect(plays).toHaveLength(1)
+      expect(plays[0]).toMatchObject({ gameId: 'shift-1', seat, playerCount: 3, nickname: `玩家${seat + 1}`, role: final.roles[seat].name, win: final.results[seat] })
+    }
   })
 
   it('游戏结束以后才登录，这一局也记进去', async () => {

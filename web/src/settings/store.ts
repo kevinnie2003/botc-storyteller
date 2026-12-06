@@ -42,7 +42,6 @@ export interface Settings {
   notepadTags: string[]
   houseRules: string
   savantBatchTotal: number
-  savantBatchTrue: number
   hideTeamColors: boolean
   tutorialSeen: boolean
   countdownSeconds: number
@@ -60,7 +59,6 @@ const keys: Record<string, string> = {
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
   savantBatchTotal: 'settings.savantBatchTotal',
-  savantBatchTrue: 'settings.savantBatchTrue',
   hideTeamColors: 'hideTeamColors',
   tutorialSeen: 'tutorial.seen',
   countdownSeconds: 'timer.countdownSeconds',
@@ -78,7 +76,6 @@ export const useSettings = create<Settings>((set) => ({
   notepadTags: read('settings.notepadTags', defaultNotepadTags),
   houseRules: read('settings.houseRules', ''),
   savantBatchTotal: read('settings.savantBatchTotal', 14),
-  savantBatchTrue: read('settings.savantBatchTrue', 8),
   hideTeamColors: read('hideTeamColors', false),
   tutorialSeen: read('tutorial.seen', false),
   countdownSeconds: read('timer.countdownSeconds', 0),

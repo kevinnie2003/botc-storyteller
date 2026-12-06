@@ -16,13 +16,6 @@ import { t } from '../i18n'
 // 账号页（连着战绩、成就）点开才下载
 const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 
-/** 某个总条数下三种真假分法对应的真的条数：真的多一些、一半一半、假的多一些 */
-function savantTruths(total: number): number[] {
-  const half = Math.floor(total / 2)
-  const step = Math.max(1, Math.floor(total / 8))
-  return [Math.min(total - 1, half + step), half, Math.max(1, half - step)]
-}
-
 const set = useSettings.getState().set
 
 /** 卡片布局的小示意图：每行 n 张 */
@@ -73,8 +66,6 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
     setNewTag('')
   }
 
-  const truths = savantTruths(s.savantBatchTotal)
-  const savantTrueOptions: [number, string][] = [[truths[0], t('真的多一些')], [truths[1], t('一半一半')], [truths[2], t('假的多一些')]]
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : 28, display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
@@ -229,21 +220,12 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
             <STRow title={t('本店规矩')}>
               <HouseRulesEditor value={s.houseRules} onChange={(v) => set('houseRules', v)} />
             </STRow>
-            <STRow title={t('“一批博学者信息”一次给几条')}>
+            <STRow title={t('“一批博学者信息”一次给几条')} hint={t('真的、假的各一半。')}>
               <STChoiceRow
                 options={[[8, t('{n} 条', { n: 8 })], [14, t('{n} 条', { n: 14 })], [20, t('{n} 条', { n: 20 })]]}
                 value={s.savantBatchTotal}
-                onChange={(total) => {
-                  // 换总条数时保持同一种真假分法
-                  const st = useSettings.getState()
-                  const mode = Math.max(0, savantTruths(st.savantBatchTotal).indexOf(st.savantBatchTrue))
-                  set('savantBatchTotal', total)
-                  set('savantBatchTrue', savantTruths(total)[mode])
-                }}
+                onChange={(total) => set('savantBatchTotal', total)}
               />
-            </STRow>
-            <STRow title={t('其中真假怎么分')} hint={t('现在是 {yes} 条真的、{no} 条假的。', { yes: s.savantBatchTrue, no: s.savantBatchTotal - s.savantBatchTrue })}>
-              <STChoiceRow options={savantTrueOptions} value={s.savantBatchTrue} onChange={(v) => set('savantBatchTrue', v)} />
             </STRow>
           </STSection>
 

@@ -90,7 +90,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     const found = await findPlays(env, (p) => (id ? p.gameId === id : p.playName === name))
     return json(found.map(({ userId, username, play: p }) => ({
       userId, username, gameId: p.gameId, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount,
-      seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win, hidden: !!p.hidden,
+      seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win,
     })))
   }
 

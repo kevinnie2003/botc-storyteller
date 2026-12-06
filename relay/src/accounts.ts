@@ -205,17 +205,6 @@ export class UserData extends DurableObject<object> {
     else this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
   }
 
-  /** 我的战绩里不计入（或者恢复计入）这一局：记录留着，统计、成就不算它 */
-  async setPlayHidden(gameId: string, hidden: boolean): Promise<boolean> {
-    const row = this.sql.exec<{ json: string }>('SELECT json FROM plays WHERE game_id = ?', gameId).toArray()[0]
-    if (!row) return false
-    const p = JSON.parse(row.json) as PlayRecord
-    if (hidden) p.hidden = true
-    else delete p.hidden
-    this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify(p), gameId)
-    return true
-  }
-
   private summarize(id: string, savedAt: number, data: string) {
     let summary: HostedGame | null = null
     try { summary = hostedSummary(id, savedAt, JSON.parse(data)) } catch { /* 存档坏了 */ }
@@ -258,11 +247,9 @@ export class UserData extends DurableObject<object> {
    * final 是这一局精简过的复盘（FinalInfo 的 JSON），一起存下，以后在战绩里点开看
    */
   async recordPlay(p: PlayRecord, final?: string): Promise<void> {
-    const old = this.sql.exec<{ ended_at: number; json: string }>('SELECT ended_at, json FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
-    const { detail: _, hidden: __, ...rest } = p
-    // 设了不计入的，再记一遍也还是不计入
-    const wasHidden = old ? (JSON.parse(old.json) as PlayRecord).hidden === true : false
-    const rec = { ...rest, endedAt: old?.ended_at ?? p.endedAt, ...(wasHidden ? { hidden: true } : {}) }
+    const old = this.sql.exec<{ ended_at: number }>('SELECT ended_at FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
+    const { detail: _, ...rest } = p
+    const rec = { ...rest, endedAt: old?.ended_at ?? p.endedAt }
     this.sql.exec('INSERT OR REPLACE INTO plays (game_id, ended_at, json) VALUES (?, ?, ?)', p.gameId, rec.endedAt, JSON.stringify(rec))
     if (final) {
       const blob = await gzip(final)
@@ -297,7 +284,9 @@ export class UserData extends DurableObject<object> {
           }
         } catch { /* 复盘坏了就不补 */ }
       }
-      out.push({ ...p, detail: !!r.has })
+      // hidden：以前玩家能设“不计入战绩”（2026-12-06 去掉了），设过的照样算
+      const { hidden: _, ...shown } = p as PlayRecord & { hidden?: boolean }
+      out.push({ ...shown, detail: !!r.has })
     }
     return out
   }

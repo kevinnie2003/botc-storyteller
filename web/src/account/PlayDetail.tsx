@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { FinalInfo, PlayRecord } from '../net/protocol'
-import { fetchPlayDetail, setPlayHidden, useAccount } from '../net/account'
-import { showAlert } from '../ui/Alert'
+import { fetchPlayDetail, useAccount } from '../net/account'
 import { FinalReview } from '../ai/FinalReview'
 import { PerfCard } from '../online/PerfCard'
 import { MvpCard } from '../online/MvpCard'
@@ -70,7 +69,6 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       ) : !final ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
-      <HideButton play={play} onDone={onBack} />
       </div>
     </>
   )
@@ -102,37 +100,5 @@ function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null })
       <span style={{ ...rounded(17, 900), flex: 1, minWidth: 0 }}>{play.peerMvp ? t('你是本局 MVP！') : t('本局 MVP 评选')}</span>
       <span style={{ ...rounded(15, 800), flexShrink: 0, opacity: 0.8 }}>{t('你得了 {n} 票', { n: play.peerVotes ?? 0 })}</span>
     </div>
-  )
-}
-
-/**
- * 不计入战绩：比如串了座位、记成别人的局。记录留着，统计和成就不算它，随时能恢复。
- * 改完回到账号页，账号页重新读战绩
- */
-function HideButton({ play, onDone }: { play: PlayRecord; onDone: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const apply = async () => {
-    setBusy(true)
-    try {
-      await setPlayHidden(play.gameId, !play.hidden)
-      window.dispatchEvent(new Event('plays-changed'))
-      onDone()
-    } catch (e) {
-      setBusy(false)
-      showAlert({ title: t('没改成'), message: (e as Error).message, buttons: [{ label: t('好') }] })
-    }
-  }
-  const ask = () => showAlert(play.hidden
-    ? { title: t('恢复计入战绩？'), message: t('这一局会重新算进统计和成就。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('恢复'), action: () => { void apply() } }] }
-    : {
-      title: t('这一局不计入战绩？'),
-      message: t('比如座位串了、记成了别人的局。记录还留着，统计和成就不算它，以后可以恢复。'),
-      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('不计入'), role: 'destructive', action: () => { void apply() } }],
-    })
-  return (
-    <button disabled={busy} onClick={ask} style={{
-      ...rounded(14, 800), alignSelf: 'center', marginTop: 6, padding: '6px 14px', borderRadius: 999, flexShrink: 0,
-      border: '2px solid color-mix(in srgb, var(--ink) 30%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)', opacity: busy ? 0.5 : 1,
-    }}>{play.hidden ? t('恢复计入战绩') : t('这一局不计入战绩')}</button>
   )
 }

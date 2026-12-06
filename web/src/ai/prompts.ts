@@ -207,10 +207,10 @@ ${grimoireText(ctx)}
 ${logs === '' ? '（还没有记录）' : logs}`
 }
 
-/** 预设问题：一次给一批博学者信息让说书人自己挑。条数和真假比例来自设置 */
+/** 预设问题：一次给一批博学者信息让说书人自己挑。条数来自设置，真假各一半（要多真多假说书人自己颠倒就行） */
 export function savantBatchPrompt(): string {
   const total = useSettings.getState().savantBatchTotal
-  const truths = Math.min(useSettings.getState().savantBatchTrue, total - 1)
+  const truths = Math.floor(total / 2)
   const basic = Math.max(1, Math.trunc(total / 5))
   return `给我一批这一局可以给博学者的信息备选，我自己挑着用。不管场上有没有博学者都直接给。
 

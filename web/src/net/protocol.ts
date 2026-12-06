@@ -244,8 +244,6 @@ export interface AuthResult {
 /** 登录的玩家打完一局，记下的一条战绩 */
 export interface PlayRecord {
   gameId: string
-  /** 玩家设了不计入战绩（比如串了座位记错的局）：列表里还在，统计、成就不算 */
-  hidden?: boolean
   roomCode: string
   playName: string
   seat: number

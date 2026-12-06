@@ -11,7 +11,6 @@
 //   GET  /me/plays                                  我的战绩
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
-//   POST /me/plays/<gameId>/hidden  {hidden}        我的战绩里不计入（或恢复）这一局
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
@@ -91,12 +90,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return json(plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...(names[m.id] ? { name: names[m.id] } : {}) })) } : p)))
   }
   if (parts[1] === 'hosted' && parts.length === 2 && method === 'GET') return json(await data.hosted())
-  if ((parts[1] === 'plays' || parts[1] === 'hosted') && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
+  if (parts[1] === 'hosted' && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
     const id = decodeURIComponent(parts[2])
     const b = await body<{ hidden: boolean }>(request)
     if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不对' }, 400)
-    if (parts[1] === 'hosted') { await data.setHostedHidden(id, b.hidden); return json({ ok: true }) }
-    return (await data.setPlayHidden(id, b.hidden)) ? json({ ok: true }) : json({ error: '没有这一局' }, 404)
+    await data.setHostedHidden(id, b.hidden)
+    return json({ ok: true })
   }
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])

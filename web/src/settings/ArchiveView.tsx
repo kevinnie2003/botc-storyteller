@@ -228,7 +228,9 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
                       </div>
                       <div style={rounded(compact ? 15 : 16, 600)}>{t('{n} 人，还剩 {alive} 人活着', { n: entry.playerCount, alive: entry.aliveCount })}</div>
                       <div style={{ ...rounded(compact ? 14 : 15), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>
-                        {t('{stage}，{time} 保存', { stage: stageText(entry), time: savedAtText(entry.savedAt) })}
+                        {entry.endedAt
+                          ? t('{stage}，{time} 结束', { stage: stageText(entry), time: savedAtText(entry.endedAt) })
+                          : t('{stage}，{time} 保存', { stage: stageText(entry), time: savedAtText(entry.savedAt) })}
                       </div>
                     </div>
                   </div>
