@@ -1,5 +1,5 @@
 // 设置页，对应 iPad 版 Settings/SettingsView.swift
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -9,9 +9,12 @@ import { AISettingsView } from '../ai/AISettingsView'
 import { defaultNotepadTags, useSettings } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
-import { AccountView, LanguagePicker } from '../account/AccountView'
+import { LanguagePicker } from '../account/LanguagePicker'
 import { useAccount } from '../net/account'
 import { t } from '../i18n'
+
+// 账号页（连着战绩、成就）点开才下载
+const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 
 /** 某个总条数下三种真假分法对应的真的条数：真的多一些、一半一半、假的多一些 */
 function savantTruths(total: number): number[] {
@@ -280,7 +283,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <AISettingsView open={showAISettings} onClose={() => { setShowAISettings(false); setAIHint(aiSettingsHint()) }} />
-      <AccountView open={showAccount} onClose={() => setShowAccount(false)} storyteller />
+      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
     </div>
   )
 }

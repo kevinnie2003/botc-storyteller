@@ -1,5 +1,5 @@
 // 小镇（主界面），对应 iPad 版 StoryTellerView.swift
-import { useEffect, useLayoutEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { warmIcons } from '../ui/iconData'
 import { useNav } from '../nav'
 import { initialGameState, setGame, useGame } from '../game/store'
@@ -38,11 +38,13 @@ import { uuid } from '../game/uuid'
 import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
 import { RoomPanel } from '../online/RoomPanel'
-import { HostEndSummary } from '../online/HostEndSummary'
 import { ReviewView } from '../ai/ReviewView'
 import { sendFinal } from '../online/endGame'
 import { resumeHost, stopHost } from '../net/host'
 import { t } from '../i18n'
+
+// 结束游戏后的说书人结算（连着战绩、成就的代码）用到时才下载
+const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
 /**
  * iPad Pro 11 寸横屏（iPadOS 26）的状态栏和底部横条留出的位置，界面和 iPad 上一样不顶到上下边。
@@ -325,7 +327,7 @@ function EndReview() {
       autoGenerate
       onClose={() => setGame({ showEndReview: false })}
       onRecap={(recap) => { void sendFinal(recap) }}
-      summary={(g) => <HostEndSummary game={g} />}
+      summary={(g) => <Suspense fallback={null}><HostEndSummary game={g} /></Suspense>}
     />
   )
 }

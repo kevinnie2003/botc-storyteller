@@ -2,8 +2,8 @@
 import type { GameLogEntry } from './types'
 import { t } from '../i18n'
 
-export { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
-import { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
+export { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
+import { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
 
 // 这两个值是数据（拿来比较），显示时用 deathKindText 翻译
 export type DeathKind = '被处决' | '被流放' // i18n-ignore 数据值
@@ -28,24 +28,26 @@ export function voteText(e: GameLogEntry): string {
 }
 
 /**
- * 哪些死亡记录是被处决、被流放（按记录 id）：白天死的人如果是当天得票最多的被提名者，就是被处决；
+ * 哪些死亡记录是被处决、被流放（按记录 id）：白天死的人如果是当天（上一次处决之后）得票最多的被提名者，就是被处决；
  * 被提名的是旅行者就是被流放。白天因为别的原因死的（比如被女巫诅咒后发起提名）、夜里死的都不算
  */
 export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
   const kinds = new Map<string, DeathKind>()
   let isDay = false
   let today: { nominee: number; votes: number; traveler: boolean }[] = []
+  /** 上一次处决之后的提名从 today 的第几项起（屠夫一天处决两次） */
+  let from = 0
   for (const e of logs) {
     switch (e.type) {
-      case 9: case 11: isDay = false; today = []; break
-      case 10: isDay = true; today = []; break
+      case 9: case 11: isDay = false; today = []; from = 0; break
+      case 10: isDay = true; today = []; from = 0; break
       case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: isExile(e) }); break
       case 5: { const last = today.at(-1); if (last) last.votes = voteCount(e); break }
       case 6: {
-        if (!isDay || !today.length) break
-        const top = Math.max(...today.map((x) => x.votes))
-        const hit = today.find((x) => x.nominee === e.messager && x.votes === top && top > 0)
-        if (hit) kinds.set(e.id, hit.traveler ? '被流放' : '被处决') // i18n-ignore 数据值
+        const hit = isDay ? executionOf(today, from, e.messager) : undefined
+        if (!hit) break
+        kinds.set(e.id, hit.traveler ? '被流放' : '被处决') // i18n-ignore 数据值
+        from = today.length
         break
       }
     }

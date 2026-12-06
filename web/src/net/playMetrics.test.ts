@@ -1,6 +1,8 @@
 // 战绩里的个人表现、MVP、说书人带局摘要：npm test
 import { describe, expect, it } from 'vitest'
 import { hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
+import { ROLE_FEATS } from './roleFeats'
+import { ROLES } from '../game/roleNames'
 
 const T0 = 1_700_000_000_000
 let n = 0
@@ -22,6 +24,9 @@ const logs = [
 const game = { playName: '暗流涌动', winner: 'good', playersAssignedCharacters: board.map((name, i) => ({ name, team: teams[i] })), allLogs: logs }
 
 describe('个人表现', () => {
+  it('角色表里的角色都在 ROLES 里（英文剧本才认得）', () => {
+    expect(Object.keys(ROLE_FEATS).filter((k) => !(k in ROLES))).toEqual([])
+  })
   it('占卜师：提名两次，三次投票都处决了人，其中一次是恶魔（自己提名的），活到最后', () => {
     expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: 3 })
   })
@@ -102,6 +107,8 @@ describe('个人表现', () => {
     const two = [log(8), log(9), log(10), log(4, 1, [1, 8]), vote(1, [1, 2, 3, 4, 5]), log(6, 8, [8]), log(4, 2, [2, 7]), vote(2, [2, 3]), log(6, 7, [7])]
     expect(seatPerf(g(card(3, '屠夫'), ...two), 2).doubleExec).toBe(true)
     expect(seatPerf(g(card(3, '屠夫'), ...two.slice(0, 6)), 2).doubleExec).toBeUndefined()
+    // 第二个被处决的人（票比第一个少）也算被处决
+    expect(seatPerf(g(card(3, '屠夫'), ...two), 6).death).toBe('executed')
     // 报丧女妖：夜里死了，第二天提名两次
     expect(seatPerf(g(card(2, '报丧女妖'), log(8), log(9), log(10), log(11), log(6, 2, [2]), log(10), log(4, 2, [2, 5]), vote(2, [2]), log(4, 2, [2, 7])), 1).bansheeNoms).toBe(true)
     expect(seatPerf(g(card(2, '报丧女妖'), log(8), log(9), log(10), log(4, 2, [2, 5]), vote(2, [2]), log(4, 2, [2, 7])), 1).bansheeNoms).toBeUndefined()
