@@ -323,6 +323,16 @@ export class UserData extends DurableObject<object> {
     if (blob.byteLength <= MAX_BLOB) this.sql.exec('INSERT OR REPLACE INTO play_details (game_id, data) VALUES (?, ?)', p.gameId, blob)
   }
 
+  /** 管理接口把一局换个编号（同一个编号记了两局时分开）；新编号已经有了就不动，返回 false */
+  async movePlay(gameId: string, to: string): Promise<boolean> {
+    if (this.sql.exec('SELECT 1 FROM plays WHERE game_id = ?', to).toArray().length) return false
+    const row = this.sql.exec<{ json: string }>('SELECT json FROM plays WHERE game_id = ?', gameId).toArray()[0]
+    if (!row) return true
+    this.sql.exec('UPDATE plays SET game_id = ?, json = ? WHERE game_id = ?', to, JSON.stringify({ ...(JSON.parse(row.json) as PlayRecord), gameId: to }), gameId)
+    this.sql.exec('UPDATE play_details SET game_id = ? WHERE game_id = ?', to, gameId)
+    return true
+  }
+
   /** 管理接口删掉一局战绩和它的复盘 */
   async deletePlay(gameId: string): Promise<void> {
     this.sql.exec('DELETE FROM plays WHERE game_id = ?', gameId)

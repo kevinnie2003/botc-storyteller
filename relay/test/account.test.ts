@@ -526,3 +526,53 @@ describe('管理接口：修正记错的战绩', () => {
     expect((await call(`/me/plays/${gameId}`, { token: bob.token })).status).toBe(404)
   })
 })
+
+describe('同一个存档里接着玩的第二局', () => {
+  const admin = 'test-admin'
+  it('结束游戏的记录编号不一样就另起战绩编号，不盖掉上一局；管理接口能把盖掉的局分开、按别人的复盘恢复', async () => {
+    const alice = await register(uniq('爱丽丝'))
+    const bob = await register(uniq('鲍勃'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    for (const [seat, who] of [[0, alice], [1, bob]] as const) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: who.username })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: who.token })
+      await p.waitFor('account')
+    }
+    const gameID = `same-${uniq()}`
+    const up = (endId: string | undefined, evilSeat: number) => exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({
+        winner: 'evil', results: [evilSeat === 0, evilSeat === 1], recap: null, game: { gameID, playName: '归乡邀约' },
+        roles: [{ name: evilSeat === 0 ? '小恶魔' : '厨师', evil: evilSeat === 0 }, { name: evilSeat === 1 ? '小恶魔' : '厨师', evil: evilSeat === 1 }],
+        ...(endId ? { endId } : {}),
+      }),
+    })
+    await up('end-aaaaaaaa-1', 0)
+    await up('end-aaaaaaaa-1', 0) // AI 复盘好了又传一次：还是同一局
+    await up('end-bbbbbbbb-2', 1) // 接着玩的第二局
+    const plays = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.filter((p) => p.gameId.startsWith(gameID))
+    expect(plays.map((p) => [p.gameId, p.role]).sort()).toEqual([[gameID, '小恶魔'], [`${gameID}-end-bbbb`, '厨师']].sort())
+
+    // 以前的中转没分开：第二局把第一局盖掉了。模拟：鲍勃只剩第二局（编号是第一局的），爱丽丝还有第一局
+    await call(`/admin/plays/${gameID}-end-bbbb`, { method: 'DELETE', token: admin })
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(bob.user.id)), (_, state) => {
+      state.storage.sql.exec('DELETE FROM plays WHERE game_id = ?', gameID)
+      state.storage.sql.exec('INSERT INTO plays (game_id, ended_at, json) VALUES (?, 1, ?)', gameID, JSON.stringify({ gameId: gameID, seat: 1, role: '小恶魔', playerCount: 2 }))
+    })
+    const d = await call<{ names: string[]; roles: string[] }>(`/admin/plays/${gameID}/detail?user=${alice.user.id}`, { token: admin })
+    expect(d.body.names).toEqual([alice.username, bob.username])
+    expect(d.body.roles).toEqual(['小恶魔（邪恶）', '厨师'])
+    expect((await call<{ moved: string[] }>(`/admin/plays/${gameID}/move`, { token: admin, body: { users: [bob.user.id], to: `${gameID}-2` } })).body.moved).toEqual([bob.username])
+    // 已经有这一局的不能重记
+    expect((await call(`/admin/plays/${gameID}/rebuild`, { token: admin, body: { from: alice.user.id, seats: { [alice.user.id]: 0 } } })).status).toBe(400)
+    const r = await call<{ rebuilt: { seat: number; role: string; nickname: string }[] }>(`/admin/plays/${gameID}/rebuild`, { token: admin, body: { from: alice.user.id, seats: { [bob.user.id]: 1 } } })
+    expect(r.body.rebuilt).toEqual([{ username: bob.username, seat: 1, role: '厨师', nickname: bob.username }])
+    const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
+    expect(b.find((p) => p.gameId === gameID)).toMatchObject({ seat: 1, role: '厨师', win: false, playName: '归乡邀约', detail: true, mates: [{ id: alice.user.id, evil: true }] })
+    expect(b.find((p) => p.gameId === `${gameID}-2`)).toMatchObject({ role: '小恶魔' })
+  })
+})

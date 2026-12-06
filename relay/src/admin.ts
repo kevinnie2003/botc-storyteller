@@ -3,6 +3,10 @@
 //   GET    /admin/plays?name=<剧本名>&id=<gameId>   找出这一局记在了哪些账号上：手机上的座位、昵称、记的角色
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
+//   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
+//   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
+//   POST   /admin/plays/<gameId>/rebuild {from, seats}  按 from 账号里存的复盘，给 seats（{ 账号: 座位 }）里的账号重新记这一局
+//                                                    （他们自己的那条被别的局盖掉了时用；已经有这一局的账号不动）
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
@@ -34,22 +38,28 @@ async function findPlays(env: Env, match: (p: PlayRecord) => boolean): Promise<F
   return out
 }
 
-/** 一局按实际座位重算后的战绩和复盘 */
-export function reseatPlay(play: PlayRecord, final: FinalInfo, map: Record<number, number>, seatOf: Map<string, number>): { play: PlayRecord; final: FinalInfo } {
-  const seat = map[play.seat] ?? play.seat
+/** 按座位从复盘里算的那些项：角色、阵营、输赢、死活、个人表现、AI 复盘的 MVP */
+function seatFields(final: FinalInfo, seat: number, oldMinutes?: number) {
   const role = final.roles?.[seat]
   const icon = typeof role?.icon === 'string' && /^https?:\/\//.test(role.icon) && role.icon.length <= 500 ? role.icon : undefined
   const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
-  const { team: _t, icon: _i, alive: _a, sawGrimoire: _g, ...rest } = play
   const perf = seatPerf(final.game, seat, final.roles)
-  if (!perf.minutes && play.perf?.minutes) perf.minutes = play.perf.minutes
-  const next: PlayRecord = {
-    ...rest, seat,
-    role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: !!final.results?.[seat],
+  if (!perf.minutes && oldMinutes) perf.minutes = oldMinutes
+  return {
+    seat, role: String(role?.name ?? '').slice(0, 30), evil: !!role?.evil, win: !!final.results?.[seat],
     ...(typeof role?.team === 'string' && role.team ? { team: role.team.slice(0, 20) } : {}),
     ...(icon ? { icon } : {}),
     ...(Array.isArray(alive) && typeof alive[seat] === 'boolean' ? { alive: alive[seat] as boolean } : {}),
     perf, mvp: mvpOf(final.recap, seat),
+  }
+}
+
+/** 一局按实际座位重算后的战绩和复盘 */
+export function reseatPlay(play: PlayRecord, final: FinalInfo, map: Record<number, number>, seatOf: Map<string, number>): { play: PlayRecord; final: FinalInfo } {
+  const seat = map[play.seat] ?? play.seat
+  const { team: _t, icon: _i, alive: _a, sawGrimoire: _g, ...rest } = play
+  const next: PlayRecord = {
+    ...rest, ...seatFields(final, seat, play.perf?.minutes),
     mates: (play.mates ?? []).map((m) => ({ id: m.id, evil: !!final.roles?.[seatOf.get(m.id) ?? -1]?.evil })),
   }
   // 复盘里按座位排的昵称、评选票数：从手机上的座位换到实际座位
@@ -93,6 +103,69 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts.length === 3 && method === 'DELETE') {
     for (const f of found) await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).deletePlay(gameId)
     return json({ deleted: found.map((f) => f.username) })
+  }
+
+  if (parts[3] === 'detail' && method === 'GET') {
+    const f = found.find((x) => x.userId === url.searchParams.get('user')) ?? found[0]
+    const raw = await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(gameId)
+    if (!raw) return json({ error: '这个账号没存复盘' }, 404)
+    const d = JSON.parse(raw) as FinalInfo
+    const g = (d.game ?? {}) as { allLogs?: unknown[]; playersAssignedCharacters?: { name?: string }[]; playersIsAlive?: boolean[] }
+    return json({
+      user: f.username, winner: d.winner, names: d.names, mvp: d.mvp, results: d.results,
+      roles: (d.roles ?? []).map((r) => `${r.name}${r.evil ? '（邪恶）' : ''}`),
+      cards: (g.playersAssignedCharacters ?? []).map((c) => c?.name ?? ''), alive: g.playersIsAlive, logs: g.allLogs?.length ?? 0,
+    })
+  }
+
+  if (parts[3] === 'move' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { users?: string[]; to?: string } | null
+    const to = String(b?.to ?? '')
+    if (!to || to.length > 80 || to === gameId) return json({ error: '新编号不对' }, 400)
+    const users = new Set(b?.users ?? [])
+    const moved: string[] = []
+    for (const f of found) {
+      if (!users.has(f.userId)) continue
+      if (!(await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).movePlay(gameId, to))) return json({ error: `${f.username} 已经有编号 ${to} 的局了` }, 400)
+      moved.push(f.username)
+    }
+    return json({ moved })
+  }
+
+  if (parts[3] === 'rebuild' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { from?: string; seats?: Record<string, number> } | null
+    const src = found.find((x) => x.userId === b?.from)
+    if (!src) return json({ error: 'from 账号没有这一局' }, 400)
+    const raw = await env.USERDATA.get(env.USERDATA.idFromName(src.userId)).playDetail(gameId)
+    if (!raw) return json({ error: 'from 账号没存复盘' }, 400)
+    const final = JSON.parse(raw) as FinalInfo
+    const n = final.results?.length ?? 0
+    const targets = Object.entries(b?.seats ?? {})
+    const has = new Set(found.map((x) => x.userId))
+    for (const [id, seat] of targets) {
+      if (has.has(id)) return json({ error: `账号 ${id} 已经有这一局了，先 move 走` }, 400)
+      if (!Number.isInteger(seat) || seat < 0 || seat >= n) return json({ error: `座位不对：${seat}` }, 400)
+    }
+    // 这一局里所有登录了的人和他们的座位（同桌名单用）
+    const seatOf = new Map<string, number>([...found.map((x) => [x.userId, x.play.seat] as const), ...targets])
+    const users = new Map((await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).allUsers()).map((u) => [u.id, u.name]))
+    const out: { username: string; seat: number; role: string; nickname: string }[] = []
+    for (const [id, seat] of targets) {
+      if (!users.has(id)) return json({ error: `没有账号 ${id}` }, 400)
+      const t = src.play
+      const mvp = final.mvp
+      const rec: PlayRecord = {
+        gameId, roomCode: t.roomCode, playName: t.playName, playerCount: t.playerCount, winner: t.winner, endedAt: t.endedAt,
+        nickname: String(final.names?.[seat] ?? ''),
+        ...seatFields(final, seat),
+        ...(mvp ? { peerMvp: mvp.winners.includes(seat), peerVoters: mvp.counts.reduce((a, c) => a + c, 0) } : {}),
+        ...(mvp?.counts[seat] ? { peerVotes: mvp.counts[seat] } : {}),
+        mates: [...seatOf].flatMap(([o, s]) => (o !== id ? [{ id: o, evil: !!final.roles?.[s]?.evil }] : [])),
+      }
+      await env.USERDATA.get(env.USERDATA.idFromName(id)).recordPlay(rec, raw)
+      out.push({ username: users.get(id) ?? id, seat, role: rec.role, nickname: rec.nickname })
+    }
+    return json({ rebuilt: out })
   }
 
   if (parts[3] === 'reseat' && method === 'POST') {
