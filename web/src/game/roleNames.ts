@@ -90,3 +90,7 @@ export const namesOf = (name: string) => (ROLES[name] ? [name, ROLES[name][1]] :
 
 /** 这个名字是不是这个角色（中文名或英文名） */
 export const isRoleName = (name: string, role: string) => namesOf(role).includes(name)
+
+const byEnglish = new Map(Object.entries(ROLES).map(([zh, [, en]]) => [en, zh]))
+/** 角色名（中文名或英文名）对应的中文名，就是 ROLES 的键；不认识的原样返回 */
+export const roleKey = (name: string): string => (Object.hasOwn(ROLES, name) ? name : byEnglish.get(name) ?? name)

@@ -10,8 +10,8 @@ import { syncNow, useSync } from '../game/cloudSync'
 import { StatsView, type OpenPlay } from './StatsView'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
-import { isEnglish, locale, savedLang, setLang, t } from '../i18n'
-import type { Lang } from '../i18n'
+import { LanguagePicker } from './LanguagePicker'
+import { isEnglish, locale, t } from '../i18n'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '2.5px solid var(--ink)',
@@ -174,23 +174,5 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
         <STChoice selected disabled={busy || !ready} onClick={() => { void submit() }}><span style={rounded(16, 800)}>{busy ? t('请稍等…') : t('保存用户名')}</span></STChoice>
       </div>
     </form>
-  )
-}
-
-/** 语言：中文、English（默认中文，不跟系统）。标题中英都写，看不懂当前语言的人也找得到。说书人页放在设置里，玩家页放在账号页里 */
-export function LanguagePicker() {
-  const [current] = useState<Lang>(() => savedLang() ?? 'zh')
-  const option = (value: Lang, label: string) => (
-    <STChoice selected={current === value} onClick={() => { if (current !== value) setLang(value) }}>
-      <span style={rounded(16, 800)}>{label}</span>
-    </STChoice>
-  )
-  return (
-    <STSection title="语言 · Language"> {/* i18n-ignore */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {option('zh', '中文')} {/* i18n-ignore */}
-        {option('en', 'English')}
-      </div>
-    </STSection>
   )
 }

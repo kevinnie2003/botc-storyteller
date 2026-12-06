@@ -17,3 +17,17 @@ export function voteCount(e: GameLogEntry): number {
   return chars.filter((c) => c !== '负').length - chars.filter((c) => c === '负').length // i18n-ignore 票的标记是数据
 }
 
+
+/** 一天里的一次提名：被提名的人、得了几票 */
+export interface DayNomination { nominee: number; votes: number }
+
+/**
+ * 白天死的人是不是被处决（流放也算）：在上一次处决之后的提名里（today 从 from 起），他是得票最多的被提名者，票数大于 0。
+ * 一天处决第二个人（比如屠夫处决后再提名）时只和这之后的提名比。是的话返回那次提名，调用的人把 from 挪到 today.length
+ */
+export function executionOf<T extends DayNomination>(today: readonly T[], from: number, who: number): T | undefined {
+  const round = today.slice(from)
+  if (!round.length) return undefined
+  const top = Math.max(...round.map((x) => x.votes))
+  return top > 0 ? round.find((x) => x.nominee === who && x.votes === top) : undefined
+}

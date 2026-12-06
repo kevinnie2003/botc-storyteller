@@ -10,9 +10,9 @@ const han = /[\u4e00-\u9fff]/
 /** t() \u7684\u952e\u91cc\u6709\u6c49\u5b57\u6216\u5168\u89d2\u6807\u70b9\uff08'{label}\uff1a{text}' \u8fd9\u79cd\uff09\u5c31\u8981\u6709\u82f1\u6587 */
 const needsEnglish = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/
 
-// 这些文件里的中文是故意不翻的：AI 提示词（让 AI 用英文回答）、iPad 版搬来的内置中文角色数据
+// 这些文件里的中文是故意不翻的：AI 提示词（让 AI 用英文回答）、iPad 版搬来的内置中文角色数据、角色专属成就表（键是认角色用的中文名）
 const SKIP = new Set([
-  'ai/prompts.ts', 'ai/knowledge.ts', 'game/builtins.ts',
+  'ai/prompts.ts', 'ai/knowledge.ts', 'game/builtins.ts', 'net/roleFeats.ts',
 ].map((p) => path.join(root, p)))
 
 function walk(p, out = []) {
