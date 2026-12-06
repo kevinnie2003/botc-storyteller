@@ -45,7 +45,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 部署
 
-- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/` 先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
+- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/`（或中转引用的 `web/src/net/`、`web/src/game/`）先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
 - 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
 
