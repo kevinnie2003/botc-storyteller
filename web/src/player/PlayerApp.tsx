@@ -1368,7 +1368,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
         style={{ ...field, flex: 1, minHeight: 0, lineHeight: 1.5 }}
       />
       <button
-        style={bigButton(false, !text)}
+        style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, border: '2.5px solid var(--ink)', opacity: text ? 1 : 0.35, flexShrink: 0 }}
         disabled={!text}
         onClick={() => {
           // 先收起键盘再弹确认框：iPhone 上键盘开着时弹窗，关掉后页面可能卡在半截
@@ -1392,6 +1392,8 @@ function NotesPage({ onClose }: { onClose: () => void }) {
 // ——— 群（说书人拉的） ———
 /** 每个群看到了哪条（时间），算未读用；存在这台手机上 */
 const GROUP_READ_KEY = 'RoomGroupRead'
+/** 看过群消息后发的事件（主页面的群聊按钮跟着更新红色数字） */
+const GROUP_SEEN_EVENT = 'group-seen'
 function readGroupSeen(): Record<string, number> {
   try { return JSON.parse(localStorage.getItem(GROUP_READ_KEY) ?? '{}') as Record<string, number> } catch { return {} }
 }
@@ -1399,21 +1401,29 @@ function markGroupSeen(id: string, at: number) {
   const seen = readGroupSeen()
   if ((seen[id] ?? 0) >= at) return
   try { localStorage.setItem(GROUP_READ_KEY, JSON.stringify({ ...seen, [id]: at })) } catch { /* 存不了就算了 */ }
+  // 主页面的群聊按钮也要跟着去掉红色数字
+  window.dispatchEvent(new Event(GROUP_SEEN_EVENT))
 }
 const groupTitle = (g: GroupInfo) => g.name || t('群聊')
 
-/** 别人发的、还没看的条数 */
+/** 别人发的、还没看的条数（看过了会发 group-seen，重新算） */
 function useGroupUnread(version: number) {
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
+  const [seenTick, setSeenTick] = useState(0)
+  useEffect(() => {
+    const bump = () => setSeenTick((n) => n + 1)
+    window.addEventListener(GROUP_SEEN_EVENT, bump)
+    return () => window.removeEventListener(GROUP_SEEN_EVENT, bump)
+  }, [])
   return useMemo(() => {
     const seen = readGroupSeen()
     const out: Record<string, number> = {}
     for (const g of groups) out[g.id] = g.messages.filter((m) => m.from !== seat && m.at > (seen[g.id] ?? 0)).length
     return out
-    // version：看过以后重新算
+    // version、seenTick：看过以后重新算
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, seat, version])
+  }, [groups, seat, version, seenTick])
 }
 
 /** 按钮右上角的红色数字（未读条数），0 不显示 */
@@ -1427,13 +1437,17 @@ function CountDot({ n }: { n: number }) {
   )
 }
 
-/** 主页面上的群入口：人人都有（不写群名，免得被旁边的人看到），有新消息右上角写几条 */
+/**
+ * 主页面上的群入口：人人都有（不写群名，免得被旁边的人看到）。
+ * 有新消息只在右上角放一个和字同色的小点，不用红色数字，旁边的人瞄一眼看不出来
+ */
 function GroupButton({ onClick }: { onClick: () => void }) {
   const unread = useGroupUnread(0)
   const total = Object.values(unread).reduce((a, b) => a + b, 0)
   return (
-    <button onClick={onClick} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
-      {t('群聊')}<CountDot n={total} />
+    <button onClick={onClick} aria-label={total ? t('群聊，有新消息') : t('群聊')} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
+      {t('群聊')}
+      {total ? <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} /> : null}
     </button>
   )
 }
