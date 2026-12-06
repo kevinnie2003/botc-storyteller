@@ -1,5 +1,5 @@
 // 记事本，对应 SubViews/notepad/NotepadView.swift：左边是常用词，点一下加到中间的大字里，给玩家看。
-// “收起”把常用词和“发到手机”那一栏都收起来，只剩大字，直接拿给玩家看
+// “收起”把常用词收起来，只剩大字，直接拿给玩家看。记事本不往玩家手机发东西，发文字用联机面板里的私信
 import { useEffect, useState } from 'react'
 import { game, setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'
@@ -9,7 +9,6 @@ import { useCompact } from '../ui/compact'
 // 不用 <textarea>：iPhone 的 Safari 会在上面弹“自动填充联系人”。可编辑的 div 自己跟着字数长高
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { MobilePage } from '../mobile/MobilePage'
-import { SendBar } from '../online/SendBar'
 import { OverlayLayer, edgeBorder, panelHeight, stroke } from './common'
 import { t } from '../i18n'
 
@@ -30,15 +29,6 @@ function WordGroup({ words, onAdd }: { words: string[]; onAdd: (w: string) => vo
         >{w}</button>
       ))}
     </HFlow>
-  )
-}
-
-/** 跟着“收起”一起收：高度从内容高度平滑变到 0（grid 的 0fr / 1fr） */
-function Collapse({ open, seconds, children }: { open: boolean; seconds: number; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateRows: open ? '1fr' : '0fr', transition: `grid-template-rows ${seconds}s ease-in-out`, flexShrink: 0 }}>
-      <div style={{ minHeight: 0, overflow: 'hidden' }}>{children}</div>
-    </div>
   )
 }
 
@@ -128,9 +118,6 @@ function NotepadView() {
               ))}
             </div>
           </div>
-          <Collapse open={showPredefinedTags} seconds={0.3}>
-            <div style={{ boxShadow: edgeBorder(3, ['top']) }}><SendBar text={noteText} compact /></div>
-          </Collapse>
           <div style={{ display: 'flex', gap: 8, padding: '10px 12px', flexShrink: 0 }}>
             <button style={btn()} onClick={() => setShowPredefinedTags((v) => !v)}>{showPredefinedTags ? t('收起') : t('预设')}</button>
             <button style={btn()} onClick={() => setNoteText('')}>{t('清空')}</button>
@@ -184,7 +171,6 @@ function NotepadView() {
             />
             <div style={{ flex: 1 }} />
           </div>
-          <Collapse open={showPredefinedTags} seconds={0.5}><SendBar text={noteText} compact={false} /></Collapse>
           <div style={{ display: 'flex' }}>
             {bottomButton(showPredefinedTags ? t('收起') : t('预设'), () => setShowPredefinedTags((v) => !v), ['trailing'])}
             {bottomButton(t('清空'), () => setNoteText(''), ['leading', 'trailing'])}

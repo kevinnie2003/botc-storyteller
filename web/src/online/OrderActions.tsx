@@ -8,7 +8,7 @@ import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { lastMessageFor, messageStatus, replyTo, sendAsk, sendChoose, sendGrimoire, sendTexts, useHost } from '../net/host'
+import { lastMessageFor, messageStatus, openWhisper, sendAsk, sendChoose, sendGrimoire, sendTexts, useHost } from '../net/host'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
 
@@ -65,7 +65,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     : !last ? ''
     : messageStatus(last)
 
-  const openNotepad = () => replyTo(seat)
+  const openChat = () => openWhisper(seat)
   const choose = () => {
     const guess = guessCount(info.reminder)
     const counts = [guess, ...[1, 2, 3].filter((n) => n !== guess)]
@@ -82,7 +82,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 
   return (
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
-      <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={openNotepad}>{t('发信息')}</button>
+      <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={openChat}>{t('发信息')}</button>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={choose}>{t('让他选')}</button>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => askAbility(seat, info.characterName)}>{t('要他发动')}</button>
       {isGrimoireViewer(info.characterName) ? (

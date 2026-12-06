@@ -397,12 +397,12 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
       t('玩家用手机打开联机网址，输入房间号，选自己的座位、写个昵称。可以点“复制带房间号的链接”发到群里，点开就不用输房间号。'),
-      t('下面每一行是一个座位：上面是昵称，下面是角色。绿点表示他的手机连着。点昵称能看你和他的往来记录。'),
-      t('“私聊”给他发一句话，“发角色”只给他一个人发角色，坐错位置就“移除”，让他重新选。'),
+      t('下面每一行是一个座位：上面是昵称，下面是角色。绿点表示他的手机连着。'),
+      t('“私信”（或者点昵称）打开和他的私信：上面是你们这一局的往来，下面写了直接发到他手机。“发角色”只给他一个人发角色，坐错位置就“移除”，让他重新选。'),
     ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
     { targets: ['room.deal', 'room.dealPage'], title: t('发角色'), lines: [
       t('分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。'),
-      t('点“发角色…”，右边是玩家手机上会看到的角色，默认就是他拿的那张牌，也可以改。'),
+      t('点“发角色…”，每个人手机上显示的就是魔典上他拿的那张牌。要换角色，先在魔典里改。'),
       t('点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。'),
     ], prepare: () => { ensureSeated(); openRoomPanel('room.deal') }, interactive: true, done: rolesAllSent, skipLabel: t('帮我发'), autoMini: 'room.dealPage' },
   ]
@@ -417,7 +417,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     { targets: ['rightPanel'], title: t('让他选'), lines: () => [
       t('找到{seat}那一行，点“让他选”，再选要选几名玩家。', { seat: seatLabel(chooserSeat()) }),
       t('他手机上会出现座位让他点，选好的人会显示在这一行，也会记进整局记录。'),
-      t('另外两个按钮：“发信息”打开记事本写一句话发给他；“要他发动”让他在手机上打字回复，比如猜角色。'),
+      t('另外两个按钮：“发信息”打开和他的私信，写一句话发给他；“要他发动”让他在手机上打字回复，比如猜角色。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => !!lastChoose(chooserSeat()), skipLabel: t('帮我做') },
     { targets: ['rightPanel'], title: t('看他的回应'), lines: () => [
@@ -430,20 +430,20 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       // 跳过了上一步的话，替说书人发一个
       window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, 2, t('{name}：请选择 {n} 名玩家', { name: game().playersAssignedCharacters[seat]?.name ?? '', n: 2 })) }, 1300)
     }, done: () => !!lastChoose(chooserSeat())?.picks, skipLabel: t('下一步') },
-    { targets: ['rightPanel', 'notepad.panel'], title: t('把结果发给他'), lines: () => [
-      t('在{seat}那一行点“发信息”，会打开记事本，下面已经选好发给他。', { seat: seatLabel(chooserSeat()) }),
-      t('用词块拼好结果，比如“是”或者“不是”，点“发送”，他手机上就会显示这句话。'),
+    { targets: ['rightPanel', 'room.chat'], title: t('把结果发给他'), lines: () => [
+      t('在{seat}那一行点“发信息”，会打开和他的私信。', { seat: seatLabel(chooserSeat()) }),
+      t('用下面的词块拼好结果，比如“是”或者“不是”，也可以直接打字，点“发送”，他手机上就会显示这句话。想当面举给人看，就点“展示”，全屏大字。'),
       t('发出去的会记进整局记录，他看过了会显示“已读”。'),
     ], prepare: () => { ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => {
       const seat = chooserSeat()
       const ask = lastChoose(seat)
       return host().messages.some((m) => m.seat === seat && m.kind === 'text' && (!ask || m.sentAt >= ask.sentAt))
-    }, skipLabel: t('下一步'), autoMini: 'notepad.panel' },
+    }, skipLabel: t('下一步'), autoMini: 'room.chat' },
     { targets: ['toasts'], title: t('玩家私信'), lines: [
       t('玩家可以随时在手机上私信你、申请发动能力或者申请私聊。'),
       t('来了会在屏幕顶上出现一条通知，不挡你操作，可以点“回复”，也可以等一会儿。同一个人连发的会合并成一条。'),
-      t('没回的都在“说书人联机”面板的“玩家私信”里。'),
+      t('开着房间时多了一个“私信”按钮（手机在底栏，电脑在左边），红色数字是没看的条数，点开每个人一行，点进去就能回。'),
     ], prepare: () => {
       ensureStarted(); closePanels()
       const p = game().playersAssignedCharacters

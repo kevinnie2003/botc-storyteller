@@ -1,16 +1,17 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
 import { HostMvp } from './HostMvp'
 import { useEffect, useRef, useState } from 'react'
-import { game, useGame } from '../game/store'
-import type { Character } from '../game/types'
+import { createPortal } from 'react-dom'
+import { useGame } from '../game/store'
+import { useSettings } from '../settings/store'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, replyTo, roleInfo, saveGroup, sayInGroup, sendRoles, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
-import type { GroupInfo, RoomMessage, Whisper } from '../net/protocol'
+import { changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { relayURL } from '../net/relay'
@@ -28,7 +29,7 @@ export function playerURL(code?: string): string {
 
 export function RoomPanel() {
   const open = useHost((s) => s.showPanel)
-  const close = () => useHost.setState({ showPanel: false })
+  const close = () => useHost.setState({ showPanel: false, chatSeat: -1, chatList: false })
   return (
     <Sheet open={open} onClose={close} width="min(calc(100vw - 48px), 720px)">
       {open ? <RoomContent onClose={close} /> : null}
@@ -50,8 +51,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
   const demo = useNav((s) => s.demo)
   const [dealing, setDealing] = useState(false)
-  /** 正在看哪个座位的往来记录（-1 是没在看） */
-  const [historySeat, setHistorySeat] = useState(-1)
+  /** 正在和哪个座位私信（-1 是没打开） */
+  const chatSeat = useHost((s) => s.chatSeat)
+  const chatList = useHost((s) => s.chatList)
   /** 正在拉群（new）或者改哪个群 */
   const [editing, setEditing] = useState<GroupInfo | 'new' | null>(null)
   const openGroup = useHost((s) => s.openGroup)
@@ -153,9 +155,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                         width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
                       }}>{i + 1}</span>
-                      {/* 点昵称看和他的往来记录 */}
+                      {/* 点昵称打开和他的私信（上面是往来记录） */}
                       <button
-                        onClick={() => { if (s.taken) setHistorySeat(i) }}
+                        onClick={() => { if (s.taken) openWhisper(i, true) }}
                         disabled={!s.taken}
                         style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25, textAlign: 'left', color: 'inherit', padding: 0 }}
                       >
@@ -171,7 +173,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                       </button>
                       {s.taken ? (
                         <span style={{ display: 'flex', gap: compact ? 5 : 6, flexShrink: 0 }}>
-                          <button onClick={() => replyTo(i)} style={chip}>{t('私聊')}</button>
+                          <button onClick={() => openWhisper(i, true)} style={chip}>{t('私信')}</button>
                           <button
                             onClick={() => dealOne(i)}
                             disabled={!c?.name}
@@ -215,23 +217,22 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
-      {historySeat >= 0 ? <SeatHistory seat={historySeat} onClose={() => setHistorySeat(-1)} /> : null}
+      {chatList ? <WhisperList onClose={closeWhisperList} /> : null}
+      {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
       {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
       {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} /> : null}
     </div>
   )
 
-  /** 只给一个座位发角色：默认发他现在的角色，也可以去发角色页面换一个 */
+  /** 只给一个座位发角色：发的就是魔典上他拿的那张牌（要发别的，先在魔典里换角色） */
   function dealOne(seat: number) {
     const actual = players[seat]
-    const shown = defaultRoleFor(seat)
     showAlert({
       title: t('把角色发给 {n}号？', { n: seat + 1 }),
-      message: shown.name === actual.name ? t('他的手机上会显示：{name}', { name: shown.name }) : t('真实是{actual}，他的手机上会显示：{name}', { actual: actual.name, name: shown.name }),
+      message: t('他的手机上会显示：{name}', { name: actual.name }),
       sheet: true,
       buttons: [
-        { label: t('发：{name}', { name: shown.name }), action: () => { sendRoles([{ seat, role: roleInfo(shown), actual: actual.name }]) } },
-        { label: t('换成别的角色…'), action: () => setDealing(true) },
+        { label: t('发：{name}', { name: actual.name }), action: () => { sendRoles([{ seat, role: roleInfo(actual), actual: actual.name }]) } },
         { label: t('取消'), role: 'cancel' },
       ],
     })
@@ -267,13 +268,81 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
   return lines.sort((a, b) => a.at - b.at)
 }
 
-/** 按玩家看往来记录：给酒鬼、中毒的人编假信息时，翻这里对一下前后说过什么 */
-function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
+/** 私信列表：每个座位一行，写着最后一句往来和几条未读，点进去和他私信 */
+function WhisperList({ onClose }: { onClose: () => void }) {
+  const messages = useHost((s) => s.messages)
+  const whispers = useHost((s) => s.whispers)
+  const roomSeats = useHost((s) => s.room?.seats)
+  const players = useGame((s) => s.playersAssignedCharacters)
+  return (
+    <div data-tour="room.whispers" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 4 }}>
+      <STPageHeader title={t('私信')} onClose={onClose} />
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('点一个人和他私信，发出去的会显示在他手机上。')}</div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        {players.map((c, i) => {
+          const s = roomSeats?.[i]
+          const taken = !!s?.taken
+          const last = historyFor(i, messages, whispers).at(-1)
+          const unread = whispers.filter((w) => w.seat === i && !w.readAt).length
+          return (
+            <button key={i} disabled={!taken} onClick={() => openWhisper(i, true)} style={{
+              display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', opacity: taken ? 1 : 0.4,
+              borderTop: i ? '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)' : 'none',
+            }}>
+              <span style={{
+                width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
+              }}>{i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
+                <span style={{ ...rounded(16, unread ? 900 : 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {taken ? s?.name || t('已入座') : t('空座位')}<span style={{ opacity: 0.55, fontWeight: 700 }}>{c?.name ? ` · ${c.name}` : ''}</span>
+                </span>
+                <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {last ? (last.fromPlayer ? last.text : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
+                </span>
+              </span>
+              {unread ? (
+                <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: 'var(--warningRed)', color: '#fff', ...rounded(13, 900), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{unread}</span>
+              ) : null}
+              {taken ? <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} /> : null}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 和一个座位的私信：上面是这一局的全部往来（说书人发的、他的回应和私信，按阶段分段，给酒鬼、中毒的人编假信息时翻这里对前后），
+ * 下面直接写、直接发到他手机。词块和记事本的一样（座位号、角色、伪装、常用词），点一下加到后面。
+ * 给玩家手机发文字只走这里，记事本只是给玩家看的大字板
+ */
+function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const messages = useHost((s) => s.messages)
   const whispers = useHost((s) => s.whispers)
   const nickname = useHost((s) => s.room?.seats[seat]?.name ?? '')
-  const character = useGame((s) => s.playersAssignedCharacters[seat]?.name ?? '')
+  const taken = useHost((s) => !!s.room?.seats[seat]?.taken)
+  const players = useGame((s) => s.playersAssignedCharacters)
+  const playable = useGame((s) => s.playableCharacters)
+  const bluffs = useGame((s) => s.notPresentedGoodCharacters)
+  const predefinedTags = useGame((s) => s.predefinedTags)
+  const notepadTags = useSettings((s) => s.notepadTags)
+  const [text, setText] = useState('')
+  // 词块默认展开：和记事本一样点着拼，不用从空白开始想
+  const [showWords, setShowWords] = useState(true)
+  /** 全屏大字给玩家看（和记事本收起后一样），开着房间时不用再切到记事本 */
+  const [showing, setShowing] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null)
+  const character = players[seat]?.name ?? ''
   const lines = historyFor(seat, messages, whispers)
+  // 打开着就算看过了：他发来的私信标成已读
+  const unread = whispers.filter((w) => w.seat === seat && !w.readAt).map((w) => w.id).join(',')
+  useEffect(() => { if (unread) markWhispersRead(unread.split(',')) }, [unread])
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lines.length, seat])
   // 按阶段分段（第一夜、第1天……），顺序跟着时间走
   const groups: { phase: string; lines: HistoryLine[] }[] = []
   for (const l of lines) {
@@ -281,11 +350,19 @@ function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
     if (last && last.phase === l.phase) last.lines.push(l)
     else groups.push({ phase: l.phase, lines: [l] })
   }
+  const assigned = new Set(players.map((p) => p.name))
+  const words: [string, string[]][] = ([
+    [t('座位和角色'), players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter(Boolean)],
+    [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
+    [t('不在场的角色'), playable.map((c) => c.name).filter((n) => n && !assigned.has(n))],
+    [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
+  ] as [string, string[]][]).filter(([, g]) => g.length)
+  const send = () => { if (text.trim() && sendText(seat, text.trim())) setText('') }
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
-      <STPageHeader title={`${t('{n}号', { n: seat + 1 })}${nickname ? ` ${nickname}` : ''}`} onClose={onClose} />
-      <div style={{ ...rounded(15, 700), opacity: 0.6, marginTop: -8 }}>{character ? `${character} · ` : ''}{t('这一局的往来记录')}</div>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 30 }}>
+    <div data-tour="room.chat" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 5 }}>
+      <STPageHeader title={t('私信 · {who}', { who: seatLabel(seat, nickname) })} onClose={onClose} />
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{character ? `${character} · ` : ''}{t('发出去的会显示在他手机上，也记进整局记录')}</div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
           <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -294,7 +371,7 @@ function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
                 <div style={{
                   ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                  border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--paper)',
+                  border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--mainbg)',
                 }}>{l.text}</div>
                 {l.note ? <div style={{ ...rounded(12, 700), opacity: 0.6, marginTop: 2 }}>{l.note}</div> : null}
               </div>
@@ -302,38 +379,74 @@ function SeatHistory({ seat, onClose }: { seat: number; onClose: () => void }) {
           </div>
         ))}
       </div>
+      {/* 词块那一栏的顶上：收起、展开 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '2.5px solid var(--ink)', paddingTop: 8, flexShrink: 0 }}>
+        <span style={{ ...rounded(13, 800), opacity: 0.55, flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>
+        <button onClick={() => setShowWords((v) => !v)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
+          {showWords ? t('收起词块') : t('展开词块')}
+          <SFIcon name={showWords ? 'chevron.down' : 'chevron.up'} size={12} weight="bold" />
+        </button>
+      </div>
+      {showWords ? (
+        <div className="scroll-hidden" style={{
+          maxHeight: '40%', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0,
+        }}>
+          {words.map(([title, g]) => (
+            <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ ...rounded(12.5, 800), opacity: 0.55 }}>{title}</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {g.map((w, i) => (
+                  <button key={i} onClick={() => setText((v) => `${v}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)', color: 'var(--ink)' }}>{w}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', flexShrink: 0 }}>
+        <PlainTextArea
+          value={text}
+          onChange={setText}
+          maxLength={500}
+          placeholder={taken ? t('发给 {who}', { who: seatLabel(seat, nickname) }) : t('这个座位还没人入座')}
+          style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
+        />
+        <STChoice selected={false} disabled={!text.trim()} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>
+        <STChoice selected disabled={!text.trim() || !taken} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
+      </div>
+      {showing ? <ShowBigText text={text.trim()} onClose={() => setShowing(false)} /> : null}
     </div>
   )
 }
 
-/** 一个座位默认显示的角色：真实角色没变就沿用上次发的，变了或者没发过就用他现在的角色 */
-function defaultRoleFor(seat: number): Character {
-  const s = game()
-  const actual = s.playersAssignedCharacters[seat]
-  const { dealt, messages } = useHost.getState()
-  const all = [...s.playableCharacters, ...s.travelers]
-  if (dealt[seat] === actual.name) {
-    const last = lastRoleFor(messages, seat)
-    const found = last && (all.find((c) => c.name === last.name) ?? s.playersAssignedCharacters.find((c) => c.name === last.name))
-    if (found) return found
-  }
-  // 每个人显示他拿的那张牌。酒鬼、提线木偶这类没人拿着那张牌，拿的就是自己以为的角色（挂着“是酒鬼”）
-  return actual
+/** 全屏大字：把拼好的话举给玩家看，点哪里都关掉。字少就大一些 */
+function ShowBigText({ text, onClose }: { text: string; onClose: () => void }) {
+  const size = text.length <= 8 ? 64 : text.length <= 20 ? 50 : text.length <= 40 ? 40 : 30
+  return createPortal(
+    <div onClick={onClose} style={{
+      position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--mainbg)', color: 'var(--ink)',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20,
+      padding: 'max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom))', animation: 'st-fade .15s ease-out',
+    }}>
+      <div className="scroll-hidden" style={{ ...rounded(size, 800), lineHeight: 1.25, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '85%', overflowY: 'auto' }}>{text}</div>
+      <div style={{ ...rounded(14, 700), opacity: 0.45, position: 'absolute', bottom: 'max(18px, env(safe-area-inset-bottom))' }}>{t('点一下关掉')}</div>
+    </div>,
+    document.body,
+  )
 }
 
+/**
+ * 发角色：每个人发魔典上他拿的那张牌，不能另挑一个（要发别的，先在魔典里换角色）。
+ * 酒鬼、提线木偶这类没人拿着那张牌，拿的就是自己以为的角色（挂着“是酒鬼”），发的也是这张
+ */
 function DealRoles({ onClose }: { onClose: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
-  const playable = useGame((s) => s.playableCharacters)
-  const travelers = useGame((s) => s.travelers)
   const room = useHost((s) => s.room)
   const messages = useHost((s) => s.messages)
   const dealt = useHost((s) => s.dealt)
-  const [shown, setShown] = useState<string[]>(() => players.map((_, seat) => defaultRoleFor(seat).name))
-  const options = [...new Map([...playable, ...travelers, ...players].filter((c) => c.name).map((c) => [c.name, c])).values()]
-  const byName = new Map(options.map((c) => [c.name, c]))
   const changed = new Set(changedRoleSeats(dealt, players, room))
 
-  const entry = (seat: number) => ({ seat, role: roleInfo(byName.get(shown[seat]) ?? players[seat]), actual: players[seat].name })
+  const entry = (seat: number) => ({ seat, role: roleInfo(players[seat]), actual: players[seat].name })
   const sendAll = () => {
     const list = players.map((_, seat) => entry(seat)).filter(({ seat }) => room?.seats[seat]?.taken)
     if (sendRoles(list)) {
@@ -352,31 +465,22 @@ function DealRoles({ onClose }: { onClose: () => void }) {
   return (
     <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title={t('发角色')} onClose={onClose} />
-      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('右边是玩家手机上显示的角色。')}</div>
+      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('玩家手机上显示魔典上他拿的那张牌。要换角色，先在魔典里改。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {players.map((c, i) => {
-          const s = byName.get(shown[i])
           const taken = room?.seats[i]?.taken
           const last = lastRoleFor(messages, i)
           const state = !taken ? t('没入座') : flash === i ? t('已发出') : changed.has(i) ? t('角色变了') : last ? t('已发：{name}', { name: last.name }) : t('还没发')
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
               <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{t('{n}号', { n: i + 1 })}</span>
-              <span style={{ width: 72, flexShrink: 0, display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
-                <span style={{ ...rounded(16, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+              {c.imageURL ? <CachedImage url={c.imageURL} size={34} /> : <span style={{ width: 34, flexShrink: 0 }} />}
+              <span style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
+                <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                 {taken && room?.seats[i]?.name ? (
                   <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.seats[i].name}</span>
                 ) : null}
               </span>
-              <SFIcon name="chevron.right" size={16} weight="bold" />
-              {s ? <CachedImage url={s.imageURL} size={34} /> : null}
-              <select
-                value={shown[i]}
-                onChange={(e) => setShown((v) => v.map((x, j) => (j === i ? e.target.value : x)))}
-                style={{ ...rounded(16, 800), flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 12, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: s?.name !== c.name ? 'var(--warningRed)' : 'var(--ink)' }}
-              >
-                {options.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
-              </select>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, flexShrink: 0, width: 64 }}>
                 <button
                   disabled={!taken}
@@ -427,7 +531,7 @@ function Whispers() {
               </span>
             </div>
             <button
-              onClick={() => { markWhispersRead([w.id]); replyTo(w.seat) }}
+              onClick={() => openWhisper(w.seat, true)}
               style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}
             >{t('回复')}</button>
           </div>
@@ -603,8 +707,11 @@ function GroupChat({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 /** 旁观的人：不入座、不能发言投票；允许后能一直看魔典（说书人这边魔典一变就同步） */
+// 没有旁观名单时（新手教程的演示房间不发）用的空列表：选择器每次返回新的 [] 会让 React 无限重渲染
+const NO_SPECTATORS: NonNullable<RoomInfo['spectators']> = []
+
 function Spectators() {
-  const spectators = useHost((s) => s.room?.spectators ?? [])
+  const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>

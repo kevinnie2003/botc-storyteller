@@ -33,8 +33,12 @@ interface HostState {
   dealt: Record<number, string>
   /** 说书人的联机面板开着没有 */
   showPanel: boolean
-  /** 记事本里“发给”默认选的座位（从夜晚顺序点“发信息”打开时） */
-  notepadTarget: number
+  /** 联机面板里打开着和哪个座位的私信（-1 是没打开） */
+  chatSeat: number
+  /** 私信是在联机面板里点开的：关掉私信回到面板。从别处（通知条、夜晚顺序、记录）点开的，关掉私信连面板一起关 */
+  chatInPanel: boolean
+  /** 私信列表开着（底栏、左边菜单的“私信”）：每个座位一行，点进去私信 */
+  chatList: boolean
   /** 拉的群（全部） */
   groups: GroupInfo[]
   /** 联机面板里打开着哪个群的聊天（空是没打开） */
@@ -45,7 +49,7 @@ const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, notepadTarget: -1, groups: [], openGroup: '',
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '',
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -109,7 +113,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
         id: `reply-${m.id}`,
         title: reply ? t('{who} 回复了', { who: who(m.seat) }) : t('{who} 这次不发动', { who: who(m.seat) }),
         message: reply || t('他选择这次不发动能力'),
-        onReply: () => replyTo(m.seat),
+        onReply: () => openWhisper(m.seat),
       })
     }
     if (m.kind === 'choose' && m.picks && !old?.picks) {
@@ -130,10 +134,28 @@ export const whisperLabel: Record<Whisper['kind'], string> = { ability: t('申�
 /** 一条私信写成一行：“申请发动能力：……” */
 export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind])
 
-/** 打开记事本，发到某个座位 */
-export function replyTo(seat: number) {
-  useHost.setState({ notepadTarget: seat, showPanel: false })
-  setGame({ showNotepad: true })
+/**
+ * 打开和某个座位的私信：上面是这一局的往来，下面直接写、直接发。
+ * 给玩家手机发文字只走这里（记事本只是给玩家看的大字板，不发东西）；inPanel 是在联机面板里点开的
+ */
+export function openWhisper(seat: number, inPanel = false) {
+  if (seat < 0) { openWhisperList(); return }
+  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, openGroup: '' })
+}
+
+/** 关掉私信：从面板或私信列表点开的回到那里，从别处点开的连面板一起关 */
+export function closeWhisper() {
+  const { chatInPanel, chatList } = useHost.getState()
+  useHost.setState(chatInPanel || chatList ? { chatSeat: -1 } : { chatSeat: -1, showPanel: false })
+}
+
+/** 私信列表：每个座位一行（最后一句、几条未读），点进去和他私信 */
+export function openWhisperList() {
+  useHost.setState({ showPanel: true, chatList: true, chatSeat: -1, openGroup: '' })
+}
+
+export function closeWhisperList() {
+  useHost.setState({ showPanel: false, chatList: false, chatSeat: -1 })
 }
 
 export function markWhispersRead(ids: string[]) {
@@ -172,7 +194,7 @@ function announceWhispers(next: Whisper[]) {
       title: t('{label}：{text}', { label: who(w.seat), text: whisperLabel[w.kind] }),
       titleFor: (n) => t('{who}：{n} 条私信', { who: who(w.seat), n }),
       message: w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
-      onReply: () => replyTo(w.seat),
+      onReply: () => openWhisper(w.seat),
       markRead: () => markWhispersRead([w.id]),
     })
   }
@@ -460,7 +482,7 @@ export function stopHost() {
   unsubGame = null
   window.clearTimeout(liveTimer)
   liveTimer = 0
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], openGroup: '' })
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], openGroup: '', chatSeat: -1, chatList: false })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */

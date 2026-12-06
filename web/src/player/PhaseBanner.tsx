@@ -5,13 +5,16 @@
 import { useEffect, useState } from 'react'
 import { Moon, Sunrise } from 'lucide-react'
 import { usePlayer } from '../net/player'
-import type { PublicDeath } from '../net/protocol'
+import type { PublicDeath, RoomInfo } from '../net/protocol'
 import { phaseOrder, phaseText } from '../game/phase'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 
 const SEEN_KEY = 'RoomPhaseSeen'
 const AUTO_CLOSE_MS = 10_000
+// 房间信息还没到时用的空列表：选择器每次返回新的 [] 会让 React 无限重渲染
+const NO_DEATHS: PublicDeath[] = []
+const NO_SEATS: RoomInfo['seats'] = []
 
 function readSeen(): string {
   try { return localStorage.getItem(SEEN_KEY) ?? '' } catch { return '' }
@@ -60,8 +63,8 @@ export function PhaseBanner() {
 }
 
 function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
-  const deaths = usePlayer((s) => s.room?.deaths ?? [])
-  const seats = usePlayer((s) => s.room?.seats ?? [])
+  const deaths = usePlayer((s) => s.room?.deaths ?? NO_DEATHS)
+  const seats = usePlayer((s) => s.room?.seats ?? NO_SEATS)
   const at = phaseOrder(phase)
   if (!at) return null
   const night = at.night
