@@ -502,6 +502,18 @@ export interface TimerReport {
   countdown: number
 }
 
+/**
+ * 一个死了的座位（从 0 开始）怎么死的，公开信息，和死活一起只在白天同步：被处决、被流放、别的原因。
+ * night、n：第几夜（night）或第几天死的；天亮后马上记下的死亡（还没人提名、天亮 3 分钟内）算前一晚的，那是说书人在宣布昨晚死的人。
+ * 以前的存档里没有死亡记录的就没有 night、n
+ */
+export interface PublicDeath {
+  seat: number
+  cause: 'executed' | 'exiled' | 'died'
+  night?: boolean
+  n?: number
+}
+
 /** 房间的公开信息：没加入的人也能看到哪些座位空着 */
 export interface RoomInfo {
   code: string
@@ -513,6 +525,8 @@ export interface RoomInfo {
   /** 谁活着、谁还有死人票（公开信息，说书人那边同步过来） */
   alive?: boolean[]
   deadVote?: boolean[]
+  /** 死了的人怎么死的、哪一天哪一晚死的（玩家页的玩家列表、入夜天亮的提示用） */
+  deaths?: PublicDeath[]
   /** 游戏结束了（没结束是 null） */
   ended?: EndedInfo | null
   /** 计时（还没开始游戏是 null） */
@@ -590,7 +604,7 @@ export type ClientMessage =
   /** 下一局继续用这个房间：清掉上一局的信息和结果；reseat 是让大家重新选座位 */
   | { type: 'reset'; reseat: boolean }
   | { type: 'whisperRead'; ids: string[] }
-  | { type: 'status'; alive: boolean[]; deadVote: boolean[] }
+  | { type: 'status'; alive: boolean[]; deadVote: boolean[]; deaths?: PublicDeath[] }
   | { type: 'kick'; seat: number }
   /** 公布 MVP 评选的结果（还有人没投也公布） */
   | { type: 'mvpReveal' }

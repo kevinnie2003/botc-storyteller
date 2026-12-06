@@ -17,6 +17,7 @@ import { AlertHost, showAlert } from '../ui/Alert'
 import { makeCharacter, type Team } from '../game/types'
 import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { phaseText } from '../game/phase'
+import { deathCauseText, PhaseBanner } from './PhaseBanner'
 import { t } from '../i18n'
 
 const teamColor: Record<string, string> = {
@@ -145,6 +146,7 @@ function PushSettings() {
     const next = await askPermission()
     // 入座了就把订阅交给中转；还没入座的话，入座时会交
     if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('没开成，等一下再试'))
+    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
     setBusy(false)
     setState(next)
     window.dispatchEvent(new Event('push-state'))
@@ -163,7 +165,7 @@ function PushSettings() {
           <span style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>{hint}</span>
           {error ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{error}</span> : null}
         </div>
-        {state === 'default' ? (
+        {state === 'default' || state === 'denied' ? (
           <STChoice selected disabled={busy} onClick={() => { void enable() }}><span style={rounded(16, 800)}>{t('开启')}</span></STChoice>
         ) : null}
       </div>
@@ -190,6 +192,7 @@ export function PlayerApp() {
   return (
     <>
       {!code ? <JoinScreen /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
+      {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
       <AlertHost />
     </>
   )
@@ -1005,6 +1008,7 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
         {seats.map((s, i) => {
           const dead = room?.alive?.[i] === false
           const vote = room?.deadVote?.[i] !== false
+          const cause = deathCauseText(room?.deaths?.find((d) => d.seat === i))
           return (
             <div key={i} style={{
               display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', borderRadius: 14,
@@ -1017,7 +1021,7 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
               <span style={{ ...rounded(18, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {s.taken ? s.name || t('（没填昵称）') : t('没人用手机')}{i === mySeat ? t('（我）') : ''}
               </span>
-              {dead ? <span style={{ ...rounded(14, 800), flexShrink: 0 }}>{vote ? t('死亡 · 有死人票') : t('死亡 · 票已用')}</span> : null}
+              {dead ? <span style={{ ...rounded(14, 800), flexShrink: 0 }}>{vote ? t('{cause} · 有死人票', { cause }) : t('{cause} · 票已用', { cause })}</span> : null}
             </div>
           )
         })}
@@ -1085,13 +1089,15 @@ function PushPrompt() {
     setError('')
     const next = await askPermission()
     if (next === 'granted' && !(await syncPush())) setError(t('没开成，等一下再试'))
+    // 关过的，浏览器多半不让网页再问，只能去系统设置里开
+    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
     setBusy(false)
     setState(next)
   }
   const text = state === 'ios-install'
     ? t('iPhone 要先添加到主屏幕才能收提醒：先在右上角的账号页里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
     : state === 'denied'
-      ? t('通知已关闭，可以在系统设置里为这个网页打开')
+      ? t('通知已关闭：切到别的 app 时，说书人找你不会提醒')
       : t('开启通知：切到别的 app 时，说书人找你也会提醒')
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
@@ -1099,7 +1105,7 @@ function PushPrompt() {
         {text}
         {error ? <div style={{ color: 'var(--warningRed)' }}>{error}</div> : null}
       </div>
-      {state === 'default' ? (
+      {state === 'default' || state === 'denied' ? (
         <button disabled={busy} onClick={() => { void enable() }} style={{ ...rounded(15, 900), padding: '8px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0, opacity: busy ? 0.5 : 1 }}>{t('开启')}</button>
       ) : null}
       <button aria-label={t('不再提示')} onClick={dismiss} style={{ width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--ink)' }}>

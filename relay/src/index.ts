@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -29,6 +29,20 @@ export interface Env {
 }
 
 const MAX_SEATS = 20
+
+/** 说书人发来的死亡：只留死着的座位，每个座位一条，字段检查一遍 */
+function deaths(v: unknown, alive: boolean[]): PublicDeath[] {
+  if (!Array.isArray(v)) return []
+  const out = new Map<number, PublicDeath>()
+  for (const d of v as Partial<PublicDeath>[]) {
+    const seat = Number(d?.seat)
+    if (!Number.isInteger(seat) || alive[seat] !== false || out.has(seat)) continue
+    const cause = d.cause === 'executed' || d.cause === 'exiled' ? d.cause : 'died'
+    const n = Number(d.n)
+    out.set(seat, Number.isInteger(n) && n >= 0 && n < 100 ? { seat, cause, night: d.night === true, n } : { seat, cause })
+  }
+  return [...out.values()]
+}
 const MAX_MESSAGES = 500
 const MAX_SPECTATORS = 30
 const MAX_GROUPS = 12
@@ -175,6 +189,8 @@ interface RoomData {
   timer?: TimerInfo | null
   alive?: boolean[]
   deadVote?: boolean[]
+  /** 死了的人怎么死的（白天跟着死活一起同步） */
+  deaths?: PublicDeath[]
   messages: RoomMessage[]
   whispers?: Whisper[]
   /** 旁观的人：id 给说书人看（移出旁观用），token 是旁观的人自己存着重连用的 */
@@ -363,6 +379,7 @@ export class Room extends DurableObject<Env> {
       night: data.night,
       alive: data.alive ?? [],
       deadVote: data.deadVote ?? [],
+      deaths: data.deaths ?? [],
       ended: data.ended ? {
         ...data.ended, mvp: this.mvpInfo(data),
         achievements: data.seats.map((s) => (s.token && achievements[s.token] ? achievements[s.token] : null)),
@@ -1041,6 +1058,7 @@ export class Room extends DurableObject<Env> {
         const n = data.seats.length
         data.alive = Array.from({ length: n }, (_, i) => msg.alive?.[i] !== false)
         data.deadVote = Array.from({ length: n }, (_, i) => msg.deadVote?.[i] !== false)
+        data.deaths = deaths(msg.deaths, data.alive)
         await this.save()
         this.broadcastRoom(data)
         return
@@ -1070,6 +1088,7 @@ export class Room extends DurableObject<Env> {
         delete data.mvpDetail
         delete data.alive
         delete data.deadVote
+        delete data.deaths
         delete data.achievements
         delete data.rating
         data.groups = []

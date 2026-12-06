@@ -5,6 +5,7 @@ import { game, setGame, useGame } from '../game/store'
 import { saveGame } from '../game/persistence'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
+import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
 import { grimoireSnapshot } from './grimoire'
 import { nightOrder } from '../game/nightOrder'
@@ -326,7 +327,7 @@ function watchGame() {
     // 谁死了、谁还有死人票是公开的，玩家的座位列表里要显示。
     // 但夜里的死亡要等天亮说书人宣布：夜里不同步，天亮时再一起同步
     const status = shareableStatus(s.gameState, s.playersIsAlive, s.playersHasDeathVote)
-    if (status) socket?.send({ type: 'status', ...status })
+    if (status) socket?.send({ type: 'status', ...status, deaths: publicDeaths(s.allLogs, s.playersIsAlive) })
     sendTimer()
   }
   let last = ''

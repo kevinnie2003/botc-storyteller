@@ -20,7 +20,7 @@ const field: React.CSSProperties = {
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ? '#en' : ''}`, location.href).href
 
-/** top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在语言上面 */
+/** top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在这里 */
 export function AccountView({ open, onClose, storyteller = false, top, settings }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
@@ -50,13 +50,13 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
             <GoogleButton />
           </STSection>
         )}
-        {/* 说书人的语言在设置里，玩家页没有设置，放这里 */}
         {settings}
-        {storyteller ? null : <LanguagePicker />}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
           {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}
           {t('只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。')}<a href={privacyURL} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{t('隐私政策')}</a>
         </div>
+        {/* 说书人的语言在设置里，玩家页没有设置，放在账号页靠下 */}
+        {storyteller ? null : <LanguagePicker />}
         <DeleteAccount />
       </div>
       </div>
