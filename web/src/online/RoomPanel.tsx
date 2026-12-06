@@ -643,9 +643,11 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title={group ? t('编辑群') : t('拉群')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 20 }}>
-        <input
+        <PlainTextArea
+          singleLine
           value={name}
-          onChange={(e) => setName(e.target.value.slice(0, 20))}
+          onChange={setName}
+          maxLength={20}
           placeholder={t('群名（比如：邪恶阵营）')}
           style={{ ...rounded(17, 700), padding: '10px 14px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         />

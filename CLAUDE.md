@@ -69,6 +69,8 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 测试的经验
 
+- 要输中文的框一律用 `ui/PlainTextArea`（单行加 `singleLine`），不用 `<input>`：iPhone 会在表单框上方放“自动填充联系人”挡住候选词；PlainTextArea 在输入法拼字时也不改写框里的内容（改了候选词就没了），截长度用它的 `maxLength`，别在 onChange 里 `slice`。房间号那种要整理大小写的 `<input>` 要自己处理 compositionstart/end。
+
 - 开发服务器热更新后，用 `import('/src/...')` 拿到的模块可能是另一份（store 不是同一个）。要在页面里直接调用模块做测试，就另开一个干净的 vite（比如 `npx vite --port 5190 --strictPort`），别在正在用的那个上测。
 - 多人联机流程用 Playwright 驱动无头 Chrome，加几个 `ws` 机器人玩家入座（`tools/readme-images/` 里有现成写法）。
 - 推送通知只能在有界面的真 Chrome 里测（无头 Chrome 拿到的订阅会被 FCM 拒绝），用临时配置目录启动，授予通知权限后看 `registration.getNotifications()`。

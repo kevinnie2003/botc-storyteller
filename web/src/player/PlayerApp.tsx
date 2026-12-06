@@ -329,7 +329,7 @@ function SeatScreen() {
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>{t('你的昵称（必填）')}</div>
-            <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} placeholder={t('大家都认得的名字')} style={field} />
+            <PlainTextArea singleLine value={name} onChange={setName} maxLength={12} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()} placeholder={t('大家都认得的名字')} style={field} />
             <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('其他玩家选人时会看到“几号 · 昵称”')}</div>
           </div>
           {/* 新的一局重新选座位：上一局的座位还空着，一键坐回去 */}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, useAccount } from '../net/account'
 import { syncNow, useSync } from '../game/cloudSync'
@@ -171,8 +172,8 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
   const ready = name.trim() !== '' && name.trim() !== current
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void submit() }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* 不让浏览器当成登录框（不然会弹出钥匙串里存的账号） */}
-      <input value={name} onChange={(e) => setName(e.target.value.slice(0, 20))} placeholder={t('新用户名')} autoComplete="off" autoCapitalize="off" spellCheck={false} name="st-display-name" style={field} />
+      {/* 不用 <input>：不让浏览器当成登录框弹出钥匙串，也不挡中文输入法的候选词 */}
+      <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} enterKeyHint="done" onEnter={() => { if (ready && !busy) void submit() }} placeholder={t('新用户名')} style={field} />
       <div style={{ ...rounded(13), color: dim(60) }}>{t('2 到 20 个字，别人看到的是这个名字。')}</div>
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
       <div style={{ display: 'flex' }}>

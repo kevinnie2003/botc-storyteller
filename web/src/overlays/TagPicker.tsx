@@ -11,6 +11,7 @@ import { teamIdColor } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
 import { MenuPicker, OverlayLayer, panelHeight, stroke, systemBlue } from './common'
@@ -208,14 +209,16 @@ function TagView() {
               <div style={{ ...rounded(19, 900) }}>{t('新标签')}</div>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ ...rounded(15, 700) }}>{t('标签名字')}</span>
-                <input
+                <PlainTextArea
+                  singleLine
                   autoFocus
                   value={newTagName}
                   placeholder={t('输入标签名字')}
-                  onChange={(e) => setNewTagName(e.target.value)}
+                  onChange={setNewTagName}
+                  onEnter={() => { if (newTagName !== '') addCustomTag() }}
                   style={{
                     // 16 号以上 iOS 不会自动放大
-                    fontSize: 17, height: 44, padding: '0 12px', background: 'var(--mainbg)', color: 'var(--ink)', border: 'none', outline: 'none',
+                    fontSize: 17, height: 44, lineHeight: '44px', padding: '0 12px', background: 'var(--mainbg)', color: 'var(--ink)', border: 'none', outline: 'none',
                     fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif', ...stroke(2.5, 12),
                   }}
                 />
@@ -298,11 +301,13 @@ function TagView() {
             <div style={{ flex: 1 }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>{t('标签名字：')}</span>
-              <input
+              <PlainTextArea
+                singleLine
                 autoFocus
                 value={newTagName}
                 placeholder={t('输入标签名字')}
-                onChange={(e) => setNewTagName(e.target.value)}
+                onChange={setNewTagName}
+                onEnter={() => { if (newTagName !== '') addCustomTag() }}
                 style={{
                   flex: 1, minWidth: 0, fontSize: 17, background: 'transparent', border: 'none', outline: 'none', padding: 0,
                   fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif',
