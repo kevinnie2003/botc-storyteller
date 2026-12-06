@@ -107,8 +107,8 @@ describe('战绩统计', () => {
     expect(get2('bigTable')).toMatchObject({ done: true, times: 1, have: 15 })
     expect(get2('games')?.times).toBeUndefined()
     expect(get2('host')?.times).toBeUndefined()
-    expect(get2('loseMvp')).toMatchObject({ done: false })
-    expect(get2('loseMvp')?.times).toBeUndefined()
+    expect(get2('peerLoseMvp')).toMatchObject({ done: false })
+    expect(get2('peerLoseMvp')?.times).toBeUndefined()
     expect(new Set(list.map((x) => x.id)).size).toBe(list.length)
   })
   it('这一局达成的成就：新达成的、升级的，和能多次达成的又一次', () => {
@@ -264,8 +264,22 @@ describe('战绩统计', () => {
     }
     // 和 m 前三局都对立（相爱相杀）；同阵营都赢最长连着 2 局（镇长、投毒者），不够 3 局
     expect(get('allies')?.done).toBe(false)
-    expect(get('baseThree')).toMatchObject({ done: false, have: 2 })
     expect(get('hostMainScript')).toMatchObject({ done: false, have: 1 })
+  })
+  it('玩家评选 MVP 的成就；炸弹人邪恶没赢不算', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
+    const mvp = (evil: boolean, win: boolean, extra: Partial<PlayRecord> = {}): PlayRecord => ({ ...play('洗衣妇', evil, win), peerMvp: true, peerVotes: 3, peerVoters: 6, ...extra })
+    // 新的在前：最近两局都当选（蝉联）
+    const plays = [mvp(true, false), mvp(false, true, { perf: { ...perf, death: 'night' } }), { ...play('洗衣妇', false, true), peerMvp: false }]
+    const got = achievements(playStats(plays), null, plays)
+    const get = (id: string) => got.find((x) => x.id === id)
+    expect(get('peerLoseMvp')?.done).toBe(true)
+    expect(get('peerEvilMvp')?.done).toBe(true)
+    expect(get('peerDeadMvp')?.done).toBe(true)
+    expect(get('peerRepeat')?.done).toBe(true)
+    expect(get('mvp')?.done).toBe(false)
+    const lost = [{ ...play('Boomdandy', true, false), team: 'minion' as const, perf: { ...perf, death: 'executed' as const, aliveEnd: 3 } }]
+    expect(achievements(playStats(lost), null, lost).find((x) => x.id === 'boomdandy')?.done).toBe(false)
   })
   it('角色专属（第二批）', () => {
     const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 5, nights: 5 }
@@ -319,7 +333,7 @@ describe('战绩统计', () => {
       { ...play('珀', false, false), perf: { ...perf, ...flags } },
       { ...play('无神论者', false, true), perf: { ...perf, atheistExec: true } },
       { ...play('哥布林', true, true), team: 'minion', perf: { ...perf, death: 'executed' } },
-      { ...play('Boomdandy', true, false), team: 'minion', perf: { ...perf, death: 'executed', aliveEnd: 3 } },
+      { ...play('Boomdandy', true, true), team: 'minion', perf: { ...perf, death: 'executed', aliveEnd: 3 } },
       { ...play('呆瓜', false, true), team: 'outsider', perf: { ...perf, death: 'day' } },
       { ...play('召唤师', true, true), team: 'minion', perf: { ...perf, summoned: true } },
       { ...play('半兽人', true, true), team: 'outsider', perf },

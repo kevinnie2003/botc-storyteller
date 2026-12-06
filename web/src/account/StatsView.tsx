@@ -13,7 +13,8 @@ import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
-import { achievements, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo } from './achievements'
+import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
+import { useCompact } from '../ui/compact'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
@@ -32,9 +33,9 @@ const TEAM_NAMES: Record<string, string> = {
 export interface OpenPlay { play: PlayRecord; plays: PlayRecord[]; hosted: HostedGame[] }
 
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
-export function StatsView({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
+export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
-  return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} />
+  return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} onAchievements={onAchievements} />
 }
 
 function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {
@@ -69,7 +70,7 @@ function HiddenStats() {
   )
 }
 
-function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
+function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
   const [busy, setBusy] = useState(false)
   const hide = (
     <button style={smallPill} disabled={busy} onClick={() => toggleHidden(true, setBusy)}>
@@ -109,7 +110,7 @@ function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
           <Sides s={s} />
         </Section>
       ) : box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>)}
-      {list.length ? <Badges list={list} /> : null}
+      {list.length ? <Badges list={list} onAll={() => onAchievements(list)} /> : null}
       {s?.perf.games ? <Perf s={s} /> : null}
       {s ? <Roles roles={s.roles} /> : null}
       {s?.mates.length ? <Mates mates={s.mates} /> : null}
@@ -448,33 +449,88 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
   )
 }
 
-const SHOWN_BADGES = 12
+const SHOWN_BADGES = 8
+/** 成就按达成的在前、没达成的按进度排 */
+const sortBadges = (list: Achievement[]) => list
+  .map((a, i) => ({ a, i }))
+  .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? 0 : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
+  .map((x) => x.a)
+  .filter((a) => BADGES[a.id])
 
-/** 成就：达成的实心，没达成的虚线框加进度；达成的排前面，没达成的按进度；先显示三行，点一下看说明 */
-function Badges({ list }: { list: Achievement[] }) {
-  const [all, setAll] = useState(false)
-  const sorted = list
-    .map((a, i) => ({ a, i }))
-    .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? 0 : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
-    .map((x) => x.a)
-    .filter((a) => BADGES[a.id])
+/** 账号页里的成就：只放两行，点“全部成就”单独打开一页（成就太多了，放在账号页里一长串） */
+function Badges({ list, onAll }: { list: Achievement[]; onAll: () => void }) {
+  const sorted = sortBadges(list)
   const done = sorted.filter((a) => a.done).length
-  const shown = all ? sorted : sorted.slice(0, SHOWN_BADGES)
   return (
     <Section title={t('成就 {done}/{all}', { done, all: sorted.length })}>
       <div style={card}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 4px' }}>
-          {shown.map((a) => <Badge key={a.id} a={a} />)}
+          {sorted.slice(0, SHOWN_BADGES).map((a) => <Badge key={a.id} a={a} />)}
         </div>
-        {sorted.length > SHOWN_BADGES ? (
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <STChoice selected={false} onClick={() => setAll(!all)}>
-              <span style={rounded(15, 800)}>{all ? t('收起') : t('全部 {n} 个成就', { n: sorted.length })}</span>
-            </STChoice>
-          </div>
-        ) : null}
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <STChoice selected={false} onClick={onAll}>
+            <span style={{ ...rounded(15, 800), display: 'flex', alignItems: 'center', gap: 4 }}>{t('全部 {n} 个成就', { n: sorted.length })}<SFIcon name="chevron.right" size={13} weight="bold" /></span>
+          </STChoice>
+        </div>
       </div>
     </Section>
+  )
+}
+
+/** 成就分类的名字（成就一览文档里用的是 achievements.ts 的 CATEGORIES，不翻） */
+const catTitle = (c: Category): string => ({
+  games: t('局数和输赢'), roles: t('阵营和角色'), change: t('中途换角色、换阵营'), play: t('表现'),
+  length: t('时长和场次'), mvp: 'MVP', mates: t('一起玩的人'), host: t('说书人'),
+})[c]
+const CAT_OF = new Map(ACHIEVEMENTS.map((d) => [d.id, d.cat]))
+
+/**
+ * 全部成就单独一页（从账号页打开，左上角返回）：按分类列，每类里达成的在前；上面可以只看达成的、没达成的、稀有的
+ */
+export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack: () => void }) {
+  const compact = useCompact()
+  const [filter, setFilter] = useState<'all' | 'done' | 'todo' | 'rare'>('all')
+  const sorted = sortBadges(list)
+  const done = sorted.filter((a) => a.done).length
+  const shown = sorted.filter((a) => filter === 'all' || (filter === 'done' ? a.done : filter === 'todo' ? !a.done : isRare(a.id, a.levels)))
+  const cats = [...new Set(ACHIEVEMENTS.map((d) => d.cat))].map((c) => [c, shown.filter((a) => CAT_OF.get(a.id) === c)] as const).filter(([, l]) => l.length)
+  const chip = (key: typeof filter, label: string) => (
+    <button key={key} onClick={() => setFilter(key)} style={{
+      ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
+      background: filter === key ? 'var(--ink)' : 'transparent', color: filter === key ? 'var(--mainbg)' : 'var(--ink)',
+    }}>{label}</button>
+  )
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
+        <button
+          onClick={onBack}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+        >
+          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
+        </button>
+        <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0 }}>{t('成就')}</div>
+        <div style={{ ...rounded(15, 800), color: dim(60), flexShrink: 0 }}>{done}/{sorted.length}</div>
+      </div>
+      <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>
+        {chip('all', t('全部'))}{chip('done', t('已达成'))}{chip('todo', t('没达成'))}{chip('rare', t('稀有'))}
+      </div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 30 }}>
+        {cats.length ? cats.map(([c, l]) => (
+          <div key={c} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+              <span style={rounded(17, 900)}>{catTitle(c)}</span>
+              <span style={{ ...rounded(13, 700), color: dim(55) }}>{l.filter((a) => a.done).length}/{l.length}</span>
+            </div>
+            <div style={card}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: '14px 4px' }}>
+                {l.map((a) => <Badge key={a.id} a={a} />)}
+              </div>
+            </div>
+          </div>
+        )) : <div style={{ ...rounded(15, 600), color: dim(55) }}>{t('这里还没有成就')}</div>}
+      </div>
+    </>
   )
 }
 

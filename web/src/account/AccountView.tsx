@@ -7,7 +7,8 @@ import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, useAccount } from '../net/account'
 import { syncNow, useSync } from '../game/cloudSync'
-import { StatsView, type OpenPlay } from './StatsView'
+import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
+import type { Achievement } from './achievements'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
 import { LanguagePicker } from './LanguagePicker'
@@ -34,17 +35,21 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
   const [openPlay, setOpenPlay] = useState<OpenPlay | null>(null)
+  // 全部成就：也盖在账号页上
+  const [achList, setAchList] = useState<Achievement[] | null>(null)
+  const covered = !!openPlay || !!achList
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
       {openPlay ? <PlayDetail open={openPlay} onBack={() => setOpenPlay(null)} /> : null}
-      <div style={{ display: openPlay ? 'none' : 'contents' }}>
+      {achList && !openPlay ? <AchievementsPage list={achList} onBack={() => setAchList(null)} /> : null}
+      <div style={{ display: covered ? 'none' : 'contents' }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {top}
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
         ) : user ? (
-          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} />
+          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} />
         ) : (
           <STSection title={t('登录')}>
             <GoogleButton />
@@ -64,11 +69,11 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
   )
 }
 
-function SignedIn({ storyteller, onOpen }: { storyteller: boolean; onOpen: (o: OpenPlay) => void }) {
+function SignedIn({ storyteller, onOpen, onAchievements }: { storyteller: boolean; onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
   return (
     <>
       <Profile storyteller={storyteller} />
-      <StatsView onOpen={onOpen} />
+      <StatsView onOpen={onOpen} onAchievements={onAchievements} />
     </>
   )
 }
