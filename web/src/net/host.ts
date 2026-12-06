@@ -7,6 +7,7 @@ import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
+import { isTravelerSeat } from '../game/traveler'
 import { grimoireSnapshot } from './grimoire'
 import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
@@ -259,9 +260,9 @@ function onMessage(msg: ServerMessage) {
       return
     case 'host': {
       // 沿用上一局的房间：连上后先清掉上一局的东西
-      if (pendingReset !== null) {
-        socket?.send({ type: 'reset', reseat: pendingReset })
-        pendingReset = null
+      if (pendingReset) {
+        socket?.send({ type: 'reset' })
+        pendingReset = false
       }
       const whispers = msg.whispers ?? []
       if (primed) logResponses(useHost.getState().messages, msg.messages)
@@ -288,7 +289,8 @@ function scriptInfo(): ScriptInfo {
   const list = (cs: Character[]): ScriptCharacter[] => cs.filter((c) => c.name).map((c) => ({
     ...roleInfo(c), id: c.id, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder,
   }))
-  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled) }
+  const travelerSeats = s.playersAssignedCharacters.filter((_, i) => isTravelerSeat(s, i)).length
+  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats }
 }
 
 /** 计时：本局、白天/夜晚各走了多久，计时器的状态。还没开始游戏是 null */
@@ -339,7 +341,8 @@ function watchGame() {
     const phase = phaseLabel(s.gameState, s.allLogs)
     const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
-    const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName]
+    // 发角色、挂标记会改变旅行者座位数（travelerSeats）；pushScript 里内容没变就不发
+    const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates]
     if (chars.some((c, i) => c !== lastChars[i])) { lastChars = chars; pushScript() }
   })
   unsubGame = () => { unsubGameOnly(); unsubTimer() }
@@ -408,7 +411,7 @@ export async function syncHostPush(): Promise<boolean> {
 }
 
 /** 沿用上一局的房间时，连上后要发的 reset（null 是不用） */
-let pendingReset: boolean | null = null
+let pendingReset = false
 
 /** 上一局开过、现在还在的房间（这一局还没开房间时可以接着用） */
 export async function previousRoom(): Promise<string> {
@@ -417,13 +420,13 @@ export async function previousRoom(): Promise<string> {
   try { return (await fetchRoom(saved.code)) ? saved.code : '' } catch { return '' }
 }
 
-/** 下一局继续用上一局的房间：玩家不用重新输房间号。reseat 是让大家重新选座位（换了座位、人数变了时） */
-export function reuseRoom(reseat: boolean) {
+/** 下一局继续用上一局的房间：玩家不用重新输房间号，大家按现在坐的位置重新选座位，上一局的东西全清掉 */
+export function reuseRoom() {
   const saved = readSaved()
   if (!saved) return
   writeSaved({ ...saved, gameID: game().gameID })
   writeDealt(saved.code, {})
-  pendingReset = reseat
+  pendingReset = true
   connect(saved.code, saved.hostToken)
 }
 
@@ -468,6 +471,10 @@ export function closeRoom() {
 }
 
 /** 公布玩家评选的 MVP（还有人没投也公布） */
+export function revealRating() {
+  userSend({ type: 'ratingReveal' })
+}
+
 export function revealMvp() {
   userSend({ type: 'mvpReveal' })
 }

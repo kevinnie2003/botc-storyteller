@@ -131,6 +131,11 @@ export class Accounts extends DurableObject<object> {
     return out
   }
 
+  /** 所有账号（管理接口找某一局记在了谁身上，见 admin.ts） */
+  async allUsers(): Promise<{ id: string; name: string }[]> {
+    return this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users').toArray()
+  }
+
   /** 删除账号（登录口令就是确认）。返回用户 id，好让调用的地方把他的数据也删掉 */
   async deleteUser(token: string): Promise<Result<{ id: string }>> {
     const user = await this.verify(token)
@@ -154,6 +159,8 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS play_details (game_id TEXT PRIMARY KEY, data BLOB NOT NULL)`)
     // 说书人同步上来的每一局的摘要（net/playMetrics.ts 的 hostedSummary），“说书人战绩”用，不用每次解压整个存档
     sql.exec(`CREATE TABLE IF NOT EXISTS game_summaries (id TEXT PRIMARY KEY, json TEXT NOT NULL)`)
+    // 说书人设成“不计入战绩”的存档（比如别人发来查问题的），存档照样同步
+    sql.exec(`CREATE TABLE IF NOT EXISTS hidden_games (id TEXT PRIMARY KEY)`)
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -189,6 +196,24 @@ export class UserData extends DurableObject<object> {
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, 0, ?, NULL)', id, Date.now())
     this.sql.exec('DELETE FROM recaps WHERE id = ?', id)
     this.sql.exec('DELETE FROM game_summaries WHERE id = ?', id)
+    this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
+  }
+
+  /** 说书人战绩里不计入（或者恢复计入）这一局 */
+  async setHostedHidden(id: string, hidden: boolean): Promise<void> {
+    if (hidden) this.sql.exec('INSERT OR REPLACE INTO hidden_games (id) VALUES (?)', id)
+    else this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
+  }
+
+  /** 我的战绩里不计入（或者恢复计入）这一局：记录留着，统计、成就不算它 */
+  async setPlayHidden(gameId: string, hidden: boolean): Promise<boolean> {
+    const row = this.sql.exec<{ json: string }>('SELECT json FROM plays WHERE game_id = ?', gameId).toArray()[0]
+    if (!row) return false
+    const p = JSON.parse(row.json) as PlayRecord
+    if (hidden) p.hidden = true
+    else delete p.hidden
+    this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify(p), gameId)
+    return true
   }
 
   private summarize(id: string, savedAt: number, data: string) {
@@ -209,9 +234,11 @@ export class UserData extends DurableObject<object> {
       return !!s && (s.v ?? 1) < HOSTED_VERSION
     }
     for (const g of rows) if (stale(g.json)) this.summarize(g.id, g.saved_at, await gunzip(g.data))
+    const hidden = new Set(this.sql.exec<{ id: string }>('SELECT id FROM hidden_games').toArray().map((r) => r.id))
     return this.sql.exec<{ json: string }>(
       'SELECT s.json AS json FROM game_summaries s JOIN games g ON g.id = s.id WHERE g.deleted_at IS NULL ORDER BY g.saved_at DESC',
     ).toArray().map((r) => JSON.parse(r.json) as HostedGame | null).filter((x): x is HostedGame => !!x)
+      .map((g) => (hidden.has(g.id) ? { ...g, hidden: true } : g))
   }
 
   async putRecap(id: string, data: string): Promise<Result<{ ok: true }>> {
@@ -231,9 +258,11 @@ export class UserData extends DurableObject<object> {
    * final 是这一局精简过的复盘（FinalInfo 的 JSON），一起存下，以后在战绩里点开看
    */
   async recordPlay(p: PlayRecord, final?: string): Promise<void> {
-    const old = this.sql.exec<{ ended_at: number }>('SELECT ended_at FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
-    const { detail: _, ...rest } = p
-    const rec = { ...rest, endedAt: old?.ended_at ?? p.endedAt }
+    const old = this.sql.exec<{ ended_at: number; json: string }>('SELECT ended_at, json FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
+    const { detail: _, hidden: __, ...rest } = p
+    // 设了不计入的，再记一遍也还是不计入
+    const wasHidden = old ? (JSON.parse(old.json) as PlayRecord).hidden === true : false
+    const rec = { ...rest, endedAt: old?.ended_at ?? p.endedAt, ...(wasHidden ? { hidden: true } : {}) }
     this.sql.exec('INSERT OR REPLACE INTO plays (game_id, ended_at, json) VALUES (?, ?, ?)', p.gameId, rec.endedAt, JSON.stringify(rec))
     if (final) {
       const blob = await gzip(final)
@@ -277,6 +306,27 @@ export class UserData extends DurableObject<object> {
   async playDetail(gameId: string): Promise<string | null> {
     const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM play_details WHERE game_id = ?', gameId).toArray()[0]
     return row ? gunzip(row.data) : null
+  }
+
+  /** 存着的战绩原样拿出来（不重算，管理接口用） */
+  async rawPlays(): Promise<PlayRecord[]> {
+    return this.sql.exec<{ json: string }>('SELECT json FROM plays').toArray().map((r) => JSON.parse(r.json) as PlayRecord)
+  }
+
+  /** 管理接口改正一局：战绩和复盘整个换掉（结束时间、不计入照旧） */
+  async replacePlay(p: PlayRecord, final: string): Promise<void> {
+    const old = this.sql.exec<{ ended_at: number }>('SELECT ended_at FROM plays WHERE game_id = ?', p.gameId).toArray()[0]
+    if (!old) return
+    const { detail: _, ...rec } = p
+    this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify({ ...rec, endedAt: old.ended_at }), p.gameId)
+    const blob = await gzip(final)
+    if (blob.byteLength <= MAX_BLOB) this.sql.exec('INSERT OR REPLACE INTO play_details (game_id, data) VALUES (?, ?)', p.gameId, blob)
+  }
+
+  /** 管理接口删掉一局战绩和它的复盘 */
+  async deletePlay(gameId: string): Promise<void> {
+    this.sql.exec('DELETE FROM plays WHERE game_id = ?', gameId)
+    this.sql.exec('DELETE FROM play_details WHERE game_id = ?', gameId)
   }
 
   /** 删除账号时把数据全删掉 */

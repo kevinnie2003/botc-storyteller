@@ -12,6 +12,8 @@ import { needsCareForBeingNominated, needsCareForNomination } from './care'
 import { LabeledDivider, ScrollColumn, TabCell } from './common'
 import { circleStroke, edgeBorder } from './style'
 import { isEnglish, t } from '../i18n'
+import { showAlert } from '../ui/Alert'
+import { SFIcon } from '../ui/SFIcon'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
@@ -108,6 +110,8 @@ export function VotingView() {
   const [nominationVotes, setNominationVotes] = useState<number[]>([])
   const [aliveCountAtVote, setAliveCountAtVote] = useState<number[]>([])
   const [playerCountAtVote, setPlayerCountAtVote] = useState<number[]>([])
+  // 撤销用：每次投票记下的两条记录（提名、投票）和投票前谁有死人票
+  const [voteUndo, setVoteUndo] = useState<{ logIds: string[]; deathVotes: boolean[] }[]>([])
 
   const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
   const playerCount = useGame((s) => s.playerCount)
@@ -206,11 +210,37 @@ export function VotingView() {
     ]
     // 死人投了票就用掉死人票；流放旅行者不消耗死人的票
     const deathVotes = deathVotesAfterVote(s.playersHasDeathVote, s.playersIsAlive, nominationVotes, nomineeTraveler)
+    setVoteUndo((l) => [...l, { logIds: logs.map((x) => x.id), deathVotes: s.playersHasDeathVote }])
     setNominatedIndex(-1)
     setNominatorIndex(-1)
     setNominationVotes([])
     s.set({ allLogs: [...s.allLogs, ...logs], playersHasDeathVote: deathVotes, votingPhase: 2 })
   }
+
+  /**
+   * 撤销第 index 次投票（点错了、多点了一票）：删掉它的提名、投票两条记录，这次用掉的死人票还回去，
+   * 提名者、被提名者回到“未提名”“未被提”，可以重新来一次
+   */
+  const undoVote = (index: number) => {
+    const undo = voteUndo[index]
+    const drop = <T,>(l: T[]) => l.filter((_, i) => i !== index)
+    const s = useGame.getState()
+    const voters = executionVoteCount[index] ?? []
+    const deathVotes = s.playersHasDeathVote.map((has, i) => has || (!!undo?.deathVotes[i] && voters.includes(i)))
+    const ids = new Set(undo?.logIds ?? [])
+    s.set({ allLogs: s.allLogs.filter((l) => !ids.has(l.id)), playersHasDeathVote: deathVotes })
+    setNominationPlayerIndex(drop)
+    setExecutionPlayerIndex(drop)
+    setExecutionVoteCount(drop)
+    setAliveCountAtVote(drop)
+    setPlayerCountAtVote(drop)
+    setVoteUndo(drop)
+  }
+  const askUndo = (index: number, text: string) => showAlert({
+    title: t('撤销这次投票？'),
+    message: t('{text}的提名和投票记录会删掉，用掉的死人票还回去，可以重新提名、投票。', { text }),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('撤销'), role: 'destructive', action: () => undoVote(index) }],
+  })
 
   let body: React.ReactNode
   if (votingPhase === 0) {
@@ -314,6 +344,12 @@ export function VotingView() {
                   <div style={mono(20, 700)}>{isTraveler ? t('{a}流放{b}', { a: nominationText, b: nominatedText }) : t('{a}提名{b}', { a: nominationText, b: nominatedText })}</div>
                   <div style={{ flex: 1 }} />
                   <div style={mono(15, 600)}>{`${totalVotes} / ${alive} / ${players}`}</div>
+                  {/* 在“过半”反色层上面，反色时也看得清 */}
+                  <button
+                    aria-label={t('撤销')}
+                    onClick={() => askUndo(index, isTraveler ? t('{a}流放{b}', { a: nominationText, b: nominatedText }) : t('{a}提名{b}', { a: nominationText, b: nominatedText }))}
+                    style={{ width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: circleStroke(2), flexShrink: 0 }}
+                  ><SFIcon name="arrow.uturn.backward" size={16} /></button>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: 1 }}>
                   {voteCount.map((voter) => (

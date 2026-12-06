@@ -61,6 +61,8 @@ export type SocketStatus = 'connecting' | 'online' | 'offline' | 'closed'
 export const HEARTBEAT_MS = 15_000
 export const SILENT_MS = 35_000
 export const PROBE_MS = 4_000
+/** 发了私信、回复后等中转回音多久 */
+export const REPLY_MS = 6_000
 export const CONNECT_TIMEOUT_MS = 8_000
 
 export class RoomSocket {
@@ -170,6 +172,18 @@ export class RoomSocket {
 
   private raw(msg: ClientMessage) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg))
+  }
+
+  /**
+   * 发了要等中转回音的东西（私信、回复这些，中转都会回一份 inbox）：一会儿还什么都没收到，
+   * 连接多半是假的（网不好时常见，页面以为连着），马上换一条新的
+   */
+  expectReply() {
+    const ws = this.ws
+    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    const sent = Date.now()
+    window.clearTimeout(this.probe)
+    this.probe = window.setTimeout(() => { if (this.lastHeard < sent) this.drop(ws) }, REPLY_MS)
   }
 
   /** 发出去；没连上就返回 false */

@@ -280,11 +280,35 @@ describe('MVP 评选', () => {
     again.send({ type: 'hello', seatToken: token })
     expect((await again.waitFor('mvpPick')).seat).toBe(1)
     const since = host.log.length
-    host.send({ type: 'reset', reseat: false })
-    await host.waitFor('room', (m) => !m.room.ended, since)
+    host.send({ type: 'reset' })
+    // 没公布的评选先公布：0 号投的 1 号当选
+    expect((await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners, since)).room.ended?.mvp?.winners).toEqual([1])
+    // 大家都被请下座位，重新选
+    expect((await again.waitFor('kicked')).reason).toBe('reset')
+    expect((await players[1].waitFor('kicked')).reason).toBe('reset')
+    const fresh = await host.waitFor('room', (m) => !m.room.ended, since)
+    expect(fresh.room.seats.every((s) => !s.taken)).toBe(true)
     await endGame(code, hostToken, 2)
     const r = await host.waitFor('room', (m) => !!m.room.ended)
-    expect(r.room.ended?.mvp).toEqual({ voted: 0, total: 2 })
+    expect(r.room.ended?.mvp).toEqual({ voted: 0, total: 0 })
+    // 第二局的复盘编号接着往上加，不从 1 重来（玩家手机按编号认复盘）
+    expect(r.room.ended?.version).toBe(2)
+  })
+})
+
+describe('私信', () => {
+  it('说书人给这个座位发了东西，他之前的私信就算已读；别的座位的不动', async () => {
+    const { host, players } = await openRoom(2)
+    players[0].send({ type: 'whisper', id: 'w1', kind: 'text', text: '我想发动能力' })
+    players[1].send({ type: 'whisper', id: 'w2', kind: 'text', text: '在吗' })
+    await players[1].waitFor('inbox', (m) => !!m.sent?.length)
+    expect((await players[0].waitFor('inbox', (m) => !!m.sent?.length)).sent?.[0].readAt).toBeFalsy()
+    send(host, [{ id: 'm1', seat: 0, kind: 'text', text: '可以' }])
+    const got = await players[0].waitFor('inbox', (m) => !!m.sent?.[0]?.readAt)
+    expect(got.messages.map((m) => m.text)).toEqual(['可以'])
+    await players[1].settle()
+    const last = [...players[1].log].reverse().find((m) => m.type === 'inbox') as { sent?: { readAt?: number }[] }
+    expect(last.sent?.[0].readAt).toBeFalsy()
   })
 })
 
@@ -303,7 +327,7 @@ describe('成就统计', () => {
     expect(players[1].room()?.ended?.achievements).toBeUndefined()
     host.send({ type: 'kick', seat: 0 })
     expect((await host.waitFor('room', (m) => !m.room.seats[0].taken, host.log.length)).room.ended?.achievements?.[0]).toBeNull()
-    host.send({ type: 'reset', reseat: false })
+    host.send({ type: 'reset' })
     await host.waitFor('room', (m) => !m.room.ended)
     players[1].send({ type: 'achievements', list: [{ id: 'games', level: 0, change: 'new' }] })
     await endGame(code, hostToken, 3)
@@ -330,7 +354,7 @@ describe('拉群', () => {
     // 把 0 号移出群：他就收不到这个群了
     host.send({ type: 'group', id: 'g1', name: '邪恶', seats: [2] })
     await players[0].waitFor('groups', (m) => m.groups.length === 0)
-    host.send({ type: 'reset', reseat: false })
+    host.send({ type: 'reset' })
     await host.waitFor('groups', (m) => m.groups.length === 0)
   })
 })
@@ -367,9 +391,31 @@ describe('给说书人点赞点踩', () => {
     expect((await again.waitFor('ratePick')).up).toBe(true)
 
     const since = host.log.length
-    host.send({ type: 'reset', reseat: false })
+    host.send({ type: 'reset' })
     await host.waitFor('room', (m) => !m.room.ended, since)
     expect(host.room()?.ended?.rating).toBeUndefined()
+  })
+
+  it('说书人公布后不能再改；玩家不能公布；新的一局重新开放', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1)
+    players[1].send({ type: 'ratingReveal' })
+    await host.settle()
+    expect(host.room()?.ended?.ratingClosed).toBeUndefined()
+    host.send({ type: 'ratingReveal' })
+    expect((await players[1].waitFor('room', (m) => !!m.room.ended?.ratingClosed)).room.ended?.rating).toBeUndefined()
+    players[0].send({ type: 'rateHost', up: false })
+    players[1].send({ type: 'rateHost', up: false })
+    await host.settle()
+    expect(host.room()?.ended?.rating).toEqual({ up: 1, down: 0 })
+    host.send({ type: 'reset' })
+    await host.waitFor('room', (m) => !m.room.ended, host.log.length)
+    const since = host.log.length
+    await endGame(code, hostToken, 2)
+    expect((await host.waitFor('room', (m) => !!m.room.ended, since)).room.ended?.ratingClosed).toBeUndefined()
   })
 })
 
@@ -444,7 +490,7 @@ describe('死亡同步', () => {
     })
     const r = await players[1].waitFor('room', (m) => !!m.room.deaths?.length)
     expect(r.room.deaths).toEqual([{ seat: 0, cause: 'executed', night: false, n: 1 }, { seat: 2, cause: 'died' }])
-    host.send({ type: 'reset', reseat: false })
+    host.send({ type: 'reset' })
     expect((await players[1].waitFor('room', (m) => !m.room.deaths?.length, players[1].log.length)).room.deaths).toEqual([])
   })
 })

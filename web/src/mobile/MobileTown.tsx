@@ -2,7 +2,7 @@
 // 大屏的小镇见 screens/TownScreen.tsx，两边共用卡片、夜晚顺序、投票这些组件
 import { useEffect, useRef } from 'react'
 import { setGame, useGame } from '../game/store'
-import { goDay, goNight } from '../game/actions'
+import { askGoDay, askGoNight } from '../town/phaseSwitch'
 import { useSettings } from '../settings/store'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded } from '../ui/kit'
@@ -161,11 +161,11 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       }}>
         <div style={{ display: 'flex', borderRadius: 10, outline: '2px solid var(--ink)', outlineOffset: -1, overflow: 'hidden', flexShrink: 0 }}>
           <button
-            data-tour="menu.moon" aria-label={t('入夜')} onClick={goNight}
+            data-tour="menu.moon" aria-label={t('入夜')} onClick={askGoNight}
             style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--ink)' : 'transparent', color: night ? 'var(--mainbg)' : 'var(--ink)' }}
           ><SFIcon name={night ? 'moon.fill' : 'moon'} size={22} /></button>
           <button
-            data-tour="menu.sun" aria-label={t('天亮')} onClick={goDay}
+            data-tour="menu.sun" aria-label={t('天亮')} onClick={askGoDay}
             style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--ink)' : 'transparent', color: gameState === 2 ? 'var(--mainbg)' : 'var(--ink)' }}
           ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={22} /></button>
         </div>

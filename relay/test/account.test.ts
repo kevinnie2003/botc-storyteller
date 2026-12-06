@@ -285,6 +285,15 @@ describe('玩家战绩', () => {
     const bob = await register()
     expect((await call('/me/plays/detail-1', { token: bob.token })).status).toBe(404)
     expect((await call('/me/plays/nope', { token: alice.token })).status).toBe(404)
+
+    // 设成不计入战绩：记录还在，标着 hidden；同一局再记一次也还是不计入；能恢复
+    expect((await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(200)
+    expect((await call('/me/plays/nope/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(404)
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0]).toMatchObject({ gameId: 'detail-1', hidden: true })
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0].hidden).toBe(true)
+    await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: false } })
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0].hidden).toBeUndefined()
   })
 
   it('游戏结束以后才登录，这一局也记进去', async () => {
@@ -407,13 +416,13 @@ describe('玩家战绩', () => {
     expect(plays[0].perf?.death).toBeUndefined()
     expect(plays[0].mvp).toEqual(['win'])
     // 2 个人 1 个活着，1 票刚好够：关键一票；游戏结束时活着 1 个
-    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 3 })
+    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 4 })
     // 旧版本算的表现（没有 v）：读的时候从存下的复盘重算
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
       state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, minutes: 42 } }))
     })
     const again = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
-    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 3 })
+    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 4 })
     // 精简过的复盘没有时间戳：时长用以前记的
     expect(again[0].perf?.minutes).toBe(42)
   })
@@ -451,6 +460,11 @@ describe('说书人战绩', () => {
       { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, v: 3 },
       { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, v: 3 },
     ])
+    // 别人发来查问题的存档：设成不计入说书人战绩
+    expect((await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(200)
+    expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body.map((g) => [g.id, !!g.hidden])).toEqual([['h2', false], ['h1', true]])
+    await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: false } })
+    expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body[1].hidden).toBeUndefined()
   })
   it('旧版本的摘要读的时候重算', async () => {
     const alice = await register()
@@ -462,5 +476,53 @@ describe('说书人战绩', () => {
     })
     const hosted = (await call<{ aliveEnd?: number; v?: number }[]>('/me/hosted', { token: alice.token })).body
     expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: 3 })
+  })
+})
+
+describe('管理接口：修正记错的战绩', () => {
+  const admin = 'test-admin'
+  it('没有口令就当没有；按实际座位重算角色、输赢、同桌，昵称跟着人；也能整局删掉', async () => {
+    expect((await call('/admin/plays?name=x')).status).toBe(404)
+    expect((await call('/admin/plays?name=x', { token: 'wrong' })).status).toBe(404)
+    const alice = await register(uniq('爱丽丝'))
+    const bob = await register(uniq('鲍勃'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    // 手机上爱丽丝坐 0 号、鲍勃坐 2 号，实际是反过来的
+    for (const [seat, who] of [[0, alice], [2, bob]] as const) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: who.username })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: who.token })
+      await p.waitFor('account')
+    }
+    const gameId = `fix-${uniq()}`
+    const final = {
+      winner: 'evil', results: [false, false, true], recap: null,
+      game: { gameID: gameId, playName: '归乡邀约', playersIsAlive: [true, false, true] },
+      roles: [{ name: '洗衣妇', evil: false, team: 'townsfolk' }, { name: '厨师', evil: false }, { name: '小恶魔', evil: true, team: 'demon' }],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+
+    const list = await call<{ username: string; seat: number; role: string }[]>(`/admin/plays?id=${gameId}`, { token: admin })
+    expect(list.body.map((x) => [x.username, x.seat, x.role]).sort()).toEqual([[alice.username, 0, '洗衣妇'], [bob.username, 2, '小恶魔']].sort())
+    expect((await call(`/admin/plays/${gameId}/reseat`, { token: admin, body: { map: { 0: 2, 2: 2 } } })).status).toBe(400)
+    const fixed = await call<{ fixed: unknown[] }>(`/admin/plays/${gameId}/reseat`, { token: admin, body: { map: { 0: 2, 2: 0 } } })
+    expect(fixed.status).toBe(200)
+
+    const a = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.find((p) => p.gameId === gameId)!
+    expect(a).toMatchObject({ seat: 2, role: '小恶魔', evil: true, win: true, team: 'demon', alive: true, nickname: alice.username })
+    expect(a.mates).toEqual([{ id: bob.user.id, evil: false, name: bob.username }])
+    const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body.find((p) => p.gameId === gameId)!
+    expect(b).toMatchObject({ seat: 0, role: '洗衣妇', evil: false, win: false, team: 'townsfolk', nickname: bob.username })
+    // 复盘里的座位昵称也换过来
+    const d = await call<FinalInfo>(`/me/plays/${gameId}`, { token: alice.token })
+    expect(d.body.names).toEqual([bob.username, '', alice.username])
+
+    const del = await call<{ deleted: string[] }>(`/admin/plays/${gameId}`, { method: 'DELETE', token: admin })
+    expect(del.body.deleted.sort()).toEqual([alice.username, bob.username].sort())
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.some((p) => p.gameId === gameId)).toBe(false)
+    expect((await call(`/me/plays/${gameId}`, { token: bob.token })).status).toBe(404)
   })
 })

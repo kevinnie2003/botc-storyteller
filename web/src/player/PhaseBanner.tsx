@@ -1,7 +1,7 @@
 // 入夜、天亮的提示：说书人切换白天黑夜时，玩家手机上弹一张卡片。
 // 入夜写今天谁被处决（流放）、谁死了；天亮写昨晚谁死了，没人死是平安夜，第一个白天先写“说书人吊死在钟楼上”。
 // 死亡跟着死活一起只在白天同步（夜里死的人天亮才知道），内容按房间里现在的死亡算，卡片开着时说书人再点死人也会跟着变。
-// 点一下或者看到 10 秒后关掉。看过哪个阶段存在 localStorage 的 RoomPhaseSeen，刷新页面不会再弹；进了别的房间不弹
+// 点“知道了”或者看到 10 秒后关掉；点卡片外面不关（容易误触，没看清就没了）。看过哪个阶段存在 localStorage 的 RoomPhaseSeen，刷新页面不会再弹；进了别的房间不弹
 import { useEffect, useState } from 'react'
 import { Moon, Sunrise } from 'lucide-react'
 import { usePlayer } from '../net/player'
@@ -75,7 +75,6 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
 
   return (
     <div
-      onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 60, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 20, animation: 'st-fade .2s ease-out',

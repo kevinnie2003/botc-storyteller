@@ -2,8 +2,12 @@
 // 1. 缓存页面的程序文件，第二次打开不用重新下载（房间、消息这些照样走网络，要联网才能玩）
 //    页面本身先上网取（拿到的总是最新版，程序文件按新的取），取不到（断网、4 秒没回）才用存下的
 //    打包出来的 assets/ 带哈希，内容不会变，存过就直接用；发了新版本时把旧版本的清掉
-// 2. 收推送、弹通知、点通知回到页面
+// 2. 角色图标（别的网站的图片）存起来，打开“全部角色”、笔记圆盘不用每次重新下载；发新版也不清
+// 3. 收推送、弹通知、点通知回到页面
 const SHELL_CACHE = 'online-shell-v1'
+const ICON_CACHE = 'online-icons'
+/** 图标最多存几张，多了删最早存的 */
+const ICON_LIMIT = 400
 const SCOPE = self.registration.scope
 const BASE = new URL('../', SCOPE).href
 const ASSETS = BASE + 'assets/'
@@ -18,7 +22,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith('online-') && name !== SHELL_CACHE) await caches.delete(name)
+      if (name.startsWith('online-') && name !== SHELL_CACHE && name !== ICON_CACHE) await caches.delete(name)
     }
     await self.clients.claim()
   })())
@@ -77,7 +81,12 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  // 中转（房间、账号）、别的网站的图片都直接走网络
+  // 别的网站的图片（角色图标）：存过就用
+  if (url.origin !== self.location.origin && req.destination === 'image' && url.protocol === 'https:') {
+    event.respondWith(icon(event, req))
+    return
+  }
+  // 中转（房间、账号）直接走网络
   if (url.origin !== self.location.origin) return
   if (req.mode === 'navigate') {
     if (url.href.startsWith(SCOPE)) event.respondWith(page(event, req))
@@ -111,6 +120,23 @@ async function file(req, url) {
     return cached
   }
   return update()
+}
+
+/** 角色图标：存过就直接用；没存过上网取，取到了存一份（图床多半没开 CORS，存的是 opaque 的也能显示） */
+async function icon(event, req) {
+  const cache = await caches.open(ICON_CACHE)
+  const cached = await cache.match(req.url, MATCH)
+  if (cached) return cached
+  const res = await fetch(req)
+  if (res.ok || res.type === 'opaque') {
+    event.waitUntil(cache.put(req.url, res.clone()).then(() => trimIcons(cache)).catch(() => {}))
+  }
+  return res
+}
+
+async function trimIcons(cache) {
+  const keys = await cache.keys()
+  for (const k of keys.slice(0, Math.max(0, keys.length - ICON_LIMIT))) await cache.delete(k)
 }
 
 function withTimeout(promise, ms) {

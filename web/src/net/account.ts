@@ -109,6 +109,11 @@ export const fetchPlays = () => accountAPI<PlayRecord[]>('/me/plays')
 /** 战绩里一局的复盘：和结算页一样的时间线和 AI 复盘 */
 /** 说书人战绩：同步上来的每一局的摘要 */
 export const fetchHosted = () => accountAPI<HostedGame[]>('/me/hosted')
+/** 算统计、成就用的：去掉设了不计入的局 */
+export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.filter((x) => !x.hidden)
+/** 不计入（或恢复计入）我的战绩、说书人战绩里的一局；改完发 plays-changed，账号页重新读 */
+export const setPlayHidden = (gameId: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/plays/${encodeURIComponent(gameId)}/hidden`, { body: { hidden } })
+export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */

@@ -143,4 +143,8 @@ export default {
   '投票##能力分类': 'Vote',
   '处决##能力分类': 'Execute',
   '圆桌##能力分类': 'Seating',
+  '撤销这次投票？': 'Undo this vote?',
+  '{text}的提名和投票记录会删掉，用掉的死人票还回去，可以重新提名、投票。': 'The nomination and vote for {text} are removed and any ghost votes spent are given back, so you can nominate and vote again.',
+  '确定入夜？': 'Go to night?',
+  '确定天亮？': 'Go to day?',
 } satisfies Record<string, string>

@@ -93,13 +93,10 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {prev ? (
-              <STRow title={t('接着用上一局的房间 {code}', { code: prev })} hint={t('玩家不用重新输房间号，上一局的信息和结果会清空。换了座位或人数变了，就让大家重新选座位。')}>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <STChoice selected disabled={players.length === 0} onClick={() => reuseRoom(false)}>
-                    <span style={rounded(16, 800)}>{t('座位不变')}</span>
-                  </STChoice>
-                  <STChoice selected={false} disabled={players.length === 0} onClick={() => reuseRoom(true)}>
-                    <span style={rounded(16, 800)}>{t('大家重新选座位')}</span>
+              <STRow title={t('接着用上一局的房间 {code}', { code: prev })} hint={t('玩家不用重新输房间号，按现在坐的位置重新选座位。上一局的信息、结果和赞踩会清空，没公布的 MVP 评选先公布。')}>
+                <div style={{ display: 'flex' }}>
+                  <STChoice selected disabled={players.length === 0} onClick={() => reuseRoom()}>
+                    <span style={rounded(16, 800)}>{t('接着用这个房间')}</span>
                   </STChoice>
                 </div>
               </STRow>

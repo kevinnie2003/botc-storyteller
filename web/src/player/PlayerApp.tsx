@@ -2,10 +2,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, changeSeat, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
-import { accountAvailable, fetchPlays, useAccount } from '../net/account'
+import { accountAvailable, counted, fetchPlays, useAccount } from '../net/account'
 import { AppLogo } from '../ui/AppLogo'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
@@ -18,6 +18,7 @@ import { makeCharacter, type Team } from '../game/types'
 import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { phaseText } from '../game/phase'
 import { deathCauseText, PhaseBanner } from './PhaseBanner'
+import { defaultSetup } from '../game/defaultSetup'
 import { t } from '../i18n'
 
 const teamColor: Record<string, string> = {
@@ -44,6 +45,11 @@ const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 /** 说书人发来的阶段名是中文数据（game/phase.ts 的 phaseLabel），显示时用 phaseText */
 const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据
 
+/** 座位页顶上那排按钮：图标加字 */
+const tabButton: React.CSSProperties = {
+  flex: 1, minWidth: 0, height: 38, borderRadius: 12, border: '2.5px solid var(--ink)', color: 'var(--ink)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, ...rounded(14, 800), whiteSpace: 'nowrap', overflow: 'hidden',
+}
 const headerButton: React.CSSProperties = {
   width: 36, height: 36, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
@@ -98,6 +104,7 @@ const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
 const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorOrder })))
 const SpectatorLog = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorLog })))
 const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
+const SeatNotes = lazy(() => import('./SeatNotes').then((m) => ({ default: m.SeatNotes })))
 
 let prefetched = false
 function prefetchEnd() {
@@ -252,7 +259,7 @@ function AccountCard() {
   useEffect(() => {
     if (!showStats) return
     let alive = true
-    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch(() => { /* 取不到就只写用户名 */ })
+    fetchPlays().then((p) => { if (alive) setPlays(counted(p)) }).catch(() => { /* 取不到就只写用户名 */ })
     return () => { alive = false }
   }, [showStats])
   if (!accountAvailable()) return null
@@ -308,10 +315,10 @@ function StatusDot() {
   const ok = status === 'online'
   const label = !ok ? (status === 'connecting' ? t('连接中') : t('断线重连中')) : hostOnline ? t('已连接') : t('说书人不在线')
   return (
-    <span role="status" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap' }}>
+    <span role="status" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap' }}>
       <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: ok && hostOnline ? '#34c759' : ok ? '#ff9f0a' : '#ff3b30' }} />
       {/* 连上了只留绿点，省地方；有问题才写字 */}
-      {ok && hostOnline ? null : <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
+      {ok && hostOnline ? null : <span>{label}</span>}
     </span>
   )
 }
@@ -413,14 +420,14 @@ function WatchScreen() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name ? t('旁观中 · {name}', { name }) : t('旁观中')}</div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
-            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>{phaseText(room.phase)}</span> : null}
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{t('房间 {code}', { code })}</span>
+          <div style={{ display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
             <StatusDot />
           </div>
         </div>
         <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button>
-        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="person.2.crop.square.stack" size={20} /></button>
+        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
         <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>
       </div>
       {!ended ? <TimerBar /> : null}
@@ -459,14 +466,17 @@ function WatchScreen() {
 /** 游戏结束后给说书人点赞、点踩，再点一下撤回。匿名，说书人只看到几个赞、几个踩 */
 function RateHost() {
   const pick = usePlayer((s) => s.ratePick)
+  const closed = usePlayer((s) => !!s.room?.ended?.ratingClosed)
   const button = (up: boolean) => {
     const on = pick === up
     const Icon = up ? ThumbsUp : ThumbsDown
     return (
       <button
         aria-label={up ? t('点赞') : t('点踩')}
+        disabled={closed}
         onClick={() => { rateHost(on ? null : up) }}
         style={{
+          opacity: closed && !on ? 0.4 : 1,
           flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14,
           border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
         }}
@@ -478,12 +488,33 @@ function RateHost() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
+      {closed ? <div style={{ ...rounded(13, 700), opacity: 0.6, marginTop: -4 }}>{t('说书人已经公布，不能再改')}</div> : null}
       <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
     </div>
   )
 }
 
 // ——— 入座以后 ———
+/**
+ * 说书人发来剧本后，空闲时把角色图标先下载好（service worker 存起来），
+ * 打开“全部角色”、笔记圆盘时不用一张张等
+ */
+function usePrefetchIcons() {
+  const script = usePlayer((s) => s.script)
+  useEffect(() => {
+    if (!script) return
+    const urls = [...script.characters, ...(script.travelers ?? []), ...(script.fabled ?? [])].map((c) => c.imageURL).filter((u) => /^https?:/.test(u))
+    const timer = window.setTimeout(() => {
+      for (const url of new Set(urls)) {
+        const img = new Image()
+        img.referrerPolicy = 'no-referrer'
+        img.src = url
+      }
+    }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [script])
+}
+
 function SeatedScreen() {
   const code = usePlayer((s) => s.code)
   const seat = usePlayer((s) => s.seat)
@@ -496,11 +527,13 @@ function SeatedScreen() {
   const [showScript, setShowScript] = useState(false)
   const [showNotes, setShowNotes] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
+  const [showIntro, setShowIntro] = useState(false)
   const accountName = usePlayer((s) => s.accountName)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const groups = usePlayer((s) => s.groups)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
+  usePrefetchIcons()
 
   // 还没回复的，最早的那条先处理
   const pending = useMemo(() => inbox.find((m) => !m.readAt && !m.cancelled && shownKind(m)), [inbox])
@@ -530,41 +563,28 @@ function SeatedScreen() {
             {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
             {name || t('{n}号', { n: seat + 1 })}
           </div>
-          {/* 阶段放第二行（第一行放不下“几号 · 昵称 · 第几天”）；挤的时候先截房间号，阶段总是完整显示 */}
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
-            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>{phaseText(room.phase)}</span> : null}
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{t('房间 {code}', { code })}</span>
+          {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
+          <div style={{ display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
             <StatusDot />
           </div>
         </div>
-        <button
-          aria-label={t('玩家列表')}
-          onClick={() => setShowPlayers(true)}
-          style={headerButton}
-        >
-          <SFIcon name="person.2" size={20} />
+      </div>
+      {/* 玩家、角色、记录、账号：图标加字，一眼看得出是什么（以前是右上角 4 个圆圈图标，分不清） */}
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={tabButton}>
+          <SFIcon name="person.2" size={18} /><span>{t('玩家')}</span>
         </button>
-        <button
-          aria-label={t('全部角色')}
-          onClick={() => setShowScript(true)}
-          style={headerButton}
-        >
-          <SFIcon name="person.2.crop.square.stack" size={20} />
+        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={tabButton}>
+          <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
         </button>
-        <button
-          aria-label={t('记录')}
-          onClick={() => setShowHistory(true)}
-          style={headerButton}
-        >
-          <SFIcon name="list.bullet.clipboard" size={20} />
+        <button aria-label={t('记录')} onClick={() => setShowHistory(true)} style={tabButton}>
+          <SFIcon name="list.bullet.clipboard" size={18} /><span>{t('记录')}</span>
         </button>
-        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；离开座位也在这里 */}
-        <button
-          aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')}
-          onClick={() => setShowAccount(true)}
-          style={headerButton}
-        >
-          <SFIcon name="person.crop.circle" size={20} />
+        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
+        <button aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} style={tabButton}>
+          <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
         </button>
       </div>
 
@@ -586,6 +606,7 @@ function SeatedScreen() {
         </div>
       ) : null}
       {showNotes ? <NotesPage onClose={() => setShowNotes(false)} /> : null}
+      {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} /> : null}
       {showGroup && groups.length ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
@@ -593,7 +614,21 @@ function SeatedScreen() {
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
       <AccountView open={showAccount} onClose={() => setShowAccount(false)} top={(
         <STSection title={t('你的座位')}>
-          <div style={{ display: 'flex' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <STChoice selected={false} onClick={() => showAlert({
+              title: t('换座位？'), message: t('现在的座位会空出来，然后按你现在坐的位置选一个。说书人发给这个座位的信息不会跟过去。'),
+              buttons: [{ label: t('取消'), role: 'cancel' }, {
+                label: t('换座位'), action: () => {
+                  if (changeSeat()) setShowAccount(false)
+                  else showAlert({ title: t('没连上'), message: t('连上房间后再换座位。'), buttons: [{ label: t('好') }] })
+                },
+              }],
+            })}>
+              <span style={rounded(16, 800)}>{t('换座位')}</span>
+            </STChoice>
+            <STChoice selected={false} onClick={() => { setShowAccount(false); setShowIntro(true) }}>
+              <span style={rounded(16, 800)}>{t('使用说明')}</span>
+            </STChoice>
             <STChoice selected={false} onClick={() => showAlert({
               title: t('离开座位？'), message: t('离开后座位会空出来，回来要重新选座位。'),
               buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('离开'), role: 'destructive', action: () => { setShowAccount(false); leaveRoom(true) } }],
@@ -946,18 +981,16 @@ const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊')
 /** 私信说书人：写好想说的话发过去。要发动能力时说书人会主动来问你 */
 function WhisperPage({ onClose }: { onClose: () => void }) {
   const sent = usePlayer((s) => s.sent)
+  const sending = usePlayer((s) => s.sending)
   const [text, setText] = useState('')
   const [flash, setFlash] = useState('')
   const send = () => {
     const body = text.trim()
     if (!body) return
-    if (sendWhisper('text', body)) {
-      setText('')
-      setFlash(t('已发给说书人'))
-      window.setTimeout(() => setFlash(''), 2500)
-    } else {
-      setFlash(t('没连上，等一下再发'))
-    }
+    // 没连上也先记着，连上后自动发出（下面列表里写“发送中”）
+    setFlash(sendWhisper('text', body) ? t('已发给说书人') : t('网不好，连上后会自动发出'))
+    setText('')
+    window.setTimeout(() => setFlash(''), 2500)
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
@@ -979,7 +1012,13 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
       {flash ? <div style={{ ...rounded(15, 800), textAlign: 'center' }}>{flash}</div> : null}
       <div style={{ ...rounded(16, 800), marginTop: 4 }}>{t('发过的')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {sent.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没发过')}</div> : null}
+        {sent.length === 0 && !sending.length ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没发过')}</div> : null}
+        {[...sending].reverse().map((w) => (
+          <div key={w.id} style={{ padding: '8px 12px', borderRadius: 12, border: '2px dashed var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, opacity: 0.7 }}>
+            <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{t('发送中…')}</div>
+            <div style={{ ...rounded(16, 800), whiteSpace: 'pre-wrap' }}>{w.text}</div>
+          </div>
+        ))}
         {[...sent].reverse().map((w) => (
           <div key={w.id} style={{ padding: '8px 12px', borderRadius: 12, border: '2px solid var(--ink)', display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{w.phase ? phaseText(w.phase) : ' '} · {w.readAt ? t('说书人已读') : t('未读')}</div>
@@ -992,10 +1031,19 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
 }
 
 /** 玩家列表：几号、昵称、在线、死活、死人票。随时能看，选人时不用抬头对座位 */
+const statBox: React.CSSProperties = {
+  flex: 1, display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: 14, minWidth: 0,
+  background: 'color-mix(in srgb, var(--ink) 8%, transparent)',
+}
+
 function PlayersPage({ onClose }: { onClose: () => void }) {
   const room = usePlayer((s) => s.room)
   const mySeat = usePlayer((s) => s.seat)
+  const travelers = usePlayer((s) => s.script?.travelerSeats ?? 0)
   const seats = room?.seats ?? []
+  // 场上活着几个（说书人还没同步死活时 alive 是空的，算全活）
+  const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
+  const setup = defaultSetup(seats.length - travelers)
   return (
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -1003,6 +1051,25 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <div style={statBox}>
+          <span style={rounded(13, 700)}>{t('场上活着')}</span>
+          <span style={rounded(22, 900)}>{t('{a} / {n} 人', { a: alive, n: seats.length })}</span>
+        </div>
+        {setup ? (
+          <div style={{ ...statBox, flex: 1.6 }}>
+            <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{travelers ? t('默认配置（+{n} 旅行者）', { n: travelers }) : t('默认配置')}</span>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+              {[t('镇民'), t('外来者'), t('爪牙'), t('恶魔')].map((label, k) => (
+                <span key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
+                  <span style={rounded(22, 900)}>{setup[k]}</span>
+                  <span style={{ ...rounded(11.5, 700), opacity: 0.7, whiteSpace: 'nowrap' }}>{label}</span>
+                </span>
+              ))}
+            </span>
+          </div>
+        ) : null}
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {seats.map((s, i) => {
@@ -1241,29 +1308,65 @@ function TimerBar() {
   )
 }
 
-/** 第一次入座时的说明，看过点掉就不再出现 */
+/** 第一次入座弹出的使用说明（看过存在 RoomIntroSeen，以前的 RoomFirstHint 是一行小字版）；账号页“使用说明”能再打开 */
+const INTRO_KEY = 'RoomIntroSeen'
 function FirstHint() {
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('RoomFirstHint') === '1' } catch { return false } })
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(INTRO_KEY) === '1' } catch { return false } })
   if (hidden) return null
   const close = () => {
-    try { localStorage.setItem('RoomFirstHint', '1') } catch { /* 存不了就算了 */ }
+    try { localStorage.setItem(INTRO_KEY, '1') } catch { /* 存不了就算了 */ }
     setHidden(true)
   }
+  return <IntroSheet onClose={close} />
+}
+
+function IntroSheet({ onClose }: { onClose: () => void }) {
+  const rows: [string, string, string][] = [
+    ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
+    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上；点锁可以锁住，免得被旁边的人看到。')],
+    ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
+    ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以存成图片。')],
+    ['list.bullet.clipboard', t('记录'), t('说书人发给你的所有信息，随时翻看。')],
+    ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
+    ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
+    ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。')],
+  ]
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 14, background: 'var(--paper)', border: '2.5px solid var(--ink)', flexShrink: 0 }}>
-      <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.5 }}>
-        <div>{t('信息会显示在这里，看完点确认。')}</div>
-        <div>{t('长按底部按钮看角色，点锁锁住。')}</div>
-        <div>{t('右上角：玩家、角色、记录、账号。')}</div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>
+      <div role="dialog" aria-label={t('使用说明')} className="scroll-hidden" style={{
+        width: 380, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 22,
+        border: '3px solid var(--ink)', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, animation: 'st-pop .25s ease-out',
+      }}>
+        <div style={rounded(22, 900)}>{t('怎么用')}</div>
+        {rows.map(([icon, title, text]) => (
+          <div key={title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <span style={{ width: 32, height: 32, borderRadius: '50%', border: '2.5px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <SFIcon name={icon} size={16} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
+              <div style={rounded(15.5, 900)}>{title}</div>
+              <div style={{ ...rounded(13.5, 600), opacity: 0.75 }}>{text}</div>
+            </div>
+          </div>
+        ))}
+        <button onClick={onClose} style={{ ...bigButton(true), padding: '12px 0', marginTop: 4 }}>{t('知道了')}</button>
       </div>
-      <button aria-label={t('知道了')} onClick={close} style={{ ...rounded(14, 900), padding: '6px 10px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0 }}>{t('知道了')}</button>
     </div>
   )
 }
 
-/** 笔记：像备忘录一样随手记，打字就自动存在这台手机上（换了房间也还在，可以清空） */
+/**
+ * 笔记：两页。圆盘：座位围成一圈，点座位标角色、阵营、备注（SeatNotes）；文字：像备忘录一样随手记。
+ * 都自动存在这台手机上（文字换了房间也还在，圆盘按房间存），可以清空。上次看的哪页存在 RoomNotesTab
+ */
 const NOTES_KEY = 'RoomPlayerNotes'
+const NOTES_TAB_KEY = 'RoomNotesTab'
 function NotesPage({ onClose }: { onClose: () => void }) {
+  const [tab, setTabState] = useState<'circle' | 'text'>(() => { try { return localStorage.getItem(NOTES_TAB_KEY) === 'text' ? 'text' : 'circle' } catch { return 'circle' } })
+  const setTab = (v: 'circle' | 'text') => {
+    setTabState(v)
+    try { localStorage.setItem(NOTES_TAB_KEY, v) } catch { /* 存不了就算了 */ }
+  }
   const [text, setText] = useState(() => { try { return localStorage.getItem(NOTES_KEY) ?? '' } catch { return '' } })
   const [saved, setSaved] = useState(true)
   const change = (v: string) => {
@@ -1274,11 +1377,16 @@ function NotesPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
-        <span style={{ ...rounded(13, 700), opacity: 0.55 }}>{saved ? t('已自动保存') : t('存不下了')}</span>
+        {tab === 'text' ? <span style={{ ...rounded(13, 700), opacity: 0.55 }}>{saved ? t('已自动保存') : t('存不下了')}</span> : null}
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <STChoice selected={tab === 'circle'} onClick={() => setTab('circle')}><span style={rounded(15, 800)}>{t('圆盘')}</span></STChoice>
+        <STChoice selected={tab === 'text'} onClick={() => setTab('text')}><span style={rounded(15, 800)}>{t('文字')}</span></STChoice>
+      </div>
+      {tab === 'circle' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes /></Suspense> : (<>
       <PlainTextArea
         value={text}
         onChange={change}
@@ -1297,6 +1405,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
           })
         }}
       >{t('清空')}</button>
+      </>)}
     </div>
   )
 }
@@ -1369,7 +1478,9 @@ function GroupPage({ onClose }: { onClose: () => void }) {
   const send = () => {
     const body = text.trim()
     if (!body) return
-    if (sayInGroup(g.id, body)) { setText(''); setFlash('') } else setFlash(t('没连上，等一下再发'))
+    // 没连上也先记着，连上后自动发出
+    setText('')
+    setFlash(sayInGroup(g.id, body) ? '' : t('网不好，连上后会自动发出'))
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 10 }}>
