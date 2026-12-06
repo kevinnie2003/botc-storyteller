@@ -48,7 +48,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/`（或中转引用的 `web/src/net/`、`web/src/game/`）先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
 - 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，是私钥，不要提交、不要贴进聊天）。
-- 管理接口 `relay/src/admin.ts`：查某一局记在了哪些账号上、按实际座位重算、整局删掉（修正记错的战绩）。口令是 Cloudflare 上的 secret `ADMIN_TOKEN`，本机存在 `relay/.admin-token`（不在 Git 里，不要贴进聊天）。改生产数据前先问用户。
+- 管理接口 `relay/src/admin.ts`：查某一局记在了哪些账号上、看存下的复盘、按实际座位重算、换编号、按别人账号里的复盘重记、整局删掉（修正记错的战绩）。同一个存档里结束第二次（说书人没开新的一局接着玩），中转按结束记录的编号（`FinalInfo.endId`）另起战绩编号，不盖掉上一局。口令是 Cloudflare 上的 secret `ADMIN_TOKEN`，本机存在 `relay/.admin-token`（不在 Git 里，不要贴进聊天）。改生产数据前先问用户。
 
 ## 中英文
 

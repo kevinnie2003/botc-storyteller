@@ -193,6 +193,8 @@ interface RoomData {
   rating?: Record<string, boolean>
   /** 说书人公布了赞踩，不能再改 */
   ratingClosed?: boolean
+  /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
+  endIds?: Record<string, string>
   /** 这个房间一共结束过几局：ended.version 跟着它往上加，新的一局也不从 1 重来（玩家手机按 version 认复盘，重来会拿到上一局的） */
   endedSeq?: number
   timer?: TimerInfo | null
@@ -297,7 +299,17 @@ export class Room extends DurableObject<Env> {
   /** only：只记这一个座位（游戏结束后才登录的人），同桌的人还是按整桌算 */
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
     const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
-    const gameId = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
+    const base = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
+    // 同一个存档里接着玩的第二局（结束游戏的记录编号不一样）：另起一个战绩编号，不把上一局的盖掉
+    let gameId = base
+    const endId = typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''
+    if (endId) {
+      const firsts = data.endIds ?? {}
+      if (!firsts[base]) {
+        data.endIds = Object.fromEntries([...Object.entries(firsts), [base, endId]].slice(-20))
+        await this.save()
+      } else if (firsts[base] !== endId) gameId = `${base}-${endId.slice(0, 8)}`
+    }
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）

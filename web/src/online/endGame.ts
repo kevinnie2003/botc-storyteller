@@ -59,7 +59,8 @@ function chooseWinner() {
 
 async function finish(winner: Winner) {
   const log = makeLog({
-    message: t('游戏结束：{winner}', { winner: winnerText(winner) }), messager: 21, type: 3, characterName: t('说书人'),
+    // source 写 end：sendFinal 按它找这次结束的记录编号（endId）
+    message: t('游戏结束：{winner}', { winner: winnerText(winner) }), messager: 21, type: 3, characterName: t('说书人'), source: 'end',
     playerCharacters: [t('说书人')], playerTeams: [5],
   })
   setGame((s) => ({ gameWinner: winner, allLogs: [...s.allLogs, log], showMenu: false }))
@@ -80,5 +81,6 @@ export function sendFinal(recap: RecapData | null) {
   const s = game()
   if (s.gameWinner !== 'good' && s.gameWinner !== 'evil') return Promise.resolve(false)
   const winner = s.gameWinner as Winner
-  return uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles() })
+  const endId = [...s.allLogs].reverse().find((l) => l.source === 'end')?.id
+  return uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles(), ...(endId ? { endId } : {}) })
 }
