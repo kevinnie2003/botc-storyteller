@@ -39,10 +39,10 @@ jobs:
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
           # 改了这个工作流本身的话两个都部署
-          changed() { echo "$files" | grep -qx '.github/workflows/deploy.yml' || echo "$files" | grep -q "^$1/"; }
-          for part in web relay; do
-            if changed "$part"; then echo "$part=true"; else echo "$part=false"; fi >> "$GITHUB_OUTPUT"
-          done
+          changed() { echo "$files" | grep -qx '.github/workflows/deploy.yml' || echo "$files" | grep -qE "^($1)/"; }
+          # 中转引用了网页的 net/、game/ 里的规则（算战绩、消息格式），改了它们也要部署中转
+          if changed web; then echo "web=true"; else echo "web=false"; fi >> "$GITHUB_OUTPUT"
+          if changed 'relay|web/src/net|web/src/game'; then echo "relay=true"; else echo "relay=false"; fi >> "$GITHUB_OUTPUT"
 
   relay:
     needs: changes
