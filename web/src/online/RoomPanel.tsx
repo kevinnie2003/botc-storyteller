@@ -217,7 +217,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
-      {chatList ? <WhisperList onClose={closeWhisperList} /> : null}
+      {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
       {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
       {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
       {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} /> : null}
@@ -269,16 +269,44 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
 }
 
 /** 私信列表：每个座位一行，写着最后一句往来和几条未读，点进去和他私信 */
-function WhisperList({ onClose }: { onClose: () => void }) {
+function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup: () => void }) {
   const messages = useHost((s) => s.messages)
   const whispers = useHost((s) => s.whispers)
   const roomSeats = useHost((s) => s.room?.seats)
+  const groups = useHost((s) => s.groups)
   const players = useGame((s) => s.playersAssignedCharacters)
+  const divider = '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)'
   return (
     <div data-tour="room.whispers" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 4 }}>
       <STPageHeader title={t('私信')} onClose={onClose} />
-      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('点一个人和他私信，发出去的会显示在他手机上。')}</div>
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('点一个人和他私信，或者打开群聊。发出去的会显示在对方手机上。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        {/* 群聊排在最上面（说书人拉的群），没有群时给一个拉群的入口 */}
+        {groups.map((g) => {
+          const last = g.messages.at(-1)
+          return (
+            <button key={g.id} onClick={() => openGroupChat(g.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
+              <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ink)', color: 'var(--mainbg)' }}>
+                <SFIcon name="bubble.left.and.bubble.right" size={17} />
+              </span>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
+                <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {g.name || t('群聊')}<span style={{ opacity: 0.55, fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
+                </span>
+                <span style={{ ...rounded(13, 600), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
+                </span>
+              </span>
+              <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} />
+            </button>
+          )
+        })}
+        <button onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
+          <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px dashed var(--ink)', opacity: 0.7 }}>
+            <SFIcon name="plus" size={16} weight="bold" />
+          </span>
+          <span style={{ ...rounded(16, 800), flex: 1, opacity: 0.75 }}>{groups.length ? t('再拉一个群…') : t('拉群…')}</span>
+        </button>
         {players.map((c, i) => {
           const s = roomSeats?.[i]
           const taken = !!s?.taken
@@ -287,7 +315,7 @@ function WhisperList({ onClose }: { onClose: () => void }) {
           return (
             <button key={i} disabled={!taken} onClick={() => openWhisper(i, true)} style={{
               display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', opacity: taken ? 1 : 0.4,
-              borderTop: i ? '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)' : 'none',
+              borderTop: i ? divider : 'none',
             }}>
               <span style={{
                 width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',

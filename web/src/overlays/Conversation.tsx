@@ -102,7 +102,7 @@ function ConversationView() {
     { value: players.length, label: t('说书人') },
   ]
   // 底栏只是把谁说了什么记进记录，不发给任何人；开着联机房间时在上面给一个真正发私信的入口，免得以为发出去了
-  const placeholder = t('记一句话（只记进记录，玩家收不到）')
+  const placeholder = t('记一句话')
   const whisperRow = <WhisperHint seat={currentSelection < players.length ? currentSelection : -1} compact={compact} />
 
   if (compact) {

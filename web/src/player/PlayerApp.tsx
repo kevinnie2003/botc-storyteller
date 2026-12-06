@@ -210,8 +210,10 @@ export function PlayerApp() {
 function JoinScreen() {
   const error = usePlayer((s) => s.error)
   const [text, setText] = useState('')
+  // 中文输入法拼字时先不整理（整理了会把拼音来回写，好几个字母一下子填满），选完字再整理
+  const [composing, setComposing] = useState(false)
   const value = normalizeCode(text)
-  const ready = value.length === CODE_LENGTH
+  const ready = !composing && value.length === CODE_LENGTH
   const noRelay = !relayURL()
   return (
     <div className="dot-bg" style={{ ...page, gap: 16 }}>
@@ -224,9 +226,11 @@ function JoinScreen() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
         <div style={rounded(17, 800)}>{t('房间号（问说书人要）')}</div>
         <input
-          value={value}
+          value={composing ? text : value}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && ready) joinRoom(value) }}
+          onCompositionStart={() => { setText(value); setComposing(true) }}
+          onCompositionEnd={(e) => { setComposing(false); setText(e.currentTarget.value) }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && ready && !e.nativeEvent.isComposing) joinRoom(value) }}
           placeholder={t('4位房间号')}
           autoCapitalize="characters"
           autoCorrect="off"
@@ -504,7 +508,6 @@ function SeatedScreen() {
   const [showIntro, setShowIntro] = useState(false)
   const accountName = usePlayer((s) => s.accountName)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
-  const groups = usePlayer((s) => s.groups)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
   usePrefetchIcons()
@@ -570,18 +573,19 @@ function SeatedScreen() {
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
-      {!pending && !ended && groups.length ? <GroupButton onClick={() => setShowGroup(true)} /> : null}
+      {/* 群聊按钮人人都有，没被拉群的点进去是空的：免得有群聊按钮的人（比如邪恶阵营）被人看出来 */}
       {!pending && !ended ? (
-        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
-          <button style={{ ...bigButton(false), flex: 1 }} onClick={() => setShowWhisper(true)}>
-            {t('私信说书人')}{unreadSent ? ` · ${t('{n} 条未读', { n: unreadSent })}` : ''}
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <button style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => setShowWhisper(true)}>
+            {t('私信说书人')}<CountDot n={unreadSent} />
           </button>
-          <button style={{ ...bigButton(false), width: 110 }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
+          <GroupButton onClick={() => setShowGroup(true)} />
+          <button style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
         </div>
       ) : null}
       {showNotes ? <NotesPage onClose={() => setShowNotes(false)} /> : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} /> : null}
-      {showGroup && groups.length ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
+      {showGroup ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
@@ -1356,10 +1360,6 @@ function NotesPage({ onClose }: { onClose: () => void }) {
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
-      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-        <STChoice selected={tab === 'circle'} onClick={() => setTab('circle')}><span style={rounded(15, 800)}>{t('圆盘')}</span></STChoice>
-        <STChoice selected={tab === 'text'} onClick={() => setTab('text')}><span style={rounded(15, 800)}>{t('文字')}</span></STChoice>
-      </div>
       {tab === 'circle' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes /></Suspense> : (<>
       <PlainTextArea
         value={text}
@@ -1380,6 +1380,11 @@ function NotesPage({ onClose }: { onClose: () => void }) {
         }}
       >{t('清空')}</button>
       </>)}
+      {/* 圆盘和文字的切换放在最下面，拇指够得着 */}
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0, justifyContent: 'center' }}>
+        <STChoice selected={tab === 'circle'} onClick={() => setTab('circle')}><span style={rounded(15, 800)}>{t('圆盘')}</span></STChoice>
+        <STChoice selected={tab === 'text'} onClick={() => setTab('text')}><span style={rounded(15, 800)}>{t('文字')}</span></STChoice>
+      </div>
     </div>
   )
 }
@@ -1411,17 +1416,24 @@ function useGroupUnread(version: number) {
   }, [groups, seat, version])
 }
 
-/** 主页面上的群入口：写群名和几条新消息 */
+/** 按钮右上角的红色数字（未读条数），0 不显示 */
+function CountDot({ n }: { n: number }) {
+  if (!n) return null
+  return (
+    <span style={{
+      position: 'absolute', top: -9, right: -7, minWidth: 24, height: 24, padding: '0 6px', borderRadius: 12, background: 'var(--warningRed)', color: '#fff',
+      border: '2px solid var(--mainbg)', ...rounded(13, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>{n}</span>
+  )
+}
+
+/** 主页面上的群入口：人人都有（不写群名，免得被旁边的人看到），有新消息右上角写几条 */
 function GroupButton({ onClick }: { onClick: () => void }) {
-  const groups = usePlayer((s) => s.groups)
   const unread = useGroupUnread(0)
   const total = Object.values(unread).reduce((a, b) => a + b, 0)
-  const label = groups.length === 1 ? t('群聊：{name}', { name: groupTitle(groups[0]) }) : t('群聊（{n} 个）', { n: groups.length })
   return (
-    <button onClick={onClick} style={{ ...bigButton(total > 0), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 14px' }}>
-      <SFIcon name="bubble.left.and.bubble.right" size={20} />
-      <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
-      {total ? <span style={{ flexShrink: 0 }}>{t('· {n} 条新消息', { n: total })}</span> : null}
+    <button onClick={onClick} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
+      {t('群聊')}<CountDot n={total} />
     </button>
   )
 }
@@ -1447,7 +1459,24 @@ function GroupPage({ onClose }: { onClose: () => void }) {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
   }, [g?.id, last]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!g) return null
+  // 没被拉进群：和有群的人一样能打开，只是空的
+  if (!g) {
+    return (
+      <div style={{ ...page, zIndex: 40, gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ ...rounded(22, 900), flex: 1 }}>{t('群聊')}</div>
+          <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <SFIcon name="xmark" size={22} weight="bold" />
+          </button>
+        </div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', opacity: 0.6 }}>
+          <SFIcon name="bubble.left.and.bubble.right" size={44} />
+          <div style={rounded(17, 800)}>{t('你不在任何群里')}</div>
+          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('说书人拉你进群后，群里的消息会在这里。')}</div>
+        </div>
+      </div>
+    )
+  }
   const who = (from: number) => (from < 0 ? t('说书人') : seats?.[from]?.name ? t('{n}号 {name}', { n: from + 1, name: seats[from].name }) : t('{n}号', { n: from + 1 }))
   const send = () => {
     const body = text.trim()

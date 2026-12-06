@@ -6,6 +6,8 @@ import type { ScriptCharacter } from '../net/protocol'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
+import { PlainTextArea } from '../ui/PlainTextArea'
+import { useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 
 type Side = 'good' | 'evil' | 'unsure'
@@ -139,12 +141,14 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
   seat: number; name: string; note: SeatNote; script: ScriptCharacter[]
   onChange: (v: SeatNote | null) => void; onClose: () => void
 }) {
+  // 键盘弹出来时整个面板往上让，备注框不被挡住
+  const keyboard = useKeyboardInset(true)
   const groups = useMemo(() => TEAMS.map((team) => [team, script.filter((c) => c.team === team && c.name)] as const).filter(([, list]) => list.length), [script])
   const pick = (c: ScriptCharacter) => onChange(note.role === c.name
     ? { ...note, role: undefined, icon: undefined, team: undefined }
     : { ...note, role: c.name, icon: c.imageURL, team: c.team })
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 45, background: 'var(--sheetdim)', display: 'flex', alignItems: 'flex-end', animation: 'st-fade .15s ease-out' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 45, background: 'var(--sheetdim)', display: 'flex', alignItems: 'flex-end', animation: 'st-fade .15s ease-out', paddingTop: keyboard.top, paddingBottom: keyboard.bottom }}>
       <div
         role="dialog"
         onClick={(e) => e.stopPropagation()}
@@ -172,9 +176,14 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
             )
           })}
         </div>
-        <input
+        {/* 不用 <input>：iPhone 会在键盘上方放“自动填充联系人”，把中文输入法的候选词挤掉 */}
+        <PlainTextArea
+          singleLine
           value={note.note ?? ''}
-          onChange={(e) => onChange({ ...note, note: e.target.value.slice(0, 200) })}
+          onChange={(v) => onChange({ ...note, note: v })}
+          onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()}
+          maxLength={200}
+          enterKeyHint="done"
           placeholder={t('备注，比如“报了洗衣妇，说 3 号是镇民”')}
           style={{ ...rounded(16, 700), width: '100%', padding: '10px 12px', borderRadius: 12, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         />
