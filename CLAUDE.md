@@ -18,7 +18,7 @@
 - `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
   - `index.html` 是说书人页，`online/index.html` 是玩家联机页（多页面打包，见 `vite.config.ts`）。
   - 两个页面的入口 `src/main.tsx`、`src/player/main.tsx` 只先加载英文字典（英文界面才下载），再 `import('./boot')` 启动；有模块顶层就调用 `t()` 的，所以字典要在别的模块之前就绪。`vite.config.ts` 的 `preloadBoot` 给 boot 用到的文件加 modulepreload，不多一轮等待。玩家页（`player/PlayerApp.tsx`）的账号页、战绩成就、结算复盘、全部角色存图都是用到时才加载，入座几秒后空闲时提前下载结算要用的；往玩家页加大块功能时也这样按需加载，别直接 import 进首屏。
-  - logo：两个首页标题上方的是 `src/ui/AppLogo.tsx`（就是主屏幕图标 `icon-192.png`，屏幕矮时不显示）；JS 还没下载好时显示的那个写在 `index.html`、`online/index.html` 里（0.3 秒后才淡入，加载快就看不到），React 渲染时换掉。两个首页底下都是账号卡片（`src/account/AccountCard.tsx`，玩家页写几局、胜率，说书人开始页写带过几局，点开是账号页）。存档列表里结束了的局按点“结束游戏”的时间排（`persistence.ts` 的 `gameEndedAt`），重新打开旧存档不会跑到最上面。
+  - logo：两个首页标题上方的是 `src/ui/AppLogo.tsx`（就是主屏幕图标 `icon-192.png`，屏幕矮时不显示）；JS 还没下载好时显示的那个写在 `index.html`、`online/index.html` 里（0.3 秒后才淡入，加载快就看不到），React 渲染时换掉。两个首页底下都是账号卡片（`src/account/AccountCard.tsx`，玩家页写几局、胜率，说书人开始页写带过几局，点开是账号页）。说书人在小镇里时记 localStorage 的 `ResumeTown`（`nav.ts`），游戏中途关掉网页再打开直接回到这一局，点“离开城镇”才回开始页。存档列表里结束了的局按点“结束游戏”的时间排（`persistence.ts` 的 `gameEndedAt`），重新打开旧存档不会跑到最上面。
   - `src/game/` 游戏状态和存档，`src/town/` `src/panels/` `src/overlays/` 魔典界面，`src/mobile/` 手机布局。
   - `src/net/` 联机：`protocol.ts` 是网页和中转共用的消息格式，`host.ts` 说书人端，`player.ts` 玩家端，`push.ts` 推送通知，`demoRoom.ts` 新手教程用的演示房间（本机模拟中转和演示玩家，不连网）。
   - `src/tutorial/` 新手教程：开头选“举设备给玩家看”或“玩家用手机接收信息”两条路线，步骤在 `demo.ts`（共用的步骤只写一份，联机路线在 `phoneRoute` 里插入和替换）。
@@ -62,7 +62,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 不要碰的东西
 
-- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`Room*`、`AccountToken` / `AccountUser`（登录口令和用户）、`Language`（界面语言）等。改了会让用户以前的存档、设置和登录读不到。
+- 存储键不要改：IndexedDB 的 `storytellerplus` / `storytellerplus-recap`，localStorage 的 `SavedGameState`、`ResumeTown`、`Room*`、`AccountToken` / `AccountUser`（登录口令和用户）、`Language`（界面语言）等。改了会让用户以前的存档、设置和登录读不到。
 - 账号的数据（用户、存档、战绩）在 Cloudflare 的 Durable Objects 里，`relay/wrangler.jsonc` 的 migrations 只能往后加，不要改或删已有的（会丢数据）。
 - 不要替用户点 AI 生成、AI 发送这类按钮，会花用户的 API 额度；也不要读取、填写或打印用户的 API Key。测试结束游戏时，确认浏览器里没设 AI Key 再跑。
 - `test-assets/` 里的剧本图是别人的美术作品，不提交。
