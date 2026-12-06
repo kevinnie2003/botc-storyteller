@@ -13,6 +13,7 @@ import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { ConversationLogView } from './ConversationLog'
 import { MenuPicker, OverlayLayer, panelHeight, stroke, systemGreen } from './common'
 import { renderToPng, saveImages, timestampName } from './exportImage'
+import { openWhisper, useHost } from '../net/host'
 import { t } from '../i18n'
 
 export function Conversation() {
@@ -100,6 +101,9 @@ function ConversationView() {
     ...players.map((p, i) => ({ value: i, label: `${t('{n}号', { n: i + 1 })} ${p.name}` })),
     { value: players.length, label: t('说书人') },
   ]
+  // 底栏只是把谁说了什么记进记录，不发给任何人；开着联机房间时在上面给一个真正发私信的入口，免得以为发出去了
+  const placeholder = t('记一句话（只记进记录，玩家收不到）')
+  const whisperRow = <WhisperHint seat={currentSelection < players.length ? currentSelection : -1} compact={compact} />
 
   if (compact) {
     return (
@@ -123,7 +127,8 @@ function ConversationView() {
               <ConversationLogView allLogs={allLogs} playerCount={players.length} compact />
             </div>
           </div>
-          {/* 底栏：谁说的、说了什么、发送 */}
+          {/* 底栏：谁说的、说了什么、记下（只记进记录） */}
+          {whisperRow}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '3px solid var(--ink)', flexShrink: 0 }}>
             <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
               <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" style={{ width: '100%' }} />
@@ -131,8 +136,8 @@ function ConversationView() {
             <PlainTextArea
               singleLine
               value={inputText}
-              placeholder={t('输入聊天内容')}
-              enterKeyHint="send"
+              placeholder={placeholder}
+              enterKeyHint="done"
               onChange={setInputText}
               onEnter={send}
               style={{
@@ -141,15 +146,15 @@ function ConversationView() {
               }}
             />
             <button
-              aria-label={t('发送')}
               onClick={send}
               disabled={inputText === ''}
               style={{
-                width: 44, height: 44, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--ink)', color: 'var(--mainbg)', opacity: inputText === '' ? 0.35 : 1,
+                height: 44, padding: '0 14px', borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5,
+                ...rounded(16, 900), border: '2.5px solid var(--ink)', color: 'var(--ink)', opacity: inputText === '' ? 0.35 : 1,
               }}
             >
-              <SFIcon name="paperplane.fill" size={20} />
+              <SFIcon name="pencil" size={16} weight="bold" />
+              {t('记下')}
             </button>
           </div>
         </div>
@@ -192,6 +197,7 @@ function ConversationView() {
           </div>
         </div>
 
+        {whisperRow}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 5px' }}>
           <div style={{ width: 150, flexShrink: 0, padding: '5px 5px', ...stroke(2, 10) }}>
             <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" />
@@ -199,7 +205,7 @@ function ConversationView() {
           <PlainTextArea
             singleLine
             value={inputText}
-            placeholder={t('输入聊天内容')}
+            placeholder={placeholder}
             onChange={setInputText}
             onEnter={() => (document.activeElement as HTMLElement | null)?.blur()}
             style={{
@@ -208,10 +214,39 @@ function ConversationView() {
             }}
           />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', padding: '0 5px', ...stroke(2, 5) }}>
-            <button onClick={send} style={{ ...rounded(20, 600), color: 'var(--ink)', padding: 10 }}>{t('发送')}</button>
+            <button onClick={send} style={{ ...rounded(20, 700), color: 'var(--ink)', padding: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <SFIcon name="pencil" size={18} weight="bold" />
+              {t('记下')}
+            </button>
           </div>
         </div>
       </div>
     </OverlayLayer>
+  )
+}
+
+/**
+ * 开着联机房间时，记录底栏上面的一行：说明这里只是记录，要发到玩家手机得发私信。
+ * 选了入座的玩家就是“私信 3号”，点了关掉记录、打开记事本发给他（和联机面板里的“私聊”一样）
+ */
+function WhisperHint({ seat, compact }: { seat: number; compact: boolean }) {
+  const online = useHost((s) => s.status === 'online')
+  const taken = useHost((s) => (seat >= 0 ? !!s.room?.seats[seat]?.taken : false))
+  if (!online) return null
+  const open = () => { setGame({ showConversation: false }); openWhisper(taken ? seat : -1) }
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: compact ? '8px 10px 0' : '0 5px',
+      ...(compact ? { borderTop: '3px solid var(--ink)' } : null),
+    }}>
+      <span style={{ ...rounded(compact ? 13 : 15, 700), opacity: 0.65, flex: 1, minWidth: 0 }}>{t('这里只记进记录，玩家收不到。要发到玩家手机：')}</span>
+      <button onClick={open} style={{
+        ...rounded(compact ? 14 : 16, 900), flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5,
+        padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)',
+      }}>
+        <SFIcon name="paperplane.fill" size={compact ? 14 : 16} />
+        {taken ? t('私信 {n}号', { n: seat + 1 }) : t('发私信')}
+      </button>
+    </div>
   )
 }

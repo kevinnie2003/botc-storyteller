@@ -15,6 +15,7 @@ import { ExtraSetup } from '../panels/ExtraSetup'
 import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
 import { phaseLabel, phaseText } from '../game/phase'
+import { openWhisperList, useHost } from '../net/host'
 import { t } from '../i18n'
 
 /** 第几天、第几夜 */
@@ -91,10 +92,15 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
 }
 
 function TabBar({ onTown, onInfo }: { onTown: () => void; onInfo: () => void }) {
-  const items: { icon: string; label: string; tour: string; onClick: () => void }[] = [
+  const online = useHost((s) => !!s.code)
+  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length)
+  const items: { icon: string; label: string; tour: string; onClick: () => void; badge?: number }[] = [
     { icon: 'person.2', label: t('小镇'), tour: 'mobile.town', onClick: onTown },
     { icon: 'info.circle', label: t('信息'), tour: 'mobile.info', onClick: onInfo },
-    { icon: 'rectangle.and.pencil.and.ellipsis', label: t('记事本'), tour: 'menu.notepad', onClick: () => setGame({ showNotepad: true }) },
+    // 开着联机房间时“记事本”换成“私信”（带未读数）：私信里也能拼字、能全屏展示，不用记事本了
+    online
+      ? { icon: 'bubble.left.and.bubble.right', label: t('私信'), tour: 'mobile.whispers', onClick: openWhisperList, badge: unread }
+      : { icon: 'rectangle.and.pencil.and.ellipsis', label: t('记事本'), tour: 'menu.notepad', onClick: () => setGame({ showNotepad: true }) },
     { icon: 'list.bullet.clipboard', label: t('记录'), tour: 'menu.log', onClick: () => setGame({ showConversation: true }) },
     { icon: 'sparkles', label: 'AI', tour: 'menu.ai', onClick: () => setGame({ showAIAdvisor: true }) },
   ]
@@ -108,9 +114,15 @@ function TabBar({ onTown, onInfo }: { onTown: () => void; onInfo: () => void }) 
           key={it.label}
           data-tour={it.tour}
           onClick={it.onClick}
-          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '7px 0 6px', color: 'var(--ink)' }}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '7px 0 6px', color: 'var(--ink)', position: 'relative' }}
         >
           <SFIcon name={it.icon} size={24} />
+          {it.badge ? (
+            <span style={{
+              position: 'absolute', top: 3, left: '50%', marginLeft: 6, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9,
+              background: 'var(--warningRed)', color: '#fff', ...rounded(11.5, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>{it.badge}</span>
+          ) : null}
           <span style={{ ...rounded(11, 700), lineHeight: 1.2 }}>{it.label}</span>
         </button>
       ))}
