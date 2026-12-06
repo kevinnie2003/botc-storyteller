@@ -1,7 +1,7 @@
 // 夜晚唤醒顺序，对应 iPad 版 SubViews/OrderView.swift
 import { useGame } from '../game/store'
-import type { Character, OrderInfo } from '../game/types'
-import { demonInfo, minionInfo } from '../game/builtins'
+import type { OrderInfo } from '../game/types'
+import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
 import { CachedImage } from '../ui/CachedImage'
@@ -78,28 +78,7 @@ export function OrderView() {
   const currentlyAwakePlayerIndex = useGame((s) => s.currentlyAwakePlayerIndex)
   const set = useGame((s) => s.set)
 
-  const assignedNames = new Set(playersAssignedCharacters.map((c) => c.name))
-  const unassignedCharacters = playableCharacters.filter((c) => !assignedNames.has(c.name) && c.team !== 'traveler')
-  const unassignedCharacterNames = new Set(unassignedCharacters.map((c) => c.name))
-
-  const order = (c: Character) => (firstNightOrder ? c.firstNightOrder : c.otherNightOrder)
-  const toInfo = (c: Character, playerID: number, reminder: string): OrderInfo => ({
-    order: order(c), reminder, playerID, imageURL: c.imageURL, characterName: c.name, team: c.team,
-  })
-  const nightReminder = (c: Character) => (firstNightOrder ? c.firstNightReminder : c.otherNightReminder)
-
-  // enumerated() 之后再 filter，所以序号是过滤前的下标
-  const combined: OrderInfo[] = [
-    ...playersAssignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) !== 0).map(([c, i]) => toInfo(c, i, nightReminder(c))),
-    ...(firstNightOrder ? [minionInfo, demonInfo] : []),
-    ...unassignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) !== 0).map(([c, i]) => toInfo(c, -4 - i, nightReminder(c))),
-  ]
-  // Swift 的 sorted 不保证稳定，这里用稳定排序
-  const sortedNight = [...combined].sort((a, b) => a.order - b.order)
-  const sortedNightOtherCharacters: OrderInfo[] = [
-    ...playersAssignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) === 0).map(([c, i]) => toInfo(c, i, c.ability)),
-    ...unassignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) === 0).map(([c, i]) => toInfo(c, -4 - i, c.ability)),
-  ]
+  const { night: sortedNight, idle: sortedNightOtherCharacters, unassigned: unassignedCharacterNames } = nightOrder(playersAssignedCharacters, playableCharacters, firstNightOrder)
   const aliveOf = (id: number) => (id >= 0 ? (id < playersIsAlive.length ? playersIsAlive[id] : false) : true)
 
   return (

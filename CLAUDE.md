@@ -27,7 +27,7 @@
   - `public/sw.js` 说书人页的离线缓存和通知，`public/online/sw.js` 玩家页的通知和程序文件缓存（页面先上网取，assets 存过就用，发新版时清掉旧的；`player/offline.ts` 打开页面时注册，开发服务器上不注册）。
   - `PORTING.md` 是当初对照 iPad 版移植的笔记。
   - `src/i18n/` 中英文界面（见下面“中英文”一节）。`src/game/officialRoles.en.json` 是英文官方角色库，`scripts/build-official-roles.mjs` 生成。
-- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用 Google 账号登录（`src/google.ts` 验证 Google 的 ID token，客户端 ID 在 `wrangler.jsonc` 的 vars 和 `web/src/net/account.ts` 里，Google Cloud 项目叫 storyteller-login），`Accounts` 全站一个存用户和登录口令（只存哈希），`UserData` 每个用户一个存他的存档、AI 复盘和战绩（战绩每局还存一份精简的复盘，`web/src/net/playDetail.ts` 精简，账号页点开一局看，画法和结算页一样用 `web/src/ai/FinalReview.tsx`；还记提名投票、怎么死的、换角色换阵营、AI 复盘 MVP 和同桌登录了的人，在 `web/src/net/playMetrics.ts` 里算（加了新的项就把 `PERF_VERSION` / `HOSTED_VERSION` 加一，旧战绩和说书人摘要读的时候从存下的复盘、存档重算），处决的判断和 `web/src/game/deathRules.ts` 共用；说书人同步上来的存档另存一份摘要给“说书人战绩”用；统计和成就在 `web/src/account/stats.ts`，界面在 `StatsView.tsx`，“分享”画的战绩分享图在 `StatsPoster.tsx`（和 AI 复盘长图一样用 html-to-image，永远浅色）；成就不存，每次按战绩现算，数同一个数的（局数、胜场、连胜等）合成分级成就，到了更高的数升级换名字（`TIERS`），玩家结算页用 `EndAchievements` 显示这局新达成的，只在游戏结束后显示；不想看战绩的可以在账号页隐藏，存在账号上（`users.hide_stats`，`AccountUser.hideStats`），隐藏时账号页和结算页都不显示，战绩照样记），都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
+- `relay/`：联机中转，Cloudflare Workers + Durable Objects（每个房间一个），WebSocket。推送用 WebCrypto 自己实现的 VAPID 和 aes128gcm（`src/push.ts`）。账号也在这里（`src/accounts.ts`、`src/accountRoutes.ts`）：用 Google 账号登录（`src/google.ts` 验证 Google 的 ID token，客户端 ID 在 `wrangler.jsonc` 的 vars 和 `web/src/net/account.ts` 里，Google Cloud 项目叫 storyteller-login），`Accounts` 全站一个存用户和登录口令（只存哈希），`UserData` 每个用户一个存他的存档、AI 复盘和战绩（战绩每局还存一份精简的复盘，`web/src/net/playDetail.ts` 精简，账号页点开一局看，画法和结算页一样用 `web/src/ai/FinalReview.tsx`；还记提名投票、怎么死的、换角色换阵营、AI 复盘 MVP 和同桌登录了的人，在 `web/src/net/playMetrics.ts` 里算（加了新的项就把 `PERF_VERSION` / `HOSTED_VERSION` 加一，旧战绩和说书人摘要读的时候从存下的复盘、存档重算），处决的判断和 `web/src/game/deathRules.ts` 共用；说书人同步上来的存档另存一份摘要给“说书人战绩”用；统计在 `web/src/account/stats.ts`，所有成就（分类、图标、名字、说明、怎么算、稀不稀有）都在 `web/src/account/achievements.ts` 一个文件里，成就一览表 `docs/achievements.md` 由 `achievements.test.ts` 自动生成（改了成就在 web 目录跑 `npx vitest run -u` 更新，不更新测试会报错；不做错过了就永远拿不到的成就，比如“第一局就赢”“带的第一局就好评”，也不做限定日期的，比如万圣夜、跨年；也不做“当某个角色（比如军团）赢一局”这种，按角色类型的恶魔、爪牙、外来者得胜保留；也不做“当某角色活到最后，善良赢了”这种），界面在 `StatsView.tsx`，“分享”画的战绩分享图在 `StatsPoster.tsx`（和 AI 复盘长图一样用 html-to-image，永远浅色）；成就不存，每次按战绩现算，数同一个数的（局数、胜场、连胜等）合成分级成就，到了更高的数升级换名字（每一级写在 `achievements.ts` 里），玩家结算页用 `EndAchievements` 显示这局新达成的，只在游戏结束后显示；不想看战绩的可以在账号页隐藏，存在账号上（`users.hide_stats`，`AccountUser.hideStats`），隐藏时账号页和结算页都不显示，战绩照样记），都是 SQLite 版的 Durable Object。网页这边是 `web/src/net/account.ts`（登录）、`web/src/game/cloudSync.ts`（存档自动同步，规则在 `web/src/net/accountSync.ts`）、`web/src/account/`（账号页和战绩）。
 - `docs/images/`：README 用的图；`docs/icon/` 图标的 SVG 源文件；`tools/readme-images/` 生成 README 图的脚本。
 
 ## 常用命令
@@ -56,7 +56,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 新加或改了界面文字，跑 `cd web && node scripts/i18n-check.mjs` 查漏翻（缺英文、没包 t() 的中文都要清零，故意不翻的行尾写 `// i18n-ignore`）。
 - 不翻的：剧本 JSON（角色名、能力照剧本显示，老外有英文 JSON），`ai/prompts.ts` 和 `ai/knowledge.ts`（提示词保持中文，英文模式下 `client.ts` 让 AI 用英文回答），`game/builtins.ts`。存下来或拿来比较的值（投票的“负”“正”、消息状态等）不翻，只在显示时翻。
 - 英文官方剧本里官方角色只写 id（`"washerwoman"`），读剧本时从英文官方角色库补全（`game/officialRoles.ts`）。数据来自 TPI 给社区工具作者公开的 botc-release 仓库 `resources/data`，按 Community Created Content Policy 使用（非商用，要显示 CCC 标志）。
-- 规则里认角色不要写 `c.name === '某角色'`，用 `rules.ts` 的 `cardIs` / `seatIs` / `isRoleName`，传中文名，英文名和官方 id 也认（表在 `ROLES`）；“是某某”标记英文写 `Is The Drunk`，“善良”“邪恶”标记英文是 Good / Evil。
+- 规则里认角色不要写 `c.name === '某角色'`，用 `rules.ts` 的 `cardIs` / `seatIs` / `isRoleName`，传中文名，英文名和官方 id 也认（表在 `game/roleNames.ts` 的 `ROLES`，中转算战绩也用它，所以那个文件不能引用界面、翻译）；“是某某”标记英文写 `Is The Drunk`，“善良”“邪恶”标记英文是 Good / Evil。
 - 中转只写中文的错误文字，网页用 `t(message)` 翻译（`en/relay.ts`）；推送文字按订阅时那台设备的语言（`PushSub.lang`）。
 
 ## 不要碰的东西
@@ -92,8 +92,9 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 旅行者（牌是旅行者，或挂着“是某某旅行者”标记）只有因为被提名流放（票数过半）而死才没有死人票；夜里死的、白天因为别的原因死的（比如被女巫诅咒后发起提名）都还有死人票。
 - 通知只写“说书人拍了拍你”“有玩家在找你”，不写内容；页面在前台时不推送。
 - 拉群：说书人在联机面板里挑座位拉群（可以几个群），群里的人和说书人都能发，中转只把群发给群里的座位；有新消息推送“群里有新消息”（不写内容，页面在前台不推送），说书人那边弹通知条。新的一局自动解散。用户那桌的本地规矩是邪恶阵营可以拉群、夜里也能沟通。
-- 旁观：玩家页选座位时点“旁观”，不占座位，不能发言、投票、投 MVP；说书人在联机面板里点“允许”后才看得到完整魔典（说书人这边魔典一变就发 `grimoireLive`，不允许时中转删掉）。旁观的人和玩家一样看不到别人在不在线，旁观名单只发给说书人。
-- 说书人结算页（复盘页的“结算”，`online/HostEndSummary.tsx`）：玩家评选 MVP、全场表现、成就统计，能存图分享（`online/EndPoster.tsx`）。成就统计靠登录了的玩家手机上算好这局新达成的发给中转（`achievements`，隐藏了战绩的不发），只给说书人看；稀有成就是 `account/EndStats.tsx` 里按经验挑的。MVP 结果、成就统计、座位昵称收到后存进这一局的存档（`GameSaveData.endSummary`，`net/host.ts` 的 `keepEndSummary`，按 `ended.gameId` 认是不是这一局），房间关了、从存档打开也看得到。玩家战绩里点开一局也显示玩家评选 MVP（复盘里存了 `mvp`、`names`，以前的只写我得了几票）和那局达成的成就（`gameAchievements` 只算到那一局为止）。
+- 旁观：玩家页选座位时点“旁观”，不占座位，不能发言、投票、投 MVP；说书人在联机面板里点“允许”后才看得到和说书人一样的东西：完整魔典、夜晚顺序（说书人正在看哪一晚就是哪一晚，正在唤醒的那行亮着）、记录（说书人这边一变就发 `grimoireLive`，夜晚顺序和记录在 `story` 里，由 `game/nightOrder.ts` 排好；中转另存在 `live` 键下，不允许时删掉）。记事本（给玩家看的大字板）不发。旁观的人和玩家一样看不到别人在不在线，旁观名单只发给说书人。
+- 给说书人点赞点踩：游戏结束后入座的玩家在结算页给说书人点赞或点踩，可以改、可以取消；匿名，中转只把赞、踩的数量发给说书人（`ended.rating`），玩家看不到数量；换了人的座位不算，新的一局清掉。数量存进这一局存档的 `endSummary.rating`，画进说书人结算分享图，说书人战绩的成就（口碑、好评如潮、众口难调）按它算。
+- 说书人结算页（复盘页的“结算”，`online/HostEndSummary.tsx`）：玩家评选 MVP、全场表现、成就统计，能存图分享（`online/EndPoster.tsx`）。成就统计靠登录了的玩家手机上算好这局新达成的发给中转（`achievements`，隐藏了战绩的不发），只给说书人看；稀有成就是 `account/achievements.ts` 里按经验挑的（`rare`），玩家的成就墙、结算页和战绩里的徽章左上角画一颗星，点开写“稀有成就”。MVP 结果、成就统计、座位昵称收到后存进这一局的存档（`GameSaveData.endSummary`，`net/host.ts` 的 `keepEndSummary`，按 `ended.gameId` 认是不是这一局），房间关了、从存档打开也看得到。玩家战绩里点开一局也显示玩家评选 MVP（复盘里存了 `mvp`、`names`，以前的只写我得了几票）和那局达成的成就（`gameAchievements` 只算到那一局为止）。
 
 ## 协议
 

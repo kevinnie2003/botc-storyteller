@@ -1,21 +1,11 @@
 // 说书人结算页的成就统计：登录了的玩家手机上算好这局新达成的成就发过来（中转的 achievements），
 // 这里按成就合起来，写有几个人达成、是谁；稀有的标出来、排前面。说书人结算页和结算分享图都用
 import type { AchievementNote } from '../net/protocol'
-import type { Achievement } from './stats'
-import { BADGES } from './StatsView'
+import { BADGES, isRare, type Achievement } from './achievements'
 import { rounded } from '../ui/kit'
 import { isEnglish, t } from '../i18n'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-
-/**
- * 稀有成就：分级的到了最高一级（两级以上的），加上这些难得的。按经验挑的，不是按真实达成率算的。
- * 座无虚席、夜猫子、连轴转这种一桌人一起达成的不算稀有
- */
-const RARE = new Set([
-  'thrice', 'heir', 'turncoat', 'betrayal', 'ghostVote', 'goldenCicada', 'invisible', 'disguise', 'finalThree', 'revive', 'selfVote',
-  'roles20', 'mainRole', 'allTeams', 'evilPact', 'nemesis', 'partner',
-])
 
 export interface TallyRow {
   /** 成就当成徽章画（只用 id、level、levels） */
@@ -40,7 +30,7 @@ export function tallyAchievements(lists: (AchievementNote[] | null)[]): TallyRow
       if (!row) {
         row = {
           a: { id: n.id, level, levels, done: true, have: 0, need: 0 },
-          seats: [], changes: [], rare: RARE.has(n.id) || (levels >= 2 && level === levels),
+          seats: [], changes: [], rare: isRare(n.id, level),
         }
         rows.set(key, row)
       }

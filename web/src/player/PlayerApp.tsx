@@ -1,7 +1,8 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
 import { accountAvailable, fetchPlays, useAccount } from '../net/account'
@@ -87,11 +88,14 @@ const loadStats = () => import('../account/StatsView')
 const loadFinal = () => import('../ai/FinalReview')
 const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
 const loadPerf = () => import('../online/PerfCard')
+const loadSpectator = () => import('./SpectatorStory')
 const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.AccountView })))
 const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
 const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
 const PerfFromFinal = lazy(() => loadPerf().then((m) => ({ default: m.PerfFromFinal })))
 const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
+const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorOrder })))
+const SpectatorLog = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorLog })))
 const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
 
 let prefetched = false
@@ -380,7 +384,7 @@ function SeatScreen() {
               try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
               watchRoom(name.trim())
             }}>{t('旁观')}</button>
-            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能发言和投票；说书人允许后能看魔典')}</div>
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能发言和投票；说书人允许后能看魔典、夜晚顺序和记录')}</div>
           </div>
         </div>
       )}
@@ -394,8 +398,12 @@ function WatchScreen() {
   const name = usePlayer((s) => s.name)
   const room = usePlayer((s) => s.room)
   const live = usePlayer((s) => s.live)
+  const story = usePlayer((s) => s.story)
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
+  // 说书人允许后：魔典、夜晚顺序、记录（和说书人看到的一样）
+  const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
+  const scroller = useRef<HTMLDivElement>(null)
   const ended = !!room?.ended
   return (
     <div style={{ ...page, gap: 12 }}>
@@ -415,19 +423,59 @@ function WatchScreen() {
       {!ended ? <TimerBar /> : null}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (
-          <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <GrimoireGrid grimoire={live} />
-          </div>
+          <>
+            {story ? (
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0, marginBottom: 10 }}>
+                {([['grimoire', t('魔典')], ['order', t('夜晚顺序')], ['log', t('记录')]] as const).map(([k, label]) => (
+                  <STChoice key={k} selected={tab === k} onClick={() => setTab(k)}><span style={rounded(15, 800)}>{label}</span></STChoice>
+                ))}
+              </div>
+            ) : null}
+            <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {!story || tab === 'grimoire' ? <GrimoireGrid grimoire={live} /> : (
+                <Suspense fallback={null}>
+                  {tab === 'order' ? <SpectatorOrder story={story} /> : <SpectatorLog story={story} scroller={scroller} />}
+                </Suspense>
+              )}
+            </div>
+          </>
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
             <SFIcon name="eye" size={56} />
             <div style={rounded(24, 900)}>{t('正在旁观')}</div>
-            <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>{t('说书人允许后，这里会显示魔典')}</div>
+            <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序和记录')}</div>
           </div>
         )}
       </div>
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
+    </div>
+  )
+}
+
+/** 游戏结束后给说书人点赞、点踩，再点一下撤回。匿名，说书人只看到几个赞、几个踩 */
+function RateHost() {
+  const pick = usePlayer((s) => s.ratePick)
+  const button = (up: boolean) => {
+    const on = pick === up
+    const Icon = up ? ThumbsUp : ThumbsDown
+    return (
+      <button
+        aria-label={up ? t('点赞') : t('点踩')}
+        onClick={() => { rateHost(on ? null : up) }}
+        style={{
+          flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14,
+          border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
+        }}
+      >
+        <Icon size={20} strokeWidth={2.4} /><span style={rounded(16, 800)}>{up ? t('赞') : t('踩')}</span>
+      </button>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
+      <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
+      <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
     </div>
   )
 }
@@ -1127,6 +1175,8 @@ function EndView() {
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
         />
       ) : null}
+      {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
+      {seat >= 0 ? <RateHost /> : null}
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={seats?.map((x) => x.name)} /></Suspense> : null}
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}

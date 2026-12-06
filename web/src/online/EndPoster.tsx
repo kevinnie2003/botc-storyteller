@@ -1,6 +1,7 @@
 // 说书人结算页“存图分享”画的结算图：哪一方赢、玩家评选的 MVP、全场表现、这局达成的成就。
 // 和战绩分享图一样用 html-to-image 画，900 宽、永远浅色；角色图标先下载成 data URL（下载不到就不放图标）
 import { createRoot } from 'react-dom/client'
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AchievementNote, FinalInfo, MvpInfo } from '../net/protocol'
 import { snapshotBlob } from '../ui/snapshot'
 import { rounded } from '../ui/kit'
@@ -25,6 +26,8 @@ export interface EndPosterData {
   names: string[]
   mvp?: MvpInfo
   achievements?: (AchievementNote[] | null)[]
+  /** 玩家给说书人的赞、踩 */
+  rating?: { up: number; down: number }
 }
 
 const seatName = (i: number, names: string[]) => (names[i]?.trim() ? t('{n}号 {name}', { n: i + 1, name: names[i].trim() }) : t('{n}号', { n: i + 1 }))
@@ -75,6 +78,15 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
               {others.map(({ c, i }) => t('{seat} {n} 票', { seat: seatName(i, d.names), n: c })).join(isEnglish ? ', ' : '，')}
             </div>
           ) : null}
+        </div>
+      ) : null}
+
+      {/* 玩家给说书人的评价 */}
+      {d.rating && d.rating.up + d.rating.down > 0 ? (
+        <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 24 }}>
+          <span style={{ ...rounded(24, 900), flex: 1 }}>{t('玩家给说书人的评价')}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><ThumbsUp size={34} strokeWidth={2.4} /><span style={rounded(36, 900)}>{d.rating.up}</span></span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, color: dim(55) }}><ThumbsDown size={34} strokeWidth={2.4} /><span style={rounded(36, 900)}>{d.rating.down}</span></span>
         </div>
       ) : null}
 

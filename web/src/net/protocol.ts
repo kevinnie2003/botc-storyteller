@@ -35,6 +35,47 @@ export interface GrimoireSeat {
   reminders: GrimoireReminder[]
 }
 
+/** 夜晚顺序里的一行（game/types 的 OrderInfo）：playerID 是座位（从 0 开始），不在场的角色是 -4 往下，爪牙、恶魔信息那两行是 -1、-2 这类 */
+export interface LiveOrder {
+  order: number
+  reminder: string
+  playerID: number
+  imageURL: string
+  characterName: string
+  team: string
+}
+
+/** 说书人的一条记录（game/types 的 GameLogEntry，去掉录音） */
+export interface LiveLog {
+  id: string
+  timestamp: number
+  message: string
+  messager: number
+  source: string
+  type: number
+  characterName: string
+  logText: string
+  playerNumbers: number[]
+  playerCharacters: string[]
+  playerTeams: number[]
+  exile?: boolean
+}
+
+/**
+ * 旁观的人看到的说书人那边的夜晚顺序和记录（说书人允许旁观看魔典时，和魔典一起随时发过来）。
+ * 夜晚顺序是说书人那边排好的（game/nightOrder.ts），和他屏幕上一样：firstNight 是他现在看的第一晚还是其他晚，
+ * night 要唤醒的、idle 不需要唤醒的，unassigned 是不在场的角色名（显示得淡一些），awake 是当前唤醒的 playerID（没有是 -666）
+ */
+export interface LiveStory {
+  firstNight: boolean
+  awake: number
+  night: LiveOrder[]
+  idle: LiveOrder[]
+  unassigned: string[]
+  alive: boolean[]
+  logs: LiveLog[]
+}
+
 /** 发给间谍、寡妇看的魔典：说书人点“发魔典”那一刻的样子 */
 export interface GrimoireInfo {
   seats: GrimoireSeat[]
@@ -105,6 +146,8 @@ export interface EndedInfo {
   mvp?: MvpInfo
   /** 每个座位这局新达成的成就（登录了的玩家手机上算好发来的，按座位排，没发是 null）；只发给说书人 */
   achievements?: (AchievementNote[] | null)[]
+  /** 玩家给说书人点的赞、踩（匿名，只有数量）；只发给说书人 */
+  rating?: { up: number; down: number }
 }
 
 /** 玩家这局新达成的一个成就（account/stats.ts 的 gameAchievements 算的） */
@@ -218,6 +261,10 @@ export interface PlayRecord {
   /** 玩家评选：当选了全场 MVP（平票并列也算），没当选是 false；得了几票。评选公布了才有 */
   peerMvp?: boolean
   peerVotes?: number
+  /** 这局一共几个人投了 MVP（以前记的没有，存了复盘的读战绩时补上） */
+  peerVoters?: number
+  /** 在手机上看了说书人发的魔典（间谍、寡妇） */
+  sawGrimoire?: boolean
   /** 同桌也登录了账号的人：账号编号、是不是邪恶。name 是读战绩时按编号查的现在的用户名，删了账号的没有 */
   mates?: { id: string; evil: boolean; name?: string }[]
 }
@@ -262,6 +309,137 @@ export interface SeatPerf {
   turned?: 'good' | 'evil'
   /** 开局是恶魔，后来恶魔换成了别人（自杀传位、红唇女郎接手） */
   passedDemon?: boolean
+  /** 这局第一天就处决了恶魔（不管是谁投的） */
+  demonDay1?: boolean
+  /** 提名了自己、被处决几次 */
+  selfNomExecuted?: number
+  /** 票数过半上了处决台、当天却没被处决（平票、后面有人票更多）几次 */
+  blockSaved?: number
+  /** 自己提名的恶魔被处决几次 */
+  calledDemon?: number
+  /** 自己提名的人（不算自己）被处决几次 */
+  nomExecuted?: number
+  /** 游戏结束时善良阵营只有你还活着（你是善良） */
+  soleGood?: boolean
+  /** 这局一共几次提名；有提名的白天几天、其中第一个提名的是你几天 */
+  nomsTotal?: number
+  nomDays?: number
+  firstNoms?: number
+  /** 你是善良，被处决时投你的人大多是善良的 */
+  executedByTeam?: boolean
+  /** 只剩 4 人以内时你提名的恶魔被处决几次 */
+  clutchDemon?: number
+  /** 当猎手时恶魔白天死了、不是被处决的（开枪打中） */
+  slayerShot?: boolean
+  /** 当贞洁者被提名，提名的人当场死了 */
+  virginKill?: boolean
+  /** 开局是舞蛇人，后来变成了恶魔（舞到了恶魔） */
+  charmedDemon?: boolean
+  /** 开局是恶魔，被舞蛇人换成了舞蛇人 */
+  charmedAway?: boolean
+  /** 开局是外来者，后来变成了恶魔（方古跳到身上） */
+  possessed?: boolean
+  /** 开局是红唇女郎，后来变成了恶魔 */
+  scarletHeir?: boolean
+  /** 开局是哲学家，后来获得了别的角色 */
+  philosopherGained?: boolean
+  /** 当麻脸巫婆时，别人夜里换了几次角色 */
+  hagChanges?: number
+  /** 当女巫时，有人发起提名后（投票前）当场死了 */
+  witchCurse?: boolean
+  /** 当魔像时，你提名的人（投票前）当场死了 */
+  golemKill?: boolean
+  /** 当教授时，有别人被救活了 */
+  professorRevive?: boolean
+  /** 当枪手时，投完票后有投票的人当场死了 */
+  gunKill?: boolean
+  /** 这局有恶魔被处决 */
+  demonExecuted?: boolean
+  /** 当小恶魔夜里死了，同一晚有别人变成了小恶魔（传位） */
+  starPass?: boolean
+  /** 当方古夜里死了，同一晚有开局是外来者的人变成了方古（跳了） */
+  fangJump?: boolean
+  /** 当农夫夜里死了，同一晚有别人变成了农夫 */
+  farmerPass?: boolean
+  /** 记录停在一个没有处决的白天之后（涡流：白天没人被处决，邪恶获胜） */
+  noExecEnd?: boolean
+  /** 当精神病患者（活着）时，白天有别人死了，不是被处决、不是提名当场死的 */
+  psychoKill?: boolean
+  /** 当畸形秀演员，白天死了，不是投票上处决台、也不是提名当场死的（说书人判他被处决） */
+  mutantExecuted?: boolean
+  /** 游戏结束时我和左右两边邻座都活着 */
+  neighborsAlive?: boolean
+  /** 当珀时，一晚死了 3 个以上的人 */
+  poBurst?: boolean
+  /** 当屠夫时，同一天处决了两个人 */
+  doubleExec?: boolean
+  /** 当报丧女妖在夜里死了，之后同一天里提名了两次 */
+  bansheeNoms?: boolean
+  /** 当公主时，第一天你提名的人被处决了，当晚没人死 */
+  princessSave?: boolean
+  /** 当维齐尔时，有人票数没过半就被处决了 */
+  vizierExec?: boolean
+  /** 当沙巴洛斯时，有别人被救活了 */
+  shabalothRevive?: boolean
+  /** 当吟游诗人（活着）时，有爪牙被处决了 */
+  minstrelHit?: boolean
+  /** 当修补匠，白天死了：没人提名你，也不是被处决的 */
+  tinkerDeath?: boolean
+  /** 当理发师死了，当晚有两个以上的人换了角色 */
+  barberSwap?: boolean
+  /** 当巡山人时，开局是落难少女的人后来换了角色 */
+  huntsmanSave?: boolean
+  /** 开局是落难少女，后来变成了镇民 */
+  damselSaved?: boolean
+  /** 当召唤师时，有别人变成了恶魔 */
+  summoned?: boolean
+  /** 当暴乱时，一天里死了 3 个以上的人 */
+  riotBurst?: boolean
+  /** 当唱诗男孩时，国王在夜里死了 */
+  choirKing?: boolean
+  /** 当教父时，白天有外来者死了，当晚死了两个以上的人 */
+  godfatherKill?: boolean
+  /** 当洗脑师时，白天有人死了：不是被处决、不是提名当场死的（说书人判他被处决） */
+  cerenovusExec?: boolean
+  /** 当祖母，在夜里和另一个人同一晚死了 */
+  grandmaPair?: boolean
+  /** 当帽匠死了，当晚有人换了角色 */
+  hatterSwap?: boolean
+  /** 当替罪羊（旅行者），白天死了：今天没人提名你，也不是提名当场死的 */
+  scapegoatExec?: boolean
+  /** 当哈迪寂亚时，一晚死了 3 个以上的人 */
+  hadikhiaBurst?: boolean
+  /** 当工程师时，恶魔换成了别的恶魔角色 */
+  engineerDemon?: boolean
+  /** 当亡骨魔时，夜里死了一个爪牙 */
+  vigorMinion?: boolean
+  /** 当月之子死了，接下来那一晚有善良玩家死了 */
+  moonchildCurse?: boolean
+  /** 当交际花，在夜里和另一个人同一晚死了 */
+  harlotPair?: boolean
+  /** 当黑帮（活着）时，邻座（两边最近的活人）在白天死了，不是被处决、不是提名当场死的 */
+  gangsterKill?: boolean
+  /** 一天里得票最多的人票数过半，当天却没被处决（没人被处决）：当和平主义者时他是善良的、当魔鬼代言人时、当法官时 */
+  pacifistSave?: boolean
+  advocateSave?: boolean
+  /** 当法官：有人票数过半却没被处决，或者票数没过半却被处决了 */
+  judgeCall?: boolean
+  /** 我票数过半（得票最多）却没被处决：当痢蛭、弄臣、僵怖时 */
+  lleechSurvive?: boolean
+  foolSurvive?: boolean
+  zombuulSurvive?: boolean
+  /** 当灵言师时，有别人挂上了“邪恶”标记 */
+  mezTurn?: boolean
+  /** 当无神论者时，说书人被提名、票数过半（说书人被处决） */
+  atheistExec?: boolean
+  /** 当巫毒师时，有人被处决，投票的除了我都是死人 */
+  voudonExec?: boolean
+  /** 当鹰身女妖（活着）时，白天有人死了：不是被处决、不是提名当场死的 */
+  harpyExec?: boolean
+  /** 当牙噶巴卜时，一晚死了 3 个以上的人 */
+  yaggaBurst?: boolean
+  /** 当侏儒（活着）时，有人发起提名后、投票前当场死了 */
+  gnomeKill?: boolean
 }
 
 /** 说书人带的一局（同步上来的存档算出的摘要） */
@@ -277,6 +455,11 @@ export interface HostedGame {
   minutes?: number
   /** 结束时还活着几个人 */
   aliveEnd?: number
+  /** 玩家给说书人的赞、踩（联机结束后存进存档的） */
+  up?: number
+  down?: number
+  /** 挂过传奇角色“失败的上帝” */
+  fiasco?: boolean
   /** 算法的版本（HOSTED_VERSION）：旧的读的时候重算 */
   v?: number
 }
@@ -393,6 +576,8 @@ export type ClientMessage =
   | { type: 'visible'; visible: boolean }
   /** 游戏结束后，这局新达成的成就（说书人那边做成就统计） */
   | { type: 'achievements'; list: AchievementNote[] }
+  /** 游戏结束后给说书人点赞（true）、点踩（false），null 是撤回。匿名，说书人只看到数量 */
+  | { type: 'rateHost'; up: boolean | null }
   /** 在群里发言（成员和说书人） */
   | { type: 'groupSay'; group: string; id: string; text: string }
   // 说书人
@@ -412,9 +597,9 @@ export type ClientMessage =
   /** 拉群、改群（按 id，没有就新建）、解散 */
   | { type: 'group'; id: string; name: string; seats: number[] }
   | { type: 'groupDelete'; id: string }
-  /** 允许旁观的人看魔典；允许时说书人把魔典的数据随时发过来（grimoireLive） */
+  /** 允许旁观的人看魔典；允许时说书人把魔典、夜晚顺序、记录随时发过来（grimoireLive） */
   | { type: 'watchGrimoire'; allow: boolean }
-  | { type: 'grimoireLive'; grimoire: GrimoireInfo | null }
+  | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory }
   | { type: 'unwatchKick'; id: string }
   | { type: 'close' }
 
@@ -432,12 +617,14 @@ export type ServerMessage =
   | { type: 'account'; username: string | null }
   /** 我投了谁（MVP 评选），重新连上时也发 */
   | { type: 'mvpPick'; seat: number | null }
+  /** 我给说书人点的赞（true）、踩（false），没点是 null，重新连上时也发 */
+  | { type: 'ratePick'; up: boolean | null }
   /** 我所在的群（说书人收到全部） */
   | { type: 'groups'; groups: GroupInfo[] }
   // 给旁观的人
   | { type: 'watching'; id: string; name: string; watchToken: string }
-  /** 说书人允许看魔典时是魔典的数据，不允许是 null */
-  | { type: 'live'; grimoire: GrimoireInfo | null }
+  /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
+  | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
 

@@ -7,7 +7,8 @@ import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
-import type { Achievement, PlayStats } from './stats'
+import type { PlayStats } from './stats'
+import type { Achievement } from './achievements'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
