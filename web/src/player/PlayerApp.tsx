@@ -1,12 +1,13 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type PlayRecord, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
+import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, changeSeat, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
-import { accountAvailable, counted, fetchPlays, useAccount } from '../net/account'
+import { accountAvailable, useAccount } from '../net/account'
 import { AppLogo } from '../ui/AppLogo'
+import { AccountCard } from '../account/AccountCard'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -245,44 +246,17 @@ function JoinScreen() {
         ) : null}
       </div>
       </div>
-      <AccountCard />
+      <PlayerAccountCard />
     </div>
   )
 }
 
-/** 首页底下的账号卡片：没登录是登录入口，登录了写几局、胜率，点开是战绩 */
-function AccountCard() {
-  const user = useAccount((s) => s.user)
+/** 首页底下的账号卡片，点开是账号页 */
+function PlayerAccountCard() {
   const [open, setOpen] = useState(false)
-  const [plays, setPlays] = useState<PlayRecord[] | null>(null)
-  const showStats = !!user && !user.hideStats
-  useEffect(() => {
-    if (!showStats) return
-    let alive = true
-    fetchPlays().then((p) => { if (alive) setPlays(counted(p)) }).catch(() => { /* 取不到就只写用户名 */ })
-    return () => { alive = false }
-  }, [showStats])
-  if (!accountAvailable()) return null
-  const wins = plays?.filter((p) => p.win).length ?? 0
-  const sub = !user ? t('登录账号，可以记下每局的角色和输赢')
-    : !showStats ? ''
-    : !plays ? ''
-    : plays.length ? t('{games} · 胜率 {rate}%', { games: t('{n} 局', { n: plays.length }), rate: Math.round((wins * 100) / plays.length) })
-    : t('还没有战绩')
   return (
     <div style={{ width: '100%', maxWidth: 420, alignSelf: 'center', flexShrink: 0 }}>
-      <button onClick={() => setOpen(true)} style={{
-        display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', textAlign: 'left',
-        background: 'var(--paper)', color: 'var(--ink)', borderRadius: 18, border: '3px solid var(--ink)',
-      }}>
-        <SFIcon name="person.crop.circle" size={30} />
-        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
-          <span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ? user.username : t('登录')}</span>
-          <span style={{ ...rounded(13, 600), opacity: 0.65, minHeight: '1.25em' }}>{sub}</span>
-        </span>
-        <span style={{ ...rounded(14, 800), flexShrink: 0, opacity: 0.8 }}>{showStats ? t('我的战绩') : ''}</span>
-        <SFIcon name="chevron.right" size={15} />
-      </button>
+      <AccountCard onOpen={() => setOpen(true)} />
       <AccountView open={open} onClose={() => setOpen(false)} />
     </div>
   )

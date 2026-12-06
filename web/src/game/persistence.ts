@@ -116,9 +116,27 @@ export interface ArchiveEntry {
   dayCount: number
   gameState: number
   savedAt: number
+  /** 结束了的局是点“结束游戏”的时间，存档列表按它排（重新打开旧存档又存了一次，也不会跑到最上面）；没结束是 0 */
+  endedAt: number
   /** 点过“结束游戏”的话是胜利方：good / evil */
   winner: string
 }
+
+/** 点“结束游戏”的时间：找最后一条“游戏结束”记录（以前的记录没写 source，按说书人发的“游戏结束：”认）。没结束、找不到是 0 */
+export function gameEndedAt(d: GameSaveData): number {
+  if (d.winner !== 'good' && d.winner !== 'evil') return 0
+  const logs = d.allLogs ?? []
+  for (let i = logs.length - 1; i >= 0; i--) {
+    const l = logs[i]
+    if (l.source === 'end' || (l.messager === 21 && l.type === 3 && /^(游戏结束：|Game over: )/.test(l.message))) { // i18n-ignore 认旧存档里的记录
+      return l.timestamp > 1e12 ? l.timestamp : 0
+    }
+  }
+  return 0
+}
+
+/** 存档列表的顺序：结束了的按结束时间，没结束的按最后保存的时间，新的在前 */
+export const archiveOrder = (e: { savedAt: number; endedAt: number }) => e.endedAt || e.savedAt
 
 export async function archiveSave(d: GameSaveData) {
   if (!d.gameID || !shouldArchive(d)) return
@@ -157,9 +175,10 @@ export async function archiveList(): Promise<ArchiveEntry[]> {
       dayCount: r.data.allLogs.filter((l) => l.type === 10).length,
       gameState: r.data.gameState,
       savedAt: r.savedAt,
+      endedAt: gameEndedAt(r.data),
       winner: r.data.winner ?? '',
     }))
-    .sort((a, b) => b.savedAt - a.savedAt)
+    .sort((a, b) => archiveOrder(b) - archiveOrder(a))
 }
 
 /** 现在这一局：存“继续上一局”，够条件的再进存档列表。演示小镇不存 */

@@ -96,8 +96,8 @@ function ShownStats({ onOpen }: { onOpen: (o: OpenPlay) => void }) {
   )
   if (error) return box(<div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>)
   if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
-  // 统计、成就不算设了不计入的局；对局列表里照样列出来（标着不计入，点开能恢复）
-  const mine = counted(plays), ran = counted(hosted)
+  // 说书人战绩不算设了不计入的局
+  const mine = plays, ran = counted(hosted)
   const s = mine.length ? playStats(mine) : null
   const h = ran.length ? hostedStats(ran) : null
   const list = s || h?.finished ? achievements(s ?? playStats([]), h, mine) : []
@@ -307,21 +307,17 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord)
                   {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
                 </div>
               </div>
-              {p.hidden ? (
-                <span style={{ ...rounded(12.5, 800), flexShrink: 0, color: dim(55) }}>{t('不计入')}</span>
-              ) : (
-                <span style={{
-                  ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
-                  background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
-                }}>{p.win ? t('胜') : t('负')}</span>
-              )}
+              <span style={{
+                ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
+                background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
+              }}>{p.win ? t('胜') : t('负')}</span>
               {/* 存了复盘的才能点开（以前记的没有），没有的留出同样的位置对齐 */}
               <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span>
             </>
           )
           const line: React.CSSProperties = {
             display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', width: '100%', color: 'var(--ink)',
-            borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: p.hidden ? 0.55 : 1,
+            borderTop: i ? `1.5px solid ${dim(14)}` : 'none',
           }
           return p.detail
             ? <button key={p.gameId} onClick={() => onOpen(p)} style={line}>{row}</button>
@@ -634,7 +630,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
       try {
         const [all, allHosted] = await Promise.all([fetchPlays(), fetchHosted().catch(() => [] as HostedGame[])])
         if (!alive) return
-        const plays = counted(all), hosted = counted(allHosted)
+        const plays = all, hosted = counted(allHosted)
         if (!plays.some((p) => p.gameId === gameId)) {
           if (++tries < 6) timer = window.setTimeout(run, 1500)
           return
