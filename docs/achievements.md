@@ -32,6 +32,12 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 百变 | 镇民、外来者、爪牙、恶魔都当过 | 一次 | ★ | Chameleon | `allTeams` | GiCardRandom |
+| 千面人 | 当过 20 个不同的角色 | 一次 | ★ | Many faces | `roles20` | GiCarnivalMask |
+| 本命角色 | 同一个角色玩 10 次 | 一次 | ★ | Signature role | `mainRole` | GiHeartKey |
+| 剧本通 | 玩过 3 个剧本 | 分级 1/2 |  | Well read | `scripts` | GiOpenBook |
+| 剧本收藏家 | 玩过 10 个剧本 | 分级 2/2 | ★ | Collector |  | GiBookshelf |
+| 情有独钟 | 同一个剧本玩 20 局 | 一次 |  | Devoted | `oneScript` | GiBookmark |
 | 一枪毙命 | 当猎手，恶魔白天死了，而且不是被处决的 | 多次 | ★ | One shot, one kill | `slayerShot` | GiCrossbow |
 | 贞洁之剑 | 当贞洁者被提名，提名你的人当场死了 | 多次 | ★ | Pure of heart | `virginSword` | GiLotusFlower |
 | 引蛇出洞 | 当舞蛇人选中了恶魔，和他换了角色 | 多次 | ★ | Out of the Basket | `snakeCharmer` | GiSnake |
@@ -116,12 +122,6 @@
 | 金口玉言 | 当法官，有人票数没过半就被处决了，或者过半了却没被处决 | 多次 |  | Final ruling | `judge` | GiGavel |
 | 亡灵审判 | 当巫毒师，有人被只有死人（和你）投的票处决了 | 多次 | ★ | Court of the dead | `voudon` | GiVoodooDoll |
 | 逐客令 | 当旅行者被流放 | 多次 |  | Shown the door | `exiled` | GiExitDoor |
-| 百变 | 镇民、外来者、爪牙、恶魔都当过 | 一次 | ★ | Chameleon | `allTeams` | GiCardRandom |
-| 千面人 | 当过 20 个不同的角色 | 一次 | ★ | Many faces | `roles20` | GiCarnivalMask |
-| 本命角色 | 同一个角色玩 10 次 | 一次 | ★ | Signature role | `mainRole` | GiHeartKey |
-| 剧本通 | 玩过 3 个剧本 | 分级 1/2 |  | Well read | `scripts` | GiOpenBook |
-| 剧本收藏家 | 玩过 10 个剧本 | 分级 2/2 | ★ | Collector |  | GiBookshelf |
-| 情有独钟 | 同一个剧本玩 20 局 | 一次 |  | Devoted | `oneScript` | GiBookmark |
 
 ## 游戏中途换角色、换阵营
 

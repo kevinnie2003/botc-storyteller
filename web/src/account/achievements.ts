@@ -153,6 +153,19 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'twoFaced', cat: 'games', badge: B(GiDoubleFaceMask, () => t('两面派'), () => t('同一天里在善良、邪恶阵营都赢过')), calc: (c) => c.many([...c.byDay.values()].filter((ps) => ps.some((p) => p.win && !p.evil) && ps.some((p) => p.win && p.evil)).length) },
 
   // ——— 阵营和角色 ———
+  {
+    id: 'allTeams', cat: 'roles', rare: true, badge: B(GiCardRandom, () => t('百变'), () => t('镇民、外来者、爪牙、恶魔都当过')),
+    calc: (c) => c.once((['townsfolk', 'outsider', 'minion', 'demon'] as const).filter((k) => c.s.byTeam[k].games > 0).length, 4),
+  },
+  { id: 'roles20', cat: 'roles', rare: true, badge: B(GiCarnivalMask, () => t('千面人'), () => t('当过 20 个不同的角色')), calc: (c) => c.once(c.s.roles.length, 20) },
+  { id: 'mainRole', cat: 'roles', rare: true, badge: B(GiHeartKey, () => t('本命角色'), () => t('同一个角色玩 10 次')), calc: (c) => c.once(c.maxOf(c.s.roles.map((r) => r.games)), 10) },
+  {
+    id: 'scripts', cat: 'roles', calc: (c) => c.tier(c.s.scripts), badge: [
+      T(3, GiOpenBook, () => t('剧本通'), () => t('玩过 3 个剧本')),
+      T(10, GiBookshelf, () => t('剧本收藏家'), () => t('玩过 10 个剧本')),
+    ],
+  },
+  { id: 'oneScript', cat: 'roles', badge: B(GiBookmark, () => t('情有独钟'), () => t('同一个剧本玩 20 局')), calc: (c) => c.once(c.maxOf(c.s.byScript.map((x) => x.games)), 20) },
   { id: 'slayerShot', cat: 'roles', rare: true, badge: B(GiCrossbow, () => t('一枪毙命'), () => t('当猎手，恶魔白天死了，而且不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.slayerShot)) },
   { id: 'virginSword', cat: 'roles', rare: true, badge: B(GiLotusFlower, () => t('贞洁之剑'), () => t('当贞洁者被提名，提名你的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.virginKill)) },
   { id: 'snakeCharmer', cat: 'roles', rare: true, badge: B(GiSnake, () => t('引蛇出洞'), () => t('当舞蛇人选中了恶魔，和他换了角色')), calc: (c) => c.many(c.perf((f) => !!f.charmedDemon)) },
@@ -241,19 +254,6 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'judge', cat: 'roles', badge: B(GiGavel, () => t('金口玉言'), () => t('当法官，有人票数没过半就被处决了，或者过半了却没被处决')), calc: (c) => c.many(c.perf((f) => !!f.judgeCall)) },
   { id: 'voudon', cat: 'roles', rare: true, badge: B(GiVoodooDoll, () => t('亡灵审判'), () => t('当巫毒师，有人被只有死人（和你）投的票处决了')), calc: (c) => c.many(c.perf((f) => !!f.voudonExec)) },
   { id: 'exiled', cat: 'roles', badge: B(GiExitDoor, () => t('逐客令'), () => t('当旅行者被流放')), calc: (c) => c.many(c.perf((f, p) => p.team === 'traveler' && f.death === 'executed')) },
-  {
-    id: 'allTeams', cat: 'roles', rare: true, badge: B(GiCardRandom, () => t('百变'), () => t('镇民、外来者、爪牙、恶魔都当过')),
-    calc: (c) => c.once((['townsfolk', 'outsider', 'minion', 'demon'] as const).filter((k) => c.s.byTeam[k].games > 0).length, 4),
-  },
-  { id: 'roles20', cat: 'roles', rare: true, badge: B(GiCarnivalMask, () => t('千面人'), () => t('当过 20 个不同的角色')), calc: (c) => c.once(c.s.roles.length, 20) },
-  { id: 'mainRole', cat: 'roles', rare: true, badge: B(GiHeartKey, () => t('本命角色'), () => t('同一个角色玩 10 次')), calc: (c) => c.once(c.maxOf(c.s.roles.map((r) => r.games)), 10) },
-  {
-    id: 'scripts', cat: 'roles', calc: (c) => c.tier(c.s.scripts), badge: [
-      T(3, GiOpenBook, () => t('剧本通'), () => t('玩过 3 个剧本')),
-      T(10, GiBookshelf, () => t('剧本收藏家'), () => t('玩过 10 个剧本')),
-    ],
-  },
-  { id: 'oneScript', cat: 'roles', badge: B(GiBookmark, () => t('情有独钟'), () => t('同一个剧本玩 20 局')), calc: (c) => c.once(c.maxOf(c.s.byScript.map((x) => x.games)), 20) },
 
   // ——— 游戏中途换角色、换阵营 ———
   { id: 'reborn', cat: 'change', badge: B(GiTransform, () => t('改头换面'), () => t('游戏中途换了角色')), calc: (c) => c.many(c.perf((f) => (f.roleChanges ?? 0) > 0)) },
