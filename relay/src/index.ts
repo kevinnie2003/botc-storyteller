@@ -179,6 +179,12 @@ export default {
         const final = await stub.getFinal()
         return final ? new Response(final, { headers: { 'Content-Type': 'application/json', ...cors } }) : json({ error: '还没有复盘' }, 404)
       }
+      // 说书人没生成 AI 复盘：结束时坐在桌上的玩家用自己的 AI 生成了传上来（带座位口令）
+      if (parts[2] === 'recap' && request.method === 'POST') {
+        const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+        const res = await stub.setRecap(token, await request.text())
+        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '你不在这一局里' ? 403 : res === '已经有 AI 复盘了' ? 409 : 400)
+      }
       if (parts[2] === 'ws') {
         if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 })
         return stub.fetch(request)
@@ -319,19 +325,60 @@ export class Room extends DurableObject<Env> {
     const gameID = (final.game as { gameID?: unknown } | null)?.gameID
     // 同一次结束再传（比如 AI 复盘好了）沿用第一次的座位名单，别的就是新的一次结束，按现在的座位记
     const key = `${typeof gameID === 'string' ? gameID.slice(0, 64) : ''}|${typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''}`
-    if (!data.endSeats || !data.ended || data.endSeats.key !== key) {
+    const sameEnd = !!data.ended && data.endSeats?.key === key
+    if (!sameEnd || !data.endSeats) {
       data.endSeats = { key, seats: data.seats.map((s) => ({ token: s.token, name: s.name, ...(s.userId ? { userId: s.userId } : {}) })) }
     }
     const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
+    // 同一次结束说书人又传了一次但没带 AI 复盘：玩家代替生成的那份留着（说书人自己生成了就用说书人的）
+    let recapBy: FinalInfo['recapBy']
+    if (sameEnd && !final.recap && data.ended?.recapBy) {
+      const old = await this.ctx.storage.get<string>('final')
+      try {
+        const prev = old ? JSON.parse(old) as FinalInfo : null
+        if (prev?.recap && prev.recapBy) { final = { ...final, recap: prev.recap, recapBy: prev.recapBy }; recapBy = prev.recapBy }
+      } catch { /* 坏了就不留 */ }
+    } else delete final.recapBy
     data.ended = {
       winner: final.winner, results, version: (data.endedSeq = (data.endedSeq ?? data.ended?.version ?? 0) + 1),
       ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
+      ...(recapBy ? { recapBy } : {}),
     }
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results }))
     await this.save()
     this.broadcastRoom(data)
     if (first) data.seats.forEach((_, seat) => this.notify(data, seat))
     await this.recordPlays(data, final, results)
+    return 'ok'
+  }
+
+  /**
+   * 说书人没设 AI、没生成复盘时，结束时坐在桌上的玩家可以用自己的 AI 代替生成：只在还没有复盘时收下，
+   * 和说书人传的一样发给所有人、记进战绩（AI 评的 MVP）。说书人之后自己生成了就换成说书人的
+   */
+  async setRecap(token: string, body: string): Promise<string> {
+    const data = await this.load()
+    if (!data) return '没有这个房间'
+    if (!data.ended) return '游戏还没结束'
+    const seats = data.endSeats?.seats ?? []
+    const seat = token ? seats.findIndex((s) => s.token === token) : -1
+    if (seat < 0) return '你不在这一局里'
+    if (body.length > 200_000) return '复盘太大了'
+    let recap: unknown
+    try { recap = JSON.parse(body) } catch { return '格式不对' }
+    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不对'
+    const raw = await this.ctx.storage.get<string>('final')
+    if (!raw) return '还没有复盘'
+    let final: FinalInfo
+    try { final = JSON.parse(raw) as FinalInfo } catch { return '还没有复盘' }
+    if (final.recap) return '已经有 AI 复盘了'
+    const recapBy = { seat, name: seats[seat].name.slice(0, 40) }
+    final = { ...final, recap, recapBy }
+    await this.ctx.storage.put('final', JSON.stringify(final))
+    data.ended = { ...data.ended, recapBy, version: (data.endedSeq = (data.endedSeq ?? data.ended.version) + 1) }
+    await this.save()
+    this.broadcastRoom(data)
+    await this.recordPlays(data, final, data.ended.results)
     return 'ok'
   }
 
@@ -510,8 +557,8 @@ export class Room extends DurableObject<Env> {
     const room = this.roomInfo(data, except)
     // 入座的玩家看不到别人在不在线：夜里谁的手机亮着、谁掉线，会让人猜出谁被唤醒了。
     // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
-    // 旁观的人名单、成就统计、赞踩只给说书人
-    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: undefined } : room.ended
+    // 旁观的人名单、成就统计只给说书人；赞踩在说书人公布以后才给大家看
+    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     const pub: RoomInfo = { ...room, ended, spectators: undefined }
     const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
     for (const ws of this.sockets(except)) {
@@ -523,7 +570,7 @@ export class Room extends DurableObject<Env> {
   /** 给说书人以外的人看的房间信息（hello 时单独发） */
   private publicRoom(data: RoomData, hide: boolean): RoomInfo {
     const room = this.roomInfo(data)
-    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: undefined } : room.ended
+    const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     return { ...room, ended, spectators: undefined, ...(hide ? { seats: room.seats.map((s) => ({ ...s, online: s.taken })) } : {}) }
   }
 

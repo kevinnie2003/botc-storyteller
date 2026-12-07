@@ -103,6 +103,27 @@ async function loadFinal(code: string, version: number) {
   }
 }
 
+/**
+ * 说书人没生成 AI 复盘：用自己的 AI 生成好传给中转，大家手机上都会显示（中转只在还没有复盘时收）。
+ * 成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）
+ */
+export async function uploadRecap(recap: unknown): Promise<string> {
+  const code = usePlayer.getState().code
+  if (!code || !seatToken) return '你不在这一局里' // i18n-ignore 中转的错误文字，显示时翻
+  try {
+    const res = await fetch(`${relayURL()}/rooms/${code}/recap`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'text/plain' },
+      body: JSON.stringify(recap),
+    })
+    if (res.ok) return ''
+    const body = await res.json().catch(() => null) as { error?: string } | null
+    return body?.error || '没传上去' // i18n-ignore
+  } catch {
+    return '网络连接失败' // i18n-ignore
+  }
+}
+
 function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'room':

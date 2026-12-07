@@ -101,6 +101,8 @@ const loadSpectator = () => import('./SpectatorStory')
 const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.AccountView })))
 const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
 const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
+/** 说书人没生成 AI 复盘时玩家用自己的 AI 生成：点开“AI 复盘”那一页才下载 */
+const PlayerRecapMaker = lazy(() => import('../ai/PlayerRecap').then((m) => ({ default: m.PlayerRecapMaker })))
 const PerfFromFinal = lazy(() => loadPerf().then((m) => ({ default: m.PerfFromFinal })))
 const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
 const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorOrder })))
@@ -442,10 +444,11 @@ function WatchScreen() {
   )
 }
 
-/** 游戏结束后给说书人点赞、点踩，再点一下撤回。匿名，说书人只看到几个赞、几个踩 */
+/** 游戏结束后给说书人点赞、点踩，再点一下撤回。匿名，只有几个赞、几个踩：说书人公布以后大家都看得到数量 */
 function RateHost() {
   const pick = usePlayer((s) => s.ratePick)
   const closed = usePlayer((s) => !!s.room?.ended?.ratingClosed)
+  const rating = usePlayer((s) => (s.room?.ended?.ratingClosed ? s.room.ended.rating : undefined))
   const button = (up: boolean) => {
     const on = pick === up
     const Icon = up ? ThumbsUp : ThumbsDown
@@ -455,19 +458,20 @@ function RateHost() {
         disabled={closed}
         onClick={() => { rateHost(on ? null : up) }}
         style={{
-          opacity: closed && !on ? 0.4 : 1,
+          opacity: closed && !on && !rating ? 0.4 : 1,
           flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14,
           border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
         }}
       >
         <Icon size={20} strokeWidth={2.4} /><span style={rounded(16, 800)}>{up ? t('赞') : t('踩')}</span>
+        {rating ? <span style={rounded(20, 900)}>{up ? rating.up : rating.down}</span> : null}
       </button>
     )
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
-      {closed ? <div style={{ ...rounded(13, 700), opacity: 0.6, marginTop: -4 }}>{t('说书人已经公布，不能再改')}</div> : null}
+      {closed ? <div style={{ ...rounded(13, 700), opacity: 0.6, marginTop: -4 }}>{rating ? t('说书人公布了大家的评价，不能再改') : t('说书人已经公布，不能再改')}</div> : null}
       <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
     </div>
   )
@@ -1323,7 +1327,7 @@ function EndView() {
       {seat >= 0 && linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
     </div>
   )
 }

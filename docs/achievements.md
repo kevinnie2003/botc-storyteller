@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 176 个成就（分级的算一个），手挑的稀有成就 64 个。
+一共 181 个成就（分级的算一个），手挑的稀有成就 65 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -199,15 +199,25 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 众望所归 | 被同桌玩家投票评为本局 MVP | 分级 1/3 |  | People's choice | `peerMvp` | ThumbsUp |
-| 人气之星 | 被同桌玩家评为 MVP 5 次 | 分级 2/3 |  | Crowd favorite |  | PartyPopper |
-| 万众瞩目 | 被同桌玩家评为 MVP 20 次 | 分级 3/3 | ★ | In the spotlight |  | Spotlight |
+| 众望所归 | 被同桌玩家投票评为本局 MVP | 分级 1/4 |  | People's choice | `peerMvp` | ThumbsUp |
+| 人气之星 | 被同桌玩家评为 MVP 5 次 | 分级 2/4 |  | Crowd favorite |  | PartyPopper |
+| 万众瞩目 | 被同桌玩家评为 MVP 20 次 | 分级 3/4 |  | In the spotlight |  | Spotlight |
+| 名人堂 | 被同桌玩家评为 MVP 50 次 | 分级 4/4 | ★ | Hall of Fame |  | Podium |
+| 小有名气 | 累计得到 10 张 MVP 票 | 分级 1/3 |  | Getting Noticed | `peerVotes` | BadgePlus |
+| 人见人爱 | 累计得到 50 张 MVP 票 | 分级 2/3 |  | Everyone's Darling |  | TrendingUp |
+| 万人迷 | 累计得到 200 张 MVP 票 | 分级 3/3 | ★ | Heartthrob |  | UsersRound |
+| 中流砥柱 | 在善良阵营被同桌玩家评为 MVP | 多次 |  | Pillar of the Town | `peerGoodMvp` | ChevronsUp |
+| 八面玲珑 | 在善良、邪恶阵营都被同桌玩家评为过 MVP | 一次 |  | Both Sides Shine | `peerBothSides` | Infinity |
 | 一致好评 | 投 MVP 的人全都投了你（至少 5 票） | 多次 | ★ | Unanimous | `unanimous` | Ribbon |
 | 虽败犹荣 | 输了，但被同桌玩家评为 MVP | 多次 |  | Gracious loser | `peerLoseMvp` | BadgeCheck |
 | 影帝 | 在邪恶阵营被同桌玩家评为 MVP | 多次 |  | Best Actor | `peerEvilMvp` | Clapperboard |
 | 英魂不散 | 中途死了，还是被同桌玩家评为 MVP | 多次 |  | Spirit Lives On | `peerDeadMvp` | Sparkles |
 | 蝉联 | 连着两局被同桌玩家评为 MVP | 多次 | ★ | Back to Back | `peerRepeat` | Repeat1 |
-| AI 钦点 | 被 AI 复盘评为 MVP | 多次 |  | AI's Pick | `mvp` | Bot |
+| 三连冠 | 连着三局被同桌玩家评为 MVP | 多次 | ★ | Three-peat | `peerThree` | MountainSnow |
+| AI 钦点 | 被 AI 复盘评为 MVP | 分级 1/3 |  | AI's Pick | `mvp` | Bot |
+| AI 偏爱 | 被 AI 复盘评为 MVP 5 次 | 分级 2/3 |  | AI's Favorite |  | Cpu |
+| AI 御用 | 被 AI 复盘评为 MVP 20 次 | 分级 3/3 | ★ | AI Approved |  | CircuitBoard |
+| 双料 MVP | 同一局里 AI 复盘和同桌玩家都评你为 MVP | 多次 |  | Double MVP | `doubleMvp` | Diamond |
 
 ## 一起玩的人
 

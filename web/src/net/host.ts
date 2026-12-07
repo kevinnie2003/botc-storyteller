@@ -2,7 +2,7 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
-import { saveGame } from '../game/persistence'
+import { recapLoad, recapPosterDelete, recapSave, saveGame } from '../game/persistence'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { publicDeaths } from '../game/deaths'
@@ -428,7 +428,32 @@ function keepEndSummary(room: RoomInfo | null) {
   setGame({ endSummary: summary })
   saveGame()
 }
-useHost.subscribe((s, prev) => { if (s.room !== prev.room) keepEndSummary(s.room) })
+useHost.subscribe((s, prev) => { if (s.room !== prev.room) { keepEndSummary(s.room); void keepPlayerRecap(s.room) } })
+
+/**
+ * 玩家代替说书人生成了 AI 复盘（说书人没设 AI）：取来存进这一局，复盘页、存档、同步都有。
+ * 说书人自己已经有了就不动（以说书人的为准）
+ */
+let keptRecap = ''
+async function keepPlayerRecap(room: RoomInfo | null) {
+  const ended = room?.ended
+  const s = game()
+  if (!room || !ended?.recapBy || !s.gameWinner || (ended.gameId && ended.gameId !== s.gameID)) return
+  const key = `${room.code}|${s.gameID}|${ended.version}`
+  if (keptRecap === key) return
+  keptRecap = key
+  try {
+    if (await recapLoad(s.gameID)) return
+    const res = await fetch(`${relayURL()}/rooms/${room.code}/final`)
+    if (!res.ok) return
+    const final = await res.json() as FinalInfo
+    if (!final.recap || game().gameID !== s.gameID) return
+    await recapSave(s.gameID, final.recap)
+    await recapPosterDelete(s.gameID)
+  } catch {
+    keptRecap = ''
+  }
+}
 
 function connect(code: string, hostToken: string, demo = false) {
   socket?.stop()

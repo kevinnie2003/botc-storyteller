@@ -485,7 +485,8 @@ describe('给说书人点赞点踩', () => {
     await host.settle()
     expect(host.room()?.ended?.ratingClosed).toBeUndefined()
     host.send({ type: 'ratingReveal' })
-    expect((await players[1].waitFor('room', (m) => !!m.room.ended?.ratingClosed)).room.ended?.rating).toBeUndefined()
+    // 公布以后玩家也看得到赞踩数
+    expect((await players[1].waitFor('room', (m) => !!m.room.ended?.ratingClosed)).room.ended?.rating).toEqual({ up: 1, down: 0 })
     players[0].send({ type: 'rateHost', up: false })
     players[1].send({ type: 'rateHost', up: false })
     await host.settle()
@@ -571,5 +572,43 @@ describe('死亡同步', () => {
     expect(r.room.deaths).toEqual([{ seat: 0, cause: 'executed', night: false, n: 1 }, { seat: 2, cause: 'died' }])
     host.send({ type: 'reset' })
     expect((await players[1].waitFor('room', (m) => !m.room.deaths?.length, players[1].log.length)).room.deaths).toEqual([])
+  })
+})
+
+describe('玩家代替说书人生成 AI 复盘', () => {
+  const postRecap = (code: string, token: string, recap: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/recap`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(recap),
+  })
+  const getFinal = async (code: string) => (await (await exports.default.fetch(`${BASE}/rooms/${code}/final`)).json()) as { recap: unknown; recapBy?: { seat: number; name: string } }
+  const seatTok = (c: Client) => (c.log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken
+
+  it('结束前不收；桌上的玩家传了大家都拿到；已经有了就不收；说书人没带复盘再传也留着；说书人自己生成了就换掉', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    expect((await postRecap(code, seatTok(players[0]), { mvpPlayer: '1号' })).status).toBe(400)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    // 不在桌上的口令不收
+    expect((await postRecap(code, 'nope', { mvpPlayer: '1号' })).status).toBe(403)
+    expect((await postRecap(code, seatTok(players[1]), [1, 2])).status).toBe(400)
+    const since = players[0].log.length
+    expect((await postRecap(code, seatTok(players[1]), { mvpPlayer: '1号' })).status).toBe(200)
+    const r = await players[0].waitFor('room', (m) => !!m.room.ended?.recapBy, since)
+    expect(r.room.ended?.recapBy).toEqual({ seat: 1, name: '玩家2' })
+    expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1, name: '玩家2' } })
+    expect((await postRecap(code, seatTok(players[0]), { mvpPlayer: '2号' })).status).toBe(409)
+    // 说书人同一次结束再传、没带复盘：玩家那份留着
+    await endGame(code, hostToken, 2)
+    expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1 } })
+    expect(host.room()?.ended?.recapBy?.seat).toBe(1)
+    // 说书人自己生成了：换成说书人的
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'good', results: [true, true], recap: { mvpPlayer: '2号' }, game: { gameID: 'mvp-game' }, roles: [] }),
+    })
+    const after = await getFinal(code)
+    expect(after.recap).toEqual({ mvpPlayer: '2号' })
+    expect(after.recapBy).toBeUndefined()
+    await host.settle()
+    expect(host.room()?.ended?.recapBy).toBeUndefined()
   })
 })

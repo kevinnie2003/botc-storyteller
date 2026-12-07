@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
-import { archiveLoad, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
+import { archiveLoad, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamColor } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
 import { Sheet } from '../ui/Sheet'
@@ -125,6 +125,22 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameID])
+
+  // 玩家代替说书人生成的 AI 复盘到了（说书人没设 AI，net/host.ts 的 keepPlayerRecap 存下来）：复盘页开着也换上
+  const latest = useRef({ game, recap, busy })
+  latest.current = { game, recap, busy }
+  useEffect(() => onArchiveEvent((e) => {
+    if (e.kind !== 'recap' || e.id !== gameID) return
+    const { recap: had, busy: generating } = latest.current
+    if (had || generating) return
+    void recapLoad<unknown>(gameID).then((raw) => {
+      const r = normalizeRecap(raw ?? null)
+      if (!r || !alive.current || latest.current.recap) return
+      setRecap(r)
+      void renderPoster(latest.current.game, r)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [gameID])
 
   const generate = async (g: GameSaveData | null = game) => {
     if (!g) return

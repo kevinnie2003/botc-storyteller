@@ -369,7 +369,18 @@ describe('战绩统计', () => {
     const s = playStats(plays)
     expect(s.peerMvp).toEqual({ games: 6, mvp: 5, votes: 13 })
     expect(s.mvp.win).toBe(1)
-    expect(achievements(s, null, plays).find((a) => a.id === 'peerMvp')).toMatchObject({ level: 2, levels: 3, times: 5, need: 20 })
+    const all = achievements(s, null, plays)
+    const get = (id: string) => all.find((a) => a.id === id)
+    expect(get('peerMvp')).toMatchObject({ level: 2, levels: 4, times: 5, need: 20 })
+    // 得票加起来 13 张：小有名气
+    expect(get('peerVotes')).toMatchObject({ level: 1, have: 13, need: 50 })
+    expect(get('peerGoodMvp')).toMatchObject({ done: true, times: 5 })
+    expect(get('peerBothSides')?.done).toBe(false)
+    // p2～p5 连着四局：连着三局的有两段
+    expect(get('peerThree')).toMatchObject({ done: true, times: 2 })
+    // AI 评的分级，p0 同一局两边都评了
+    expect(get('mvp')).toMatchObject({ level: 1, levels: 3, times: 1, need: 5 })
+    expect(get('doubleMvp')).toMatchObject({ done: true, times: 1 })
     // 最新一局（p0）当选，从众望所归升到人气之星
     expect(gameAchievements(plays, [], 'p0').find((a) => a.id === 'peerMvp')).toMatchObject({ change: 'up', level: 2 })
     expect(gameAchievements(plays, [], 'p1').find((a) => a.id === 'peerMvp')).toBeUndefined()
