@@ -487,6 +487,13 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   }
   const day = byTitle(t('天亮'))
   if (day && Array.isArray(day.lines)) day.lines = [...day.lines, t('夜里死的人不会马上显示在玩家手机上，天亮后才同步；白天的死亡马上同步。')]
+  // 开着房间时记录页没有“记一句话”那一栏（说书人会当成私信），只讲存长图
+  const log = byTitle(t('记发言、存长图'))
+  if (log) {
+    const rest = (typeof log.lines === 'function' ? log.lines() : log.lines).slice(1)
+    log.title = t('存成长图')
+    Object.defineProperty(log, 'lines', { value: [t('开着房间时这里只看不写：私信、玩家的回复、发到手机的信息都会自动记进来。'), ...rest], writable: true, configurable: true })
+  }
   const killed = byTitle(t('夜里有人死了'))
   if (killed && Array.isArray(killed.lines)) killed.lines = [...killed.lines, t('新的一晚开始时，上一晚没回的选人、发动能力会从玩家手机上自动收回。')]
   return steps
