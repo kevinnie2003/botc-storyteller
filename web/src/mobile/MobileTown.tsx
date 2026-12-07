@@ -93,7 +93,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
 
 function TabBar({ onTown, onInfo }: { onTown: () => void; onInfo: () => void }) {
   const online = useHost((s) => !!s.code)
-  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length)
+  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
   const items: { icon: string; label: string; tour: string; onClick: () => void; badge?: number }[] = [
     { icon: 'person.2', label: t('小镇'), tour: 'mobile.town', onClick: onTown },
     { icon: 'info.circle', label: t('信息'), tour: 'mobile.info', onClick: onInfo },

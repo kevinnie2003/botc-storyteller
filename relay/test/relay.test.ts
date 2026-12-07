@@ -357,6 +357,39 @@ describe('拉群', () => {
     host.send({ type: 'reset' })
     await host.waitFor('groups', (m) => m.groups.length === 0)
   })
+
+  it('玩家申请拉群：只有说书人和申请的人看得到，说书人同意了才建群，不同意申请的人能看到', async () => {
+    const { host, players } = await openRoom(3)
+    players[0].send({ type: 'groupAsk', ask: { id: 'a1', name: '夜聊', seats: [2, 0, 2, 9] } })
+    const ha = await host.waitFor('groupAsks', (m) => m.asks.length === 1)
+    expect(ha.asks[0]).toMatchObject({ id: 'a1', from: 0, name: '夜聊', seats: [2] })
+    expect((await players[0].waitFor('groupAsks', (m) => m.asks.length === 1)).asks[0].id).toBe('a1')
+    await players[2].settle()
+    expect(players[2].log.filter((m) => m.type === 'groupAsks').every((m) => (m as { asks: unknown[] }).asks.length === 0)).toBe(true)
+    expect(players[2].log.some((m) => m.type === 'groups' && m.groups.length > 0)).toBe(false)
+
+    // 别人答不了，说书人同意后建群，0 号和 2 号都在
+    players[1].send({ type: 'groupAnswer', id: 'a1', ok: true })
+    host.send({ type: 'groupAnswer', id: 'a1', ok: true })
+    expect((await players[2].waitFor('groups', (m) => m.groups.length === 1)).groups[0]).toMatchObject({ id: 'a1', name: '夜聊', seats: [0, 2] })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 0)
+    await players[0].waitFor('groupAsks', (m) => m.asks.length === 0)
+
+    // 不同意：说书人那边没了，申请的人看到“没同意”，点“知道了”才删
+    players[1].send({ type: 'groupAsk', ask: { id: 'a2', name: '', seats: [0] } })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 1)
+    host.send({ type: 'groupAnswer', id: 'a2', ok: false })
+    expect((await players[1].waitFor('groupAsks', (m) => !!m.asks[0]?.declined)).asks[0].id).toBe('a2')
+    await host.waitFor('groupAsks', (m) => m.asks.length === 0)
+    players[1].send({ type: 'groupAsk', ask: null })
+    await players[1].waitFor('groupAsks', (m) => m.asks.length === 0)
+
+    // 离开座位，申请也没了
+    players[1].send({ type: 'groupAsk', ask: { id: 'a3', name: '', seats: [2] } })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 1)
+    players[1].send({ type: 'leave' })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 0)
+  })
 })
 
 describe('给说书人点赞点踩', () => {

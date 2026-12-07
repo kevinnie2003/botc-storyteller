@@ -35,7 +35,7 @@ export function MenuView({ onExit }: { onExit: () => void }) {
   const night = gameState === 1 || gameState === 3
   // 开着联机房间时“记事本”换成“私信”（带未读数）：私信里也能拼字、能全屏展示
   const online = useHost((s) => !!s.code)
-  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length)
+  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0, width: 70, height: '100%',

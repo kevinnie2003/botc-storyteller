@@ -93,6 +93,7 @@ export default {
   '剧本传奇角色': 'Script Fabled',
   '角色能力': 'Character abilities',
   '全部角色能力': 'All abilities',
+  '相克规则': 'Jinxes',
   '存图中': 'Saving…',
   '存图': 'Save image',
 

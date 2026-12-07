@@ -1,6 +1,6 @@
 // 全部角色的能力，对应 SubViews/characterInfo/AllCharacterInfosView.swift（左右两边是首夜、其他夜晚的顺序）
 import { useState } from 'react'
-import type { Character, OrderInfo } from '../game/types'
+import type { Character, Jinx, OrderInfo } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
 import { demonInfo, minionInfo } from '../game/builtins'
 import { CachedImage } from '../ui/CachedImage'
@@ -34,6 +34,23 @@ function CharacterInfoCard({ character, color, exportImages }: { character: Char
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div style={{ ...rounded(25, 700), color }}>{character.name}</div>
         <div style={rounded(23, 600)}>{character.ability}</div>
+      </div>
+    </div>
+  )
+}
+
+/** 一条相克规则（或剧本里写的特殊状态）：有图标的显示图标，名字用墨色 */
+function JinxCard({ jinx, exportImages }: { jinx: Jinx; exportImages: ExportImages }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, width: '100%' }}>
+      <div style={{ padding: 16, flexShrink: 0 }}>
+        {jinx.type !== 0 && jinx.imageURL
+          ? <CharacterDisplayImage url={jinx.imageURL} size={40} exportImages={exportImages} />
+          : <div style={{ width: 40, height: 40 }} />}
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={rounded(25, 700)}>{jinx.name}</div>
+        <div style={rounded(23, 600)}>{jinx.description}</div>
       </div>
     </div>
   )
@@ -120,6 +137,8 @@ export interface LayoutData {
   playableCharacters: Character[]
   travelersInPlay: Character[]
   fabledInPlay: Character[]
+  /** 剧本的相克规则和特殊状态（说书人那边的 jinxList） */
+  jinxes?: Jinx[]
 }
 
 function nightOrders(playable: Character[]) {
@@ -157,6 +176,14 @@ function LayoutContent({ data, exportImages }: { data: LayoutData; exportImages:
         {sections.map(([label, chars, color], i) => (
           <CharacterRoleSection key={i} label={label} characters={chars} color={color} exportImages={exportImages} />
         ))}
+        {data.jinxes?.length ? (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingBottom: 30 }}>
+            <CharacterRoleTitle label={t('相克规则')} color="var(--ink)" collapsed={!exportImages} />
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {data.jinxes.map((j, i) => <div key={i} style={{ paddingBottom: 10 }}><JinxCard jinx={j} exportImages={exportImages} /></div>)}
+            </div>
+          </div>
+        ) : null}
       </div>
       <NightOrderColumn label={t('其他夜晚')} orders={other} exportImages={exportImages} />
     </div>
@@ -173,13 +200,14 @@ function AllCharacterInfosView() {
   const playableCharacters = useGame((s) => s.playableCharacters)
   const travelersInPlay = useGame((s) => s.travelers)
   const fabledInPlay = useGame((s) => s.fabled)
+  const jinxes = useGame((s) => s.jinxList)
   const [isSavingImage, setIsSavingImage] = useState(false)
-  const data = { playableCharacters, travelersInPlay, fabledInPlay }
+  const data = { playableCharacters, travelersInPlay, fabledInPlay, jinxes }
 
   const saveAsImage = async () => {
     setIsSavingImage(true)
     const s = game()
-    await saveCharacterInfosImage({ playableCharacters: s.playableCharacters, travelersInPlay: s.travelers, fabledInPlay: s.fabled }, s.playName)
+    await saveCharacterInfosImage({ playableCharacters: s.playableCharacters, travelersInPlay: s.travelers, fabledInPlay: s.fabled, jinxes: s.jinxList }, s.playName)
     setIsSavingImage(false)
   }
 
@@ -296,6 +324,20 @@ export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }:
           ))}
         </div>
       )))}
+      {data.jinxes?.length ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ ...rounded(20, 900), padding: '6px 2px 4px', borderBottom: '3px solid var(--ink)' }}>{t('相克规则')}</div>
+          {data.jinxes.map((j, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
+              {j.type !== 0 && j.imageURL ? <CachedImage url={j.imageURL} size={40} /> : <div style={{ width: 40, flexShrink: 0 }} />}
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ ...rounded(17, 800), lineHeight: 1.25 }}>{j.name}</div>
+                <div style={{ ...rounded(15, 600), lineHeight: 1.45, wordBreak: 'break-word' }}>{j.description}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </MobilePage>
   )
 }

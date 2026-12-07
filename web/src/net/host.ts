@@ -14,7 +14,7 @@ import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
@@ -43,13 +43,15 @@ interface HostState {
   groups: GroupInfo[]
   /** 联机面板里打开着哪个群的聊天（空是没打开） */
   openGroup: string
+  /** 玩家的拉群申请（还没回的） */
+  groupAsks: GroupAsk[]
 }
 
 const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '',
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [],
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -229,6 +231,30 @@ function announceGroups(groups: GroupInfo[]) {
   }
 }
 
+/** 玩家申请拉群：顶上弹通知条，点“去看看”打开私信列表（申请列在群聊上面）。第一次收到的是以前的，不弹 */
+let asksPrimed = false
+const askSeen = new Set<string>()
+function announceAsks(asks: GroupAsk[]) {
+  for (const a of asks) {
+    if (askSeen.has(a.id)) continue
+    askSeen.add(a.id)
+    if (!asksPrimed) continue
+    showToast({
+      id: `ask-${a.id}`,
+      title: t('{who} 想拉群', { who: who(a.from) }),
+      message: t('拉 {seats} 进群', { seats: a.seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
+      onReply: openWhisperList,
+      replyLabel: t('去看看'),
+    })
+  }
+  asksPrimed = true
+}
+
+/** 同意（建群）或不同意玩家的拉群申请 */
+export function answerGroupAsk(id: string, ok: boolean): boolean {
+  return userSend({ type: 'groupAnswer', id, ok })
+}
+
 /** 打开联机面板里某个群的聊天 */
 export function openGroupChat(id: string) {
   set({ showPanel: true, openGroup: id })
@@ -280,6 +306,10 @@ function onMessage(msg: ServerMessage) {
       announceGroups(msg.groups)
       set({ groups: msg.groups })
       return
+    case 'groupAsks':
+      announceAsks(msg.asks)
+      set({ groupAsks: msg.asks })
+      return
     case 'host': {
       // 沿用上一局的房间：连上后先清掉上一局的东西
       if (pendingReset) {
@@ -312,7 +342,8 @@ function scriptInfo(): ScriptInfo {
     ...roleInfo(c), id: c.id, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder,
   }))
   const travelerSeats = s.playersAssignedCharacters.filter((_, i) => isTravelerSeat(s, i)).length
-  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats }
+  const jinxes = s.jinxList.map((j) => ({ name: j.name, description: j.description, imageURL: j.imageURL, type: j.type }))
+  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats, jinxes }
 }
 
 /** 计时：本局、白天/夜晚各走了多久，计时器的状态。还没开始游戏是 null */
@@ -364,7 +395,7 @@ function watchGame() {
     const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
     // 发角色、挂标记会改变旅行者座位数（travelerSeats）；pushScript 里内容没变就不发
-    const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates]
+    const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates, s.jinxList]
     if (chars.some((c, i) => c !== lastChars[i])) { lastChars = chars; pushScript() }
   })
   unsubGame = () => { unsubGameOnly(); unsubTimer() }
@@ -395,6 +426,7 @@ function connect(code: string, hostToken: string, demo = false) {
   socket?.stop()
   primed = false
   groupsPrimed = false
+  asksPrimed = false
   lastLive = ''
   set({ code, error: '', dealt: readDealt(code) })
   const push = watchGame()
@@ -482,7 +514,7 @@ export function stopHost() {
   unsubGame = null
   window.clearTimeout(liveTimer)
   liveTimer = 0
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], openGroup: '', chatSeat: -1, chatList: false })
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', chatSeat: -1, chatList: false })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */
