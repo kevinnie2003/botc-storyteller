@@ -13,7 +13,7 @@ import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
-import { badgeFace, rareRing } from './badgeLook'
+import { badgeFace, rareRing, teamRank } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 
@@ -499,7 +499,12 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
   const sorted = sortBadges(list)
   const done = sorted.filter((a) => a.done).length
   const shown = sorted.filter((a) => filter === 'all' || (filter === 'done' ? a.done : filter === 'todo' ? !a.done : isRare(a.id, a.levels)))
-  const cats = [...new Set(ACHIEVEMENTS.map((d) => d.cat))].map((c) => [c, shown.filter((a) => CAT_OF.get(a.id) === c)] as const).filter(([, l]) => l.length)
+  // 阵营和角色这一类先按镇民、外来者、爪牙、恶魔分组，组里还是达成的在前
+  const inCat = (c: Category) => {
+    const l = shown.filter((a) => CAT_OF.get(a.id) === c)
+    return c === 'roles' ? l.map((a, i) => ({ a, i })).sort((x, y) => teamRank(x.a.id) - teamRank(y.a.id) || x.i - y.i).map((x) => x.a) : l
+  }
+  const cats = [...new Set(ACHIEVEMENTS.map((d) => d.cat))].map((c) => [c, inCat(c)] as const).filter(([, l]) => l.length)
   const chip = (key: typeof filter, label: string) => (
     <button key={key} onClick={() => setFilter(key)} style={{
       ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
