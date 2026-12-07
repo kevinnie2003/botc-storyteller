@@ -102,7 +102,8 @@ export const ReviewBuilder = {
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
-export function ReviewTimeline({ game }: { game: GameSaveData }) {
+/** names：结束那一刻各座位的昵称（有就写在角色名下面） */
+export function ReviewTimeline({ game, names }: { game: GameSaveData; names?: string[] }) {
   const kinds = deathKinds(game.allLogs)
   return (
     <>
@@ -119,6 +120,12 @@ export function ReviewTimeline({ game }: { game: GameSaveData }) {
                   ...rounded(13, 600), color: teamColor(c.team), maxWidth: '100%',
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 }}>{c.name}</div>
+                {names?.[i] ? (
+                  <div style={{
+                    ...rounded(11, 600), color: dim(55), maxWidth: '100%', marginTop: -2,
+                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                  }}>{names[i]}</div>
+                ) : null}
                 {!isAlive ? (
                   <div style={{ position: 'absolute', top: 0, right: 0, color: 'var(--demonInk)' }}>
                     <SFIcon name="xmark" size={13} weight="black" />

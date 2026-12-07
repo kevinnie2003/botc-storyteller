@@ -69,7 +69,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
     <>
       <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-        {tab === 'timeline' ? <ReviewTimeline game={game} /> : posterURL ? (
+        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : posterURL ? (
           <>
             {final.recapBy ? (
               <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>
