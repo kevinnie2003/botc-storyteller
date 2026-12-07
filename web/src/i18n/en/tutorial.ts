@@ -89,6 +89,7 @@ export default {
   '这里能看到剧本里所有角色的能力，双击空白处关掉。': 'See every character\'s ability in the script here. Double-tap an empty area to close.',
   '发角色、标签、死亡、提名投票都会自动记下来。点这个图标打开看看。': 'Dealing, reminders, deaths, nominations and votes are logged automatically. Tap this icon to open it.',
   '记发言、存长图': 'Notes and image',
+  '开着房间时这里只看不写：私信、玩家的回复、发到手机的信息都会自动记进来。': "With a room open the log is read-only: whispers, players' replies and messages sent to phones are logged automatically.",
   '下面选一个玩家，输入他说的话点“发送”，就会记进去，比如他声称的身份。': 'Pick a player below, type what they said and tap "Send" to log it, for example the character they claim.',
   '右上角“存成长图”：确认后把整局记录画成一张长图存进相册。': '"Save as image" at the top right draws the whole log as one long image and saves it to your photos.',
   '看完双击记录外面的空白处关掉，会自动进入下一步。': 'When done, double-tap outside the log to close it and move on.',
