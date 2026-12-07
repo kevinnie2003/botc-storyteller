@@ -27,6 +27,16 @@ const TEAM_IDS: Record<string, string> = {
 }
 const TEAM_TONE: Record<string, string> = Object.fromEntries(Object.entries(TEAM_IDS).flatMap(([team, ids]) => ids.split(' ').map((id) => [id, `var(--${team})`])))
 
+/** 没达成时用的颜色：恶魔、爪牙的底色太暗，深色模式下看不见，用写字的那个颜色 */
+const FAINT_TEAM: Record<string, string> = { 'var(--demon)': 'var(--demonInk)', 'var(--minion)': 'var(--minionInk)' }
+const FAINT_METAL: Record<Metal, string> = { bronze: '#c77a3a', silver: '#8a919c', gold: '#c99a10', diamond: '#8a6fe0' }
+function faintTone(id: string, level: number, levels: number): string {
+  const team = TEAM_TONE[id]
+  if (team) return FAINT_TEAM[team] ?? team
+  if (levels > 1) return FAINT_METAL[metalOf(level, levels)]
+  return 'color-mix(in srgb, var(--ink) 60%, transparent)'
+}
+
 /** 第几级用什么金属：最高一级是金（四级的是彩色），往下银、铜 */
 function metalOf(level: number, levels: number): Metal {
   const list: Metal[] = levels >= 4 ? ['bronze', 'silver', 'gold', 'diamond'] : levels === 3 ? ['bronze', 'silver', 'gold'] : ['silver', 'gold']
@@ -38,10 +48,16 @@ function metalOf(level: number, levels: number): Metal {
  * edge 是描边粗细，ring 是稀有金圈的粗细（0 不画）
  */
 export function badgeFace(id: string, level: number, levels: number, done: boolean, edge = 2.5, ring = 0): React.CSSProperties {
-  if (!done) {
-    return { background: 'transparent', color: 'color-mix(in srgb, var(--ink) 35%, transparent)', border: `${edge}px dashed color-mix(in srgb, var(--ink) 30%, transparent)` }
-  }
   const lv = Math.max(1, level)
+  if (!done) {
+    // 没达成：虚线框，框和图标淡淡带上达成后的颜色（黑底的那些还是灰色）
+    const tone = faintTone(id, lv, levels)
+    return {
+      background: 'transparent',
+      color: `color-mix(in srgb, ${tone} 55%, transparent)`,
+      border: `${edge}px dashed color-mix(in srgb, ${tone} 50%, transparent)`,
+    }
+  }
   const gold = ring > 0 && isRare(id, lv) ? `, 0 0 0 ${ring}px var(--paper), 0 0 0 ${ring * 2}px var(--fabled)` : ''
   const team = TEAM_TONE[id]
   if (team) {
