@@ -389,6 +389,9 @@ function Fact({ value, name, sub }: { value: string; name: string; sub?: string 
 }
 const one = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale)
 
+/** 名字里有没有 11 个字母以上的英文单词 */
+const longWord = (name: string) => name.split(/[\s-]+/).some((w) => w.length >= 11 && /^[A-Za-z]+$/.test(w))
+
 /** 这个成就现在显示哪一级（还没达成的显示第一级）；不分级的就是它自己 */
 const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: readonly BadgeInfo[] } | null => {
   const b = BADGES[a.id]
@@ -431,7 +434,8 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
           }}>×{a.times}</span>
         ) : null}
       </span>
-      <span style={{ ...rounded(12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.now.name()}</span>
+      {/* 英文名里有长单词（Sharpshooter、Shapeshifter）时字小一点，不然在单词中间断开 */}
+      <span style={{ ...rounded(longWord(b.now.name()) ? 10.5 : 12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.now.name()}</span>
       {a.levels > 1 || sub ? (
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: -3, ...rounded(11, 700), color: dim(45) }}>
           {a.levels > 1 ? (

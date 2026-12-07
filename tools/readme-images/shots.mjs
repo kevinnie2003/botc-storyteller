@@ -13,6 +13,9 @@ const L = EN ? {
   names: ['Alex', 'Sam', 'Ben', 'Dana', 'Leo', 'Jay', 'Mia', 'Tom'],
   choose: 'Fortune Teller: choose 2 players',
   notepad: 'You are the Washerwoman ',
+  // 私信截图：邪恶阵营的群（4号投毒者、6号小恶魔）、一条没读的私信、旁观的人、私信窗口里拼的话
+  group: 'Evil team', groupSay: [[3, 'Who do we kill tonight?'], [5, 'Not #2 yet, they might be the Monk']],
+  whisper: 'I missed that, could you show me again?', spectator: 'Kim', saint: 'Saint', chatTail: 'one is the Demon',
   notes: 'Day 1\n#3 claims Washerwoman, says #5 or #7 is the Chef\n#6 claims Fortune Teller, checked #1 and #3, no Demon\nKeep an eye on #2',
   says: {
     d1: [[0, 'I am the Washerwoman, #3 or #7 is the Empath'], [1, 'I am the Fortune Teller, checked #3 and #6 last night, no Demon'], [2, 'I am the Empath, both my neighbours are good']],
@@ -27,6 +30,8 @@ const L = EN ? {
   names: ['阿明', '小红', '老王', '大刘', '小周', '阿杰', '小雨', '老陈'],
   choose: '占卜师：请选择 2 名玩家',
   notepad: '你是 洗衣妇 ',
+  group: '邪恶阵营', groupSay: [[3, '今晚刀谁？'], [5, '先别动 2号，可能是僧侣']],
+  whisper: '刚才没看清，能再给我看一下吗？', spectator: '小林', saint: '圣徒', chatTail: '其中有恶魔',
   notes: '第一天\n3号 自称洗衣妇，说 5号或7号是厨师\n6号 跳了占卜师，昨晚查 1、3 没有恶魔\n要盯一下 2号',
   says: {
     d1: [[0, '我是洗衣妇，3号或7号是共情者'], [1, '我是占卜师，昨晚查了 3号和6号，没有恶魔'], [2, '我是共情者，我两边都是好人']],
@@ -87,7 +92,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok', name) } c
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
-  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomPushHint', Notification.permission); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
+  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); localStorage.setItem('RoomPushHint', Notification.permission); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }
 const st = await ctx(1180, 820)
@@ -139,18 +144,36 @@ const names = L.names
 const seatA = 1 // 占卜师
 const seatB = chars.findIndex((c) => c.endsWith('/demon'))
 const bots = []
+const bot = {} // 按座位号找机器人
+const seatPoisoner = chars.findIndex((c) => c.endsWith('/minion'))
+const answered = new Set()
 for (let s = 0; s < 8; s++) {
   if (s === seatA || s === seatB) continue
   const ws = new WebSocket(`ws://localhost:8787/rooms/${code}/ws`)
   await new Promise((r) => ws.on('open', r))
   ws.send(JSON.stringify({ type: 'hello' })); ws.send(JSON.stringify({ type: 'claim', seat: s, name: names[s] }))
-  ws.on('message', (d) => { const m = JSON.parse(d); if (m.type === 'inbox') for (const x of m.messages) if (!x.readAt && x.kind !== 'choose' && x.kind !== 'ask') ws.send(JSON.stringify({ type: 'ack', id: x.id })) })
+  ws.on('message', (d) => {
+    const m = JSON.parse(d)
+    if (m.type !== 'inbox') return
+    for (const x of m.messages) {
+      if (!x.readAt && x.kind !== 'choose' && x.kind !== 'ask') ws.send(JSON.stringify({ type: 'ack', id: x.id }))
+      // 投毒者让他选时选 6号（夜晚顺序那一行就会出现“给 6号 放上‘中毒’”）
+      if (s === seatPoisoner && x.kind === 'choose' && !x.picks && !answered.has(x.id)) { answered.add(x.id); ws.send(JSON.stringify({ type: 'respond', id: x.id, picks: [seatB] })) }
+    }
+  })
+  bots.push(ws); bot[s] = ws
+}
+// 一个旁观的人（房间面板的“旁观”里有他）
+{
+  const ws = new WebSocket(`ws://localhost:8787/rooms/${code}/ws`)
+  await new Promise((r) => ws.on('open', r))
+  ws.send(JSON.stringify({ type: 'hello' })); ws.send(JSON.stringify({ type: 'watch', name: L.spectator }))
   bots.push(ws)
 }
 const join = async (seat) => {
   const p = await ctx(390, 844)
   await p.goto(`${B}/online/?room=${code}`)
-  await p.getByPlaceholder(T('大家都认得的名字')).fill(names[seat])
+  await p.locator(`[data-placeholder="${T('大家都认得的名字')}"]`).fill(names[seat])
   await p.locator('button', { hasText: new RegExp(`^${seat + 1}`) }).first().click()
   await p.waitForTimeout(800)
   return p
@@ -176,15 +199,90 @@ await step('demon draft', async () => {
   await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(800)
 })
 await step('player info', async () => { await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-info.png' }); await pB.getByText(T('知道了')).click() })
+// 夜晚顺序里某个角色那一行的按钮（比如占卜师的“让他选”）
+const rowButton = async (role, label) => {
+  await st.evaluate(([role, label]) => {
+    document.querySelectorAll('[data-readme]').forEach((el) => el.removeAttribute('data-readme'))
+    const same = (b) => b.textContent.trim() === label
+    for (const b of [...document.querySelectorAll('button')].filter(same)) {
+      // 往上找到这一行：包含角色名、只有这一个同名按钮
+      let el = b.parentElement
+      while (el && [...el.querySelectorAll('button')].filter(same).length === 1) {
+        if (el.textContent.includes(role)) { b.setAttribute('data-readme', '1'); return }
+        el = el.parentElement
+      }
+    }
+  }, [role, label])
+  return st.locator('[data-readme="1"]')
+}
+// 让他选：占卜师那一行点“让他选”，面板按能力预先选好 2 名玩家，发到 2号 手机上
+await step('choose sheet', async () => {
+  await (await rowButton(L.board[1], T('让他选'))).click(); await st.waitForTimeout(800)
+  await snap(st, { path: D + 'ipad-choose.png' })
+  await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(800)
+})
 await step('player choose', async () => {
-  await st.evaluate(async ([seat, text]) => { const h = await import('/src/net/host.ts'); h.sendChoose(seat, 2, text) }, [seatA, L.choose])
   await pA.waitForTimeout(800)
   await pA.locator('button', { hasText: /^3/ }).first().click(); await pA.locator('button', { hasText: /^6/ }).first().click()
   await snap(pA, { path: D + 'p-choose.png' })
   await pA.getByText(new RegExp('^' + T('确认'))).click(); await pA.waitForTimeout(500)
 })
+// 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 放上‘中毒’”
+await step('poisoner pick', async () => {
+  await (await rowButton(L.board[3], T('让他选'))).click(); await st.waitForTimeout(800)
+  await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(1500)
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
+  const mark = T('给 {seats} 放上“{effect}”').replace('{seats}', T('{n}号').replace('{n}', String(seatB + 1))).replace('{effect}', L.marks[2][2])
+  await st.getByText(mark, { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await st.waitForTimeout(600); await snap(st, { path: D + 'phone-mark.png' })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
+})
+// 选人和角色：6号 手机上，角色按镇民、外来者、爪牙、恶魔分组
+await step('player choose role', async () => {
+  await st.evaluate(async (seat) => {
+    const h = await import('/src/net/host.ts'); const { t } = await import('/src/i18n/index.ts'); const { chooseWhat } = await import('/src/net/choose.ts')
+    const o = { count: 1, roles: 1, notSelf: true }
+    h.sendChoose(seat, o, t('请选择 {what}', { what: chooseWhat(o) }))
+  }, seatB)
+  await pB.waitForTimeout(1200)
+  await pB.locator('button', { hasText: /^3/ }).first().click()
+  await pB.locator('button', { hasText: new RegExp(`^${L.saint}$`) }).first().click()
+  // 外来者一组滑到中间：上面是镇民，下面是外来者（选了圣徒），底下的按钮写着“确认 3号、圣徒”
+  await pB.getByText(T('外来者'), { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-choose-role.png' })
+  await pB.getByText(new RegExp('^' + T('确认'))).click(); await pB.waitForTimeout(500)
+})
 await step('phone night', async () => {
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await snap(st, { path: D + 'phone-night.png' })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
+})
+// ——— 私信（说书人手机）：私信列表带群聊、和 2号 的私信窗口用词块拼一句话、点“展示”全屏大字 ———
+await step('whispers', async () => {
+  // 邪恶阵营的群：4号投毒者、6号小恶魔，各说一句；5号发来一条私信还没读
+  await st.evaluate(async ([seats, name]) => { const h = await import('/src/net/host.ts'); h.saveGroup('readme-evil', name, seats) }, [[seatPoisoner, seatB], L.group])
+  await st.waitForTimeout(800)
+  for (const [seat, text] of L.groupSay) {
+    if (seat === seatB) await pB.evaluate(async (text) => { const p = await import('/src/net/player.ts'); p.sayInGroup('readme-evil', text) }, text)
+    else bot[seat].send(JSON.stringify({ type: 'groupSay', group: 'readme-evil', id: `g-${seat}`, text }))
+    await st.waitForTimeout(500)
+  }
+  bot[4].send(JSON.stringify({ type: 'whisper', id: 'w-readme', kind: 'text', text: L.whisper }))
+  await st.waitForTimeout(1000)
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1200)
+  const clear = () => st.evaluate(async () => { (await import('/src/ui/Toasts.tsx')).clearToasts() })
+  await st.evaluate(async () => { (await import('/src/net/host.ts')).openWhisperList() })
+  await st.waitForTimeout(1000); await clear(); await snap(st, { path: D + 'phone-whispers.png' })
+  // 和 2号 的私信：上面是这一晚的往来（让他选、他选了谁），下面点词块拼一句话
+  await st.evaluate(async (seat) => { (await import('/src/net/host.ts')).openWhisper(seat, true) }, seatA)
+  await st.waitForTimeout(800)
+  const word = (w) => st.locator('button', { hasText: new RegExp(`^${w}$`) }).last().click()
+  await word(T('{n}号').replace('{n}', '3')); await word(T('{n}号').replace('{n}', '6'))
+  await st.locator(`[data-placeholder^="${T('发给 {who}').split('{who}')[0]}"]`).evaluate((el, tail) => { el.focus(); document.getSelection().selectAllChildren(el); document.getSelection().collapseToEnd(); document.execCommand('insertText', false, tail); el.blur() }, L.chatTail)
+  await st.waitForTimeout(500); await clear(); await snap(st, { path: D + 'phone-chat.png' })
+  await st.getByText(T('展示'), { exact: true }).last().click(); await st.waitForTimeout(600)
+  await snap(st, { path: D + 'phone-show.png' })
+  await st.getByText(T('点一下关掉'), { exact: true }).click(); await st.waitForTimeout(300)
+  await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeWhisper(); h.closeWhisperList() })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 // ——— 天亮 ———
@@ -206,6 +304,11 @@ await step('ipad room', async () => {
   // 截图里显示线上的玩家页网址，不显示本机开发服务器的地址
   await st.evaluate(() => { const local = `${location.origin}/`; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(local)) n.nodeValue = n.nodeValue.replace(local, 'https://kevinnie2003.github.io/botc-storyteller/') })
   await snap(st, { path: D + 'ipad-room.png' })
+  // 手机上往下滑：玩家私信、拉群、旁观
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1200)
+  await st.getByText(L.spectator, { exact: true }).first().evaluate((el) => { el.scrollIntoView({ block: 'end' }); el.closest('.scroll-hidden').scrollTop += 24 })
+  await st.waitForTimeout(500); await snap(st, { path: D + 'phone-room.png' })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: false }) })
 })
 await step('phone day', async () => {
@@ -222,7 +325,8 @@ await step('player day locked', async () => {
   await pA.locator(`[aria-label="${T('锁住身份')}"]`).click(); await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
 })
 await step('player notes', async () => {
-  await pB.getByText(T('笔记'), { exact: true }).click(); await pB.waitForTimeout(500)
+  await pB.getByRole('button', { name: T('笔记'), exact: true }).click(); await pB.waitForTimeout(500)
+  await pB.getByText(T('文字'), { exact: true }).click(); await pB.waitForTimeout(300)
   await pB.locator('.plain-textarea').fill(L.notes)
   await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-notes.png' })
   await pB.locator(`[aria-label="${T('关闭')}"]`).click()
@@ -264,12 +368,18 @@ await step('end game', async () => {
   await st.evaluate(async () => { const e = await import('/src/online/endGame.ts'); e.confirmEndGame() })
   await st.waitForTimeout(500); await st.locator('button', { hasText: new RegExp(`^${T('结束游戏')}$`) }).last().click(); await st.waitForTimeout(500)
   await st.getByText(T('善良阵营胜利'), { exact: true }).click()
-  // 时间线滚到最后，看得到最后几天和“游戏结束”
-  const toEnd = (pg) => pg.evaluate(() => { for (const el of document.querySelectorAll('div')) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight } })
-  // 2号占卜师赢了（有礼炮），6号小恶魔输了
-  await pA.waitForTimeout(900); await toEnd(pA); await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-win.png' })
-  await toEnd(pB); await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-lose.png' })
-  await st.waitForTimeout(800); await toEnd(st); await st.waitForTimeout(300); await snap(st, { path: D + 'ipad-review.png' })
+  // 2号占卜师赢了（有礼炮）：评 MVP 投了 7号，给说书人点了赞
+  await pA.waitForTimeout(1500)
+  await pA.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(6) })
+  await pA.locator(`[aria-label="${T('点赞')}"]`).click(); await pA.waitForTimeout(800)
+  await snap(pA, { path: D + 'p-win.png' })
+  // 6号小恶魔输了：也投了票、点了赞，往下滑看“我的表现”
+  await pB.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(1) })
+  await pB.locator(`[aria-label="${T('点赞')}"]`).click(); await pB.waitForTimeout(800)
+  await pB.getByText(T('我的表现'), { exact: true }).first().evaluate((el) => el.closest('div[style*="border"]')?.scrollIntoView({ block: 'start' }))
+  await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-lose.png' })
+  // 说书人的结算页：玩家评选 MVP 的进度、玩家评价、全场表现
+  await st.waitForTimeout(1200); await snap(st, { path: D + 'ipad-review.png' })
 })
 // ——— 查战绩：2号 登录了账号，这局是第 50 局 ———
 // 拍图时没法真的用 Google 登录，账号接口（中转的 /me…）由脚本拦下来，喂一份造好的 49 局战绩加上这一局
@@ -295,11 +405,17 @@ await step('stats', async () => {
   await pA.locator('button', { hasText: T('我的战绩') }).first().click()
   await pA.getByText(T('最长连胜'), { exact: true }).waitFor({ timeout: 10000 })
   await pA.waitForTimeout(800); await snap(pA, { path: D + 'p-stats.png' })
-  await pA.getByText(new RegExp(`^${T('成就 {done}/{all}').replace('{done}/{all}', '\\d+/\\d+')}$`)).first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
-  await pA.waitForTimeout(600); await snap(pA, { path: D + 'p-badges.png' })
+  // 全部成就：按类别分好的一页
+  const all = T('全部 {n} 个成就').split('{n}')
+  await pA.locator('button', { hasText: new RegExp(`^${all[0]}\\d+${all[1]}`) }).first().click()
+  await pA.waitForTimeout(1200); await snap(pA, { path: D + 'p-badges.png' })
+  await pA.getByRole('button', { name: new RegExp(`^(${T('完成')}|${T('关闭')}|${T('返回')})$`) }).last().click()
+  await pA.waitForTimeout(500)
   // 结算页上这局达成的成就：等礼炮放完（30 秒），彩纸不挡字
   await pA.getByRole('button', { name: T('完成'), exact: true }).first().click()
-  await pA.waitForTimeout(30000); await snap(pA, { path: D + 'p-end-badges.png' })
+  await pA.waitForTimeout(30000)
+  await pA.getByText(T('这局达成的成就'), { exact: true }).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 16 })
+  await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-end-badges.png' })
 })
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })

@@ -551,17 +551,17 @@ function SeatedScreen() {
       </div>
       {/* 玩家、角色、记录、账号：图标加字，一眼看得出是什么（以前是右上角 4 个圆圈图标，分不清） */}
       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={tabButton}>
+        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.2" size={18} /><span>{t('玩家')}</span>
         </button>
-        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={tabButton}>
+        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} className="player-tab" style={tabButton}>
           <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
         </button>
-        <button aria-label={t('记录')} onClick={() => setShowHistory(true)} style={tabButton}>
+        <button aria-label={t('记录')} onClick={() => setShowHistory(true)} className="player-tab" style={tabButton}>
           <SFIcon name="list.bullet.clipboard" size={18} /><span>{t('记录')}</span>
         </button>
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
-        <button aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} style={tabButton}>
+        <button aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
         </button>
       </div>
