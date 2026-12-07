@@ -153,93 +153,93 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'twoFaced', cat: 'games', badge: B(GiDoubleFaceMask, () => t('两面派'), () => t('同一天里在善良、邪恶阵营都赢过')), calc: (c) => c.many([...c.byDay.values()].filter((ps) => ps.some((p) => p.win && !p.evil) && ps.some((p) => p.win && p.evil)).length) },
 
   // ——— 阵营和角色 ———
+  { id: 'slayerShot', cat: 'roles', rare: true, badge: B(GiCrossbow, () => t('一枪毙命'), () => t('当猎手，恶魔白天死了，而且不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.slayerShot)) },
+  { id: 'virginSword', cat: 'roles', rare: true, badge: B(GiLotusFlower, () => t('贞洁之剑'), () => t('当贞洁者被提名，提名你的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.virginKill)) },
+  { id: 'snakeCharmer', cat: 'roles', rare: true, badge: B(GiSnake, () => t('引蛇出洞'), () => t('当舞蛇人选中了恶魔，和他换了角色')), calc: (c) => c.many(c.perf((f) => !!f.charmedDemon)) },
+  { id: 'mayorStandoff', cat: 'roles', rare: true, badge: B(GiThroneKing, () => t('不战而胜'), () => t('当镇长，只剩 3 人那天没人被处决，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '镇长') && !p.evil && p.win && !f.death && f.aliveEnd !== undefined && f.aliveEnd <= FINAL && !!f.noExecEnd)) }, // i18n-ignore 角色名
+  { id: 'professorRevive', cat: 'roles', badge: B(GiHealing, () => t('妙手回春'), () => t('当教授，有人被救活了')), calc: (c) => c.many(c.perf((f) => !!f.professorRevive)) },
+  { id: 'philosopher', cat: 'roles', badge: B(GiIdea, () => t('顿悟'), () => t('开局是哲学家，后来获得了别的角色')), calc: (c) => c.many(c.perf((f) => !!f.philosopherGained)) },
+  { id: 'farmerPass', cat: 'roles', badge: B(GiWheat, () => t('薪火相传'), () => t('当农夫在夜里死了，同一晚有善良玩家变成了农夫')), calc: (c) => c.many(c.perf((f) => !!f.farmerPass)) },
+  { id: 'ravenkeeper', cat: 'roles', badge: B(GiRaven, () => t('死不瞑目'), () => t('当守鸦人在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '守鸦人') && f.death === 'night')) }, // i18n-ignore
+  { id: 'sage', cat: 'roles', badge: B(GiScrollUnfurled, () => t('临终遗言'), () => t('当贤者在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '贤者') && f.death === 'night')) }, // i18n-ignore
+  { id: 'teaLady', cat: 'roles', badge: B(GiTeapotLeaves, () => t('茶香四溢'), () => t('当茶艺师，你和两边邻座都活到了最后，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '茶艺师') && !p.evil && p.win && !!f.neighborsAlive)) }, // i18n-ignore
+  { id: 'alchemist', cat: 'roles', badge: B(GiFizzingFlask, () => t('偷师学艺'), () => t('当一次炼金术师')), calc: (c) => c.many(c.isRole('炼金术师')) }, // i18n-ignore
+  { id: 'banshee', cat: 'roles', rare: true, badge: B(GiFloatingGhost, () => t('阴魂不散'), () => t('当报丧女妖在夜里死了，之后同一天里提名了两次')), calc: (c) => c.many(c.perf((f) => !!f.bansheeNoms)) },
+  { id: 'princess', cat: 'roles', rare: true, badge: B(GiTiara, () => t('金枝玉叶'), () => t('当公主，第一天你提名的人被处决了，当晚没人死')), calc: (c) => c.many(c.perf((f) => !!f.princessSave)) },
+  { id: 'huntsman', cat: 'roles', rare: true, badge: B(GiHuntingHorn, () => t('英雄救美'), () => t('当巡山人，落难少女变成了别的镇民')), calc: (c) => c.many(c.perf((f) => !!f.huntsmanSave)) },
+  { id: 'choirboy', cat: 'roles', rare: true, badge: B(GiMusicalNotes, () => t('圣歌送别'), () => t('当唱诗男孩，国王在夜里死了')), calc: (c) => c.many(c.perf((f) => !!f.choirKing)) },
+  { id: 'minstrel', cat: 'roles', badge: B(GiLyre, () => t('一曲醉人'), () => t('当吟游诗人，有爪牙被处决了')), calc: (c) => c.many(c.perf((f) => !!f.minstrelHit)) },
+  { id: 'grandmother', cat: 'roles', badge: B(GiRockingChair, () => t('祖孙情深'), () => t('当祖母，和另一个人在同一晚死了')), calc: (c) => c.many(c.perf((f) => !!f.grandmaPair)) },
+  { id: 'engineer', cat: 'roles', rare: true, badge: B(GiMonkeyWrench, () => t('偷梁换柱'), () => t('当工程师，恶魔换成了别的恶魔角色')), calc: (c) => c.many(c.perf((f) => !!f.engineerDemon)) },
+  { id: 'cultLeader', cat: 'roles', badge: B(GiCultist, () => t('改换门庭'), () => t('当异教领袖，游戏中途换了阵营')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '异教领袖') && !!f.turned)) }, // i18n-ignore 角色名
+  { id: 'pacifist', cat: 'roles', rare: true, badge: B(GiPeaceDove, () => t('以和为贵'), () => t('当和平主义者，善良玩家票数过半上了处决台，当天却没死')), calc: (c) => c.many(c.perf((f) => !!f.pacifistSave)) },
+  { id: 'fool', cat: 'roles', badge: B(GiJesterHat, () => t('福大命大'), () => t('当弄臣，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.foolSurvive)) },
+  { id: 'atheist', cat: 'roles', rare: true, badge: B(GiBrokenTablet, () => t('推翻神权'), () => t('当无神论者，说书人票数过半被处决，善良赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.atheistExec && !p.evil && p.win)) },
+  { id: 'gnome', cat: 'roles', badge: B(GiBadGnome, () => t('护友心切'), () => t('当侏儒，有人发起提名后，投票前当场死了')), calc: (c) => c.many(c.perf((f) => !!f.gnomeKill)) },
+  { id: 'outsiderWin', cat: 'roles', badge: B(GiGhost, () => t('外来者得胜'), () => t('当外来者赢一局')), calc: (c) => c.many(c.teamWin('outsider')) },
+  { id: 'drunk', cat: 'roles', badge: B(GiBeerStein, () => t('醉生梦死'), () => t('当一次酒鬼')), calc: (c) => c.many(c.isRole('酒鬼')) }, // i18n-ignore 角色名（英文名也认）
+  { id: 'lunatic', cat: 'roles', badge: B(GiDevilMask, () => t('自封恶魔'), () => t('当一次疯子')), calc: (c) => c.many(c.isRole('疯子')) }, // i18n-ignore
+  { id: 'saintMartyr', cat: 'roles', rare: true, badge: B(GiSpikedHalo, () => t('圣徒殉道'), () => t('当圣徒被处决，善良因此输了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '圣徒') && f.death === 'executed' && !p.win)) }, // i18n-ignore 角色名
+  { id: 'golemPunch', cat: 'roles', rare: true, badge: B(GiRockGolem, () => t('泥人一拳'), () => t('当魔像，你提名的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.golemKill)) },
+  { id: 'politician', cat: 'roles', rare: true, badge: B(GiWindsock, () => t('见风使舵'), () => t('当政客，结算时身上有邪恶标记，邪恶赢了')), calc: (c) => c.many(c.count((p) => isRoleName(p.role, '政客') && p.evil && p.win)) }, // i18n-ignore 角色名
+  { id: 'recluse', cat: 'roles', badge: B(GiHoodedFigure, () => t('背锅侠'), () => t('当隐士被处决了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '隐士') && f.death === 'executed')) }, // i18n-ignore
+  { id: 'mutant', cat: 'roles', badge: B(GiShouting, () => t('祸从口出'), () => t('当畸形秀演员，没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.mutantExecuted)) },
+  { id: 'goon', cat: 'roles', badge: B(GiMagnet, () => t('随波逐流'), () => t('当莽夫，游戏中途换了阵营')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '莽夫') && !!f.turned)) }, // i18n-ignore
+  { id: 'damsel', cat: 'roles', rare: true, badge: B(GiClover, () => t('苦尽甘来'), () => t('当落难少女，后来变成了镇民')), calc: (c) => c.many(c.perf((f) => !!f.damselSaved)) },
+  { id: 'tinker', cat: 'roles', badge: B(GiGears, () => t('飞来横祸'), () => t('当修补匠，白天死了，没人提名你，也不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.tinkerDeath)) },
+  { id: 'klutz', cat: 'roles', badge: B(GiBanana, () => t('傻人有傻福'), () => t('当呆瓜死了，善良还是赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '呆瓜') && !!f.death && !p.evil && p.win)) }, // i18n-ignore
+  { id: 'barber', cat: 'roles', badge: B(GiRazor, () => t('乾坤大挪移'), () => t('当理发师死了，当晚有两个人换了角色')), calc: (c) => c.many(c.perf((f) => !!f.barberSwap)) },
+  { id: 'hatter', cat: 'roles', badge: B(GiTopHat, () => t('帽子戏法'), () => t('当帽匠死了，当晚有人换了角色')), calc: (c) => c.many(c.perf((f) => !!f.hatterSwap)) },
+  { id: 'ogre', cat: 'roles', badge: B(GiOgre, () => t('物以类聚'), () => t('当半兽人，结算时身上有邪恶标记，邪恶赢了')), calc: (c) => c.many(c.count((p) => isRoleName(p.role, '半兽人') && p.evil && p.win)) }, // i18n-ignore 角色名
+  { id: 'moonchild', cat: 'roles', badge: B(GiMoon, () => t('月下诅咒'), () => t('当月之子死了，接下来那一晚有善良玩家死了')), calc: (c) => c.many(c.perf((f) => !!f.moonchildCurse)) },
+  { id: 'lunaticExecuted', cat: 'roles', badge: B(GiCardJoker, () => t('李代桃僵'), () => t('当疯子被处决了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '疯子') && f.death === 'executed')) }, // i18n-ignore
+  { id: 'minionWin', cat: 'roles', badge: B(GiPoisonBottle, () => t('爪牙得胜'), () => t('当爪牙赢一局')), calc: (c) => c.many(c.teamWin('minion')) },
+  { id: 'marionette', cat: 'roles', badge: B(GiPuppet, () => t('身不由己'), () => t('当一次提线木偶')), calc: (c) => c.many(c.isRole('提线木偶')) }, // i18n-ignore
+  { id: 'scarletHeir', cat: 'roles', rare: true, badge: B(GiLips, () => t('接班人'), () => t('开局是红唇女郎，后来变成了恶魔')), calc: (c) => c.many(c.perf((f) => !!f.scarletHeir)) },
+  { id: 'hagChef', cat: 'roles', badge: B(GiCauldron, () => t('大锅乱炖'), () => t('当麻脸巫婆，一局里别人夜里换了至少 3 次角色')), calc: (c) => c.many(c.perf((f) => (f.hagChanges ?? 0) >= 3)) },
+  { id: 'witchCurse', cat: 'roles', badge: B(GiWitchFlight, () => t('诅咒应验'), () => t('当女巫，有人发起提名后当场死了')), calc: (c) => c.many(c.perf((f) => !!f.witchCurse)) },
+  { id: 'mastermind', cat: 'roles', rare: true, badge: B(GiChessKnight, () => t('运筹帷幄'), () => t('当主谋，恶魔被处决后邪恶还是赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '主谋') && p.win && !!f.demonExecuted)) }, // i18n-ignore 角色名
+  { id: 'grimoirePeek', cat: 'roles', badge: B(GiEvilBook, () => t('偷看魔典'), () => t('当间谍或寡妇，在手机上看了说书人发的魔典')), calc: (c) => c.many(c.count((p) => !!p.sawGrimoire)) },
+  { id: 'psychopath', cat: 'roles', badge: B(GiDrippingKnife, () => t('白日行凶'), () => t('当精神病患者，白天有人死了，不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.psychoKill)) },
+  { id: 'goblin', cat: 'roles', rare: true, badge: B(GiGoblinHead, () => t('舍身取义'), () => t('当哥布林被处决，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '哥布林') && f.death === 'executed' && p.evil && p.win)) }, // i18n-ignore 角色名
+  { id: 'vizier', cat: 'roles', rare: true, badge: B(GiTurban, () => t('独断专行'), () => t('当维齐尔，有人票数没过半就被处决了')), calc: (c) => c.many(c.perf((f) => !!f.vizierExec)) },
+  { id: 'boomdandy', cat: 'roles', rare: true, badge: B(GiUnlitBomb, () => t('一炸到底'), () => t('当炸弹人被处决，最后只剩 3 人，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '炸弹人') && f.death === 'executed' && f.aliveEnd !== undefined && f.aliveEnd <= FINAL && p.win)) }, // i18n-ignore
+  { id: 'summoner', cat: 'roles', badge: B(GiPentagramRose, () => t('开坛作法'), () => t('当召唤师，有人变成了恶魔，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.summoned && p.evil && p.win)) },
+  { id: 'godfather', cat: 'roles', badge: B(GiCigar, () => t('以牙还牙'), () => t('当教父，白天有外来者死了，当晚死了至少两个人')), calc: (c) => c.many(c.perf((f) => !!f.godfatherKill)) },
+  { id: 'cerenovus', cat: 'roles', badge: B(GiBrain, () => t('精神控制'), () => t('当洗脑师，有人没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.cerenovusExec)) },
+  { id: 'devilsAdvocate', cat: 'roles', badge: B(GiEvilFork, () => t('巧舌如簧'), () => t('当魔鬼代言人，有人票数过半上了处决台，当天却没死')), calc: (c) => c.many(c.perf((f) => !!f.advocateSave)) },
+  { id: 'mezepheles', cat: 'roles', badge: B(GiLoveMystery, () => t('蛊惑人心'), () => t('当灵言师，有善良玩家变成了邪恶')), calc: (c) => c.many(c.perf((f) => !!f.mezTurn)) },
+  { id: 'harpy', cat: 'roles', badge: B(GiHarpy, () => t('挑拨离间'), () => t('当鹰身女妖，有人没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.harpyExec)) },
+  { id: 'scapegoat', cat: 'roles', badge: B(GiSacrificialDagger, () => t('替罪羊'), () => t('当爪牙被处决，邪恶最后还是赢了')), calc: (c) => c.many(c.perf((f, p) => p.team === 'minion' && p.evil && f.death === 'executed' && p.win)) },
   {
     id: 'demonWin', cat: 'roles', repeat: true, calc: (c) => c.tier(c.teamWin('demon')), badge: [
       T(1, GiHornedSkull, () => t('恶魔得胜'), () => t('当恶魔赢一局')),
       T(5, GiCrownedSkull, () => t('恶魔领主'), () => t('当恶魔赢 5 局')),
     ],
   },
-  { id: 'minionWin', cat: 'roles', badge: B(GiPoisonBottle, () => t('爪牙得胜'), () => t('当爪牙赢一局')), calc: (c) => c.many(c.teamWin('minion')) },
-  { id: 'outsiderWin', cat: 'roles', badge: B(GiGhost, () => t('外来者得胜'), () => t('当外来者赢一局')), calc: (c) => c.many(c.teamWin('outsider')) },
-  { id: 'traveler', cat: 'roles', badge: B(GiBackpack, () => t('过客'), () => t('当一次旅行者')), calc: (c) => c.many(c.s.byTeam.traveler.games) },
-  { id: 'drunk', cat: 'roles', badge: B(GiBeerStein, () => t('醉生梦死'), () => t('当一次酒鬼')), calc: (c) => c.many(c.isRole('酒鬼')) }, // i18n-ignore 角色名（英文名也认）
-  { id: 'lunatic', cat: 'roles', badge: B(GiDevilMask, () => t('自封恶魔'), () => t('当一次疯子')), calc: (c) => c.many(c.isRole('疯子')) }, // i18n-ignore
-  { id: 'marionette', cat: 'roles', badge: B(GiPuppet, () => t('身不由己'), () => t('当一次提线木偶')), calc: (c) => c.many(c.isRole('提线木偶')) }, // i18n-ignore
   { id: 'demonTwice', cat: 'roles', rare: true, badge: B(GiDiceFire, () => t('天选之魔'), () => t('连着两局拿到恶魔')), calc: (c) => c.many(c.demonPairs) },
-  { id: 'slayerShot', cat: 'roles', rare: true, badge: B(GiCrossbow, () => t('一枪毙命'), () => t('当猎手，恶魔白天死了，而且不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.slayerShot)) },
-  { id: 'virginSword', cat: 'roles', rare: true, badge: B(GiLotusFlower, () => t('贞洁之剑'), () => t('当贞洁者被提名，提名你的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.virginKill)) },
-  { id: 'snakeCharmer', cat: 'roles', rare: true, badge: B(GiSnake, () => t('引蛇出洞'), () => t('当舞蛇人选中了恶魔，和他换了角色')), calc: (c) => c.many(c.perf((f) => !!f.charmedDemon)) },
-  { id: 'saintMartyr', cat: 'roles', rare: true, badge: B(GiSpikedHalo, () => t('圣徒殉道'), () => t('当圣徒被处决，善良因此输了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '圣徒') && f.death === 'executed' && !p.win)) }, // i18n-ignore 角色名
-  { id: 'mayorStandoff', cat: 'roles', rare: true, badge: B(GiThroneKing, () => t('不战而胜'), () => t('当镇长，只剩 3 人那天没人被处决，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '镇长') && !p.evil && p.win && !f.death && f.aliveEnd !== undefined && f.aliveEnd <= FINAL && !!f.noExecEnd)) }, // i18n-ignore 角色名
-  { id: 'scarletHeir', cat: 'roles', rare: true, badge: B(GiLips, () => t('接班人'), () => t('开局是红唇女郎，后来变成了恶魔')), calc: (c) => c.many(c.perf((f) => !!f.scarletHeir)) },
   { id: 'charmedAway', cat: 'roles', rare: true, badge: B(GiSnakeBite, () => t('反被蛇咬'), () => t('当恶魔被舞蛇人选中，换成了舞蛇人')), calc: (c) => c.many(c.perf((f) => !!f.charmedAway)) },
   { id: 'possessed', cat: 'roles', rare: true, badge: B(GiBrainTentacle, () => t('被附身'), () => t('开局是外来者，后来变成了恶魔（比如方古跳到你身上）')), calc: (c) => c.many(c.perf((f) => !!f.possessed)) },
-  { id: 'hagChef', cat: 'roles', badge: B(GiCauldron, () => t('大锅乱炖'), () => t('当麻脸巫婆，一局里别人夜里换了至少 3 次角色')), calc: (c) => c.many(c.perf((f) => (f.hagChanges ?? 0) >= 3)) },
-  { id: 'witchCurse', cat: 'roles', badge: B(GiWitchFlight, () => t('诅咒应验'), () => t('当女巫，有人发起提名后当场死了')), calc: (c) => c.many(c.perf((f) => !!f.witchCurse)) },
-  { id: 'golemPunch', cat: 'roles', rare: true, badge: B(GiRockGolem, () => t('泥人一拳'), () => t('当魔像，你提名的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.golemKill)) },
-  { id: 'professorRevive', cat: 'roles', badge: B(GiHealing, () => t('妙手回春'), () => t('当教授，有人被救活了')), calc: (c) => c.many(c.perf((f) => !!f.professorRevive)) },
-  { id: 'mastermind', cat: 'roles', rare: true, badge: B(GiChessKnight, () => t('运筹帷幄'), () => t('当主谋，恶魔被处决后邪恶还是赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '主谋') && p.win && !!f.demonExecuted)) }, // i18n-ignore 角色名
   { id: 'leviathan', cat: 'roles', badge: B(GiGiantSquid, () => t('深海巨兽'), () => t('当利维坦撑到第 5 天，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '利维坦') && p.win && f.days >= 5)) }, // i18n-ignore
-  { id: 'gunKill', cat: 'roles', badge: B(GiRevolver, () => t('枪下亡魂'), () => t('当枪手，投完票后有投票的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.gunKill)) },
-  { id: 'philosopher', cat: 'roles', badge: B(GiIdea, () => t('顿悟'), () => t('开局是哲学家，后来获得了别的角色')), calc: (c) => c.many(c.perf((f) => !!f.philosopherGained)) },
-  { id: 'grimoirePeek', cat: 'roles', badge: B(GiEvilBook, () => t('偷看魔典'), () => t('当间谍或寡妇，在手机上看了说书人发的魔典')), calc: (c) => c.many(c.count((p) => !!p.sawGrimoire)) },
   { id: 'starPass', cat: 'roles', rare: true, badge: B(GiStarSwirl, () => t('星火相传'), () => t('当小恶魔在夜里死了，同一晚有爪牙变成了小恶魔')), calc: (c) => c.many(c.perf((f) => !!f.starPass)) },
   { id: 'fangJump', cat: 'roles', rare: true, badge: B(GiBodySwapping, () => t('移魂换体'), () => t('当方古在夜里死了，同一晚有外来者变成了方古')), calc: (c) => c.many(c.perf((f) => !!f.fangJump)) },
-  { id: 'politician', cat: 'roles', rare: true, badge: B(GiWindsock, () => t('见风使舵'), () => t('当政客，结算时身上有邪恶标记，邪恶赢了')), calc: (c) => c.many(c.count((p) => isRoleName(p.role, '政客') && p.evil && p.win)) }, // i18n-ignore 角色名
   { id: 'vortox', cat: 'roles', rare: true, badge: B(GiVortex, () => t('颠倒是非'), () => t('当涡流，因为白天没有人被处决，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '涡流') && p.win && !!f.noExecEnd)) }, // i18n-ignore
-  { id: 'farmerPass', cat: 'roles', badge: B(GiWheat, () => t('薪火相传'), () => t('当农夫在夜里死了，同一晚有善良玩家变成了农夫')), calc: (c) => c.many(c.perf((f) => !!f.farmerPass)) },
-  { id: 'ravenkeeper', cat: 'roles', badge: B(GiRaven, () => t('死不瞑目'), () => t('当守鸦人在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '守鸦人') && f.death === 'night')) }, // i18n-ignore
-  { id: 'sage', cat: 'roles', badge: B(GiScrollUnfurled, () => t('临终遗言'), () => t('当贤者在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '贤者') && f.death === 'night')) }, // i18n-ignore
-  { id: 'psychopath', cat: 'roles', badge: B(GiDrippingKnife, () => t('白日行凶'), () => t('当精神病患者，白天有人死了，不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.psychoKill)) },
-  { id: 'recluse', cat: 'roles', badge: B(GiHoodedFigure, () => t('背锅侠'), () => t('当隐士被处决了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '隐士') && f.death === 'executed')) }, // i18n-ignore
-  { id: 'mutant', cat: 'roles', badge: B(GiShouting, () => t('祸从口出'), () => t('当畸形秀演员，没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.mutantExecuted)) },
-  { id: 'goon', cat: 'roles', badge: B(GiMagnet, () => t('随波逐流'), () => t('当莽夫，游戏中途换了阵营')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '莽夫') && !!f.turned)) }, // i18n-ignore
-  { id: 'teaLady', cat: 'roles', badge: B(GiTeapotLeaves, () => t('茶香四溢'), () => t('当茶艺师，你和两边邻座都活到了最后，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '茶艺师') && !p.evil && p.win && !!f.neighborsAlive)) }, // i18n-ignore
-  { id: 'alchemist', cat: 'roles', badge: B(GiFizzingFlask, () => t('偷师学艺'), () => t('当一次炼金术师')), calc: (c) => c.many(c.isRole('炼金术师')) }, // i18n-ignore
   { id: 'poBurst', cat: 'roles', rare: true, badge: B(GiMuscleUp, () => t('蓄力一击'), () => t('当珀，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.poBurst)) },
-  { id: 'butcher', cat: 'roles', rare: true, badge: B(GiMeatCleaver, () => t('一日双斩'), () => t('当屠夫，同一天处决了两个人')), calc: (c) => c.many(c.perf((f) => !!f.doubleExec)) },
-  { id: 'banshee', cat: 'roles', rare: true, badge: B(GiFloatingGhost, () => t('阴魂不散'), () => t('当报丧女妖在夜里死了，之后同一天里提名了两次')), calc: (c) => c.many(c.perf((f) => !!f.bansheeNoms)) },
-  { id: 'princess', cat: 'roles', rare: true, badge: B(GiTiara, () => t('金枝玉叶'), () => t('当公主，第一天你提名的人被处决了，当晚没人死')), calc: (c) => c.many(c.perf((f) => !!f.princessSave)) },
-  { id: 'goblin', cat: 'roles', rare: true, badge: B(GiGoblinHead, () => t('舍身取义'), () => t('当哥布林被处决，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '哥布林') && f.death === 'executed' && p.evil && p.win)) }, // i18n-ignore 角色名
-  { id: 'vizier', cat: 'roles', rare: true, badge: B(GiTurban, () => t('独断专行'), () => t('当维齐尔，有人票数没过半就被处决了')), calc: (c) => c.many(c.perf((f) => !!f.vizierExec)) },
-  { id: 'boomdandy', cat: 'roles', rare: true, badge: B(GiUnlitBomb, () => t('一炸到底'), () => t('当炸弹人被处决，最后只剩 3 人，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '炸弹人') && f.death === 'executed' && f.aliveEnd !== undefined && f.aliveEnd <= FINAL && p.win)) }, // i18n-ignore
-  { id: 'huntsman', cat: 'roles', rare: true, badge: B(GiHuntingHorn, () => t('英雄救美'), () => t('当巡山人，落难少女变成了别的镇民')), calc: (c) => c.many(c.perf((f) => !!f.huntsmanSave)) },
-  { id: 'damsel', cat: 'roles', rare: true, badge: B(GiClover, () => t('苦尽甘来'), () => t('当落难少女，后来变成了镇民')), calc: (c) => c.many(c.perf((f) => !!f.damselSaved)) },
   { id: 'riot', cat: 'roles', rare: true, badge: B(GiRiotShield, () => t('满城风雨'), () => t('当暴乱，一天里死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.riotBurst)) },
-  { id: 'choirboy', cat: 'roles', rare: true, badge: B(GiMusicalNotes, () => t('圣歌送别'), () => t('当唱诗男孩，国王在夜里死了')), calc: (c) => c.many(c.perf((f) => !!f.choirKing)) },
   { id: 'shabaloth', cat: 'roles', badge: B(GiSharpSmile, () => t('吞吐自如'), () => t('当沙巴洛斯，有人被救活了')), calc: (c) => c.many(c.perf((f) => !!f.shabalothRevive)) },
-  { id: 'minstrel', cat: 'roles', badge: B(GiLyre, () => t('一曲醉人'), () => t('当吟游诗人，有爪牙被处决了')), calc: (c) => c.many(c.perf((f) => !!f.minstrelHit)) },
-  { id: 'tinker', cat: 'roles', badge: B(GiGears, () => t('飞来横祸'), () => t('当修补匠，白天死了，没人提名你，也不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.tinkerDeath)) },
-  { id: 'klutz', cat: 'roles', badge: B(GiBanana, () => t('傻人有傻福'), () => t('当呆瓜死了，善良还是赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '呆瓜') && !!f.death && !p.evil && p.win)) }, // i18n-ignore
-  { id: 'barber', cat: 'roles', badge: B(GiRazor, () => t('乾坤大挪移'), () => t('当理发师死了，当晚有两个人换了角色')), calc: (c) => c.many(c.perf((f) => !!f.barberSwap)) },
-  { id: 'summoner', cat: 'roles', badge: B(GiPentagramRose, () => t('开坛作法'), () => t('当召唤师，有人变成了恶魔，邪恶赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.summoned && p.evil && p.win)) },
-  { id: 'godfather', cat: 'roles', badge: B(GiCigar, () => t('以牙还牙'), () => t('当教父，白天有外来者死了，当晚死了至少两个人')), calc: (c) => c.many(c.perf((f) => !!f.godfatherKill)) },
-  { id: 'cerenovus', cat: 'roles', badge: B(GiBrain, () => t('精神控制'), () => t('当洗脑师，有人没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.cerenovusExec)) },
-  { id: 'grandmother', cat: 'roles', badge: B(GiRockingChair, () => t('祖孙情深'), () => t('当祖母，和另一个人在同一晚死了')), calc: (c) => c.many(c.perf((f) => !!f.grandmaPair)) },
-  { id: 'hatter', cat: 'roles', badge: B(GiTopHat, () => t('帽子戏法'), () => t('当帽匠死了，当晚有人换了角色')), calc: (c) => c.many(c.perf((f) => !!f.hatterSwap)) },
-  { id: 'ogre', cat: 'roles', badge: B(GiOgre, () => t('物以类聚'), () => t('当半兽人，结算时身上有邪恶标记，邪恶赢了')), calc: (c) => c.many(c.count((p) => isRoleName(p.role, '半兽人') && p.evil && p.win)) }, // i18n-ignore 角色名
-  { id: 'scapegoatTraveler', cat: 'roles', badge: B(GiGoat, () => t('代人受过'), () => t('当替罪羊（旅行者），没被提名却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.scapegoatExec)) },
   { id: 'hadikhia', cat: 'roles', rare: true, badge: B(GiMoebiusTriangle, () => t('三人同命'), () => t('当哈迪寂亚，一晚死了 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.hadikhiaBurst)) },
-  { id: 'engineer', cat: 'roles', rare: true, badge: B(GiMonkeyWrench, () => t('偷梁换柱'), () => t('当工程师，恶魔换成了别的恶魔角色')), calc: (c) => c.many(c.perf((f) => !!f.engineerDemon)) },
   { id: 'vigormortis', cat: 'roles', badge: B(GiRaiseZombie, () => t('亡者大军'), () => t('当亡骨魔，夜里死了一个爪牙')), calc: (c) => c.many(c.perf((f) => !!f.vigorMinion)) },
-  { id: 'moonchild', cat: 'roles', badge: B(GiMoon, () => t('月下诅咒'), () => t('当月之子死了，接下来那一晚有善良玩家死了')), calc: (c) => c.many(c.perf((f) => !!f.moonchildCurse)) },
-  { id: 'cultLeader', cat: 'roles', badge: B(GiCultist, () => t('改换门庭'), () => t('当异教领袖，游戏中途换了阵营')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '异教领袖') && !!f.turned)) }, // i18n-ignore 角色名
+  { id: 'lleech', cat: 'roles', rare: true, badge: B(GiLeechingWorm, () => t('不死之身'), () => t('当痢蛭，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.lleechSurvive)) },
+  { id: 'zombuul', cat: 'roles', badge: B(GiShamblingZombie, () => t('装死'), () => t('当僵怖，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.zombuulSurvive)) },
+  { id: 'yaggababble', cat: 'roles', badge: B(GiTalk, () => t('一语成谶'), () => t('当牙噶巴卜，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.yaggaBurst)) },
+  { id: 'traveler', cat: 'roles', badge: B(GiBackpack, () => t('过客'), () => t('当一次旅行者')), calc: (c) => c.many(c.s.byTeam.traveler.games) },
+  { id: 'gunKill', cat: 'roles', badge: B(GiRevolver, () => t('枪下亡魂'), () => t('当枪手，投完票后有投票的人当场死了')), calc: (c) => c.many(c.perf((f) => !!f.gunKill)) },
+  { id: 'butcher', cat: 'roles', rare: true, badge: B(GiMeatCleaver, () => t('一日双斩'), () => t('当屠夫，同一天处决了两个人')), calc: (c) => c.many(c.perf((f) => !!f.doubleExec)) },
+  { id: 'scapegoatTraveler', cat: 'roles', badge: B(GiGoat, () => t('代人受过'), () => t('当替罪羊（旅行者），没被提名却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.scapegoatExec)) },
   { id: 'harlot', cat: 'roles', badge: B(GiMartini, () => t('共赴黄泉'), () => t('当交际花，和另一个人在同一晚死了')), calc: (c) => c.many(c.perf((f) => !!f.harlotPair)) },
   { id: 'gangster', cat: 'roles', badge: B(GiBrassKnuckles, () => t('清理门户'), () => t('当黑帮，邻座在白天死了，不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.gangsterKill)) },
-  { id: 'lunaticExecuted', cat: 'roles', badge: B(GiCardJoker, () => t('李代桃僵'), () => t('当疯子被处决了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '疯子') && f.death === 'executed')) }, // i18n-ignore
-  { id: 'pacifist', cat: 'roles', rare: true, badge: B(GiPeaceDove, () => t('以和为贵'), () => t('当和平主义者，善良玩家票数过半上了处决台，当天却没死')), calc: (c) => c.many(c.perf((f) => !!f.pacifistSave)) },
-  { id: 'lleech', cat: 'roles', rare: true, badge: B(GiLeechingWorm, () => t('不死之身'), () => t('当痢蛭，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.lleechSurvive)) },
-  { id: 'devilsAdvocate', cat: 'roles', badge: B(GiEvilFork, () => t('巧舌如簧'), () => t('当魔鬼代言人，有人票数过半上了处决台，当天却没死')), calc: (c) => c.many(c.perf((f) => !!f.advocateSave)) },
-  { id: 'fool', cat: 'roles', badge: B(GiJesterHat, () => t('福大命大'), () => t('当弄臣，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.foolSurvive)) },
-  { id: 'zombuul', cat: 'roles', badge: B(GiShamblingZombie, () => t('装死'), () => t('当僵怖，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.zombuulSurvive)) },
   { id: 'judge', cat: 'roles', badge: B(GiGavel, () => t('金口玉言'), () => t('当法官，有人票数没过半就被处决了，或者过半了却没被处决')), calc: (c) => c.many(c.perf((f) => !!f.judgeCall)) },
-  { id: 'mezepheles', cat: 'roles', badge: B(GiLoveMystery, () => t('蛊惑人心'), () => t('当灵言师，有善良玩家变成了邪恶')), calc: (c) => c.many(c.perf((f) => !!f.mezTurn)) },
-  { id: 'atheist', cat: 'roles', rare: true, badge: B(GiBrokenTablet, () => t('推翻神权'), () => t('当无神论者，说书人票数过半被处决，善良赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.atheistExec && !p.evil && p.win)) },
   { id: 'voudon', cat: 'roles', rare: true, badge: B(GiVoodooDoll, () => t('亡灵审判'), () => t('当巫毒师，有人被只有死人（和你）投的票处决了')), calc: (c) => c.many(c.perf((f) => !!f.voudonExec)) },
-  { id: 'harpy', cat: 'roles', badge: B(GiHarpy, () => t('挑拨离间'), () => t('当鹰身女妖，有人没被投票送上处决台，却在白天被处决了')), calc: (c) => c.many(c.perf((f) => !!f.harpyExec)) },
-  { id: 'yaggababble', cat: 'roles', badge: B(GiTalk, () => t('一语成谶'), () => t('当牙噶巴卜，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.yaggaBurst)) },
-  { id: 'gnome', cat: 'roles', badge: B(GiBadGnome, () => t('护友心切'), () => t('当侏儒，有人发起提名后，投票前当场死了')), calc: (c) => c.many(c.perf((f) => !!f.gnomeKill)) },
-  { id: 'scapegoat', cat: 'roles', badge: B(GiSacrificialDagger, () => t('替罪羊'), () => t('当爪牙被处决，邪恶最后还是赢了')), calc: (c) => c.many(c.perf((f, p) => p.team === 'minion' && p.evil && f.death === 'executed' && p.win)) },
   { id: 'exiled', cat: 'roles', badge: B(GiExitDoor, () => t('逐客令'), () => t('当旅行者被流放')), calc: (c) => c.many(c.perf((f, p) => p.team === 'traveler' && f.death === 'executed')) },
   {
     id: 'allTeams', cat: 'roles', rare: true, badge: B(GiCardRandom, () => t('百变'), () => t('镇民、外来者、爪牙、恶魔都当过')),
