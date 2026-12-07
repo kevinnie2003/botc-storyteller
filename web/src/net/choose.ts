@@ -2,8 +2,8 @@
 import type { RoomMessage } from './protocol'
 import { t } from '../i18n'
 
-/** 说书人发“让他选”时的设置 */
-export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'notSelf' | 'aliveOnly' | 'canSkip' | 'withNote'>
+/** 说书人发“让他选”时的设置。notLast（不能选上一晚选过的）只在说书人这边，发的时候换成 notSeats */
+export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote'> & { notLast?: boolean }
 
 export const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon'] as const
 
@@ -62,11 +62,43 @@ export function guessChoose(ability: string, reminder: string): ChooseSettings {
     : /镇民|townsfolk/i.test(clause) ? ['townsfolk'] // i18n-ignore 匹配能力文字
     : /外来者|outsider/i.test(clause) ? ['outsider'] // i18n-ignore 匹配能力文字
     : undefined
+  const deadOnly = count > 0 && /死亡的玩家|\bdead player/i.test(clause) // i18n-ignore 匹配能力文字
   return {
     count, roles, roleTeams,
     notSelf: count > 0 && /除你以外|除你及|除了你|不能是你|not yourself|other than yourself/i.test(ability), // i18n-ignore 匹配能力文字
-    aliveOnly: count > 0 && /存活|alive|living/i.test(clause), // i18n-ignore 匹配能力文字
+    aliveOnly: count > 0 && !deadOnly && /存活|alive|living/i.test(clause), // i18n-ignore 匹配能力文字
+    deadOnly,
+    notLast: count > 0 && /与上个夜晚不同|与上一夜不同|不能是上一夜|different to last night|different from last night/i.test(ability + reminder), // i18n-ignore 匹配能力文字
     canSkip: /可以|\bmay\b|once per game/i.test(clause), // i18n-ignore 匹配能力文字
     withNote: false,
   }
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** 英文官方剧本的夜晚提示不写放什么标记，常见的几个角色直接列出来：角色英文名 → 放在被选的人身上的标记 */
+const EN_MARKS: Record<string, string[]> = {
+  Poisoner: ['Poisoned'], Monk: ['Safe'], Imp: ['Dead'], Witch: ['Cursed'], "Devil's Advocate": ['Survives Execution'],
+  Sailor: ['Drunk'], Innkeeper: ['Safe', 'Drunk'], Cerenovus: ['Mad'], Exorcist: ['Chosen'], Butler: ['Master'],
+  Pukka: ['Poisoned'], Shabaloth: ['Dead'], Po: ['Dead'], Zombuul: ['Dead'], 'Fang Gu': ['Dead'], Vigormortis: ['Dead'],
+  'No Dashii': ['Dead'], Vortox: ['Dead'], Godfather: ['Dead'], Assassin: ['Dead'], Professor: ['Alive'], 'Bone Collector': ['Has Ability'],
+}
+
+/**
+ * 选好人以后，能直接给他们放上哪些标记：中文夜晚提示里写着“标记那名玩家中毒”的那几个，英文按 EN_MARKS。
+ * “标记赌徒死亡”这种放在自己身上的不算
+ */
+export function guessMarks(name: string, reminder: string, effects: string[]): string[] {
+  const en = EN_MARKS[name]
+  if (en) return effects.filter((e, i) => en.includes(e) && effects.indexOf(e) === i)
+  // 只看最后一次“选择……玩家”之后的：沙巴洛斯前面那句“标记那名玩家被复活”说的是上一晚选的人
+  const picks = [...reminder.matchAll(/选择[^。，,]{0,6}玩家/g)].pop() // i18n-ignore 匹配夜晚提示
+  const start = picks?.index !== undefined ? reminder.lastIndexOf('。', picks.index) + 1 : 0
+  const text = reminder.slice(start)
+  return effects.filter((e, i) => {
+    // “是学徒”这种是在说他是什么角色，不是放在被选的人身上的
+    if (!e.trim() || effects.indexOf(e) !== i || e.startsWith('是')) return false // i18n-ignore 标记文字
+    const x = escapeRe(e.trim())
+    return new RegExp(`(那名|这名|这两名|这些|两名|该|选中的|被选择的)玩家[^。，,；;]{0,4}?${x}|其中一人${x}`).test(text) // i18n-ignore 匹配夜晚提示
+  })
 }

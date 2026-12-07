@@ -101,6 +101,10 @@ export interface RoomMessage {
   notSelf?: boolean
   /** 选人时只能选活着的 */
   aliveOnly?: boolean
+  /** 选人时只能选死了的（比如教授、集骨者） */
+  deadOnly?: boolean
+  /** 选人时不能选的座位（比如驱魔人、魔鬼代言人不能选上一晚选过的），说书人发的时候算好 */
+  notSeats?: number[]
   /** 选人时可以点“这次不发动” */
   canSkip?: boolean
   /** 选人时可以附带一句话（写在 reply 里） */

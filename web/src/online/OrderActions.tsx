@@ -1,6 +1,6 @@
 // 夜晚顺序每一行下面的联机按钮：发信息、让他选（人和角色都不选就是让他打字回答），间谍和寡妇还能发魔典；首夜的爪牙信息和恶魔信息预先写好、改完再发
 import { useState } from 'react'
-import { useGame } from '../game/store'
+import { game, useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
 import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
 import { rounded, STChoice, STChoiceRow, STPageHeader } from '../ui/kit'
@@ -8,13 +8,33 @@ import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { lastMessageFor, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
-import { CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, guessChoose, isTextChoose } from '../net/choose'
+import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
+import { CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, guessChoose, guessMarks, isTextChoose } from '../net/choose'
+import { addSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 11px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
+}
+
+/** 每个座位上次“让他选”的设置（按这一局、座位、角色记），下一晚沿用。存 localStorage，刷新页面也还在 */
+const LAST_KEY = 'ChooseLast'
+const lastKey = (seat: number, name: string) => `${seat}|${name}`
+function rememberedChoose(seat: number, name: string): ChooseOptions | undefined {
+  if (!game().gameID) return undefined
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { game?: string; map?: Record<string, ChooseOptions> } | null
+    return v?.game === game().gameID ? v.map?.[lastKey(seat, name)] : undefined
+  } catch { return undefined }
+}
+function rememberChoose(seat: number, name: string, opts: ChooseOptions) {
+  if (!game().gameID) return
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { game?: string; map?: Record<string, ChooseOptions> } | null
+    const map = v?.game === game().gameID ? v.map ?? {} : {}
+    localStorage.setItem(LAST_KEY, JSON.stringify({ game: game().gameID, map: { ...map, [lastKey(seat, name)]: opts } }))
+  } catch { /* 存不了就不沿用 */ }
 }
 
 interface Draft {
@@ -71,19 +91,51 @@ export function OrderActions({ info }: { info: OrderInfo }) {
         <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => confirmGrimoire(seat, info.characterName)}>{t('发魔典')}</button>
       ) : null}
       {status ?<span style={{ ...rounded(13, 700), opacity: 0.7 }}>{status}</span> : null}
-      {choosing ? <ChooseSheet seat={seat} name={info.characterName} guess={guessChoose(players[seat]?.ability ?? '', info.reminder)} onClose={() => setChoosing(false)} /> : null}
+      {last?.kind === 'choose' && last.picks?.length ? <MarkButtons seat={seat} info={info} picks={last.picks} /> : null}
+      {choosing ? (
+        <ChooseSheet
+          seat={seat} name={info.characterName}
+          guess={guessChoose(players[seat]?.ability ?? '', info.reminder)} remembered={rememberedChoose(seat, info.characterName)}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
     </div>
   )
 }
 
-/** 让他在手机上选：选几个人、几个角色，能选哪种角色，不能选自己、只能选活着的，可以不发动、附带一句话 */
-function ChooseSheet({ seat, name, guess, onClose }: { seat: number; name: string; guess: ChooseOptions; onClose: () => void }) {
+/**
+ * 玩家选好人以后，一键给他们放上这个角色的标记（投毒者的“中毒”、僧侣的“安全”）：按夜晚提示猜放哪个，
+ * 都放上了就不显示
+ */
+function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; picks: number[] }) {
+  const states = useGame((s) => s.playersStates)
+  const reminders = useGame((s) => s.allReminders)
+  const name = info.characterName
+  const own = reminders.filter((r) => r.from === name && !r.isGlobal)
+  const marks = guessMarks(name, info.reminder, own.map((r) => r.effect))
+  return marks.map((effect) => {
+    const missing = picks.filter((p) => !states[p]?.some((r) => r.from === name && r.effect === effect))
+    const reminder = own.find((r) => r.effect === effect)
+    if (!missing.length || !reminder) return null
+    const seats = missing.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
+    return (
+      <button key={effect} style={{ ...chip, background: 'var(--ink)', color: 'var(--mainbg)' }} onClick={() => addSeatReminder(missing, { ...reminder, playerId: seat })}>
+        {t('给 {seats} 放上“{effect}”', { seats, effect })}
+      </button>
+    )
+  })
+}
+
+/** 让他在手机上选：选几个人、几个角色，能选哪种角色，不能选自己、只选活的或死的、不能选上一晚的，可以不发动、附带一句话 */
+function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number; name: string; guess: ChooseOptions; remembered?: ChooseOptions; onClose: () => void }) {
   const compact = useCompact()
-  const [opts, setOpts] = useState<ChooseOptions>(guess)
+  // 这一局给这个座位发过就沿用上次的设置（说书人改过的不用每晚重调），没发过按能力猜
+  const initial = remembered ?? guess
+  const [opts, setOpts] = useState<ChooseOptions>(initial)
   const auto = (o: ChooseOptions) => isTextChoose(o)
     ? (name ? t('{name}：请发动你的能力，写下你的选择', { name }) : t('请发动你的能力，写下你的选择'))
     : name ? t('{name}：请选择 {what}', { name, what: chooseWhat(o) }) : t('请选择 {what}', { what: chooseWhat(o) })
-  const [prompt, setPrompt] = useState(() => auto(guess))
+  const [prompt, setPrompt] = useState(() => auto(initial))
   // 提示没改过就跟着设置变
   const [edited, setEdited] = useState(false)
   const update = (patch: Partial<ChooseOptions>) => {
@@ -96,6 +148,7 @@ function ChooseSheet({ seat, name, guess, onClose }: { seat: number; name: strin
   const teams: string[] = opts.roleTeams ?? [...CHOOSE_TEAMS]
   // 人和角色都不选：让他打字回答，一定要写
   const textOnly = count === 0 && roles === 0
+  const lastSeats = lastPicks(seat)
   const ready = !roles || teams.length > 0
   const toggleTeam = (team: string) => {
     const next = teams.includes(team) ? teams.filter((x) => x !== team) : CHOOSE_TEAMS.filter((x) => x === team || teams.includes(x))
@@ -105,10 +158,10 @@ function ChooseSheet({ seat, name, guess, onClose }: { seat: number; name: strin
     const o: ChooseOptions = {
       count, roles,
       roleTeams: roles ? opts.roleTeams : undefined,
-      notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly,
-      canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
+      notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly, deadOnly: count > 0 && opts.deadOnly,
+      notLast: count > 0 && opts.notLast, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
     }
-    if (sendChoose(seat, o, prompt.trim() || auto(o))) onClose()
+    if (sendChoose(seat, o, prompt.trim() || auto(o))) { rememberChoose(seat, name, o); onClose() }
   }
   const label = (text: string) => <div style={rounded(16, 900)}>{text}</div>
   const toggle = (key: string, on: boolean | undefined, text: string, flip: () => void) => (
@@ -122,7 +175,9 @@ function ChooseSheet({ seat, name, guess, onClose }: { seat: number; name: strin
       >
         <STPageHeader title={t('让 {n}号 {name} 在手机上选', { n: seat + 1, name })} onClose={onClose} closeLabel={t('取消')} />
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ ...rounded(14, 600), opacity: 0.65 }}>{t('已按能力预先选好，可以改。结果显示在夜晚顺序这一行，并记进整局记录')}</div>
+          <div style={{ ...rounded(14, 600), opacity: 0.65 }}>
+            {remembered ? t('沿用上次发给他的设置，可以改。结果显示在夜晚顺序这一行，并记进整局记录') : t('已按能力预先选好，可以改。结果显示在夜晚顺序这一行，并记进整局记录')}
+          </div>
           {label(t('选几名玩家'))}
           <STChoiceRow options={[[0, t('不选')], [1, '1'], [2, '2'], [3, '3']]} value={count} onChange={(n) => update({ count: n })} />
           {label(t('选几个角色'))}
@@ -140,10 +195,17 @@ function ChooseSheet({ seat, name, guess, onClose }: { seat: number; name: strin
           {label(t('其他'))}
           <div style={{ display: 'flex', gap: compact ? 8 : 10, flexWrap: 'wrap' }}>
             {count ? toggle('self', opts.notSelf, t('不能选自己'), () => update({ notSelf: !opts.notSelf })) : null}
-            {count ? toggle('alive', opts.aliveOnly, t('只能选活着的'), () => update({ aliveOnly: !opts.aliveOnly })) : null}
+            {count ? toggle('alive', opts.aliveOnly, t('只能选活着的'), () => update({ aliveOnly: !opts.aliveOnly, deadOnly: false })) : null}
+            {count ? toggle('dead', opts.deadOnly, t('只能选死了的'), () => update({ deadOnly: !opts.deadOnly, aliveOnly: false })) : null}
+            {count ? toggle('last', opts.notLast, t('不能选上一晚选过的'), () => update({ notLast: !opts.notLast })) : null}
             {toggle('skip', opts.canSkip, t('可以不发动'), () => update({ canSkip: !opts.canSkip }))}
             {textOnly ? null : toggle('note', opts.withNote, t('可以附带一句话'), () => update({ withNote: !opts.withNote }))}
           </div>
+          {count && opts.notLast ? (
+            <div style={{ ...rounded(14, 700), opacity: 0.75 }}>
+              {lastSeats.length ? t('上一晚他选了 {seats}，这次在他手机上变灰', { seats: lastSeats.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : t('上一晚他没有选过人')}
+            </div>
+          ) : null}
           {label(t('给他的提示'))}
           <PlainTextArea
             value={prompt}

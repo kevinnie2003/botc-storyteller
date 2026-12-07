@@ -64,19 +64,25 @@ const json = (body: unknown, status = 200) =>
 const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 
 /** 让玩家选：选几个人、几个角色、能选哪些角色、不能选自己、只能选活着的、能不能不发动、能不能附带一句话。人和角色都不选就是只打字回答 */
-function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; notSelf?: unknown; aliveOnly?: unknown; canSkip?: unknown; withNote?: unknown }) {
+function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown }) {
   const num = (v: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v ?? fallback)) || 0))
   const roles = num(m.roles, 0, 5)
   const count = num(m.count, 1, MAX_SEATS)
   // 人和角色都不选：只让他打字回答（以前的“要他发动”），一定收他写的话
   const textOnly = !count && !roles
   const teams = Array.isArray(m.roleTeams) ? CHOOSE_TEAMS.filter((x) => (m.roleTeams as unknown[]).includes(x)) : []
+  // 不能选的座位（比如上一晚选过的）：只留座位号，去重
+  const notSeats = count && Array.isArray(m.notSeats)
+    ? [...new Set(m.notSeats.map((x) => Math.floor(Number(x))).filter((x) => x >= 0 && x < MAX_SEATS))].slice(0, MAX_SEATS)
+    : []
   return {
     count,
     ...(roles ? { roles } : {}),
     ...(roles && teams.length && teams.length < CHOOSE_TEAMS.length ? { roleTeams: teams } : {}),
     ...(m.notSelf === true ? { notSelf: true } : {}),
     ...(m.aliveOnly === true ? { aliveOnly: true } : {}),
+    ...(count && m.deadOnly === true ? { deadOnly: true } : {}),
+    ...(notSeats.length ? { notSeats } : {}),
     ...(m.canSkip === true ? { canSkip: true } : {}),
     ...(m.withNote === true || textOnly ? { withNote: true } : {}),
   }

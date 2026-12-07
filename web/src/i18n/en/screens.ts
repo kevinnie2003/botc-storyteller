@@ -33,6 +33,7 @@ export default {
 
   // 选标签
   '已给 {n} 号加上“{effect}”': 'Added "{effect}" to #{n}',
+  '已给 {seats} 加上“{effect}”': 'Added "{effect}" to {seats}',
   '已加上全局标签“{effect}”': 'Added global reminder "{effect}"',
   '为{n}号玩家选择标记': 'Choose a reminder for #{n}',
   '为全局添加标记': 'Add a global reminder',

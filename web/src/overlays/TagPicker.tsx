@@ -44,6 +44,38 @@ function computeRemindersWithSource(): Reminder[] {
   return out
 }
 
+/** 给几个座位一起放上同一个标记（夜晚顺序里玩家选好人后一键放标记），记进记录，一次撤销全部收回 */
+export function addSeatReminder(targets: number[], selected: Reminder) {
+  const s = game()
+  const seats = targets.filter((x) => x >= 0 && x < s.playersStates.length)
+  if (!seats.length) return
+  const entries = s.gameState === 0 ? [] : seats.map((target) => {
+    const ch = s.playersAssignedCharacters[target]
+    return makeLog({
+      message: `${selected.effect}`, messager: target + 1, source: selected.from, type: 1, characterName: ch.name,
+      playerNumbers: [selected.playerId], playerCharacters: [ch.name, selected.from],
+      playerTeams: [team2Int(ch.team), selected.team],
+    })
+  })
+  const ids = new Set(entries.map((e) => e.id))
+  const id = reminderId(selected)
+  setGame({
+    playersStates: s.playersStates.map((x, i) => (seats.includes(i) ? [...x, selected] : x)),
+    allLogs: [...s.allLogs, ...entries],
+  })
+  const names = seats.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
+  registerUndo(t('已给 {seats} 加上“{effect}”', { seats: names, effect: selected.effect }), () => {
+    setGame((st) => ({
+      playersStates: st.playersStates.map((list, n) => {
+        if (!seats.includes(n)) return list
+        for (let k = list.length - 1; k >= 0; k--) if (reminderId(list[k]) === id) return list.filter((_, j) => j !== k)
+        return list
+      }),
+      allLogs: st.allLogs.filter((l) => !ids.has(l.id)),
+    }))
+  })
+}
+
 export function TagPicker() {
   const show = useGame((s) => s.selectNewReminder)
   return show ? <TagView /> : null
