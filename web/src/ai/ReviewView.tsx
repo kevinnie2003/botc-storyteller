@@ -252,7 +252,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
             />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
               {tab === 'summary' && summary ? summary(game) : tab === 'timeline' ? (
-                <ReviewTimeline game={shown ?? game} />
+                <ReviewTimeline game={shown ?? game} names={seatNames(shown ?? game)} />
               ) : (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
