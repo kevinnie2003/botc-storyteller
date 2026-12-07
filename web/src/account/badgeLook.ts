@@ -25,9 +25,9 @@ const TEAM_IDS: Record<string, string> = {
   demon: 'demonWin evilWin10 demonTwice charmedAway possessed leviathan starPass fangJump vortox poBurst riot shabaloth hadikhia vigormortis lleech zombuul yaggababble crowned heir demonDown1 goldenCicada invisible',
   traveler: 'traveler exiled gunKill butcher scapegoatTraveler harlot gangster judge voudon',
 }
-/** 角色成就在“全部成就”里按镇民、外来者、爪牙、恶魔、旅行者的顺序排，和哪类角色都无关的放最后 */
+/** 角色成就在“全部成就”里按镇民、外来者、爪牙、恶魔、旅行者的顺序排，和哪类角色都无关的（千面人、剧本通）放最前 */
 const TEAM_RANK: Record<string, number> = Object.fromEntries(Object.values(TEAM_IDS).flatMap((ids, rank) => ids.split(' ').map((id) => [id, rank])))
-export const teamRank = (id: string): number => TEAM_RANK[id] ?? Object.keys(TEAM_IDS).length
+export const teamRank = (id: string): number => TEAM_RANK[id] ?? -1
 const TEAM_TONE: Record<string, string> = Object.fromEntries(Object.entries(TEAM_IDS).flatMap(([team, ids]) => ids.split(' ').map((id) => [id, `var(--${team})`])))
 
 /** 没达成时用的颜色：恶魔、爪牙的底色太暗，深色模式下看不见，用写字的那个颜色 */
