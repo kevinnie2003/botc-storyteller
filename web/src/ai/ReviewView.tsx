@@ -5,6 +5,7 @@ import { deathKinds } from '../game/deaths'
 import { archiveLoad, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamColor } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
+import { useGame } from '../game/store'
 import { Sheet } from '../ui/Sheet'
 import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
@@ -21,6 +22,16 @@ import { EndedBadge, ReviewBuilder, ReviewTimeline } from './ReviewTimeline'
 import { t } from '../i18n'
 
 export { ReviewBuilder }
+
+/**
+ * 长图上座位下面画的昵称：联机局结束时存进存档的（endSummary.names）。
+ * 刚结束时存档里可能还没写进去，这一局正开着就用现在的
+ */
+function seatNames(g: GameSaveData): string[] | undefined {
+  const now = useGame.getState()
+  const names = g.endSummary?.names ?? (now.gameID === g.gameID ? now.endSummary?.names : undefined)
+  return names?.some((n) => n) ? names : undefined
+}
 
 interface ReviewProps {
   onClose: () => void
@@ -86,7 +97,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     g = withTrueRoles(g)
     const urls = [...new Set(g.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
     const missing = urls.filter((u) => !iconIsCached(u))
-    const first = await renderRecapPoster(g, r)
+    const first = await renderRecapPoster(g, r, seatNames(g))
     if (token !== renderToken.current || !alive.current) return
     setPoster(first)
     if (missing.length === 0) {
@@ -96,7 +107,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     // 有的图标站很慢、连不上或者不允许跨域，最多等 8 秒
     await fetchIcons(missing, 8000)
     if (token !== renderToken.current) return
-    const image = await renderRecapPoster(g, r)
+    const image = await renderRecapPoster(g, r, seatNames(g))
     if (token !== renderToken.current) return
     if (alive.current) setPoster(image)
     // 图标都齐了才存，缺图标的下次打开再补画（文字内容来自存好的复盘，不会变）

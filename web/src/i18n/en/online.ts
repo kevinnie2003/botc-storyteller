@@ -142,6 +142,8 @@ export default {
   '说书人生成 AI 复盘后会显示在这里': 'The AI recap shows up here once the Storyteller makes one',
   '由 {seat}号 {name} 用自己的 AI 生成': 'Made by #{seat} {name} with their own AI',
   '正在发给大家…': 'Sending to everyone…',
+  '正在确认能不能传…': 'Checking it can be shared…',
+  '可以切去看时间线，生成好会自己显示': 'You can switch to the timeline, it shows up here when ready',
   '你来生成 AI 复盘': 'Make the AI recap yourself',
   '说书人没设 AI 的话，可以用你自己的 AI Key 生成，生成好同桌的人和说书人都能看到。说书人设了 AI 的话会自动生成，等一两分钟还没有再点。': "If the Storyteller hasn't set up AI, you can make it with your own AI key and everyone at the table, Storyteller included, will see it. If they have set up AI it's made automatically, so give it a minute or two first.",
   '用我的 AI 生成': 'Make it with my AI',
