@@ -193,6 +193,8 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 
 英文版的官方角色文字和图标来自 The Pandemonium Institute 公开给社区工具作者的资源（[botc-release](https://github.com/ThePandemoniumInstitute/botc-release)），按 [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy) 使用。
 
+成就徽章的图标来自 [game-icons.net](https://game-icons.net)，作者是 Lorc、Delapouite 等，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 使用。
+
 本项目沿用原项目的 [CC BY-NC 4.0](LICENSE) 协议：可以分享和修改，但要署名，不能用于商业用途。
 
 ## 免责声明 / Disclaimer
