@@ -1,6 +1,7 @@
 // 中转的联机规则：开一个房间，说书人和几个玩家用 WebSocket 连上，按协议发消息，看中转发出来的东西对不对。
 // 规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
-import { exports } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
+import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
 
@@ -630,6 +631,20 @@ describe('玩家代替说书人生成 AI 复盘', () => {
     expect((await postRecap(code, tok, { mvpPlayer: '1号' })).status).toBe(200)
     expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1, name: '后来的' } })
     // 长图上的昵称还是结束时坐着的人
+    expect(await getFinal(code)).toMatchObject({ names: ['玩家1', '玩家2'] })
+  })
+
+  it('以前结束、没存昵称的局，取结算时按结束时的座位名单补上', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (_o, state) => {
+      const f = JSON.parse((await state.storage.get<string>('final'))!)
+      delete f.names
+      await state.storage.put('final', JSON.stringify(f))
+    })
+    for (const p of players) p.send({ type: 'leave' })
+    await host.waitFor('room', (m) => m.room.seats.every((x) => !x.taken))
     expect(await getFinal(code)).toMatchObject({ names: ['玩家1', '玩家2'] })
   })
 })

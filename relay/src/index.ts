@@ -456,8 +456,17 @@ export class Room extends DurableObject<Env> {
   }
 
   async getFinal(): Promise<string | null> {
-    if (!(await this.load())) return null
-    return (await this.ctx.storage.get<string>('final')) ?? null
+    const data = await this.load()
+    if (!data) return null
+    const raw = (await this.ctx.storage.get<string>('final')) ?? null
+    // 以前结束的局没存座位昵称（复盘长图要用）：按结束时的座位名单补上
+    if (raw && data.endSeats) {
+      try {
+        const final = JSON.parse(raw) as FinalInfo
+        if (!final.names) return JSON.stringify({ ...final, names: data.endSeats.seats.map((s) => (s.token !== null ? s.name ?? '' : '')) })
+      } catch { /* 坏了就原样给 */ }
+    }
+    return raw
   }
 
   async alarm() {
