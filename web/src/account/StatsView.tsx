@@ -13,7 +13,7 @@ import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
-import { badgeFace } from './badgeLook'
+import { badgeFace, rareRing } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 
@@ -391,10 +391,10 @@ function Fact({ value, name, sub }: { value: string; name: string; sub?: string 
 const one = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale)
 
 /** 名字里有没有 11 个字母以上的英文单词 */
-const longWord = (name: string) => name.split(/[\s-]+/).some((w) => w.length >= 11 && /^[A-Za-z]+$/.test(w))
+export const longWord = (name: string) => name.split(/[\s-]+/).some((w) => w.length >= 11 && /^[A-Za-z]+$/.test(w))
 
 /** 这个成就现在显示哪一级（还没达成的显示第一级）；不分级的就是它自己 */
-const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: readonly BadgeInfo[] } | null => {
+export const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: readonly BadgeInfo[] } | null => {
   const b = BADGES[a.id]
   if (!b) return null
   const tiers = Array.isArray(b) ? b : [b]
@@ -412,12 +412,14 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
   const Icon = b.now.icon
   const sub = note ?? (a.level < a.levels ? `${a.have}/${a.need}` : '')
   const rare = isRare(a.id, a.level)
+  const ring = rareRing(a.id, a.level, a.done, 2.5, 2)
   return (
     <button onClick={() => setOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)' }}>
       <span style={{
         position: 'relative', width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        ...badgeFace(a.id, a.level, a.levels, a.done, 2.5, 2),
+        ...badgeFace(a.id, a.level, a.levels, a.done, 2.5),
       }}>
+        {ring ? <span style={ring} /> : null}
         <Icon size={24} strokeWidth={2.2} />
         {/* 稀有的左上角一颗星（还没达成的淡一点） */}
         {rare ? (

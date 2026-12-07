@@ -45,9 +45,9 @@ function metalOf(level: number, levels: number): Metal {
 
 /**
  * 徽章圆的样式（背景、图标色、描边、外圈）。level 是要画的那一级（没达成的按第一级算颜色，但画成虚线框）；
- * edge 是描边粗细，ring 是稀有金圈的粗细（0 不画）
+ * edge 是描边粗细。稀有的金圈另外画（rareRing），不用 box-shadow：分享图里徽章放大了（zoom），html-to-image 画出来的外圈会歪
  */
-export function badgeFace(id: string, level: number, levels: number, done: boolean, edge = 2.5, ring = 0): React.CSSProperties {
+export function badgeFace(id: string, level: number, levels: number, done: boolean, edge = 2.5): React.CSSProperties {
   const lv = Math.max(1, level)
   if (!done) {
     // 没达成：虚线框，框和图标淡淡带上达成后的颜色（黑底的那些还是灰色）
@@ -58,18 +58,24 @@ export function badgeFace(id: string, level: number, levels: number, done: boole
       border: `${edge}px dashed color-mix(in srgb, ${tone} 50%, transparent)`,
     }
   }
-  const gold = ring > 0 && isRare(id, lv) ? `, 0 0 0 ${ring}px var(--paper), 0 0 0 ${ring * 2}px var(--fabled)` : ''
   const team = TEAM_TONE[id]
   if (team) {
     return {
       background: `linear-gradient(145deg, color-mix(in srgb, ${team} 62%, #fff) 0%, ${team} 60%, color-mix(in srgb, ${team} 80%, #000) 100%)`,
       color: '#f6f1e2', border: `${edge}px solid color-mix(in srgb, ${team} 75%, #000)`,
-      boxShadow: `inset 0 0 0 1.5px rgba(255,255,255,0.28)${gold}`,
+      boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.28)',
     }
   }
   if (levels > 1) {
     const m = METALS[metalOf(lv, levels)]
-    return { background: m.bg, color: m.fg, border: `${edge}px solid ${m.edge}`, boxShadow: `inset 0 0 0 1.5px rgba(255,255,255,0.45)${gold}` }
+    return { background: m.bg, color: m.fg, border: `${edge}px solid ${m.edge}`, boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.45)' }
   }
-  return { background: 'var(--ink)', color: 'var(--paper)', border: `${edge}px solid var(--ink)`, ...(gold ? { boxShadow: gold.slice(2) } : {}) }
+  return { background: 'var(--ink)', color: 'var(--paper)', border: `${edge}px solid var(--ink)` }
+}
+
+/** 稀有成就（达成了的）徽章外面的金圈：放在徽章圆里面、绝对定位的一个圈，和描边隔开 ring 那么宽（露出底色） */
+export function rareRing(id: string, level: number, done: boolean, edge: number, ring: number): React.CSSProperties | null {
+  if (!done || !isRare(id, Math.max(1, level))) return null
+  const out = edge + ring * 2
+  return { position: 'absolute', inset: -out, borderRadius: '50%', border: `${ring}px solid var(--fabled)`, pointerEvents: 'none' }
 }
