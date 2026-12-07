@@ -1,7 +1,7 @@
 // 新手教程用的演示房间：不连中转，房间、座位、消息都在本机模拟，几个演示玩家按脚本自动入座、已读、选人、回复。
 // 和 RoomSocket 一样有 send / stop，说书人那边（host.ts）的代码照常用，界面和真开房间时一样。
 // 规则照着中转（relay/src/index.ts）来：新的一晚收回上一晚没回的、魔典每个座位只留最新一份
-import type { ClientMessage, PublicDeath, RoomInfo, RoomMessage, ServerMessage, Whisper, WhisperKind } from './protocol'
+import type { ClientMessage, PublicDeath, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import type { SocketStatus } from './relay'
 import { isEnglish, t } from '../i18n'
 
@@ -24,6 +24,7 @@ export class DemoSocket {
   private alive?: boolean[]
   private deadVote?: boolean[]
   private deaths?: PublicDeath[]
+  private script?: ScriptInfo
   private timers: number[] = []
   private stopped = false
   private readonly onMessage: (msg: ServerMessage) => void
@@ -73,7 +74,11 @@ export class DemoSocket {
     })
     this.later(m.kind === 'text' || m.kind === 'role' ? 2200 : 4200, () => {
       const x = find(); if (!x) return
-      if (x.kind === 'choose') {
+      if (x.kind === 'choose' && !x.count && !x.roles) {
+        // 只打字回答（以前的“要他发动”）
+        x.picks = []
+        x.reply = t('我选 {n}号', { n: ((x.seat + 2) % n) + 1 })
+      } else if (x.kind === 'choose') {
         // 选别人，按点的顺序
         const picks: number[] = []
         for (let k = 2; picks.length < (x.count ?? 1) && k < n + 2; k += 3) {
@@ -81,6 +86,8 @@ export class DemoSocket {
           if (p !== x.seat && !picks.includes(p)) picks.push(p)
         }
         x.picks = picks
+        // 选角色：从剧本里挑前几个
+        if (x.roles) x.rolePicks = (this.script?.characters ?? []).slice(0, x.roles).map((c) => c.name)
       } else if (x.kind === 'ask') {
         x.reply = t('我选 {n}号', { n: ((x.seat + 2) % n) + 1 })
       }
@@ -136,6 +143,9 @@ export class DemoSocket {
         this.pushHost()
         break
       }
+      case 'script':
+        this.script = msg.script
+        break
       case 'status':
         this.alive = msg.alive
         this.deadVote = msg.deadVote

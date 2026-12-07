@@ -72,8 +72,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 - Each row of the night order has these buttons:
   - **Send info**: build a sentence in the notepad and send it. When the player taps "Got it" you see it as seen.
-  - **Let them choose**: the player taps seat numbers on their phone (nicknames are shown under each number). Multiple picks arrive in the order they tapped.
-  - **Ask to use ability**: the player types their choice, for example a Gambler's guess.
+  - **Let them choose**: set how many players and characters to choose (characters come from the script, and you can limit them to good ones), whether they may pick themselves or dead players, whether they may skip, and whether they can add a note. It is preset from the ability, so a Pit-Hag's player and character or a Philosopher's character goes out as one message. The player taps seats and characters on their phone (nicknames are shown under each number, seats they can't pick are greyed out). Multiple picks arrive in the order they tapped. Choose no players and no characters and they type an answer instead, for example an Amnesiac's guess.
   - **Send Grimoire**: on the Spy and Widow rows. They see the whole Grimoire as it is right now: every character, who is dead, reminders and Demon bluffs. If you want to hide or fake something, change the Grimoire first. They can scroll if it doesn't fit. It can be viewed once, is taken back when they tap "Done", and also at dawn.
 - First-night Minion and Demon info is pre-written from the current Grimoire, and you can edit it before sending:
   - Minions learn the Demon and each other, the Demon learns the Minions and 3 bluffs.

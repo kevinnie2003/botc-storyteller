@@ -61,6 +61,27 @@ export const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } })
 
+const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
+
+/** 让玩家选：选几个人、几个角色、能选哪些角色、不能选自己、只能选活着的、能不能不发动、能不能附带一句话。人和角色都不选就是只打字回答 */
+function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; notSelf?: unknown; aliveOnly?: unknown; canSkip?: unknown; withNote?: unknown }) {
+  const num = (v: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v ?? fallback)) || 0))
+  const roles = num(m.roles, 0, 5)
+  const count = num(m.count, 1, MAX_SEATS)
+  // 人和角色都不选：只让他打字回答（以前的“要他发动”），一定收他写的话
+  const textOnly = !count && !roles
+  const teams = Array.isArray(m.roleTeams) ? CHOOSE_TEAMS.filter((x) => (m.roleTeams as unknown[]).includes(x)) : []
+  return {
+    count,
+    ...(roles ? { roles } : {}),
+    ...(roles && teams.length && teams.length < CHOOSE_TEAMS.length ? { roleTeams: teams } : {}),
+    ...(m.notSelf === true ? { notSelf: true } : {}),
+    ...(m.aliveOnly === true ? { aliveOnly: true } : {}),
+    ...(m.canSkip === true ? { canSkip: true } : {}),
+    ...(m.withNote === true || textOnly ? { withNote: true } : {}),
+  }
+}
+
 /** 说书人发来的魔典：只留认识的字段，限制长度和条数；不像样就不收（返回 undefined） */
 function cleanGrimoire(g: unknown): GrimoireInfo | undefined {
   if (!g || typeof g !== 'object') return undefined
@@ -802,7 +823,20 @@ export class Room extends DurableObject<Env> {
         // 魔典只能看一次：看完就删掉内容，刷新页面也看不到了
         if (m.kind === 'grimoire') delete m.grimoire
         if (msg.type === 'respond') {
-          m.picks = msg.picks.map((p) => Math.floor(p)).filter((p) => p >= 0 && p < data.seats.length).slice(0, MAX_SEATS)
+          // 选人：可以点“这次不发动”（说书人允许时），可以带上选的角色和一句话
+          const skip = msg.skip === true && m.kind === 'choose' && !!m.canSkip
+          m.picks = skip ? [] : (Array.isArray(msg.picks) ? msg.picks : []).map((p) => Math.floor(Number(p))).filter((p) => p >= 0 && p < data.seats.length).slice(0, MAX_SEATS)
+          if (m.kind === 'choose') {
+            if (skip) m.skipped = true
+            else delete m.skipped
+            const roles = skip || !m.roles ? [] : (Array.isArray(msg.roles) ? msg.roles : []).map((r) => String(r ?? '').trim().slice(0, 60)).filter(Boolean).slice(0, m.roles)
+            if (roles.length) m.rolePicks = roles
+            else delete m.rolePicks
+            // 没收到剧本的玩家只能打字写角色，所以要选角色时也收这句话
+            const note = !skip && (m.withNote || m.roles) ? String(msg.note ?? '').trim().slice(0, 500) : ''
+            if (note) m.reply = note
+            else delete m.reply
+          }
         }
         if (msg.type === 'reply' && m.kind === 'ask') m.reply = String(msg.text ?? '').slice(0, 500)
         await this.save()
@@ -1120,6 +1154,7 @@ export class Room extends DurableObject<Env> {
           data.messages.push({
             id: String(m.id).slice(0, 64), seat: m.seat, kind: m.kind, text: String(m.text ?? '').slice(0, 2000),
             count: m.count, role: m.role, step: m.step, phase: data.phase, sentAt: now, ...(grimoire ? { grimoire } : {}),
+            ...(m.kind === 'choose' ? chooseOptions(m) : {}),
           })
           seats.set(m.seat, m.kind)
         }

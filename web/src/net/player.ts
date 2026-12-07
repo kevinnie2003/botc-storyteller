@@ -325,8 +325,9 @@ export function replyMessage(id: string, text: string) {
   sendSure(`m:${id}`, { type: 'reply', id, text })
 }
 
-export function respondMessage(id: string, picks: number[]) {
-  sendSure(`m:${id}`, { type: 'respond', id, picks })
+/** 回复“请你选”：选的座位、角色，附带的一句话；skip 是这次不发动 */
+export function respondMessage(id: string, picks: number[], extra: { roles?: string[]; skip?: boolean; note?: string } = {}) {
+  sendSure(`m:${id}`, { type: 'respond', id, picks, ...extra })
 }
 
 /**

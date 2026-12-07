@@ -1,0 +1,72 @@
+// 让玩家在手机上选：选几个人、几个角色，说书人那边怎么写结果。说书人、玩家两边共用
+import type { RoomMessage } from './protocol'
+import { t } from '../i18n'
+
+/** 说书人发“让他选”时的设置 */
+export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'notSelf' | 'aliveOnly' | 'canSkip' | 'withNote'>
+
+export const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon'] as const
+
+export const chooseTeamLabel = (team: string): string =>
+  ({ townsfolk: t('镇民'), outsider: t('外来者'), minion: t('爪牙'), demon: t('恶魔') } as Record<string, string>)[team] ?? team
+
+/** 人和角色都不选：只让他打字回答（以前的“要他发动”），比如失忆者猜能力、巫师许愿 */
+export const isTextChoose = (m: Pick<RoomMessage, 'count' | 'roles'>) => (m.count ?? 1) === 0 && !m.roles
+
+/** 要选什么：“1 名玩家、1 个角色”；只打字回答的是空字符串 */
+export function chooseWhat(m: Pick<RoomMessage, 'count' | 'roles'>): string {
+  const count = m.count ?? 1
+  const roles = m.roles ?? 0
+  const players = count ? t('{n} 名玩家', { n: count }) : ''
+  const chars = roles ? t('{n} 个角色', { n: roles }) : ''
+  return players && chars ? t('{a}、{b}', { a: players, b: chars }) : players || chars
+}
+
+/** 选的结果：“3号、小恶魔”，附带的话写在后面；点了不发动写“这次不发动”；只打字回答的就是他写的话 */
+export function chooseResult(m: Pick<RoomMessage, 'picks' | 'rolePicks' | 'skipped' | 'reply'>): string {
+  if (m.skipped) return t('这次不发动')
+  const parts = [...(m.picks ?? []).map((p) => t('{n}号', { n: p + 1 })), ...(m.rolePicks ?? [])]
+  if (!parts.length && m.reply) return m.reply
+  const picked = parts.join(t('、')) || t('没有人')
+  return m.reply ? t('{picked}，附言：{note}', { picked, note: m.reply }) : picked
+}
+
+/** 说书人这边一条选人回来后的状态：“选了 3号、小恶魔”“回复：…”“这次不发动” */
+export function chooseStatus(m: RoomMessage): string {
+  if (m.skipped) return t('这次不发动')
+  return isTextChoose(m) ? t('回复：{reply}', { reply: m.reply ?? '' }) : t('选了 {picks}', { picks: chooseResult(m) })
+}
+
+/** 看文字里写的“两名玩家”之类，猜要选几个人（英文写 two players 之类）；没写数目就是 undefined */
+function guessCount(text: string): number | undefined {
+  if (/三名|3名|\bthree\b|\b3 (alive |dead )?players\b/i.test(text)) return 3 // i18n-ignore 匹配剧本文字
+  if (/两名|2名|二名|\btwo\b|\b2 (alive |dead )?players\b/i.test(text)) return 2 // i18n-ignore 匹配剧本文字
+  if (/一名|1名|\b(a|an|one) (alive |dead |living )?player\b/i.test(text)) return 1 // i18n-ignore 匹配剧本文字
+  return undefined
+}
+
+/**
+ * 看能力原文猜“让他选”的默认设置：选几个人、几个角色、能选哪种角色、能不能选自己、能不能不发动。
+ * 只是预先勾好，说书人可以改。只看带“选”的那一句（到冒号、句号为止），免得“得知他的角色”也算成选角色
+ */
+export function guessChoose(ability: string, reminder: string): ChooseSettings {
+  const clause = ability.split(/[。：:；;.]/).find((x) => /选|choose/i.test(x)) ?? '' // i18n-ignore 匹配能力文字
+  // “一个角色”“猜测他的角色”才算选角色；理发师“交换角色”不算
+  const roles = /个\S{0,2}角色|猜测?他的角色|\b(a|one) (good |evil )?character\b|guess (their|a) character/i.test(clause) ? 1 : 0 // i18n-ignore 匹配能力文字
+  const players = /玩家|player/i.test(clause) // i18n-ignore 匹配能力文字
+  // 能力里写了几名就按能力（珀平时选一名，提示里的“三名”是上次没选时），没写才看提示
+  const count = roles && !players ? 0 : guessCount(clause) ?? guessCount(reminder) ?? 1
+  const roleTeams = !roles ? undefined
+    : /善良|\bgood\b/i.test(clause) ? ['townsfolk', 'outsider'] // i18n-ignore 匹配能力文字
+    : /邪恶|\bevil\b/i.test(clause) ? ['minion', 'demon'] // i18n-ignore 匹配能力文字
+    : /镇民|townsfolk/i.test(clause) ? ['townsfolk'] // i18n-ignore 匹配能力文字
+    : /外来者|outsider/i.test(clause) ? ['outsider'] // i18n-ignore 匹配能力文字
+    : undefined
+  return {
+    count, roles, roleTeams,
+    notSelf: count > 0 && /除你以外|除你及|除了你|不能是你|not yourself|other than yourself/i.test(ability), // i18n-ignore 匹配能力文字
+    aliveOnly: count > 0 && /存活|alive|living/i.test(clause), // i18n-ignore 匹配能力文字
+    canSkip: /可以|\bmay\b|once per game/i.test(clause), // i18n-ignore 匹配能力文字
+    withNote: false,
+  }
+}

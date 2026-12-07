@@ -415,9 +415,9 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => host().messages.some((m) => m.kind === 'text' && game().playersAssignedCharacters[m.seat]?.team === 'minion'), skipLabel: t('下一步'), autoMini: 'draft.sheet' },
     { targets: ['rightPanel'], title: t('让他选'), lines: () => [
-      t('找到{seat}那一行，点“让他选”，再选要选几名玩家。', { seat: seatLabel(chooserSeat()) }),
+      t('找到{seat}那一行，点“让他选”，看一眼设置再点“发送”。', { seat: seatLabel(chooserSeat()) }),
       t('他手机上会出现座位让他点，选好的人会显示在这一行，也会记进整局记录。'),
-      t('另外两个按钮：“发信息”打开和他的私信，写一句话发给他；“要他发动”让他在手机上打字回复，比如猜角色。'),
+      t('设置里能选几名玩家、几个角色，人和角色都不选就是让他打字回答，比如失忆者猜能力。旁边的“发信息”打开和他的私信，写一句话发给他。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => !!lastChoose(chooserSeat()), skipLabel: t('帮我做') },
     { targets: ['rightPanel'], title: t('看他的回应'), lines: () => [
@@ -428,7 +428,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       ensureRolesSent(); ensureStarted(); closePanels(); expandSheet()
       const seat = chooserSeat()
       // 跳过了上一步的话，替说书人发一个
-      window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, 2, t('{name}：请选择 {n} 名玩家', { name: game().playersAssignedCharacters[seat]?.name ?? '', n: 2 })) }, 1300)
+      window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, { count: 2 }, t('{name}：请选择 {n} 名玩家', { name: game().playersAssignedCharacters[seat]?.name ?? '', n: 2 })) }, 1300)
     }, done: () => !!lastChoose(chooserSeat())?.picks, skipLabel: t('下一步') },
     { targets: ['rightPanel', 'room.chat'], title: t('把结果发给他'), lines: () => [
       t('在{seat}那一行点“发信息”，会打开和他的私信。', { seat: seatLabel(chooserSeat()) }),
