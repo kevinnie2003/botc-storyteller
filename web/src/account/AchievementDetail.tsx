@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Check, Star } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
+import { badgeFace } from './badgeLook'
 import { isRare, type Achievement, type BadgeInfo, type TierBadge } from './achievements'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -42,8 +43,9 @@ function TierRow({ b, i, a, last, rare }: { b: TierBadge; i: number; a: Achievem
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 36, flexShrink: 0 }}>
         <span style={{
           position: 'relative', width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: got ? 'var(--ink)' : 'var(--paper)', color: got ? 'var(--paper)' : next ? 'var(--ink)' : dim(30),
-          border: got ? '2.5px solid var(--ink)' : `2.5px dashed ${next ? 'var(--ink)' : dim(28)}`,
+          ...(got ? badgeFace(a.id, i + 1, a.levels, true) : {
+            background: 'var(--paper)', color: next ? 'var(--ink)' : dim(30), border: `2.5px dashed ${next ? 'var(--ink)' : dim(28)}`,
+          }),
         }}>
           <Icon size={17} strokeWidth={2.3} />
           {rare ? (
@@ -113,10 +115,10 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
         }}>
           <span style={{
             position: 'relative', width: 92, height: 92, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: a.done ? 'var(--ink)' : 'var(--paper)', color: a.done ? 'var(--paper)' : dim(35),
-            border: a.done ? '3px solid var(--ink)' : `3px dashed ${dim(35)}`,
+            ...badgeFace(a.id, a.level, a.levels, a.done, 3),
+            ...(a.done ? {} : { background: 'var(--paper)' }),
             // 达成的外面再套一圈（稀有的是金圈）
-            boxShadow: a.done ? `0 0 0 5px var(--paper), 0 0 0 8.5px ${rare ? 'var(--fabled)' : 'var(--ink)'}` : 'none',
+            boxShadow: a.done ? `${badgeFace(a.id, a.level, a.levels, true, 3).boxShadow ?? '0 0 0 0 transparent'}, 0 0 0 5px var(--paper), 0 0 0 8.5px ${rare ? 'var(--fabled)' : 'var(--ink)'}` : 'none',
           }}>
             <Icon size={44} strokeWidth={2} />
             {rare ? (

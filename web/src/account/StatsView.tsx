@@ -13,6 +13,7 @@ import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
+import { badgeFace } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 
@@ -415,8 +416,7 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
     <button onClick={() => setOpen(true)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)' }}>
       <span style={{
         position: 'relative', width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: a.done ? 'var(--ink)' : 'transparent', color: a.done ? 'var(--paper)' : dim(35),
-        border: a.done ? '2.5px solid var(--ink)' : `2.5px dashed ${dim(30)}`,
+        ...badgeFace(a.id, a.level, a.levels, a.done, 2.5, 2),
       }}>
         <Icon size={24} strokeWidth={2.2} />
         {/* 稀有的左上角一颗星（还没达成的淡一点） */}
@@ -533,6 +533,8 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
             </div>
           </div>
         )) : <div style={{ ...rounded(15, 600), color: dim(55) }}>{t('这里还没有成就')}</div>}
+        {/* game-icons.net 的图标是 CC BY 3.0，要署名 */}
+        <div style={{ ...rounded(12, 600), color: dim(45), textAlign: 'center', lineHeight: 1.4 }}>{t('成就图标来自 game-icons.net（Lorc、Delapouite 等作者，CC BY 3.0）')}</div>
       </div>
     </>
   )

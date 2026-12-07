@@ -194,6 +194,8 @@ English character data and icons come from the resources The Pandemonium Institu
 
 <img src="docs/images/ccc-sleeve.png" width="160" alt="Community Created Content" />
 
+Achievement badge icons come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and other contributors, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
 Licensed under [CC BY-NC 4.0](LICENSE), like the original project: share and adapt with attribution, no commercial use.
 
 ## Disclaimer

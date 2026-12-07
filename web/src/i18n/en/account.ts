@@ -307,4 +307,5 @@ export default {
   '全部': 'All',
   '没达成': 'Not yet',
   '这里还没有成就': 'No achievements here yet',
+  '成就图标来自 game-icons.net（Lorc、Delapouite 等作者，CC BY 3.0）': 'Achievement icons from game-icons.net (Lorc, Delapouite and others, CC BY 3.0)',
 } satisfies Record<string, string>

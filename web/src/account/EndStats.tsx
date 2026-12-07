@@ -1,6 +1,7 @@
 // 说书人结算页的成就统计：登录了的玩家手机上算好这局新达成的成就发过来（中转的 achievements），
 // 这里按成就合起来，写有几个人达成、是谁；稀有的标出来、排前面。说书人结算页和结算分享图都用
 import type { AchievementNote } from '../net/protocol'
+import { badgeFace } from './badgeLook'
 import { BADGES, isRare, type Achievement } from './achievements'
 import { rounded } from '../ui/kit'
 import { isEnglish, t } from '../i18n'
@@ -63,7 +64,7 @@ export function TallyLine({ row, names, big = false }: { row: TallyRow; names: s
       {/* 只画徽章的圆（名字写在右边，不重复） */}
       <span style={{
         width: big ? 68 : 44, height: big ? 68 : 44, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'var(--ink)', color: 'var(--paper)',
+        ...badgeFace(row.a.id, row.a.level, row.a.levels, true, big ? 3 : 2),
       }}>
         <info.icon size={big ? 34 : 22} strokeWidth={2.2} />
       </span>
