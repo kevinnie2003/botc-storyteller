@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -180,10 +180,11 @@ export default {
         return final ? new Response(final, { headers: { 'Content-Type': 'application/json', ...cors } }) : json({ error: '还没有复盘' }, 404)
       }
       // 说书人没生成 AI 复盘：结束时坐在桌上的玩家用自己的 AI 生成了传上来（带座位口令）
-      if (parts[2] === 'recap' && request.method === 'POST') {
+      // GET 先问能不能传（生成之前问，免得白花钱），POST 传上来
+      if (parts[2] === 'recap') {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-        const res = await stub.setRecap(token, await request.text())
-        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '你不在这一局里' ? 403 : res === '已经有 AI 复盘了' ? 409 : 400)
+        const res = request.method === 'POST' ? await stub.setRecap(token, await request.text()) : await stub.canRecap(token)
+        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '你没有坐在这个房间里' ? 403 : res === '已经有 AI 复盘了' ? 409 : 400)
       }
       if (parts[2] === 'ws') {
         if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 })
@@ -344,7 +345,9 @@ export class Room extends DurableObject<Env> {
       ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
       ...(recapBy ? { recapBy } : {}),
     }
-    await this.ctx.storage.put('final', JSON.stringify({ ...final, results }))
+    // 结束那一刻各座位的昵称：复盘长图画在座位下面（之后大家离座、换人也还是这一局的人）
+    const names = data.endSeats.seats.map((x) => x.name)
+    await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names }))
     await this.save()
     this.broadcastRoom(data)
     if (first) data.seats.forEach((_, seat) => this.notify(data, seat))
@@ -353,27 +356,46 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 说书人没设 AI、没生成复盘时，结束时坐在桌上的玩家可以用自己的 AI 代替生成：只在还没有复盘时收下，
-   * 和说书人传的一样发给所有人、记进战绩（AI 评的 MVP）。说书人之后自己生成了就换成说书人的
+   * 说书人没设 AI、没生成复盘时，房间里坐着的玩家可以用自己的 AI 代替生成：只在还没有复盘时收下，
+   * 和说书人传的一样发给所有人、记进战绩（AI 评的 MVP）。说书人之后自己生成了就换成说书人的。
+   * 结束后才坐下的人也可以（比如大家都离座了，有人回来补生成）：复盘只是按存档写的，不是投票，不影响谁记这局
    */
-  async setRecap(token: string, body: string): Promise<string> {
-    const data = await this.load()
+  private async recapTarget(data: RoomData | null, token: string): Promise<string | { final: FinalInfo; by: RecapBy }> {
     if (!data) return '没有这个房间'
     if (!data.ended) return '游戏还没结束'
-    const seats = data.endSeats?.seats ?? []
-    const seat = token ? seats.findIndex((s) => s.token === token) : -1
-    if (seat < 0) return '你不在这一局里'
-    if (body.length > 200_000) return '复盘太大了'
-    let recap: unknown
-    try { recap = JSON.parse(body) } catch { return '格式不对' }
-    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不对'
+    const ends = data.endSeats?.seats ?? []
+    let seat = token ? ends.findIndex((s) => s.token === token) : -1
+    let name = seat >= 0 ? ends[seat].name : ''
+    if (seat < 0 && token) {
+      seat = data.seats.findIndex((s) => s.token === token)
+      name = seat >= 0 ? data.seats[seat].name : ''
+    }
+    if (seat < 0) return '你没有坐在这个房间里'
     const raw = await this.ctx.storage.get<string>('final')
     if (!raw) return '还没有复盘'
     let final: FinalInfo
     try { final = JSON.parse(raw) as FinalInfo } catch { return '还没有复盘' }
     if (final.recap) return '已经有 AI 复盘了'
-    const recapBy = { seat, name: seats[seat].name.slice(0, 40) }
-    final = { ...final, recap, recapBy }
+    return { final, by: { seat, name: name.slice(0, 40) } }
+  }
+
+  /** 生成之前先问一下能不能传，免得 AI 白花钱：能传返回 ok */
+  async canRecap(token: string): Promise<string> {
+    const res = await this.recapTarget(await this.load(), token)
+    return typeof res === 'string' ? res : 'ok'
+  }
+
+  async setRecap(token: string, body: string): Promise<string> {
+    const data = await this.load()
+    const target = await this.recapTarget(data, token)
+    if (typeof target === 'string') return target
+    if (!data?.ended) return '游戏还没结束'
+    if (body.length > 200_000) return '复盘太大了'
+    let recap: unknown
+    try { recap = JSON.parse(body) } catch { return '格式不对' }
+    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不对'
+    const recapBy = target.by
+    const final: FinalInfo = { ...target.final, recap, recapBy }
     await this.ctx.storage.put('final', JSON.stringify(final))
     data.ended = { ...data.ended, recapBy, version: (data.endedSeq = (data.endedSeq ?? data.ended.version) + 1) }
     await this.save()

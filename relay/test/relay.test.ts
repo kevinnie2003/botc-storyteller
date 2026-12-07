@@ -579,6 +579,7 @@ describe('玩家代替说书人生成 AI 复盘', () => {
   const postRecap = (code: string, token: string, recap: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/recap`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(recap),
   })
+  const canRecap = (code: string, token: string) => exports.default.fetch(`${BASE}/rooms/${code}/recap`, { headers: { Authorization: `Bearer ${token}` } })
   const getFinal = async (code: string) => (await (await exports.default.fetch(`${BASE}/rooms/${code}/final`)).json()) as { recap: unknown; recapBy?: { seat: number; name: string } }
   const seatTok = (c: Client) => (c.log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken
 
@@ -587,8 +588,10 @@ describe('玩家代替说书人生成 AI 复盘', () => {
     expect((await postRecap(code, seatTok(players[0]), { mvpPlayer: '1号' })).status).toBe(400)
     await endGame(code, hostToken, 2)
     await host.waitFor('room', (m) => !!m.room.ended)
-    // 不在桌上的口令不收
+    // 不在桌上的口令不收；生成前先问一下
     expect((await postRecap(code, 'nope', { mvpPlayer: '1号' })).status).toBe(403)
+    expect((await canRecap(code, 'nope')).status).toBe(403)
+    expect((await canRecap(code, seatTok(players[0]))).status).toBe(200)
     expect((await postRecap(code, seatTok(players[1]), [1, 2])).status).toBe(400)
     const since = players[0].log.length
     expect((await postRecap(code, seatTok(players[1]), { mvpPlayer: '1号' })).status).toBe(200)
@@ -596,6 +599,7 @@ describe('玩家代替说书人生成 AI 复盘', () => {
     expect(r.room.ended?.recapBy).toEqual({ seat: 1, name: '玩家2' })
     expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1, name: '玩家2' } })
     expect((await postRecap(code, seatTok(players[0]), { mvpPlayer: '2号' })).status).toBe(409)
+    expect((await canRecap(code, seatTok(players[0]))).status).toBe(409)
     // 说书人同一次结束再传、没带复盘：玩家那份留着
     await endGame(code, hostToken, 2)
     expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1 } })
@@ -610,5 +614,22 @@ describe('玩家代替说书人生成 AI 复盘', () => {
     expect(after.recapBy).toBeUndefined()
     await host.settle()
     expect(host.room()?.ended?.recapBy).toBeUndefined()
+  })
+
+  it('大家都离座了，结束后才坐下的人也能补生成', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    for (const p of players) p.send({ type: 'leave' })
+    await host.waitFor('room', (m) => m.room.seats.every((x) => !x.taken))
+    const late = await connect(code)
+    late.send({ type: 'hello' })
+    late.send({ type: 'claim', seat: 1, name: '后来的' })
+    const tok = (await late.waitFor('seated')).seatToken
+    expect((await canRecap(code, tok)).status).toBe(200)
+    expect((await postRecap(code, tok, { mvpPlayer: '1号' })).status).toBe(200)
+    expect(await getFinal(code)).toMatchObject({ recap: { mvpPlayer: '1号' }, recapBy: { seat: 1, name: '后来的' } })
+    // 长图上的昵称还是结束时坐着的人
+    expect(await getFinal(code)).toMatchObject({ names: ['玩家1', '玩家2'] })
   })
 })

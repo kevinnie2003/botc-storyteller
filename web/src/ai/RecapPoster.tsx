@@ -171,7 +171,8 @@ export function recapWinnerIsGood(winner: string): boolean | null {
 /** 关键转折的时间是不是夜里（“第2夜”或 "Night 2"） */
 const isNightLabel = (when: string) => when.includes('夜') || /night/i.test(when) // i18n-ignore 认模型写的中文时间
 
-export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap: RecapData; icons: Record<string, string | null> }) {
+/** names：联机时各座位的昵称（结束游戏那一刻坐着的人），画在角色名下面；不开房间的局没有 */
+export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData; recap: RecapData; icons: Record<string, string | null>; names?: string[] }) {
   const winnerIsGood = recapWinnerIsGood(recap.winner)
   const dayCount = game.allLogs.filter((l) => l.type === 10).length
   const seats = game.playersAssignedCharacters
@@ -220,6 +221,9 @@ export function RecapPoster({ game, recap, icons }: { game: GameSaveData; recap:
                 ...rounded(nameSize(c.name, columns), 700), color: posterTeamColor(c.team),
                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%',
               }}>{c.name}</div>
+              {names?.[i] ? (
+                <div style={{ ...rounded(12, 700), color: black(0.55), marginTop: -3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{names[i]}</div>
+              ) : null}
               {!alive ? <div style={{ ...rounded(11, 700), color: black(0.5) }}>{t('已死亡')}</div> : null}
             </div>
           )
@@ -337,7 +341,7 @@ function imageAsDataURL(url: string): Promise<string | null> {
 }
 
 /** 把海报画成 PNG（2 倍） */
-export async function renderRecapPoster(game: GameSaveData, recap: RecapData): Promise<Blob | null> {
+export async function renderRecapPoster(game: GameSaveData, recap: RecapData, names?: string[]): Promise<Blob | null> {
   const host = document.createElement('div')
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;pointer-events:none;'
   document.body.appendChild(host)
@@ -345,7 +349,7 @@ export async function renderRecapPoster(game: GameSaveData, recap: RecapData): P
   try {
     const urls = [...new Set(game.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
     // 不用 flushSync：玩家页是在 useEffect 里调用的，那时 React 不让同步渲染，会画出空白。渲染完等节点出来再截
-    root.render(<RecapPoster game={game} recap={recap} icons={cachedIcons(urls)} />)
+    root.render(<RecapPoster game={game} recap={recap} icons={cachedIcons(urls)} names={names} />)
     for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return null

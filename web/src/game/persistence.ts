@@ -161,6 +161,7 @@ export async function archiveDeleteLocal(id: string) {
   await del(`${id}.png`, recapDB)
   await del(`${id}.v2.png`, recapDB)
   await del(`${id}.v3.png`, recapDB)
+  await del(`${id}.v4.png`, recapDB)
 }
 
 export async function archiveList(): Promise<ArchiveEntry[]> {
@@ -194,8 +195,8 @@ export function saveGame() {
 export async function recapLoad<T>(id: string): Promise<T | null> { return (await get<T>(id, recapDB)) ?? null }
 export async function recapSave(id: string, recap: unknown) { await set(id, recap, recapDB); emit({ kind: 'recap', id }) }
 // 复盘图的键名带版本号：之前在 Safari 上存下的旧图可能没画上图标（v1 = `${id}.png`），换个键名让它们重画一次
-// v3：座位上挂着“是酒鬼”的改成显示酒鬼，以前画的图重画一次
-const posterKey = (id: string) => `${id}.v3.png`
+// v3：座位上挂着“是酒鬼”的改成显示酒鬼，以前画的图重画一次；v4：联机局座位下面加了昵称
+const posterKey = (id: string) => `${id}.v4.png`
 export async function recapPosterLoad(id: string): Promise<Blob | null> { return (await get<Blob>(posterKey(id), recapDB)) ?? null }
-export async function recapPosterSave(id: string, png: Blob) { await set(posterKey(id), png, recapDB); await del(`${id}.png`, recapDB); await del(`${id}.v2.png`, recapDB) }
-export async function recapPosterDelete(id: string) { await del(posterKey(id), recapDB); await del(`${id}.png`, recapDB); await del(`${id}.v2.png`, recapDB) }
+export async function recapPosterSave(id: string, png: Blob) { await set(posterKey(id), png, recapDB); await del(`${id}.png`, recapDB); await del(`${id}.v2.png`, recapDB); await del(`${id}.v3.png`, recapDB) }
+export async function recapPosterDelete(id: string) { await del(posterKey(id), recapDB); await del(`${id}.png`, recapDB); await del(`${id}.v2.png`, recapDB); await del(`${id}.v3.png`, recapDB) }

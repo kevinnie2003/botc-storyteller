@@ -250,8 +250,9 @@ export interface FinalInfo {
   roles?: SeatRole[]
   /** AI 复盘是玩家代替说书人生成的（POST /rooms/<房间号>/recap） */
   recapBy?: RecapBy
-  /** 下面两个只有战绩里存的复盘有（中转记战绩时加上）：玩家评选 MVP 的结果（公布了才有）、各座位的昵称 */
+  /** 玩家评选 MVP 的结果（公布了才有）：只有战绩里存的复盘有（中转记战绩时加上） */
   mvp?: { counts: number[]; winners: number[] }
+  /** 结束那一刻各座位的昵称（中转加上；复盘长图画在座位下面） */
   names?: string[]
   /**
    * 这次“结束游戏”的记录编号：同一个存档里结束了第二次（说书人没开新的一局，减了人、重新发牌接着玩），
