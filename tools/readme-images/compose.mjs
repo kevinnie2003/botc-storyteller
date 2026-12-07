@@ -24,7 +24,7 @@ const english = {
   'whisper.jpg': ['Whispers', 'Whisper list with group chats, word blocks to build a line, and Show for big text'],
   'draft.jpg': ['First-night info', 'Minion and Demon info written from the grimoire, ready to edit and send'],
   'player-night.jpg': ['Receiving info', 'Choose players, read info and hold to see your character, no eyes closed'],
-  'player-day.jpg': ['Notes', 'Jot down claims, lock your character, and check every ability any time'],
+  'player-day.jpg': ['Notes', 'Jot down claims or mark them on the seat circle, lock your character, check every ability'],
   'ending.jpg': ['End and recap', 'Confetti for the winners, an MVP vote and a Storyteller rating, and the recap on every phone'],
   'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs and achievements'],
 }
@@ -38,7 +38,7 @@ const slides = [
   ['whisper.jpg', '私信，easy', '私信列表里有群聊，点词块拼一句话发过去，或者点展示变成大字举给他看', phone('phone-whispers.png') + phone('phone-chat.png') + phone('phone-show.png')],
   ['draft.jpg', '首夜信息，easy', '爪牙和恶魔信息按场上情况写好，提线木偶、罂粟种植者、魔术师都算进去，改完再发', ipad('ipad-draft.png')],
   ['player-night.jpg', '收信息，easy', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
-  ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png') + phone('p-notes.png') + phone('p-script.png')],
+  ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，也能在座位圆盘上标，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png', 310) + phone('p-notes.png', 310) + phone('p-notes-circle.png', 310) + phone('p-script.png', 310)],
   ['ending.jpg', '结束和复盘，easy', '胜利方放礼炮，大家评 MVP、给说书人打分，复盘推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
   ['stats.jpg', '查战绩，easy', '登录后每局自动记战绩，胜率、提名投票、MVP 一目了然，还能解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
 ]

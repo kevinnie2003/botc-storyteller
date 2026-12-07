@@ -1,5 +1,6 @@
 import { chromium } from 'playwright-core'
 import WebSocket from 'ws'
+import { readFileSync, existsSync } from 'node:fs'
 const B = process.env.WEB || 'http://localhost:5190'
 // README_LANG=en 拍英文版：浏览器语言设成 en-US，localStorage 的 Language 设成 en（界面默认中文，不跟系统），剧本用只写 id 的英文暗流涌动，截图存在 shots-en/
 const EN = process.env.README_LANG === 'en'
@@ -15,8 +16,15 @@ const L = EN ? {
   notepad: 'You are the Washerwoman ',
   // 私信截图：邪恶阵营的群（4号投毒者、6号小恶魔）、一条没读的私信、旁观的人、私信窗口里拼的话
   group: 'Evil team', groupSay: [[3, 'Who do we kill tonight?'], [5, 'Not #2 yet, they might be the Monk']],
-  whisper: 'I missed that, could you show me again?', spectator: 'Kim', saint: 'Saint', chatTail: 'one is the Demon',
-  notes: 'Day 1\n#3 claims Washerwoman, says #5 or #7 is the Chef\n#6 claims Fortune Teller, checked #1 and #3, no Demon\nKeep an eye on #2',
+  whisper: 'I missed that, could you show me again?', spectator: 'Kim', chatTail: 'one is the Demon',
+  notes: 'Day 1\n#1 claims Washerwoman, says #3 or #7 is the Empath\n#2 claims Fortune Teller, checked #3 and #6, no Demon\n#3 claims Empath, both neighbours good\nKeep an eye on #5',
+  // 笔记圆盘：座位、报的身份、像善良还是邪恶、备注
+  circle: [[0, 'Washerwoman', 'good', 'Says #3 or #7 is the Empath'], [1, 'Fortune Teller', 'unsure', 'Checked #3 and #6, no Demon'], [2, 'Empath', 'good', ''], [4, '', 'evil', 'Keep an eye on them']],
+  // 梦殒春宵（只在 choose.jpg 的麻脸巫婆那台手机上用）：英文官方剧本只写 id
+  sv: {
+    json: [{ id: '_meta', name: 'Sects & Violets', author: 'The Pandemonium Institute' }, ...'clockmaker dreamer snakecharmer mathematician flowergirl towncrier oracle savant seamstress philosopher artist juggler sage mutant sweetheart barber klutz eviltwin witch cerenovus pithag fanggu vigormortis nodashii vortox'.split(' ')],
+    board: ['Clockmaker', 'Dreamer', 'Snake Charmer', 'Mathematician', 'Flowergirl', 'Barber', 'Pit-Hag', 'Vortox'], bluffs: ['Oracle', 'Savant', 'Sage'], pick: 'Fang Gu',
+  },
   says: {
     d1: [[0, 'I am the Washerwoman, #3 or #7 is the Empath'], [1, 'I am the Fortune Teller, checked #3 and #6 last night, no Demon'], [2, 'I am the Empath, both my neighbours are good']],
     d2: [[4, 'I am the Butler, I picked #6 as my master']],
@@ -31,8 +39,14 @@ const L = EN ? {
   choose: '占卜师：请选择 2 名玩家',
   notepad: '你是 洗衣妇 ',
   group: '邪恶阵营', groupSay: [[3, '今晚刀谁？'], [5, '先别动 2号，可能是僧侣']],
-  whisper: '刚才没看清，能再给我看一下吗？', spectator: '小林', saint: '圣徒', chatTail: '其中有恶魔',
-  notes: '第一天\n3号 自称洗衣妇，说 5号或7号是厨师\n6号 跳了占卜师，昨晚查 1、3 没有恶魔\n要盯一下 2号',
+  whisper: '刚才没看清，能再给我看一下吗？', spectator: '小林', chatTail: '其中有恶魔',
+  notes: '第一天\n1号 自称洗衣妇，说 3号或7号是共情者\n2号 跳了占卜师，昨晚查 3、6 没有恶魔\n3号 自称共情者，两边都是好人\n要盯一下 5号',
+  circle: [[0, '洗衣妇', 'good', '说 3号或7号是共情者'], [1, '占卜师', 'unsure', '昨晚查 3、6 没有恶魔'], [2, '共情者', 'good', ''], [4, '', 'evil', '要盯一下']],
+  // 中文的梦殒春宵剧本不在仓库里（是别人整理的），从本机读，路径可以用 SV_SCRIPT 改；没有这个文件就不拍麻脸巫婆那张
+  sv: {
+    file: process.env.SV_SCRIPT || `${process.env.HOME}/Library/Mobile Documents/com~apple~CloudDocs/血染钟楼剧本JSON/官方已发行剧本/#梦殒春宵.json`,
+    board: ['钟表匠', '筑梦师', '舞蛇人', '数学家', '卖花女孩', '理发师', '麻脸巫婆', '涡流'], bluffs: ['神谕者', '博学者', '贤者'], pick: '方古',
+  },
   says: {
     d1: [[0, '我是洗衣妇，3号或7号是共情者'], [1, '我是占卜师，昨晚查了 3号和6号，没有恶魔'], [2, '我是共情者，我两边都是好人']],
     d2: [[4, '我是管家，昨晚选了 6号当主人']],
@@ -107,37 +121,42 @@ await snap(st, { path: D + 'ipad-start.png' })
   await snap(ph, { path: D + 'p-start.png' })
   await ph.context().close()
 }
-const setup = await st.evaluate(async (L) => {
+// 排一个 8 人板子开局：剧本 JSON、发的牌、恶魔伪装、首夜过后会有的标记
+const setupBoard = (page, game) => page.evaluate(async (L) => {
   const nav = await import('/src/nav.ts')
-  const json = await (await fetch(L.script)).json()
+  const json = L.json ?? await (await fetch(L.script)).json()
   nav.useNav.setState({ playJSON: json, loadLast: false, viewNumber: 1, demo: false })
   await new Promise((r) => setTimeout(r, 1500))
   const a = await import('/src/game/actions.ts')
   const { useGame } = await import('/src/game/store.ts')
   for (let k = 0; k < 20 && useGame.getState().playerCount < 8; k++) a.addPlayer()
-  // 一个正常的 8 人板子：5 镇民、1 外来者、1 爪牙、1 恶魔
-  const board = L.board
   const s0 = useGame.getState()
   const byName = (n) => s0.playableCharacters.find((c) => c.name === n)
   useGame.getState().set({
-    playersAssignedCharacters: board.map(byName),
+    playersAssignedCharacters: L.board.map(byName),
     notPresentedGoodCharacters: L.bluffs.map(byName),
   })
   a.startGame()
   await new Promise((r) => setTimeout(r, 800))
-  // 首夜过后会有的标记：洗衣妇的“镇民”“错误”、投毒者的“中毒”、占卜师的“红鲱鱼”
   const s = useGame.getState()
   const find = (from, word) => s.allReminders.find((r) => r.from === from && r.effect.includes(word)) ?? { from, effect: word, team: 0, isGlobal: false, playerId: -1, isReversed: false }
   const states = s.playersStates.map((x) => [...x])
-  for (const [seat, from, word] of L.marks) {
+  for (const [seat, from, word] of L.marks ?? []) {
     states[seat] = [...states[seat], { ...find(from, word), playerId: seat }]
   }
   s.set({ playersStates: states })
+  return useGame.getState().playersAssignedCharacters.map((c) => c.name + '/' + c.team)
+}, game)
+const openRoom = (page) => page.evaluate(async () => {
   const h = await import('/src/net/host.ts')
   await h.openRoom()
   await new Promise((r) => setTimeout(r, 1500))
-  return { code: h.useHost.getState().code, chars: useGame.getState().playersAssignedCharacters.map((c) => c.name + '/' + c.team) }
-}, L)
+  return h.useHost.getState().code
+})
+// 暗流涌动：一个正常的 8 人板子，5 镇民、1 外来者、1 爪牙、1 恶魔；首夜过后的标记有洗衣妇的“镇民”“错误”、投毒者的“中毒”、占卜师的“红鲱鱼”
+const tb = { script: L.script, board: L.board, bluffs: L.bluffs, marks: L.marks }
+const setup = { chars: await setupBoard(st, tb) }
+setup.code = await openRoom(st)
 console.log(JSON.stringify(setup))
 const { code, chars } = setup
 const names = L.names
@@ -237,25 +256,6 @@ await step('poisoner pick', async () => {
   await st.waitForTimeout(600); await snap(st, { path: D + 'phone-mark.png' })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
-// 选人和角色：6号 手机上，角色按镇民、外来者、爪牙、恶魔分组
-await step('player choose role', async () => {
-  await st.evaluate(async (seat) => {
-    const h = await import('/src/net/host.ts'); const { t } = await import('/src/i18n/index.ts'); const { chooseWhat } = await import('/src/net/choose.ts')
-    const o = { count: 1, roles: 1, notSelf: true }
-    h.sendChoose(seat, o, t('请选择 {what}', { what: chooseWhat(o) }))
-  }, seatB)
-  await pB.waitForTimeout(1200)
-  await pB.locator('button', { hasText: /^3/ }).first().click()
-  await pB.locator('button', { hasText: new RegExp(`^${L.saint}$`) }).first().click()
-  // 外来者一组滑到中间：上面是镇民，下面是外来者（选了圣徒），底下的按钮写着“确认 3号、圣徒”
-  await pB.getByText(T('外来者'), { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-choose-role.png' })
-  await pB.getByText(new RegExp('^' + T('确认'))).click(); await pB.waitForTimeout(500)
-})
-await step('phone night', async () => {
-  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await snap(st, { path: D + 'phone-night.png' })
-  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
-})
 // ——— 私信（说书人手机）：私信列表带群聊、和 2号 的私信窗口用词块拼一句话、点“展示”全屏大字 ———
 await step('whispers', async () => {
   // 邪恶阵营的群：4号投毒者、6号小恶魔，各说一句；5号发来一条私信还没读
@@ -286,17 +286,15 @@ await step('whispers', async () => {
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 // ——— 天亮 ———
-await step('go day', async () => {
-  await st.evaluate(async () => {
+const goDay = (page) => page.evaluate(async () => {
     const a = await import('/src/game/actions.ts'); a.goDay()
     await new Promise((r) => setTimeout(r, 500))
     const { useGame } = await import('/src/game/store.ts')
     const { settings } = await import('/src/settings/store.ts'); const t = await import('/src/town/timer.ts')
     settings().set('countdownSeconds', 300); t.timerState.previousTimerElapsed = 0; t.timerState.timerTimeStart = Date.now() - 74000; t.timerState.timerStopped = false
     t.timerState.gameStartTime = Date.now() - 1000 * 60 * 31; t.timerState.dayTimeStart = Date.now() - 1000 * 260; t.bumpTimer()
-  })
-  await st.waitForTimeout(1500)
 })
+await step('go day', async () => { await goDay(st); await st.waitForTimeout(1500) })
 await step('ipad day', async () => { await snap(st, { path: D + 'ipad-day.png' }) })
 await step('ipad room', async () => {
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: true }) })
@@ -311,21 +309,24 @@ await step('ipad room', async () => {
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: false }) })
 })
-await step('phone day', async () => {
-  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500); await snap(st, { path: D + 'phone-day.png' })
-  await st.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: true }) })
-  await st.waitForTimeout(800)
-  // 记事本的大字是可编辑的 div（不是 textarea，免得 iPhone 弹联系人）
-  await st.evaluate((text) => { const el = document.querySelector('.plain-textarea'); el.focus(); document.execCommand('insertText', false, text); el.blur() }, L.notepad)
-  await st.waitForTimeout(500); await snap(st, { path: D + 'phone-notepad.png' })
-  await st.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: false }) })
-  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
-})
 await step('player day locked', async () => {
   await pA.locator(`[aria-label="${T('锁住身份')}"]`).click(); await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
 })
 await step('player notes', async () => {
-  await pB.getByRole('button', { name: T('笔记'), exact: true }).click(); await pB.waitForTimeout(500)
+  // 圆盘：几个座位标了报的身份、像善良还是邪恶（存在手机上，按房间号存）
+  await pB.evaluate(async ([code, circle]) => {
+    const { usePlayer } = await import('/src/net/player.ts')
+    const chars = usePlayer.getState().script?.characters ?? []
+    const seats = {}
+    for (const [seat, role, side, note] of circle) {
+      const c = chars.find((x) => x.name === role)
+      seats[seat] = { ...(c ? { role: c.name, icon: c.imageURL, team: c.team } : {}), side, note }
+    }
+    localStorage.setItem('RoomSeatNotes', JSON.stringify({ code, seats }))
+    localStorage.setItem('RoomNotesTab', 'circle')
+  }, [code, L.circle])
+  await pB.getByRole('button', { name: T('笔记'), exact: true }).click(); await pB.waitForTimeout(800)
+  await snap(pB, { path: D + 'p-notes-circle.png' })
   await pB.getByText(T('文字'), { exact: true }).click(); await pB.waitForTimeout(300)
   await pB.locator('.plain-textarea').fill(L.notes)
   await pB.waitForTimeout(300); await snap(pB, { path: D + 'p-notes.png' })
@@ -373,10 +374,10 @@ await step('end game', async () => {
   await pA.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(6) })
   await pA.locator(`[aria-label="${T('点赞')}"]`).click(); await pA.waitForTimeout(800)
   await snap(pA, { path: D + 'p-win.png' })
-  // 6号小恶魔输了：也投了票、点了赞，往下滑看“我的表现”
+  // 6号小恶魔输了：也投了票、点了赞，停在最上面露出“失败”
   await pB.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(1) })
   await pB.locator(`[aria-label="${T('点赞')}"]`).click(); await pB.waitForTimeout(800)
-  await pB.getByText(T('我的表现'), { exact: true }).first().evaluate((el) => el.closest('div[style*="border"]')?.scrollIntoView({ block: 'start' }))
+  await pB.evaluate(() => document.querySelectorAll('.scroll-hidden').forEach((el) => { el.scrollTop = 0 }))
   await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-lose.png' })
   // 说书人的结算页：玩家评选 MVP 的进度、玩家评价、全场表现
   await st.waitForTimeout(1200); await snap(st, { path: D + 'ipad-review.png' })
@@ -419,4 +420,67 @@ await step('stats', async () => {
 })
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })
+
+// ——— 手机说书：不开房间的局（底栏是“记事本”，开着房间时那里是“私信”） ———
+await step('phone storyteller', async () => {
+  const ph = await ctx(390, 844)
+  await ph.goto(B + '/'); await ph.waitForTimeout(1500)
+  await setupBoard(ph, tb); await ph.waitForTimeout(1500)
+  // 加玩家后底下的“撤销”提示条要等它自己消失
+  await ph.getByText(T('撤销'), { exact: true }).first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
+  await snap(ph, { path: D + 'phone-night.png' })
+  await goDay(ph); await ph.waitForTimeout(1500)
+  await snap(ph, { path: D + 'phone-day.png' })
+  await ph.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: true }) })
+  await ph.waitForTimeout(800)
+  // 记事本的大字是可编辑的 div（不是 textarea，免得 iPhone 弹联系人）
+  await ph.evaluate((text) => { const el = document.querySelector('.plain-textarea'); el.focus(); document.execCommand('insertText', false, text); el.blur() }, L.notepad)
+  await ph.waitForTimeout(500); await snap(ph, { path: D + 'phone-notepad.png' })
+  await ph.context().close()
+})
+
+// ——— 夜里选人和角色：梦殒春宵的麻脸巫婆（暗流涌动里没有人夜里选角色），第二夜 ———
+await step('pit-hag', async () => {
+  const sv = { ...L.sv }
+  if (sv.file) {
+    if (!existsSync(sv.file)) throw new Error(`没有梦殒春宵剧本：${sv.file}（用 SV_SCRIPT 指定）`)
+    sv.json = JSON.parse(readFileSync(sv.file, 'utf8'))
+  }
+  const host = await ctx(1180, 820)
+  await host.goto(B + '/'); await host.waitForTimeout(1500)
+  await setupBoard(host, sv)
+  await host.evaluate(async () => { const a = await import('/src/game/actions.ts'); a.goDay(); await new Promise((r) => setTimeout(r, 300)); a.goNight() })
+  const room = await openRoom(host)
+  const hag = 6 // 7号 麻脸巫婆
+  const ws = []
+  for (let seat = 0; seat < 8; seat++) {
+    if (seat === hag) continue
+    const w = new WebSocket(`ws://localhost:8787/rooms/${room}/ws`)
+    await new Promise((r) => w.on('open', r))
+    w.send(JSON.stringify({ type: 'hello' })); w.send(JSON.stringify({ type: 'claim', seat, name: names[seat] }))
+    ws.push(w)
+  }
+  const p = await ctx(390, 844)
+  await p.goto(`${B}/online/?room=${room}`)
+  await p.locator(`[data-placeholder="${T('大家都认得的名字')}"]`).fill(names[hag])
+  await p.locator('button', { hasText: new RegExp(`^${hag + 1}`) }).first().click()
+  await p.waitForTimeout(1200)
+  // 和夜晚顺序里点“让他选”一样：按能力预先选好（一名玩家、一个角色），提示写“麻脸巫婆：请选择 1 名玩家、1 个角色”
+  await host.evaluate(async (seat) => {
+    const h = await import('/src/net/host.ts'); const { t } = await import('/src/i18n/index.ts'); const ch = await import('/src/net/choose.ts')
+    const { useGame } = await import('/src/game/store.ts')
+    const c = useGame.getState().playersAssignedCharacters[seat]
+    const o = ch.guessChoose(c.ability, '')
+    h.sendChoose(seat, o, t('{name}：请选择 {what}', { name: c.name, what: ch.chooseWhat(o) }))
+  }, hag)
+  await p.waitForTimeout(1500)
+  await p.locator('button', { hasText: /^3/ }).first().click()
+  await p.locator('button', { hasText: new RegExp(`^${sv.pick}$`) }).first().click()
+  // 滑到最下面：看得到外来者、爪牙、恶魔几组（选了方古），底下的按钮写着“确认 3号、方古”
+  await p.getByText(T('恶魔'), { exact: true }).last().evaluate((el) => el.parentElement.scrollIntoView({ block: 'end' }))
+  await p.waitForTimeout(400); await snap(p, { path: D + 'p-choose-role.png' })
+  ws.forEach((w) => w.close())
+  await host.evaluate(async () => { (await import('/src/net/host.ts')).closeRoom() })
+  await p.context().close(); await host.context().close()
+})
 await browser.close()

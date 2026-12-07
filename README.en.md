@@ -45,7 +45,7 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 
 ### On a phone
 
-Phones get their own layout: cards on top, the night order or voting panel below, and a bottom bar with Town, Info, Notepad, Log and AI. Tap a character name to read its ability. When a notepad sentence is ready, tap "Hide" to leave only large text you can hold up to a player.
+Phones get their own layout: cards on top, the night order or voting panel below, and a bottom bar with Town, Info, Notepad, Log and AI (Notepad becomes Whispers while a room is open). Tap a character name to read its ability. When a notepad sentence is ready, tap "Hide" to leave only large text you can hold up to a player.
 
 ![Storytelling on a phone](docs/images/en/phone.jpg)
 
