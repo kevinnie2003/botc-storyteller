@@ -68,7 +68,8 @@ export function guessChoose(ability: string, reminder: string): ChooseSettings {
     notSelf: count > 0 && /除你以外|除你及|除了你|不能是你|not yourself|other than yourself/i.test(ability), // i18n-ignore 匹配能力文字
     aliveOnly: count > 0 && !deadOnly && /存活|alive|living/i.test(clause), // i18n-ignore 匹配能力文字
     deadOnly,
-    notLast: count > 0 && /与上个夜晚不同|与上一夜不同|不能是上一夜|different to last night|different from last night/i.test(ability + reminder), // i18n-ignore 匹配能力文字
+    // 只看能力（提示里只认中文“不能是上一夜”）：恐惧之灵的提示“如果和上一晚不同就宣布”不是限制
+    notLast: count > 0 && (/与上个夜晚不同|与上一夜不同|different to last night|different from last night/i.test(ability) || /不能是上一夜/.test(reminder)), // i18n-ignore 匹配能力文字
     canSkip: /可以|\bmay\b|once per game/i.test(clause), // i18n-ignore 匹配能力文字
     withNote: false,
   }
@@ -76,21 +77,43 @@ export function guessChoose(ability: string, reminder: string): ChooseSettings {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** 英文官方剧本的夜晚提示不写放什么标记，常见的几个角色直接列出来：角色英文名 → 放在被选的人身上的标记 */
-const EN_MARKS: Record<string, string[]> = {
-  Poisoner: ['Poisoned'], Monk: ['Safe'], Imp: ['Dead'], Witch: ['Cursed'], "Devil's Advocate": ['Survives Execution'],
-  Sailor: ['Drunk'], Innkeeper: ['Safe', 'Drunk'], Cerenovus: ['Mad'], Exorcist: ['Chosen'], Butler: ['Master'],
-  Pukka: ['Poisoned'], Shabaloth: ['Dead'], Po: ['Dead'], Zombuul: ['Dead'], 'Fang Gu': ['Dead'], Vigormortis: ['Dead'],
-  'No Dashii': ['Dead'], Vortox: ['Dead'], Godfather: ['Dead'], Assassin: ['Dead'], Professor: ['Alive'], 'Bone Collector': ['Has Ability'],
+/**
+ * 官方角色（按官方 id）选好人以后放在被选的人身上的标记，用官方英文标记名。英文官方剧本的夜晚提示不写放什么标记，所以列全：
+ * all 是每个被选的人都放，one 是其中一人放（旅店老板的醉酒，说书人挑放谁），order 按玩家点的顺序一人一个（鹰身女妖第一个疯狂、第二个“2nd”），
+ * first 是首夜换成这几个（痢蛭首夜是中毒）。
+ * 只看得出“如果……”才放的（比如舞蛇人选中恶魔才中毒）不列，说书人自己判断
+ */
+const OFFICIAL_MARKS: Record<string, { all?: string[]; one?: string[]; order?: string[]; first?: string[] }> = {
+  sailor: { all: ['Drunk'] }, preacher: { all: ['No Ability'] }, innkeeper: { all: ['Safe'], one: ['Drunk'] }, monk: { all: ['Safe'] },
+  acrobat: { all: ['Chosen'] }, exorcist: { all: ['Chosen'] }, lycanthrope: { all: ['Dead'] }, professor: { all: ['Alive'] },
+  butler: { all: ['Master'] }, ogre: { all: ['Friend'] }, lunatic: { all: ['Chosen'] },
+  godfather: { all: ['Dead'] }, poisoner: { all: ['Poisoned'] }, devilsadvocate: { all: ['Survives Execution'] }, harpy: { order: ['Mad', '2nd'] },
+  witch: { all: ['Cursed'] }, cerenovus: { all: ['Mad'] }, fearmonger: { all: ['Fear'] }, assassin: { all: ['Dead'] }, widow: { all: ['Poisoned'] },
+  pukka: { all: ['Poisoned'] }, nodashii: { all: ['Dead'] }, imp: { all: ['Dead'] }, shabaloth: { all: ['Dead'] }, kazali: { all: ['Dead'] },
+  po: { all: ['Dead'] }, zombuul: { all: ['Dead'] }, vigormortis: { all: ['Dead'] }, vortox: { all: ['Dead'] }, fanggu: { all: ['Dead'] },
+  lordoftyphon: { all: ['Dead'] }, lleech: { all: ['Dead'], first: ['Poisoned'] }, alhadikhia: { order: ['1', '2', '3'] },
+  thief: { all: ['Negative Vote'] }, bureaucrat: { all: ['3 Votes'] }, bonecollector: { all: ['Has Ability'] },
 }
 
+/** 放标记：effect 放在每个被选的人身上；pick 是只放在第几个点的人身上（按顺序的）；one 是只放在其中一人身上，说书人挑 */
+export interface Mark { effect: string; pick?: number; one?: boolean }
+
 /**
- * 选好人以后，能直接给他们放上哪些标记：中文夜晚提示里写着“标记那名玩家中毒”的那几个，英文按 EN_MARKS。
- * “标记赌徒死亡”这种放在自己身上的不算
+ * 选好人以后，能直接给他们放上哪些标记。官方角色先按 OFFICIAL_MARKS（标记名对得上才算，中文剧本的标记是中文的就对不上）；
+ * 对不上就看中文夜晚提示里“标记那名玩家中毒”这种写法。“标记赌徒死亡”这种放在自己身上的不算
  */
-export function guessMarks(name: string, reminder: string, effects: string[]): string[] {
-  const en = EN_MARKS[name]
-  if (en) return effects.filter((e, i) => en.includes(e) && effects.indexOf(e) === i)
+export function guessMarks(role: { id?: string; name: string }, reminder: string, effects: string[], firstNight = false): Mark[] {
+  const has = (e: string) => effects.includes(e)
+  const spec = OFFICIAL_MARKS[(role.id ?? '').toLowerCase().replace(/[^a-z]/g, '')] ?? OFFICIAL_MARKS[role.name.toLowerCase().replace(/[^a-z]/g, '')]
+  if (spec) {
+    const all = (firstNight && spec.first) || spec.all || []
+    const marks: Mark[] = [
+      ...all.filter(has).map((effect) => ({ effect })),
+      ...(spec.one ?? []).filter(has).map((effect) => ({ effect, one: true })),
+      ...(spec.order ?? []).flatMap((effect, pick) => (has(effect) ? [{ effect, pick }] : [])),
+    ]
+    if (marks.length) return marks
+  }
   // 只看最后一次“选择……玩家”之后的：沙巴洛斯前面那句“标记那名玩家被复活”说的是上一晚选的人
   const picks = [...reminder.matchAll(/选择[^。，,]{0,6}玩家/g)].pop() // i18n-ignore 匹配夜晚提示
   const start = picks?.index !== undefined ? reminder.lastIndexOf('。', picks.index) + 1 : 0
@@ -100,5 +123,5 @@ export function guessMarks(name: string, reminder: string, effects: string[]): s
     if (!e.trim() || effects.indexOf(e) !== i || e.startsWith('是')) return false // i18n-ignore 标记文字
     const x = escapeRe(e.trim())
     return new RegExp(`(那名|这名|这两名|这些|两名|该|选中的|被选择的)玩家[^。，,；;]{0,4}?${x}|其中一人${x}`).test(text) // i18n-ignore 匹配夜晚提示
-  })
+  }).map((effect) => (new RegExp(`其中一人${escapeRe(effect.trim())}`).test(text) ? { effect, one: true } : { effect })) // i18n-ignore 匹配夜晚提示
 }

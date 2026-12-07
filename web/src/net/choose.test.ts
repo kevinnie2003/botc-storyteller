@@ -40,20 +40,35 @@ describe('让他选：按能力预先选好', () => {
     expect(guessChoose('每个夜晚*，你要选择一名玩家（与上个夜晚不同）：如果你选中了恶魔，他会得知你是驱魔人，但他当晚不会因其自身能力而被唤醒。', '')).toMatchObject({ count: 1, notLast: true, deadOnly: false })
     expect(guessChoose("Each night, choose a living player (different to last night): if executed tomorrow, they don't die.", '')).toMatchObject({ aliveOnly: true, notLast: true })
     expect(guessChoose('每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。', '')).toMatchObject({ notLast: false, deadOnly: false })
+    expect(guessChoose('Each night, choose a player: if you nominate & execute them, their team loses. All players know if you choose a new player.', 'The Fearmonger chooses a player. If the target is different to last night, announce that the Fearmonger has chosen a player.')).toMatchObject({ notLast: false })
   })
 
-  it('选好人后放哪个标记：中文看夜晚提示里“标记那名玩家…”，放在自己身上的不算；英文按常见角色的表', () => {
-    expect(guessMarks('投毒者', '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual(['中毒'])
-    expect(guessMarks('旅店老板', '让旅店老板选择两名玩家。标记这两名玩家不会死亡，并标记其中一人醉酒。', ['不会死亡', '醉酒'])).toEqual(['不会死亡', '醉酒'])
-    expect(guessMarks('水手', '让水手选择一名存活玩家。标记那名玩家或水手醉酒。', ['醉酒'])).toEqual(['醉酒'])
-    expect(guessMarks('赌徒', '让赌徒选择一名玩家和一个角色。如果赌徒猜错了，标记赌徒死亡。', ['死亡'])).toEqual([])
-    expect(guessMarks('占卜师', '让占卜师选择两名玩家。对他点头或摇头。', ['干扰项'])).toEqual([])
-    expect(guessMarks('沙巴洛斯', '上一夜被沙巴洛斯选择且当前已死亡的玩家之一可能被反刍，如果被反刍，标记那名玩家被复活。让沙巴洛斯选择两名玩家。标记这两名玩家死亡。', ['死亡', '复活'])).toEqual(['死亡'])
-    expect(guessMarks('教授', '教授可以选择一名死亡玩家。如果他这么做了，标记教授失去能力，然后如果那名玩家是镇民，标记那名玩家被复活。', ['复活', '失去能力'])).toEqual(['复活'])
-    expect(guessMarks('学徒', '对学徒展示一个镇民或爪牙标记。在魔典中，用那个角色标记代替学徒标记，并在一旁标识该玩家是学徒。', ['是学徒'])).toEqual([])
-    expect(guessMarks('Poisoner', 'The Poisoner chooses a player.', ['Poisoned'])).toEqual(['Poisoned'])
-    expect(guessMarks('Innkeeper', 'The Innkeeper chooses 2 players.', ['Safe', 'Safe', 'Drunk'])).toEqual(['Safe', 'Drunk'])
-    expect(guessMarks('Fortune Teller', 'The Fortune Teller chooses 2 players.', ['Red Herring'])).toEqual([])
+  it('选好人后放哪个标记：中文看夜晚提示里“标记那名玩家…”，放在自己身上的不算', () => {
+    const zh = (name: string, reminder: string, effects: string[]) => guessMarks({ id: '1_1', name }, reminder, effects)
+    expect(zh('投毒者', '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual([{ effect: '中毒' }])
+    // 旅店老板：两个人都不会死亡，醉酒只放其中一人
+    expect(zh('旅店老板', '让旅店老板选择两名玩家。标记这两名玩家不会死亡，并标记其中一人醉酒。', ['不会死亡', '醉酒'])).toEqual([{ effect: '不会死亡' }, { effect: '醉酒', one: true }])
+    expect(zh('水手', '让水手选择一名存活玩家。标记那名玩家或水手醉酒。', ['醉酒'])).toEqual([{ effect: '醉酒' }])
+    expect(zh('赌徒', '让赌徒选择一名玩家和一个角色。如果赌徒猜错了，标记赌徒死亡。', ['死亡'])).toEqual([])
+    expect(zh('占卜师', '让占卜师选择两名玩家。对他点头或摇头。', ['干扰项'])).toEqual([])
+    expect(zh('沙巴洛斯', '上一夜被沙巴洛斯选择且当前已死亡的玩家之一可能被反刍，如果被反刍，标记那名玩家被复活。让沙巴洛斯选择两名玩家。标记这两名玩家死亡。', ['死亡', '复活'])).toEqual([{ effect: '死亡' }])
+    expect(zh('教授', '教授可以选择一名死亡玩家。如果他这么做了，标记教授失去能力，然后如果那名玩家是镇民，标记那名玩家被复活。', ['复活', '失去能力'])).toEqual([{ effect: '复活' }])
+    expect(zh('学徒', '对学徒展示一个镇民或爪牙标记。在魔典中，用那个角色标记代替学徒标记，并在一旁标识该玩家是学徒。', ['是学徒'])).toEqual([])
+  })
+
+  it('官方角色按 id 查表（英文官方提示不写放什么标记）：按顺序的、其中一人的、首夜不一样的', () => {
+    const en = (id: string, effects: string[], first = false) => guessMarks({ id, name: id }, 'chooses a player.', effects, first)
+    expect(en('poisoner', ['Poisoned'])).toEqual([{ effect: 'Poisoned' }])
+    expect(en('innkeeper', ['Safe', 'Safe', 'Drunk'])).toEqual([{ effect: 'Safe' }, { effect: 'Drunk', one: true }])
+    expect(en('harpy', ['Mad', '2nd'])).toEqual([{ effect: 'Mad', pick: 0 }, { effect: '2nd', pick: 1 }])
+    expect(en('alhadikhia', ['1', '2', '3'])).toEqual([{ effect: '1', pick: 0 }, { effect: '2', pick: 1 }, { effect: '3', pick: 2 }])
+    expect(en('lleech', ['Dead', 'Poisoned'])).toEqual([{ effect: 'Dead' }])
+    expect(en('lleech', ['Dead', 'Poisoned'], true)).toEqual([{ effect: 'Poisoned' }])
+    expect(en('fortuneteller', ['Red Herring'])).toEqual([])
+    expect(en('gambler', ['Dead'])).toEqual([])
+    // 英文名也认；中文剧本拿官方 id 但标记是中文的：对不上就看提示文字
+    expect(guessMarks({ name: "Devil's Advocate" }, '', ['Survives Execution'])).toEqual([{ effect: 'Survives Execution' }])
+    expect(guessMarks({ id: 'poisoner', name: '投毒者' }, '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual([{ effect: '中毒' }])
   })
 
   it('理发师“交换角色”不算选角色；侍臣只选角色', () => {

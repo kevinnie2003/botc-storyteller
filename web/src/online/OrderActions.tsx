@@ -110,19 +110,31 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; picks: number[] }) {
   const states = useGame((s) => s.playersStates)
   const reminders = useGame((s) => s.allReminders)
+  const firstNight = useGame((s) => s.firstNightOrder)
+  const role = useGame((s) => s.playersAssignedCharacters[seat])
   const name = info.characterName
   const own = reminders.filter((r) => r.from === name && !r.isGlobal)
-  const marks = guessMarks(name, info.reminder, own.map((r) => r.effect))
-  return marks.map((effect) => {
-    const missing = picks.filter((p) => !states[p]?.some((r) => r.from === name && r.effect === effect))
+  const marks = guessMarks({ id: role?.id, name }, info.reminder, own.map((r) => r.effect), firstNight)
+  const has = (p: number, effect: string) => !!states[p]?.some((r) => r.from === name && r.effect === effect)
+  const label = (list: number[]) => list.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
+  return marks.flatMap(({ effect, pick, one }) => {
     const reminder = own.find((r) => r.effect === effect)
-    if (!missing.length || !reminder) return null
-    const seats = missing.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
-    return (
-      <button key={effect} style={{ ...chip, background: 'var(--ink)', color: 'var(--mainbg)' }} onClick={() => addSeatReminder(missing, { ...reminder, playerId: seat })}>
-        {t('给 {seats} 放上“{effect}”', { seats, effect })}
+    if (!reminder) return []
+    const button = (targets: number[]) => (
+      <button
+        key={`${effect}-${targets.join('-')}`}
+        style={{ ...chip, background: 'var(--ink)', color: 'var(--mainbg)' }}
+        onClick={() => addSeatReminder(targets, { ...reminder, playerId: seat })}
+      >
+        {t('给 {seats} 放上“{effect}”', { seats: label(targets), effect })}
       </button>
     )
+    // 按顺序的：只放在第几个点的人身上
+    if (pick !== undefined) return picks[pick] !== undefined && !has(picks[pick], effect) ? [button([picks[pick]])] : []
+    // 其中一人：每个人一个按钮，说书人挑；放上了就都不显示
+    if (one) return picks.some((p) => has(p, effect)) ? [] : picks.map((p) => button([p]))
+    const missing = picks.filter((p) => !has(p, effect))
+    return missing.length ? [button(missing)] : []
   })
 }
 
