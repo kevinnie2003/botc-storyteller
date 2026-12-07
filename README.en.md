@@ -121,7 +121,8 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 - Tap "End game" in the gear panel, confirm, and choose the winning team. This can't be undone.
 - Each player's phone shows whether they won or lost, with 30 seconds of fireworks for the winners.
 - Who counts as evil: Minions and Demons, unless marked Good. Everyone else (including the Lunatic and an Alchemist marked "Is The Alchemist") is good unless marked Evil. The Marionette is evil. If someone's team differs from their token, mark them Good or Evil during setup and the result will be right.
-- Everyone's phone shows the game timeline afterwards. If the Storyteller has AI set up, an AI recap is generated and shown on every phone when it's ready.
+- Everyone's phone shows the game timeline afterwards. If the Storyteller has AI set up, an AI recap is generated and shown on every phone when it's ready. If not, a player can make it on the end screen with their own AI key, and it shows up for everyone, Storyteller included.
+- Players vote for the game's MVP and can give the Storyteller an anonymous thumbs up or down. Once the Storyteller taps Reveal, everyone sees the counts.
 
 ![End and recap](docs/images/en/ending.jpg)
 

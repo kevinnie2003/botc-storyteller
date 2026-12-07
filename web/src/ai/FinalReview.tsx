@@ -15,8 +15,11 @@ const saveButton: React.CSSProperties = {
   background: 'transparent', color: 'var(--ink)', border: '3px solid var(--ink)', flexShrink: 0,
 }
 
-/** noRecap：没有 AI 复盘时那一页写什么（结算页还在等说书人生成，战绩里的就是没有了） */
-export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里') }: { final: FinalInfo; noRecap?: string }) {
+/**
+ * noRecap：没有 AI 复盘时那一页写什么（结算页还在等说书人生成，战绩里的就是没有了）；
+ * maker：没有 AI 复盘时放在下面（结算页上玩家用自己的 AI 代替说书人生成，ai/PlayerRecap）
+ */
+export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里'), maker }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode }) {
   // 挂着“是酒鬼”的座位显示酒鬼，不显示手上那张牌（结束游戏时算好的 roles）
   const game = useMemo(() => withTrueRoles(final.game as GameSaveData, final.roles), [final])
   const recap = useMemo(() => normalizeRecap(final.recap ?? null), [final])
@@ -68,13 +71,21 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
         {tab === 'timeline' ? <ReviewTimeline game={game} /> : posterURL ? (
           <>
+            {final.recapBy ? (
+              <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>
+                {t('由 {seat}号 {name} 用自己的 AI 生成', { seat: final.recapBy.seat + 1, name: final.recapBy.name })}
+              </div>
+            ) : null}
             <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }} />
             <button style={saveButton} onClick={() => { void savePoster() }}>{t('保存图片')}</button>
           </>
         ) : (
-          <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
-            {recap ? t('正在画复盘图…') : noRecap}
-          </div>
+          <>
+            <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
+              {recap ? t('正在画复盘图…') : noRecap}
+            </div>
+            {recap ? null : maker}
+          </>
         )}
       </div>
     </>

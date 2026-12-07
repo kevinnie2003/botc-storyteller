@@ -166,10 +166,18 @@ export interface EndedInfo {
   mvp?: MvpInfo
   /** 每个座位这局新达成的成就（登录了的玩家手机上算好发来的，按座位排，没发是 null）；只发给说书人 */
   achievements?: (AchievementNote[] | null)[]
-  /** 玩家给说书人点的赞、踩（匿名，只有数量）；只发给说书人 */
+  /** 玩家给说书人点的赞、踩（匿名，只有数量）；公布前只发给说书人，公布后大家都看得到 */
   rating?: { up: number; down: number }
-  /** 说书人公布了赞踩：玩家不能再改（发给所有人，数量还是只给说书人） */
+  /** 说书人公布了赞踩：玩家不能再改，也看得到数量 */
   ratingClosed?: boolean
+  /** AI 复盘是玩家代替说书人生成的（说书人没设 AI）：哪个座位、昵称。说书人那边看到就取来存进这一局 */
+  recapBy?: RecapBy
+}
+
+/** 代替说书人生成 AI 复盘的玩家 */
+export interface RecapBy {
+  seat: number
+  name: string
 }
 
 /** 玩家这局新达成的一个成就（account/stats.ts 的 gameAchievements 算的） */
@@ -240,6 +248,8 @@ export interface FinalInfo {
   recap: unknown
   /** 每个座位最后的真实身份（挂着“是酒鬼”的写酒鬼）和是不是邪恶，记进登录玩家的战绩 */
   roles?: SeatRole[]
+  /** AI 复盘是玩家代替说书人生成的（POST /rooms/<房间号>/recap） */
+  recapBy?: RecapBy
   /** 下面两个只有战绩里存的复盘有（中转记战绩时加上）：玩家评选 MVP 的结果（公布了才有）、各座位的昵称 */
   mvp?: { counts: number[]; winners: number[] }
   names?: string[]

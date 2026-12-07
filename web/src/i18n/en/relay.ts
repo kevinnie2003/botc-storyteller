@@ -24,4 +24,9 @@ export default {
   '这一局的存档太大了，没有同步': 'This game is too large to sync',
   '复盘太大了，没有同步': 'The recap is too large to sync',
   '这一局没有存复盘': 'No recap was saved for this game',
+  '你不在这一局里': "You weren't seated in this game",
+  '游戏还没结束': "The game isn't over yet",
+  '已经有 AI 复盘了': 'There is already an AI recap',
+  '没传上去': "Couldn't upload it",
+  '网络连接失败': 'Network connection failed',
 } satisfies Record<string, string>

@@ -17,6 +17,7 @@ import {
   Building, Triangle, Drill, Biohazard, Telescope, Orbit, Martini, Briefcase, UserRoundX,
   Rainbow, Worm, MessageSquareQuote, Dice5, BedSingle, MessageCircleHeart,
   CircleSlash, Cross, Ear, MessageCircleMore, Shovel, Clapperboard, Repeat1, Bot,
+  Podium, BadgePlus, TrendingUp, UsersRound, ChevronsUp, Infinity as InfinityIcon, Cpu, CircuitBoard, Diamond, MountainSnow,
 } from 'lucide-react'
 import { t } from '../i18n'
 import { isRoleName } from '../game/rules'
@@ -315,15 +316,34 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
       T(1, ThumbsUp, () => t('众望所归'), () => t('被同桌玩家投票评为本局 MVP')),
       T(5, PartyPopper, () => t('人气之星'), () => t('被同桌玩家评为 MVP 5 次')),
       T(20, Spotlight, () => t('万众瞩目'), () => t('被同桌玩家评为 MVP 20 次')),
+      T(50, Podium, () => t('名人堂'), () => t('被同桌玩家评为 MVP 50 次')),
     ],
   },
+  {
+    // 投给你的 MVP 票加起来（没当选的那几局的票也算）
+    id: 'peerVotes', cat: 'mvp', calc: (c) => c.tier(c.s.peerMvp.votes), badge: [
+      T(10, BadgePlus, () => t('小有名气'), () => t('累计得到 10 张 MVP 票')),
+      T(50, TrendingUp, () => t('人见人爱'), () => t('累计得到 50 张 MVP 票')),
+      T(200, UsersRound, () => t('万人迷'), () => t('累计得到 200 张 MVP 票')),
+    ],
+  },
+  { id: 'peerGoodMvp', cat: 'mvp', badge: B(ChevronsUp, () => t('中流砥柱'), () => t('在善良阵营被同桌玩家评为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && !p.evil)) },
+  { id: 'peerBothSides', cat: 'mvp', badge: B(InfinityIcon, () => t('八面玲珑'), () => t('在善良、邪恶阵营都被同桌玩家评为过 MVP')), calc: (c) => c.once(c.count((p) => !!p.peerMvp && !p.evil) > 0 && c.count((p) => !!p.peerMvp && p.evil) > 0 ? 1 : 0, 1) },
   { id: 'unanimous', cat: 'mvp', rare: true, badge: B(Ribbon, () => t('一致好评'), () => t('投 MVP 的人全都投了你（至少 5 票）')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && (p.peerVoters ?? 0) >= 5 && p.peerVotes === p.peerVoters)) },
   { id: 'peerLoseMvp', cat: 'mvp', badge: B(BadgeCheck, () => t('虽败犹荣'), () => t('输了，但被同桌玩家评为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && !p.win)) },
   { id: 'peerEvilMvp', cat: 'mvp', badge: B(Clapperboard, () => t('影帝'), () => t('在邪恶阵营被同桌玩家评为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && p.evil)) },
   { id: 'peerDeadMvp', cat: 'mvp', badge: B(Sparkles, () => t('英魂不散'), () => t('中途死了，还是被同桌玩家评为 MVP')), calc: (c) => c.many(c.perf((f, p) => !!f.death && !!p.peerMvp)) },
   { id: 'peerRepeat', cat: 'mvp', rare: true, badge: B(Repeat1, () => t('蝉联'), () => t('连着两局被同桌玩家评为 MVP')), calc: (c) => c.many(c.plays.filter((p, i) => !!p.peerMvp && !!c.plays[i + 1]?.peerMvp).length) },
-  // AI 复盘评的 MVP 只留一个，以玩家评选为主
-  { id: 'mvp', cat: 'mvp', badge: B(Bot, () => t('AI 钦点'), () => t('被 AI 复盘评为 MVP')), calc: (c) => c.many(c.s.mvp.win + c.s.mvp.lose + c.s.mvp.mvp) },
+  { id: 'peerThree', cat: 'mvp', rare: true, badge: B(MountainSnow, () => t('三连冠'), () => t('连着三局被同桌玩家评为 MVP')), calc: (c) => c.many(c.plays.filter((p, i) => !!p.peerMvp && !!c.plays[i + 1]?.peerMvp && !!c.plays[i + 2]?.peerMvp).length) },
+  // AI 复盘评的 MVP 少一点，以玩家评选为主
+  {
+    id: 'mvp', cat: 'mvp', repeat: true, calc: (c) => c.tier(c.s.mvp.win + c.s.mvp.lose + c.s.mvp.mvp), badge: [
+      T(1, Bot, () => t('AI 钦点'), () => t('被 AI 复盘评为 MVP')),
+      T(5, Cpu, () => t('AI 偏爱'), () => t('被 AI 复盘评为 MVP 5 次')),
+      T(20, CircuitBoard, () => t('AI 御用'), () => t('被 AI 复盘评为 MVP 20 次')),
+    ],
+  },
+  { id: 'doubleMvp', cat: 'mvp', badge: B(Diamond, () => t('双料 MVP'), () => t('同一局里 AI 复盘和同桌玩家都评你为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && (p.mvp?.length ?? 0) > 0)) },
 
   // ——— 一起玩的人 ———
   { id: 'mates10', cat: 'mates', badge: B(Users, () => t('广交朋友'), () => t('和 10 个不同的人一起玩过（要对方也登录）')), calc: (c) => c.once(c.s.mates.length, 10) },
