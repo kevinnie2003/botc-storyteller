@@ -649,6 +649,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
   const [rolePicks, setRolePicks] = useState<string[]>([])
   const [note, setNote] = useState('')
   const blocked = (i: number) => (!!m.notSelf && i === mySeat) || (!!m.aliveOnly && alive[i] === false)
+    || (!!m.deadOnly && alive.length > 0 && alive[i] !== false) || !!m.notSeats?.includes(i)
   // 只列镇民、外来者、爪牙、恶魔（剧本里混着的旅行者不算），按种类分组
   const teams: readonly string[] = CHOOSE_TEAMS.filter((x) => !m.roleTeams || m.roleTeams.includes(x))
   const roleList = roleCount ? (script?.characters ?? []).filter((c) => teams.includes(c.team)) : []

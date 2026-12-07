@@ -240,6 +240,19 @@ describe('选人、选角色', () => {
     expect(got.c3).toEqual({ picks: [], rolePicks: undefined, skipped: undefined, reply: '我猜我能看到一个邪恶玩家' })
     expect(got.c2).toEqual({ picks: [], rolePicks: undefined, skipped: true, reply: undefined })
   })
+
+  it('只能选死了的、不能选的座位（上一晚选过的）照收，座位号去重、去掉不像样的；不选人时不收', async () => {
+    const { host, players } = await openRoom(3)
+    send(host, [
+      { id: 'd1', seat: 0, kind: 'choose', text: '', count: 1, deadOnly: true, notSeats: [2, 2, -1, 'x' as never, 1.7] },
+      { id: 'd2', seat: 0, kind: 'choose', text: '', count: 0, roles: 1, deadOnly: true, notSeats: [1] },
+    ])
+    const inbox = await players[0].waitFor('inbox', (m) => m.messages.length === 2)
+    const [d1, d2] = inbox.messages
+    expect(d1).toMatchObject({ count: 1, deadOnly: true, notSeats: [2, 1] })
+    expect(d2.deadOnly).toBeUndefined()
+    expect(d2.notSeats).toBeUndefined()
+  })
 })
 
 describe('MVP 评选', () => {

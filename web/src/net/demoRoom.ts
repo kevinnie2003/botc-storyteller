@@ -83,7 +83,7 @@ export class DemoSocket {
         const picks: number[] = []
         for (let k = 2; picks.length < (x.count ?? 1) && k < n + 2; k += 3) {
           const p = (x.seat + k) % n
-          if (p !== x.seat && !picks.includes(p)) picks.push(p)
+          if (p !== x.seat && !picks.includes(p) && !x.notSeats?.includes(p)) picks.push(p)
         }
         x.picks = picks
         // 选角色：从剧本里挑前几个

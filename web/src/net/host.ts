@@ -641,8 +641,26 @@ export function sendText(seat: number, text: string): boolean {
 /** 让他在手机上选：几个人、几个角色（从剧本里选），能不能选自己、死人，能不能不发动、附带一句话 */
 export type ChooseOptions = ChooseSettings
 
-export function sendChoose(seat: number, opts: ChooseOptions, prompt: string): boolean {
-  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...opts })
+/**
+ * 这个座位上一次（之前的阶段，一般就是上一晚）让他选时选了哪些座位：驱魔人、魔鬼代言人不能选上一晚选过的。
+ * 上一次点了不发动或者没让他选过就是空的
+ */
+export function lastPicks(seat: number): number[] {
+  const { messages, room } = useHost.getState()
+  const phase = room?.phase ?? ''
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.seat !== seat || m.kind !== 'choose' || m.cancelled || m.phase === phase) continue
+    return m.skipped ? [] : m.picks ?? []
+  }
+  return []
+}
+
+export function sendChoose(seat: number, settings: ChooseOptions, prompt: string): boolean {
+  // “不能选上一晚选过的”在这里换成具体的座位
+  const { notLast, ...opts } = settings
+  const notSeats = notLast && opts.count ? lastPicks(seat) : []
+  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...opts, ...(notSeats.length ? { notSeats } : {}) })
   if (ok) logSent(seat, isTextChoose(opts) ? t('请发动能力：{prompt}', { prompt }) : t('请选 {what}', { what: chooseWhat(opts) }))
   return ok
 }
