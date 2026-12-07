@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, changeSeat, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { relayURL } from '../net/relay'
 import { accountAvailable, useAccount } from '../net/account'
@@ -1169,7 +1169,7 @@ function ScriptPage({ onClose }: { onClose: () => void }) {
       id: c.id || c.name, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team as Team,
       firstNightOrder: c.firstNightOrder ?? 0, otherNightOrder: c.otherNightOrder ?? 0,
     }))
-    return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled) }
+    return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [] }
   }, [script])
   const save = async () => {
     setSaving(true)
@@ -1452,11 +1452,87 @@ function GroupButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换 */
+/** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到 */
+function GroupAskPage({ onClose }: { onClose: () => void }) {
+  const seat = usePlayer((s) => s.seat)
+  const seats = usePlayer((s) => s.room?.seats) ?? []
+  const [name, setName] = useState('')
+  const [picked, setPicked] = useState<number[]>([])
+  const [flash, setFlash] = useState('')
+  const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))
+  const send = () => { if (askGroup(name.trim(), picked)) onClose(); else setFlash(t('网不好，连上后再发')) }
+  return (
+    <div style={{ ...page, zIndex: 41, gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('拉群##申请')}</div>
+        <CloseButton onClick={onClose} />
+      </div>
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选要拉进群的人。说书人同意后群才会建好，被拉的人才看得到。')}</div>
+      <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（可以不写）')} style={field} />
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8, alignContent: 'start' }}>
+        {seats.map((x, i) => {
+          if (i === seat) return null
+          const on = picked.includes(i)
+          return (
+            <button key={i} onClick={() => toggle(i)} style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '10px 6px', borderRadius: 14, border: '2.5px solid var(--ink)',
+              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)', minWidth: 0,
+            }}>
+              <span style={rounded(18, 900)}>{t('{n}号', { n: i + 1 })}</span>
+              <span style={{ ...rounded(13, 700), opacity: x.name ? 0.85 : 0.5, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.name || t('还没人坐')}</span>
+            </button>
+          )
+        })}
+      </div>
+      {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
+      <button disabled={!picked.length} onClick={send} style={bigButton(true, !picked.length)}>
+        {picked.length ? t('发给说书人（{n} 人）', { n: picked.length }) : t('发给说书人')}
+      </button>
+    </div>
+  )
+}
+
+/** 我的拉群申请：等说书人同意时能撤回；说书人没同意时告诉我，点“知道了”收起 */
+function GroupAskStatus() {
+  const ask = usePlayer((s) => s.groupAsk)
+  const seats = usePlayer((s) => s.room?.seats)
+  if (!ask) return null
+  const names = ask.seats.map((x) => (seats?.[x]?.name ? t('{n}号 {name}', { n: x + 1, name: seats[x].name }) : t('{n}号', { n: x + 1 }))).join(t('、'))
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
+      <div style={{ ...rounded(14, 800), flex: 1, minWidth: 0, lineHeight: 1.4 }}>
+        {ask.declined ? t('说书人没有同意拉群：{names}', { names }) : t('已申请拉群：{names}。等说书人同意', { names })}
+      </div>
+      <button onClick={() => { clearGroupAsk() }} style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}>
+        {ask.declined ? t('知道了') : t('撤回')}
+      </button>
+    </div>
+  )
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button aria-label={t('关闭')} onClick={onClick} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <SFIcon name="xmark" size={22} weight="bold" />
+    </button>
+  )
+}
+
+/** 群聊页右上角“拉群”：选人发给说书人，同意了才建 */
+function AskGroupButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} style={{ ...rounded(15, 900), height: 40, padding: '0 14px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      <SFIcon name="plus" size={15} weight="bold" />{t('拉群##申请')}
+    </button>
+  )
+}
+
+/** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换。右上角可以申请拉群 */
 function GroupPage({ onClose }: { onClose: () => void }) {
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
   const seats = usePlayer((s) => s.room?.seats)
+  const [asking, setAsking] = useState(false)
   const [current, setCurrent] = useState(groups[0]?.id ?? '')
   const [version, setVersion] = useState(0)
   const unread = useGroupUnread(version)
@@ -1479,15 +1555,16 @@ function GroupPage({ onClose }: { onClose: () => void }) {
       <div style={{ ...page, zIndex: 40, gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ ...rounded(22, 900), flex: 1 }}>{t('群聊')}</div>
-          <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <SFIcon name="xmark" size={22} weight="bold" />
-          </button>
+          <AskGroupButton onClick={() => setAsking(true)} />
+          <CloseButton onClick={onClose} />
         </div>
+        <GroupAskStatus />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', opacity: 0.6 }}>
           <SFIcon name="bubble.left.and.bubble.right" size={44} />
           <div style={rounded(17, 800)}>{t('你不在任何群里')}</div>
-          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('说书人拉你进群后，群里的消息会在这里。')}</div>
+          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('说书人拉你进群后，群里的消息会在这里。也可以点“拉群”选人，说书人同意后就建好。')}</div>
         </div>
+        {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
       </div>
     )
   }
@@ -1503,9 +1580,8 @@ function GroupPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupTitle(g)}</div>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <SFIcon name="xmark" size={22} weight="bold" />
-        </button>
+        <AskGroupButton onClick={() => setAsking(true)} />
+        <CloseButton onClick={onClose} />
       </div>
       {groups.length > 1 ? (
         <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>
@@ -1517,6 +1593,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       ) : null}
+      <GroupAskStatus />
       <div style={{ ...rounded(13, 700), opacity: 0.6 }}>
         {t('成员：{names}', { names: g.seats.map((s) => who(s)).join(t('、')) || t('（没有人）') })}
       </div>
@@ -1540,6 +1617,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
+      {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
     </div>
   )
 }

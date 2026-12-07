@@ -10,7 +10,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, openWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -274,13 +274,31 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
   const whispers = useHost((s) => s.whispers)
   const roomSeats = useHost((s) => s.room?.seats)
   const groups = useHost((s) => s.groups)
+  const asks = useHost((s) => s.groupAsks)
   const players = useGame((s) => s.playersAssignedCharacters)
   const divider = '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)'
+  /** 拉群申请里的一个人：座位、昵称、角色（说书人好判断这群该不该建） */
+  const member = (x: number) => `${seatLabel(x, roomSeats?.[x]?.name)}${players[x]?.name ? ` · ${players[x].name}` : ''}`
   return (
     <div data-tour="room.whispers" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 4 }}>
       <STPageHeader title={t('私信')} onClose={onClose} />
       <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('点一个人和他私信，或者打开群聊。发出去的会显示在对方手机上。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        {/* 玩家的拉群申请：同意了才建群，群里的人才看得到 */}
+        {asks.map((a) => (
+          <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '2.5px solid var(--ink)', background: 'var(--paper)' }}>
+            <div style={{ ...rounded(16, 900), lineHeight: 1.3 }}>
+              {a.name ? t('{who} 想拉群“{name}”', { who: seatLabel(a.from, roomSeats?.[a.from]?.name), name: a.name }) : t('{who} 想拉群', { who: seatLabel(a.from, roomSeats?.[a.from]?.name) })}
+            </div>
+            <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.75 }}>
+              {t('成员：{names}', { names: [a.from, ...a.seats].map(member).join(t('、')) })}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('同意，建群')}</button>
+              <button onClick={() => answerGroupAsk(a.id, false)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '2.5px solid var(--ink)', color: 'var(--ink)' }}>{t('不同意')}</button>
+            </div>
+          </div>
+        ))}
         {/* 群聊排在最上面（说书人拉的群），没有群时给一个拉群的入口 */}
         {groups.map((g) => {
           const last = g.messages.at(-1)
@@ -600,10 +618,18 @@ const seatLabel = (i: number, nick?: string) => (nick ? t('{n}号 {name}', { n: 
 /** 拉群：说书人挑几个座位进群，群里的人和说书人都能发（比如邪恶阵营夜里商量）。新的一局自动解散 */
 function Groups({ onEdit }: { onEdit: (g: GroupInfo | 'new') => void }) {
   const groups = useHost((s) => s.groups)
+  const asks = useHost((s) => s.groupAsks.length)
   const roomSeats = useHost((s) => s.room?.seats)
   return (
     <STSection title={t('拉群')}>
-      <STRow title={t('把几个玩家拉进一个群')} hint={t('群里的人和你都能发消息，别人看不到。比如让邪恶阵营夜里商量。新的一局自动解散。')}>
+      {asks ? (
+        <button onClick={openWhisperList} style={{ ...rounded(15, 900), display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--mainbg)', textAlign: 'left' }}>
+          <SFIcon name="person.2" size={16} />
+          <span style={{ flex: 1 }}>{t('{n} 个玩家想拉群，去看看', { n: asks })}</span>
+          <SFIcon name="chevron.right" size={14} weight="bold" />
+        </button>
+      ) : null}
+      <STRow title={t('把几个玩家拉进一个群')} hint={t('群里的人和你都能发消息，别人看不到。比如让邪恶阵营夜里商量。玩家也可以申请拉群，你同意了才建。新的一局自动解散。')}>
         <div><STChoice selected={false} onClick={() => onEdit('new')}><span style={rounded(16, 800)}>{t('拉群…')}</span></STChoice></div>
       </STRow>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

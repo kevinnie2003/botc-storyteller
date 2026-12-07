@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData } from './accounts'
@@ -217,6 +217,8 @@ interface RoomData {
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
+  /** 玩家的拉群申请（说书人同意了就变成群） */
+  groupAsks?: GroupAsk[]
   /** 游戏结束后玩家发来的这局新达成的成就：座位口令 → 列表（换了人的座位不算） */
   achievements?: Record<string, AchievementNote[]>
   updatedAt: number
@@ -513,6 +515,24 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /** 拉群申请变了：说书人收到还没回的，申请的人收到自己的 */
+  private pushGroupAsks(data: RoomData) {
+    for (const ws of this.sockets()) {
+      const w = this.who(ws)
+      if (w.role === 'host' || w.role === 'player') this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, w.role === 'host' ? -1 : w.seat) })
+    }
+  }
+
+  private asksFor(data: RoomData, seat: number): GroupAsk[] {
+    const all = data.groupAsks ?? []
+    return seat < 0 ? all.filter((a) => !a.declined) : all.filter((a) => a.from === seat)
+  }
+
+  /** 这个座位换了人（离开、被移出）：他的拉群申请也删掉 */
+  private dropAsks(data: RoomData, seat: number) {
+    if (data.groupAsks?.some((a) => a.from === seat)) data.groupAsks = data.groupAsks.filter((a) => a.from !== seat)
+  }
+
   private async loadLive() {
     if (this.liveData === undefined) this.liveData = (await this.ctx.storage.get<{ grimoire: GrimoireInfo; story: LiveStory | null }>('live')) ?? null
     return this.liveData
@@ -671,6 +691,7 @@ export class Room extends DurableObject<Env> {
           ws.serializeAttachment({ role: 'host' } satisfies Who)
           this.send(ws, this.hostMsg(data))
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, -1) })
+          this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, -1) })
           this.broadcastRoom(data)
           await this.backfillMvp(data)
           return
@@ -700,6 +721,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
           this.send(ws, { type: 'ratePick', up: data.rating?.[msg.seatToken] ?? null })
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
+          this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, seat) })
           this.broadcastRoom(data)
           return
         }
@@ -938,6 +960,46 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'groupAsk': {
+        if (who.role !== 'player') return
+        const seat = who.seat
+        const had = (data.groupAsks ?? []).some((a) => a.from === seat && !a.declined)
+        this.dropAsks(data, seat)
+        const ask = msg.ask
+        let fresh = false
+        if (ask) {
+          const id = String(ask.id ?? '').slice(0, 64)
+          const seats = [...new Set((Array.isArray(ask.seats) ? ask.seats : []).map((s) => Math.floor(Number(s))))]
+            .filter((s) => s >= 0 && s < data.seats.length && s !== seat).sort((a, b) => a - b)
+          if (!id || seats.length === 0 || (data.groups ?? []).some((g) => g.id === id)) return
+          const asks = data.groupAsks ?? (data.groupAsks = [])
+          asks.push({ id, from: seat, name: String(ask.name ?? '').trim().slice(0, 20), seats, at: Date.now() })
+          fresh = !had
+        }
+        await this.save()
+        this.pushGroupAsks(data)
+        if (fresh) this.notifyHost(data, 'call')
+        return
+      }
+
+      case 'groupAnswer': {
+        if (who.role !== 'host') return
+        const ask = (data.groupAsks ?? []).find((a) => a.id === msg.id && !a.declined)
+        if (!ask) return
+        const groups = data.groups ?? (data.groups = [])
+        if (msg.ok) {
+          if (groups.length >= MAX_GROUPS) return
+          groups.push({ id: ask.id, name: ask.name, seats: [ask.from, ...ask.seats].filter((s) => s < data.seats.length).sort((a, b) => a - b), messages: [] })
+          data.groupAsks = (data.groupAsks ?? []).filter((a) => a !== ask)
+        } else {
+          ask.declined = true
+        }
+        await this.save()
+        if (msg.ok) this.pushGroups(data)
+        this.pushGroupAsks(data)
+        return
+      }
+
       case 'groupDelete': {
         if (who.role !== 'host') return
         data.groups = (data.groups ?? []).filter((g) => g.id !== msg.id)
@@ -1000,9 +1062,11 @@ export class Room extends DurableObject<Env> {
       case 'leave': {
         if (who.role !== 'player') return
         data.seats[who.seat] = { token: null, name: '' }
+        this.dropAsks(data, who.seat)
         await this.save()
         ws.serializeAttachment({ role: 'guest' } satisfies Who)
         this.broadcastRoom(data)
+        this.pushGroupAsks(data)
         return
       }
 
@@ -1080,6 +1144,10 @@ export class Room extends DurableObject<Env> {
         data.script = {
           name: String(s?.name ?? '').slice(0, 60), characters: clean(s?.characters), travelers: clean(s?.travelers), fabled: clean(s?.fabled),
           travelerSeats: Math.max(0, Math.min(20, Math.floor(Number(s?.travelerSeats)) || 0)),
+          jinxes: (Array.isArray(s?.jinxes) ? s.jinxes : []).slice(0, 60).map((j) => ({
+            name: String(j.name ?? '').slice(0, 60), description: String(j.description ?? '').slice(0, 600),
+            imageURL: String(j.imageURL ?? '').slice(0, 300), type: Number(j.type) === 0 ? 0 : 1,
+          })),
         }
         await this.save()
         for (const ws of this.sockets()) {
@@ -1159,6 +1227,7 @@ export class Room extends DurableObject<Env> {
         delete data.rating
         delete data.ratingClosed
         data.groups = []
+        data.groupAsks = []
         data.timer = null
         await this.ctx.storage.delete('final')
         data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
@@ -1168,6 +1237,7 @@ export class Room extends DurableObject<Env> {
         data.seats.forEach((_, i) => this.pushInbox(data, i))
         this.pushHost(data)
         this.pushGroups(data)
+        this.pushGroupAsks(data)
         return
       }
 
@@ -1177,8 +1247,10 @@ export class Room extends DurableObject<Env> {
         if (!(seat >= 0 && seat < data.seats.length)) return
         this.unseat(seat)
         data.seats[seat] = { token: null, name: '' }
+        this.dropAsks(data, seat)
         await this.save()
         this.broadcastRoom(data)
+        this.pushGroupAsks(data)
         return
       }
 

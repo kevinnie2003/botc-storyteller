@@ -175,6 +175,19 @@ export interface GroupInfo {
   messages: GroupMessage[]
 }
 
+/** 玩家申请拉的群：说书人同意后才建成群。只有说书人和申请的人看得到，每个座位同时只有一个申请 */
+export interface GroupAsk {
+  id: string
+  /** 谁申请的（座位号，从 0 开始），建群时自动算在群里 */
+  from: number
+  name: string
+  /** 想拉进群的其他座位 */
+  seats: number[]
+  at: number
+  /** 说书人没同意：留着给申请的人看一眼，他点“知道了”才删；说书人那边不再显示 */
+  declined?: boolean
+}
+
 export interface GroupMessage {
   id: string
   /** 谁发的：座位号，说书人是 -1 */
@@ -564,6 +577,15 @@ export interface ScriptInfo {
   fabled?: ScriptCharacter[]
   /** 几个座位是旅行者（公开的）：玩家页按其余人数显示默认配置 */
   travelerSeats?: number
+  /** 相克规则和剧本写的特殊状态（type 1 相克，0 状态） */
+  jinxes?: ScriptJinx[]
+}
+
+export interface ScriptJinx {
+  name: string
+  description: string
+  imageURL: string
+  type: number
 }
 
 /** 浏览器给的推送订阅（PushSubscription.toJSON()） */
@@ -605,6 +627,8 @@ export type ClientMessage =
   | { type: 'rateHost'; up: boolean | null }
   /** 在群里发言（成员和说书人） */
   | { type: 'groupSay'; group: string; id: string; text: string }
+  /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
+  | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[] } | null }
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
@@ -624,6 +648,8 @@ export type ClientMessage =
   /** 拉群、改群（按 id，没有就新建）、解散 */
   | { type: 'group'; id: string; name: string; seats: number[] }
   | { type: 'groupDelete'; id: string }
+  /** 同意（建群）或不同意玩家的拉群申请 */
+  | { type: 'groupAnswer'; id: string; ok: boolean }
   /** 允许旁观的人看魔典；允许时说书人把魔典、夜晚顺序、记录随时发过来（grimoireLive） */
   | { type: 'watchGrimoire'; allow: boolean }
   | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory }
@@ -648,6 +674,8 @@ export type ServerMessage =
   | { type: 'ratePick'; up: boolean | null }
   /** 我所在的群（说书人收到全部） */
   | { type: 'groups'; groups: GroupInfo[] }
+  /** 拉群申请：说书人收到还没回的全部，玩家只收到自己的（包括没同意的） */
+  | { type: 'groupAsks'; asks: GroupAsk[] }
   // 给旁观的人
   | { type: 'watching'; id: string; name: string; watchToken: string }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */

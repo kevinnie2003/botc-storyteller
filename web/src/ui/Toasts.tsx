@@ -16,6 +16,8 @@ export interface Toast {
   message?: string
   /** 点“回复” */
   onReply?: () => void
+  /** 按钮上的字，默认“回复” */
+  replyLabel?: string
   /** 点“回复”或 × 时调用（比如把私信标成已读）；合并时每一条的都会调用。自己收起时不调用 */
   markRead?: () => void
 }
@@ -96,7 +98,7 @@ export function ToastHost() {
             <button
               onClick={() => { remove(item.key); item.markRead?.(); item.onReply?.() }}
               style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}
-            >{t('回复')}</button>
+            >{item.replyLabel ?? t('回复')}</button>
           ) : null}
           <button
             aria-label={t('关掉')}
