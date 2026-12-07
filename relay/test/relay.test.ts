@@ -209,6 +209,39 @@ describe('新的一晚', () => {
   })
 })
 
+describe('选人、选角色', () => {
+  it('设置只留认识的；人和角色都不选就是只打字回答；选的角色、附带的话按设置收；说书人允许才能不发动', async () => {
+    const { host, players } = await openRoom(3)
+    send(host, [
+      // 麻脸巫婆：一名玩家和一个角色，不认识的阵营去掉，角色最多 5 个
+      { id: 'c1', seat: 0, kind: 'choose', text: '', count: 1, roles: 9, roleTeams: ['townsfolk', 'outsider', 'traveler'], notSelf: true, aliveOnly: 'yes' as never },
+      // 哲学家：只选角色，可以不发动、附带一句话
+      { id: 'c2', seat: 0, kind: 'choose', text: '', count: 0, roles: 1, canSkip: true, withNote: true },
+      // 人和角色都不选：只让他打字回答，一定收他写的话
+      { id: 'c3', seat: 0, kind: 'choose', text: '', count: 0 },
+    ])
+    const inbox = await players[0].waitFor('inbox', (m) => m.messages.length === 3)
+    const [c1, c2, c3] = inbox.messages
+    expect(c1).toMatchObject({ count: 1, roles: 5, roleTeams: ['townsfolk', 'outsider'], notSelf: true })
+    expect(c1.aliveOnly).toBeUndefined()
+    expect(c1.canSkip).toBeUndefined()
+    expect(c2).toMatchObject({ count: 0, roles: 1, canSkip: true, withNote: true })
+    expect(c2.roleTeams).toBeUndefined()
+    expect(c3).toMatchObject({ count: 0, withNote: true })
+    expect(c3.roles).toBeUndefined()
+
+    // 没开“可以不发动”：点了不发动也照常记选的人；附带的话选角色时收（没剧本只能打字），只打字回答的也收
+    players[0].send({ type: 'respond', id: 'c1', picks: [1], roles: ['筑梦师', '  '], skip: true, note: '写一句' })
+    players[0].send({ type: 'respond', id: 'c3', picks: [], roles: ['小恶魔'], note: '我猜我能看到一个邪恶玩家' })
+    players[0].send({ type: 'respond', id: 'c2', picks: [1], roles: ['僧侣'], skip: true, note: '不发动' })
+    const h = await host.waitFor('host', (m) => ['c1', 'c2', 'c3'].every((id) => m.messages.find((x) => x.id === id)?.picks))
+    const got = Object.fromEntries(h.messages.map((x) => [x.id, { picks: x.picks, rolePicks: x.rolePicks, skipped: x.skipped, reply: x.reply }]))
+    expect(got.c1).toEqual({ picks: [1], rolePicks: ['筑梦师'], skipped: undefined, reply: '写一句' })
+    expect(got.c3).toEqual({ picks: [], rolePicks: undefined, skipped: undefined, reply: '我猜我能看到一个邪恶玩家' })
+    expect(got.c2).toEqual({ picks: [], rolePicks: undefined, skipped: true, reply: undefined })
+  })
+})
+
 describe('MVP 评选', () => {
   it('游戏结束前不能投；公布前只看得到几个人投了；可以改票、投自己；都投完自动公布，平票并列；公布后不能再改', async () => {
     const { code, hostToken, host, players } = await openRoom(4)

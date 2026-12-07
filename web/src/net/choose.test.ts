@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { chooseResult, chooseStatus, chooseWhat, guessChoose, isTextChoose } from './choose'
+import type { RoomMessage } from './protocol'
+
+describe('让他选：按能力预先选好', () => {
+  it('麻脸巫婆、洗脑师：一名玩家和一个角色；洗脑师只能选善良角色', () => {
+    expect(guessChoose('每个夜晚*，你要选择一名玩家和一个角色，如果该角色不在场，他变成该角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: undefined, canSkip: false })
+    expect(guessChoose('每个夜晚，你要选择一名玩家和一个善良角色，他明天白天和夜晚需要“疯狂”地证明自己是这个角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
+    expect(guessChoose('Each night, choose a player & a good character: they are "mad" they are this character tomorrow, or might be executed.', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
+  })
+
+  it('哲学家：只选角色，可以不发动', () => {
+    expect(guessChoose('每局游戏限一次，你可以在夜晚时选择一个善良角色：你获得该角色的能力。如果这个角色在场，他醉酒。', '')).toMatchObject({ count: 0, roles: 1, roleTeams: ['townsfolk', 'outsider'], canSkip: true })
+    expect(guessChoose('Once per game, at night, choose a good character: gain that ability. If this character is in play, they are drunk.', '')).toMatchObject({ count: 0, roles: 1, canSkip: true })
+  })
+
+  it('赌徒猜角色算选角色；守鸦人“得知他的角色”不算', () => {
+    expect(guessChoose('每个夜晚*，你要选择一名玩家并猜测他的角色：如果你猜错了，你会死亡。', '')).toMatchObject({ count: 1, roles: 1 })
+    expect(guessChoose('如果你在夜晚死亡，你会被唤醒并选择一名玩家：你会得知他的角色。', '')).toMatchObject({ count: 1, roles: 0 })
+  })
+
+  it('管家、僧侣不能选自己；占卜师选两个人', () => {
+    expect(guessChoose('每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。', '')).toMatchObject({ count: 1, roles: 0, notSelf: true })
+    expect(guessChoose('Each night*, choose a player (not yourself): they are safe from the Demon tonight.', '')).toMatchObject({ count: 1, notSelf: true })
+    expect(guessChoose('每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。', '')).toMatchObject({ count: 2, roles: 0, notSelf: false })
+    expect(guessChoose('', 'The Fortune Teller points to two players.')).toMatchObject({ count: 2 })
+  })
+
+  it('能力里写了几名就按能力，提示里别的“两名”“三名”不算', () => {
+    // 流莺：提示里“两名玩家是否会一起死去”；珀：提示里“三名”是上次没选时
+    expect(guessChoose('每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。', '流莺选择一名玩家，将其唤醒，那名玩家选择同意或拒绝。如果同意，将他的角色标记展示给流莺看。然后说书人可以决定两名玩家是否会一起死去。')).toMatchObject({ count: 1, roles: 0, aliveOnly: true })
+    expect(guessChoose('每个夜晚*，你可以选择一名玩家：他死亡。如果你上次选择时没有选择任何玩家，当晚你要选择三名玩家：他们死亡。', '珀可以选择一名玩家；或如果上一次他被唤醒时未做选择，让他选择三名玩家。')).toMatchObject({ count: 1, canSkip: true })
+    expect(guessChoose('每个夜晚，你要选择除你以外的两名存活的玩家：你会得知他们中有几人在当晚因其自身能力而被唤醒。', '')).toMatchObject({ count: 2, notSelf: true, aliveOnly: true })
+    expect(guessChoose("Each night, choose a living player (different to last night): if executed tomorrow, they don't die.", '')).toMatchObject({ count: 1, aliveOnly: true })
+  })
+
+  it('理发师“交换角色”不算选角色；侍臣只选角色', () => {
+    expect(guessChoose('如果你死亡，在当晚恶魔可以选择两名玩家（不能选择其他恶魔）交换角色。', '')).toMatchObject({ count: 2, roles: 0 })
+    expect(guessChoose('If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.', '')).toMatchObject({ count: 2, roles: 0 })
+    expect(guessChoose('每局游戏限一次，在夜晚时，你可以选择一个角色：如果该角色在场，该角色之一从当晚开始醉酒三天三夜。', '')).toMatchObject({ count: 0, roles: 1, canSkip: true })
+  })
+})
+
+describe('让他选：怎么写', () => {
+  it('要选什么', () => {
+    expect(chooseWhat({ count: 1, roles: 1 })).toBe('1 名玩家、1 个角色')
+    expect(chooseWhat({ count: 0, roles: 1 })).toBe('1 个角色')
+    expect(chooseWhat({ count: 2 })).toBe('2 名玩家')
+    expect(chooseWhat({})).toBe('1 名玩家')
+  })
+
+  it('结果按点的顺序写，角色跟在座位后面，附言写最后；不发动就写不发动', () => {
+    expect(chooseResult({ picks: [2, 0], rolePicks: ['小恶魔'] })).toBe('3号、1号、小恶魔')
+    expect(chooseResult({ picks: [], rolePicks: ['僧侣'], reply: '先试试' })).toBe('僧侣，附言：先试试')
+    expect(chooseResult({ picks: [], skipped: true })).toBe('这次不发动')
+    expect(chooseResult({ picks: [] })).toBe('没有人')
+  })
+
+  it('人和角色都不选就是只打字回答：说书人看到的是“回复：…”', () => {
+    const base: RoomMessage = { id: 'x', seat: 0, kind: 'choose', text: '', phase: '', sentAt: 0, count: 0 }
+    expect(isTextChoose(base)).toBe(true)
+    expect(isTextChoose({ count: 0, roles: 1 })).toBe(false)
+    expect(isTextChoose({})).toBe(false)
+    expect(chooseStatus({ ...base, picks: [], reply: '我猜我是厨师' })).toBe('回复：我猜我是厨师')
+    expect(chooseStatus({ ...base, picks: [], skipped: true })).toBe('这次不发动')
+    expect(chooseStatus({ ...base, count: 1, picks: [3], reply: '先看看' })).toBe('选了 4号，附言：先看看')
+  })
+})

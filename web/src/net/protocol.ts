@@ -91,8 +91,20 @@ export interface RoomMessage {
   kind: MessageKind
   /** 文字信息的内容，或者选人时的提示 */
   text: string
-  /** 选几个人 */
+  /** 选几个人（选人时可以是 0：只选角色） */
   count?: number
+  /** 选人时还要从剧本里选几个角色（比如麻脸巫婆选一名玩家和一个角色、哲学家只选角色） */
+  roles?: number
+  /** 能选哪些种类的角色（townsfolk、outsider、minion、demon），不写就是都能选 */
+  roleTeams?: string[]
+  /** 选人时不能选自己 */
+  notSelf?: boolean
+  /** 选人时只能选活着的 */
+  aliveOnly?: boolean
+  /** 选人时可以点“这次不发动” */
+  canSkip?: boolean
+  /** 选人时可以附带一句话（写在 reply 里） */
+  withNote?: boolean
   role?: RoleInfo
   /** 魔典（kind 是 grimoire）。玩家看完、有了更新的一份或者天亮了，中转会把它删掉，只留下“看过魔典”这条记录 */
   grimoire?: GrimoireInfo
@@ -106,9 +118,13 @@ export interface RoomMessage {
   readAt?: number
   /** 玩家选的座位（从 0 开始） */
   picks?: number[]
+  /** 玩家选的角色（角色名） */
+  rolePicks?: string[]
+  /** 选人时玩家点了“这次不发动”（picks 是空的） */
+  skipped?: boolean
   /** 说书人收回了，玩家那边不再显示 */
   cancelled?: boolean
-  /** 发动能力：玩家写的回复 */
+  /** 发动能力：玩家写的回复；选人时附带的一句话 */
   reply?: string
 }
 
@@ -609,7 +625,7 @@ export type ClientMessage =
   | { type: 'ack'; id: string }
   /** 这条已经显示在玩家手机上、他在看（选人、发动能力要想一会儿，说书人知道他收到了） */
   | { type: 'seen'; id: string }
-  | { type: 'respond'; id: string; picks: number[] }
+  | { type: 'respond'; id: string; picks: number[]; roles?: string[]; skip?: boolean; note?: string }
   | { type: 'whisper'; id: string; kind: WhisperKind; text: string }
   | { type: 'reply'; id: string; text: string }
   | { type: 'leave' }
@@ -632,7 +648,7 @@ export type ClientMessage =
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
-  | { type: 'send'; messages: Omit<RoomMessage, 'sentAt' | 'seenAt' | 'readAt' | 'picks' | 'phase' | 'cancelled' | 'reply'>[] }
+  | { type: 'send'; messages: Omit<RoomMessage, 'sentAt' | 'seenAt' | 'readAt' | 'picks' | 'rolePicks' | 'skipped' | 'phase' | 'cancelled' | 'reply'>[] }
   | { type: 'cancel'; ids: string[] }
   | { type: 'script'; script: ScriptInfo }
   | { type: 'timer'; timer: TimerReport | null }

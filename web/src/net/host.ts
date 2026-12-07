@@ -9,6 +9,7 @@ import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
 import { isTravelerSeat } from '../game/traveler'
 import { grimoireSnapshot } from './grimoire'
+import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './choose'
 import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry } from '../game/types'
@@ -92,8 +93,6 @@ function who(seat: number): string {
   return `${t('{n}号', { n: seat + 1 })}${nick ? ` ${nick}` : ''}${role ? ` · ${role}` : ''}`
 }
 
-/** 玩家选的人，按玩家点的顺序写（有些能力里顺序有用） */
-const picksText = (picks: number[]) => picks.map((p) => t('{n}号', { n: p + 1 })).join(t('、')) || t('没有人')
 
 /** 玩家已读、选了人：记进整局记录 */
 function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
@@ -121,8 +120,17 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
     if (m.kind === 'choose' && m.picks && !old?.picks) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
+      // 只打字回答的（以前的“要他发动”）：和以前一样在顶上弹通知条
+      if (isTextChoose(m)) {
+        showToast({
+          id: `reply-${m.id}`,
+          title: m.skipped ? t('{who} 这次不发动', { who: who(m.seat) }) : t('{who} 回复了', { who: who(m.seat) }),
+          message: m.skipped ? t('他选择这次不发动能力') : m.reply ?? '',
+          onReply: () => openWhisper(m.seat),
+        })
+      }
       logs.push(makeLog({
-        message: t('选了 {picks}', { picks: picksText(m.picks) }),
+        message: isTextChoose(m) && !m.skipped ? t('发动能力：{reply}', { reply: m.reply ?? '' }) : chooseStatus(m),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
@@ -598,7 +606,7 @@ export const hostOnline = () => useHost.getState().status === 'online'
 export const useSeatNickname = (seat: number) =>
   useHost((s) => (s.status === 'online' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
 
-type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'phase'>
+type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'rolePicks' | 'skipped' | 'phase'>
 
 /** 发给一个或几个人（算一步） */
 function sendStep(targets: Outgoing | Outgoing[]): boolean {
@@ -630,16 +638,12 @@ export function sendText(seat: number, text: string): boolean {
   return ok
 }
 
-export function sendChoose(seat: number, count: number, prompt: string): boolean {
-  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, count })
-  if (ok) logSent(seat, t('请选 {n} 名玩家', { n: count }))
-  return ok
-}
+/** 让他在手机上选：几个人、几个角色（从剧本里选），能不能选自己、死人，能不能不发动、附带一句话 */
+export type ChooseOptions = ChooseSettings
 
-/** 要他发动能力：玩家在手机上打字回复 */
-export function sendAsk(seat: number, prompt: string): boolean {
-  const ok = sendStep({ id: uuid(), seat, kind: 'ask', text: prompt })
-  if (ok) logSent(seat, t('请发动能力：{prompt}', { prompt }))
+export function sendChoose(seat: number, opts: ChooseOptions, prompt: string): boolean {
+  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...opts })
+  if (ok) logSent(seat, isTextChoose(opts) ? t('请发动能力：{prompt}', { prompt }) : t('请选 {what}', { what: chooseWhat(opts) }))
   return ok
 }
 
@@ -699,7 +703,7 @@ export function changedRoleSeats(dealt: Record<number, string>, players: Charact
 /** 说书人这边看到的一条的状态：未读、已读（正在选/正在写）、选了谁、回复了什么 */
 export function messageStatus(m: RoomMessage): string {
   // 玩家手机上一显示出来就算已读，不用他点什么
-  if (m.kind === 'choose') return m.picks ? t('选了 {picks}', { picks: picksText(m.picks) }) : m.seenAt ? t('已读，正在选') : t('未读')
+  if (m.kind === 'choose') return m.picks ? chooseStatus(m) : m.seenAt ? (isTextChoose(m) ? t('已读，正在写') : t('已读，正在选')) : t('未读')
   if (m.kind === 'ask') return m.reply !== undefined ? (m.reply ? t('回复：{reply}', { reply: m.reply }) : t('这次不发动')) : m.seenAt ? t('已读，正在写') : t('未读')
   if (m.kind === 'grimoire') return m.readAt ? t('看完魔典了') : m.seenAt ? t('已读，正在看魔典') : t('未读')
   return m.readAt || m.seenAt ? t('已读') : t('未读')

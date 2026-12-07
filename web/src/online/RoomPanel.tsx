@@ -11,6 +11,7 @@ import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
 import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, openWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -254,8 +255,8 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
   for (const m of messages) {
     if (m.seat !== seat) continue
     const text = m.kind === 'role' ? t('发角色：{name}', { name: m.role?.name ?? '' })
-      : m.kind === 'choose' ? (m.text ? t('让他选 {n} 人：{text}', { n: m.count ?? 1, text: m.text }) : t('让他选 {n} 人', { n: m.count ?? 1 }))
-      : m.kind === 'ask' ? t('要他发动：{text}', { text: m.text })
+      : m.kind === 'ask' || (m.kind === 'choose' && isTextChoose(m)) ? t('要他发动：{text}', { text: m.text })
+      : m.kind === 'choose' ? (m.text ? t('让他选 {what}：{text}', { what: chooseWhat(m), text: m.text }) : t('让他选 {what}', { what: chooseWhat(m) }))
       : m.kind === 'grimoire' ? t('发魔典')
       : m.text
     const note = m.cancelled ? t('已收回') : messageStatus(m)
