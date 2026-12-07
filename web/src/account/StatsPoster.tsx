@@ -9,7 +9,9 @@ import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { isEnglish, locale, t } from '../i18n'
 import { winRate, type PlayStats, type RoleTally, type Tally } from './stats'
 import { BADGES, type Achievement } from './achievements'
-import { Badge } from './StatsView'
+import { Star } from 'lucide-react'
+import { badgeOf, longWord } from './StatsView'
+import { badgeFace, rareRing } from './badgeLook'
 
 const W = 900
 const BG = '#dedacd'
@@ -57,6 +59,41 @@ function RoleIcon({ r, icons }: { r: RoleTally; icons: Record<string, string | n
     <span style={{ width: 80, height: 80, margin: 6, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: '#f6f1e2', ...rounded(36, 900) }}>
       {[...r.role][0] ?? '?'}
     </span>
+  )
+}
+
+/**
+ * 分享图上的徽章：和账号页的一样，只是画大一点。不用 zoom 放大账号页那个，html-to-image 画 zoom 里的外圈会歪、变细
+ */
+function PosterBadge({ a }: { a: Achievement }) {
+  const b = badgeOf(a)
+  if (!b) return null
+  const Icon = b.now.icon
+  const ring = rareRing(a.id, a.level, a.done, 3.5, 3)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <span style={{
+        position: 'relative', width: 70, height: 70, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+        ...badgeFace(a.id, a.level, a.levels, a.done, 3.5),
+      }}>
+        {ring ? <span style={ring} /> : null}
+        <Icon size={35} />
+        {ring ? (
+          <span style={{
+            position: 'absolute', left: -9, top: -8, width: 29, height: 29, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+            background: 'var(--fabled)', color: '#000', border: '3px solid var(--paper)',
+          }}><Star size={16} strokeWidth={2.5} fill="currentColor" /></span>
+        ) : null}
+      </span>
+      <span style={{ ...rounded(longWord(b.now.name()) ? 15 : 18, 900), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.now.name()}</span>
+      {a.levels > 1 ? (
+        <span style={{ display: 'flex', gap: 3, marginTop: -3 }}>
+          {Array.from({ length: a.levels }, (_, i) => (
+            <span key={i} style={{ width: 7, height: 7, borderRadius: '50%', background: i < a.level ? 'var(--ink)' : dim(25) }} />
+          ))}
+        </span>
+      ) : null}
+    </div>
   )
 }
 
@@ -165,9 +202,8 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
       {badges.length ? (
         <div style={card}>
           <span style={{ ...rounded(24, 900) }}>{t('成就')}</span>
-          {/* 徽章是账号页的那个，放大一点 */}
-          <div style={{ zoom: 1.45, display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '10px 4px' }}>
-            {badges.map((a) => <Badge key={a.id} a={a} count={false} note="" />)}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '14px 6px' }}>
+            {badges.map((a) => <PosterBadge key={a.id} a={a} />)}
           </div>
         </div>
       ) : null}

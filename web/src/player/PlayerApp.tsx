@@ -275,8 +275,23 @@ function AccountLine({ when }: { when: 'seat' | 'end' }) {
   const linked = usePlayer((s) => s.accountName)
   const [open, setOpen] = useState(false)
   if (!accountAvailable()) return null
+  // 结算页没登录：做成一张显眼的卡片，不然玩家常常没注意到，这局就没记上（结束后才登录也能补记）
+  if (!user && when === 'end') {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, padding: '12px 14px', borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)' }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={rounded(17, 900)}>{t('这局还没记进战绩')}</span>
+          <span style={{ ...rounded(14, 600), opacity: 0.7 }}>{t('现在登录，就能记下这局的角色、输赢和成就')}</span>
+        </div>
+        <button onClick={() => setOpen(true)} style={{ ...rounded(16, 900), padding: '10px 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
+          {t('登录')}
+        </button>
+        <AccountView open={open} onClose={() => setOpen(false)} />
+      </div>
+    )
+  }
   const text = !user
-    ? when === 'end' ? t('登录账号，这局就能记进你的战绩') : t('登录账号，可以记下每局的角色和输赢')
+    ? t('登录账号，可以记下每局的角色和输赢')
     : when === 'end' ? (linked ? t('这局已记进 {name} 的战绩', { name: linked }) : t('已登录 {name}', { name: user.username }))
     : when === 'seat' ? t('已登录 {name}，入座后会记战绩', { name: user.username }) : t('已登录 {name}', { name: user.username })
   return (
