@@ -145,6 +145,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     const tick = () => {
       if (step.autoMini && !autoMinied && measure(step.autoMini)) { autoMinied = true; setMini(true) }
       const next = (step.targets ?? []).map(measure).filter((r): r is Rect => !!r)
+      // 圈的地方都被别的东西整个盖住了（比如点错打开了别的设置页、私信）：动手的一步放开整个屏幕，让人能把它关掉，不会卡住
+      live.current.stuck = !!step.targets?.length && !next.length && step.targets.some((id) => document.querySelector(`[data-tour="${id}"]`))
       setRects((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
       setSize((prev) => (prev.w === window.innerWidth && prev.h === window.innerHeight ? prev : { w: window.innerWidth, h: window.innerHeight }))
       const h = cardRef.current?.offsetHeight
@@ -157,8 +159,8 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
 
   // 拦住圈出来的地方以外的点击和滑动：讲解的一步全部拦住，动手的一步只放行圈出来的地方。说明卡片总能点
   const cardRef = useRef<HTMLDivElement>(null)
-  const live = useRef({ rects, interactive: !!step.interactive, free: !!step.freeTaps })
-  live.current = { rects, interactive: !!step.interactive, free: !!step.freeTaps }
+  const live = useRef({ rects, interactive: !!step.interactive, free: !!step.freeTaps, stuck: false })
+  live.current = { ...live.current, rects, interactive: !!step.interactive, free: !!step.freeTaps }
   useEffect(() => {
     const point = (e: Event): { x: number; y: number } | null => {
       if ('touches' in e) {
@@ -175,6 +177,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
       if (target instanceof Element && target.closest('[data-alert-host], [data-tour="toasts"]')) return true
       if (live.current.free) return true
       if (!live.current.interactive) return false
+      if (live.current.stuck) return true
       const p = point(e)
       if (!p) return true
       return live.current.rects.some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h)
@@ -205,8 +208,9 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     // 手机上卡片横跨整屏，上下挑一个挡住圈出来的地方最少的位置（贴顶、贴底、或者紧挨着圈出来的地方）
     const ch = cardH
     const inset = safeInsets()
-    // 开着全屏面板时，不挡它的标题栏（关闭按钮在那里）
-    const lo = 8 + inset.top + (document.querySelector('[data-mobile-page]') ? 58 : 0); const hi = Math.max(lo, size.h - ch - 8 - inset.bottom)
+    // 开着全屏面板、或者这一步要用的设置页（autoMini 那个）时，不挡它的标题栏（关闭、取消按钮在那里）
+    const pageUp = !!document.querySelector('[data-mobile-page]') || (!!step.autoMini && !!document.querySelector(`[data-tour="${step.autoMini}"]`))
+    const lo = 8 + inset.top + (pageUp ? 58 : 0); const hi = Math.max(lo, size.h - ch - 8 - inset.bottom)
     const clamp = (y: number) => Math.min(Math.max(y, lo), hi)
     const covered = (y0: number) => rects.reduce((sum, r) => sum + Math.max(0, Math.min(y0 + ch, r.y + r.h) - Math.max(y0, r.y)) * r.w, 0)
     const candidates = step.phoneCard

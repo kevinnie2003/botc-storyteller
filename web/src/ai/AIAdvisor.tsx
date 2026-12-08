@@ -1,18 +1,20 @@
 // AI 说书：游戏中给说书人的建议。对应 iPad 版 AI/AIAdvisorView.swift
-// 对话记录在 iPad 版是 StoryTellerView 的 @State，关掉面板还在、离开小镇就没了；这里放在模块级的 store 里，按 gameID 区分，TownScreen 卸载时调 resetAIChat() 清掉
+// 对话记录在 iPad 版是 StoryTellerView 的 @State，离开小镇就没了；这里按 gameID 存在 localStorage（只存最近一局的），刷新、重开网页还在。
+// 生成交给 jobs.ts 在后台跑，关掉面板也照样生成，回答存进对话
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { useGame } from '../game/store'
 import { Sheet } from '../ui/Sheet'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
-import { aiErrorText, aiSendStreaming, chatMessage, type AIChatMessage } from './client'
+import { aiSendStreaming, chatMessage, type AIChatMessage } from './client'
 import { makeAIContext } from './context'
 import { advisorSystem, savantBatchPrompt, withHouseRules } from './prompts'
 import {
   AIChip, AIFlow, AIMarkdown, AIPanelHeader, AIPillButton, AIProgressLine, AITextField, aiCompactPadding, aiPanelStyle, aiThinkingTail,
   keyboardMargins, useKeyboardInset,
 } from './common'
+import { aiJobBusy, clearAIJob, runAIJob, useAIJob } from './jobs'
 import { t } from '../i18n'
 
 interface AIChatStore {
@@ -20,7 +22,23 @@ interface AIChatStore {
   chat: AIChatMessage[]
 }
 
-const useAIChat = create<AIChatStore>(() => ({ gameID: '', chat: [] }))
+const CHAT_KEY = 'AIChat'
+
+function loadChat(): AIChatStore {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAT_KEY) ?? 'null') as AIChatStore | null
+    if (v && typeof v.gameID === 'string' && Array.isArray(v.chat)) return v
+  } catch { /* 坏了就当没有 */ }
+  return { gameID: '', chat: [] }
+}
+
+const useAIChat = create<AIChatStore>(loadChat)
+useAIChat.subscribe((s) => {
+  try {
+    if (s.chat.length) localStorage.setItem(CHAT_KEY, JSON.stringify(s))
+    else localStorage.removeItem(CHAT_KEY)
+  } catch { /* 存不下就算了 */ }
+})
 
 /** 当前这一局的对话 */
 function useChat(): [AIChatMessage[], (update: (chat: AIChatMessage[]) => AIChatMessage[]) => void] {
@@ -37,9 +55,18 @@ function updateChat(gameID: string, update: (chat: AIChatMessage[]) => AIChatMes
   useAIChat.setState({ gameID, chat: update(current) })
 }
 
-/** 清掉对话记录（换局时可以调用） */
-export function resetAIChat() {
-  useAIChat.setState({ gameID: '', chat: [] })
+/** 按这段对话让 AI 回答最后一个问题，答完接到对话后面（面板关着也一样） */
+function answer(gameID: string, history: AIChatMessage[], effort?: string) {
+  const system = withHouseRules(advisorSystem(makeAIContext()))
+  void runAIJob('advisor', gameID, { title: t('AI 说书'), open: () => useGame.setState({ showAIAdvisor: true }) }, async (io) => {
+    const reply = await aiSendStreaming({
+      system, messages: history, maxTokens: 32000, effort: effort ?? null,
+      onThinking: (thought) => io.progress(aiThinkingTail(thought)),
+      onProgress: (partial) => io.streaming(partial),
+    })
+    updateChat(gameID, (c) => [...c, chatMessage('assistant', reply.trim())])
+    return true
+  })
 }
 
 const quickPrompts = [
@@ -71,46 +98,28 @@ const chipNoWrap: React.CSSProperties = { whiteSpace: 'nowrap', flexShrink: 0 }
 
 function AdvisorBody({ onClose }: { onClose: () => void }) {
   const [chat, setChat] = useChat()
+  const gameID = useGame((s) => s.gameID)
+  const job = useAIJob<boolean>('advisor', gameID)
   const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [startedAt, setStartedAt] = useState(Date.now())
-  const [progress, setProgress] = useState('')
-  const [streamingText, setStreamingText] = useState('')
-  const [errorText, setErrorText] = useState('')
+  const busy = !!job?.busy
+  const startedAt = job?.startedAt ?? 0
+  const progress = job?.progress ?? ''
+  const streamingText = job?.streaming ?? ''
+  const errorText = job?.error ?? ''
   const scrollRef = useRef<HTMLDivElement>(null)
-  const busyRef = useRef(false)
   const compact = useCompact()
   const keyboard = useKeyboardInset(compact)
+  // 最后一句是问题、却没在生成：上次没答完（刷新了网页、出错了），可以让它重新回答
+  const unanswered = !busy && chat.at(-1)?.role === 'user'
 
-  const send = async (text: string, display?: string, effort?: string) => {
+  const send = (text: string, display?: string, effort?: string) => {
     const question = text.trim()
-    if (question === '' || busyRef.current) return
-    const gameID = useGame.getState().gameID
+    if (question === '' || aiJobBusy('advisor')) return
     const userMessage = chatMessage('user', question, display)
     let history: AIChatMessage[] = []
     updateChat(gameID, (c) => (history = [...c, userMessage]))
     setInput('')
-    setErrorText('')
-    busyRef.current = true
-    setBusy(true)
-    setStartedAt(Date.now())
-    setProgress(t('正在思考…'))
-    setStreamingText('')
-    const system = withHouseRules(advisorSystem(makeAIContext()))
-    try {
-      const reply = await aiSendStreaming({
-        system, messages: history, maxTokens: 32000, effort: effort ?? null,
-        onThinking: (thought) => setProgress(aiThinkingTail(thought)),
-        onProgress: (partial) => setStreamingText(partial),
-      })
-      setStreamingText('')
-      updateChat(gameID, (c) => [...c, chatMessage('assistant', reply.trim())])
-    } catch (e) {
-      setErrorText(aiErrorText(e))
-    }
-    busyRef.current = false
-    setBusy(false)
-    setStreamingText('')
+    answer(gameID, history, effort)
   }
 
   // 流式输出和新消息时滚到底部
@@ -130,10 +139,11 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
 
   const chips = (
     <>
+      {unanswered ? <AIChip text={t('重新回答')} onClick={() => answer(gameID, chat)} style={compact ? chipNoWrap : undefined} /> : null}
       <AIChip text={t('一批博学者信息，我来挑')} onClick={() => send(savantBatchPrompt(), t('一批博学者信息，我来挑'), 'medium')} style={compact ? chipNoWrap : undefined} />
       {quickPrompts.map((p) => <AIChip key={p} text={p} onClick={() => send(p)} style={compact ? chipNoWrap : undefined} />)}
-      {chat.length > 0 ? (
-        <AIChip text={t('清空对话')} onClick={() => { setChat(() => []); setErrorText('') }} style={compact ? chipNoWrap : undefined} />
+      {chat.length > 0 && !busy ? (
+        <AIChip text={t('清空对话')} onClick={() => { setChat(() => []); clearAIJob('advisor') }} style={compact ? chipNoWrap : undefined} />
       ) : null}
     </>
   )

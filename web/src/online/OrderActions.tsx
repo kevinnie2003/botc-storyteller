@@ -1,15 +1,16 @@
 // 夜晚顺序每一行下面的联机按钮：发信息、让他选（人和角色都不选就是让他打字回答），间谍和寡妇还能发魔典；首夜的爪牙信息和恶魔信息预先写好、改完再发
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { game, useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
 import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
-import { rounded, STChoice, STChoiceRow, STPageHeader } from '../ui/kit'
+import { rounded, STChoice, STPageHeader } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
-import { CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, guessChoose, guessMarks, isTextChoose } from '../net/choose'
+import { CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, guessChoose, guessMarks } from '../net/choose'
 import { addSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
@@ -43,9 +44,20 @@ interface Draft {
   items: { seat: number; text: string }[]
 }
 
+/** 关掉夜晚顺序里打开的“让他选”“发到手机”设置页（新手教程换步骤、点“帮我做”时用，免得盖着下一步） */
+export function closeOrderSheets() {
+  window.dispatchEvent(new Event(CLOSE_EVENT))
+}
+const CLOSE_EVENT = 'st-close-order-sheets'
+
 export function OrderActions({ info }: { info: OrderInfo }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [choosing, setChoosing] = useState(false)
+  useEffect(() => {
+    const close = () => { setDraft(null); setChoosing(false) }
+    window.addEventListener(CLOSE_EVENT, close)
+    return () => window.removeEventListener(CLOSE_EVENT, close)
+  }, [])
   const online = useHost((s) => s.status === 'online')
   const room = useHost((s) => s.room)
   const messages = useHost((s) => s.messages)
@@ -144,17 +156,9 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
   // 这一局给这个座位发过就沿用上次的设置（说书人改过的不用每晚重调），没发过按能力猜
   const initial = remembered ?? guess
   const [opts, setOpts] = useState<ChooseOptions>(initial)
-  const auto = (o: ChooseOptions) => isTextChoose(o)
-    ? (name ? t('{name}：请发动你的能力，写下你的选择', { name }) : t('请发动你的能力，写下你的选择'))
-    : name ? t('{name}：请选择 {what}', { name, what: chooseWhat(o) }) : t('请选择 {what}', { what: chooseWhat(o) })
-  const [prompt, setPrompt] = useState(() => auto(initial))
-  // 提示没改过就跟着设置变
-  const [edited, setEdited] = useState(false)
-  const update = (patch: Partial<ChooseOptions>) => {
-    const next = { ...opts, ...patch }
-    setOpts(next)
-    if (!edited) setPrompt(auto(next))
-  }
+  // 附带的说明：手机上大标题已经写了“请选 1 名玩家”，默认空着；不带角色名（认知覆盖这类板子写了会露馅）
+  const [prompt, setPrompt] = useState('')
+  const update = (patch: Partial<ChooseOptions>) => setOpts((o) => ({ ...o, ...patch }))
   const count = opts.count ?? 1
   const roles = opts.roles ?? 0
   const teams: string[] = opts.roleTeams ?? [...CHOOSE_TEAMS]
@@ -166,76 +170,168 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
     const next = teams.includes(team) ? teams.filter((x) => x !== team) : CHOOSE_TEAMS.filter((x) => x === team || teams.includes(x))
     update({ roleTeams: next.length === CHOOSE_TEAMS.length ? undefined : next })
   }
-  const send = () => {
-    const o: ChooseOptions = {
-      count, roles,
-      roleTeams: roles ? opts.roleTeams : undefined,
-      notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly, deadOnly: count > 0 && opts.deadOnly,
-      notLast: count > 0 && opts.notLast, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
-    }
-    if (sendChoose(seat, o, prompt.trim() || auto(o))) { rememberChoose(seat, name, o); onClose() }
+  const final: ChooseOptions = {
+    count, roles,
+    roleTeams: roles ? opts.roleTeams : undefined,
+    notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly, deadOnly: count > 0 && opts.deadOnly,
+    notLast: count > 0 && opts.notLast, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
   }
-  const label = (text: string) => <div style={rounded(16, 900)}>{text}</div>
-  const toggle = (key: string, on: boolean | undefined, text: string, flip: () => void) => (
-    <STChoice key={key} selected={!!on} onClick={flip}><span style={rounded(compact ? 16 : 17, 700)}>{text}</span></STChoice>
-  )
+  const send = () => {
+    if (sendChoose(seat, final, prompt.trim())) { rememberChoose(seat, name, final); onClose() }
+  }
+  // 手机上会看到的规矩，预览里列出来
+  const rules = [
+    final.notSelf ? t('不能选自己') : '',
+    final.aliveOnly ? t('只能选活着的') : final.deadOnly ? t('只能选死了的') : '',
+    final.notLast && lastSeats.length ? t('上一晚选过的变灰') : '',
+    roles && opts.roleTeams ? t('角色只能从{teams}里选', { teams: opts.roleTeams.map(chooseTeamLabel).join(t('、')) }) : '',
+    final.canSkip ? t('可以不发动') : '',
+    final.withNote && !textOnly ? t('可以附带一句话') : '',
+  ].filter(Boolean)
+  const heading = (text: string) => <div style={{ ...rounded(14, 800), opacity: 0.6, margin: '2px 2px -4px' }}>{text}</div>
+  const divider: React.CSSProperties = { borderTop: '1.5px solid color-mix(in srgb, var(--ink) 15%, transparent)' }
   return (
-    <Sheet open onClose={onClose} width="min(calc(100vw - 48px), 600px)" height="min(calc(100vh - 48px), 760px)">
+    <Sheet open onClose={onClose} width="min(calc(100vw - 48px), 560px)" height="min(calc(100vh - 48px), 780px)">
       <div
+        data-tour="choose.sheet"
         onPointerDown={(e) => e.stopPropagation()}
-        style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: 14 }}
+        style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: 12 }}
       >
-        <STPageHeader title={t('让 {n}号 {name} 在手机上选', { n: seat + 1, name })} onClose={onClose} closeLabel={t('取消')} />
-        <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ ...rounded(14, 600), opacity: 0.65 }}>
-            {remembered ? t('沿用上次发给他的设置，可以改。结果显示在夜晚顺序这一行，并记进整局记录') : t('已按能力预先选好，可以改。结果显示在夜晚顺序这一行，并记进整局记录')}
+        <STPageHeader title={t('让 {n}号 {name} 选', { n: seat + 1, name })} onClose={onClose} closeLabel={t('取消')} />
+        <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 4 }}>
+          {/* 他手机上看到的样子 */}
+          <div style={{ border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', borderRadius: 16, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'center' }}>
+            <div style={{ ...rounded(12, 800), opacity: 0.5 }}>{t('他手机上看到')}</div>
+            <div style={rounded(21, 900)}>{textOnly ? t('说书人请你发动能力') : t('请选 {what}', { what: chooseWhat(final) })}</div>
+            {prompt.trim() ? <div style={{ ...rounded(15, 600), opacity: 0.8, whiteSpace: 'pre-wrap' }}>{prompt.trim()}</div> : null}
+            {/* 没有限制也占着这一行，开关时下面的内容不跳 */}
+            <div style={{ ...rounded(13, 700), opacity: 0.6, minHeight: '1.3em' }}>{rules.length ? rules.join(' · ') : t('没有别的限制')}</div>
           </div>
-          {label(t('选几名玩家'))}
-          <STChoiceRow options={[[0, t('不选')], [1, '1'], [2, '2'], [3, '3']]} value={count} onChange={(n) => update({ count: n })} />
-          {label(t('选几个角色'))}
-          <STChoiceRow options={[[0, t('不选')], [1, '1'], [2, '2']]} value={roles} onChange={(n) => update({ roles: n })} />
-          {textOnly ? <div style={{ ...rounded(14, 700), lineHeight: 1.4 }}>{t('人和角色都不选：他在手机上打字回答，比如失忆者猜能力、巫师许愿')}</div> : null}
-          {roles ? (
-            <>
-              {label(t('能选哪些角色'))}
-              <div style={{ display: 'flex', gap: compact ? 8 : 10, flexWrap: 'wrap' }}>
-                {CHOOSE_TEAMS.map((team) => toggle(team, teams.includes(team), chooseTeamLabel(team), () => toggleTeam(team)))}
+          <div style={{ ...rounded(13, 600), opacity: 0.55, margin: '0 2px' }}>
+            {remembered ? t('沿用上次发给他的设置。选好的人会显示在夜晚顺序这一行，并记进整局记录') : t('已按能力选好，可以改。选好的人会显示在夜晚顺序这一行，并记进整局记录')}
+          </div>
+
+          {heading(t('他要选'))}
+          <div style={choosePanel}>
+            <div style={chooseLine}>
+              <span style={{ ...rounded(16, 800), flex: 1 }}>{t('玩家')}</span>
+              <Segments options={[[0, t('不选')], [1, '1'], [2, '2'], [3, '3']]} value={count} onChange={(n) => update({ count: n })} />
+            </div>
+            <div style={{ ...chooseLine, ...divider }}>
+              <span style={{ ...rounded(16, 800), flex: 1 }}>{t('角色')}</span>
+              <Segments options={[[0, t('不选')], [1, '1'], [2, '2']]} value={roles} onChange={(n) => update({ roles: n })} />
+            </div>
+            {roles ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 0 10px' }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {CHOOSE_TEAMS.map((team) => (
+                    <STChoice key={team} selected={teams.includes(team)} onClick={() => toggleTeam(team)} style={{ padding: '5px 11px', borderRadius: 999 }}>
+                      <span style={rounded(14, 800)}>{chooseTeamLabel(team)}</span>
+                    </STChoice>
+                  ))}
+                </div>
+                {!teams.length ? <div style={{ ...rounded(13, 700), color: 'var(--warningRed)' }}>{t('至少选一种')}</div> : null}
               </div>
-              {!teams.length ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('至少选一种')}</div> : null}
+            ) : null}
+            {textOnly ? (
+              <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.4, padding: '0 0 10px' }}>{t('都不选：他在手机上打字回答，比如失忆者猜能力、巫师许愿')}</div>
+            ) : null}
+          </div>
+
+          {count ? (
+            <>
+              {heading(t('能选谁'))}
+              <div style={choosePanel}>
+                <div style={chooseLine}>
+                  <Segments
+                    options={[['all', t('都能选')], ['alive', t('活着的')], ['dead', t('死了的')]]}
+                    value={opts.aliveOnly ? 'alive' : opts.deadOnly ? 'dead' : 'all'}
+                    onChange={(v) => update({ aliveOnly: v === 'alive', deadOnly: v === 'dead' })}
+                    stretch
+                  />
+                </div>
+                <CheckRow style={divider} on={!!opts.notSelf} title={t('不能选自己')} onClick={() => update({ notSelf: !opts.notSelf })} />
+                <CheckRow
+                  style={divider} on={!!opts.notLast} title={t('不能选上一晚选过的')}
+                  hint={opts.notLast ? (lastSeats.length ? t('上一晚他选了 {seats}，这次在他手机上变灰', { seats: lastSeats.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : t('上一晚他没有选过人')) : undefined}
+                  onClick={() => update({ notLast: !opts.notLast })}
+                />
+              </div>
             </>
           ) : null}
-          {label(t('其他'))}
-          <div style={{ display: 'flex', gap: compact ? 8 : 10, flexWrap: 'wrap' }}>
-            {count ? toggle('self', opts.notSelf, t('不能选自己'), () => update({ notSelf: !opts.notSelf })) : null}
-            {count ? toggle('alive', opts.aliveOnly, t('只能选活着的'), () => update({ aliveOnly: !opts.aliveOnly, deadOnly: false })) : null}
-            {count ? toggle('dead', opts.deadOnly, t('只能选死了的'), () => update({ deadOnly: !opts.deadOnly, aliveOnly: false })) : null}
-            {count ? toggle('last', opts.notLast, t('不能选上一晚选过的'), () => update({ notLast: !opts.notLast })) : null}
-            {toggle('skip', opts.canSkip, t('可以不发动'), () => update({ canSkip: !opts.canSkip }))}
-            {textOnly ? null : toggle('note', opts.withNote, t('可以附带一句话'), () => update({ withNote: !opts.withNote }))}
+
+          {heading(t('他还可以'))}
+          <div style={choosePanel}>
+            <CheckRow on={!!opts.canSkip} title={t('这次不发动')} hint={t('手机上多一个“这次不发动”按钮')} onClick={() => update({ canSkip: !opts.canSkip })} />
+            {textOnly ? null : (
+              <CheckRow style={divider} on={!!opts.withNote} title={t('附带一句话')} hint={t('选好后可以写一句话给你')} onClick={() => update({ withNote: !opts.withNote })} />
+            )}
           </div>
-          {count && opts.notLast ? (
-            <div style={{ ...rounded(14, 700), opacity: 0.75 }}>
-              {lastSeats.length ? t('上一晚他选了 {seats}，这次在他手机上变灰', { seats: lastSeats.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : t('上一晚他没有选过人')}
-            </div>
-          ) : null}
-          {label(t('给他的提示'))}
+
+          {heading(t('附带说明（可不填）'))}
           <PlainTextArea
             value={prompt}
-            onChange={(text) => { setPrompt(text); setEdited(true) }}
+            onChange={setPrompt}
             maxLength={300}
+            placeholder={t('写在标题下面，比如：今晚只能选你的邻座')}
             style={{
-              ...rounded(17, 700), width: '100%', padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)',
-              background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '3.4em', flexShrink: 0,
+              ...rounded(16, 600), width: '100%', padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)',
+              background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '3.2em', flexShrink: 0,
             }}
           />
         </div>
         <div style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-          <STChoice selected disabled={!ready} onClick={send} style={{ width: '100%' }}>
-            <span style={rounded(18, 900)}>{t('发送')}</span>
+          <STChoice selected disabled={!ready} onClick={send} style={{ width: '100%', padding: '11px 14px' }}>
+            <span style={rounded(18, 900)}>{t('发给 {n}号', { n: seat + 1 })}</span>
           </STChoice>
         </div>
       </div>
     </Sheet>
+  )
+}
+
+const choosePanel: React.CSSProperties = {
+  background: 'var(--paper)', border: '2.5px solid var(--ink)', borderRadius: 16, padding: '0 14px', display: 'flex', flexDirection: 'column',
+}
+const chooseLine: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }
+
+/** 一排连在一起的分段按钮（选几个、能选谁）。stretch：占满一行 */
+function Segments<T>({ options, value, onChange, stretch }: { options: [T, string][]; value: T; onChange: (v: T) => void; stretch?: boolean }) {
+  return (
+    <div style={{ display: 'flex', border: '2.5px solid var(--ink)', borderRadius: 12, overflow: 'hidden', flexShrink: 0, ...(stretch ? { flex: 1 } : {}) }}>
+      {options.map(([v, label], i) => {
+        const on = v === value
+        return (
+          <button
+            key={i}
+            onClick={() => onChange(v)}
+            style={{
+              ...rounded(15, 800), flex: 1, minWidth: 42, padding: '6px 10px', whiteSpace: 'nowrap',
+              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
+              borderLeft: i ? '2px solid var(--ink)' : 'none', transition: 'background .15s, color .15s',
+            }}
+          >{label}</button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 一行开关：左边说明，右边圆圈打勾，整行都能点 */
+function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: string; hint?: string; onClick: () => void; style?: React.CSSProperties }) {
+  return (
+    <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '11px 0', color: 'var(--ink)', ...style }}>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={rounded(16, 700)}>{title}</span>
+        {hint ? <span style={{ ...rounded(13, 600), opacity: 0.6, lineHeight: 1.3 }}>{hint}</span> : null}
+      </span>
+      <span style={{
+        width: 26, height: 26, borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0,
+        background: on ? 'var(--ink)' : 'transparent', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}>
+        {on ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}
+      </span>
+    </button>
   )
 }
 

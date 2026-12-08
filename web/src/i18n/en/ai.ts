@@ -195,4 +195,9 @@ export default {
   '复盘长图': 'Recap image',
   '让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。': 'Let the AI turn this game\'s log into a recap image you can save or send to players.',
   '读取存档失败': 'Could not load the save',
+  '重新回答': 'Answer again',
+  '切到后台时连接断了，正在重新生成…': 'The connection dropped in the background, generating again…',
+  '{title}没有生成出来': '{title} failed',
+  '{title}好了': '{title} is ready',
+  '查看': 'View',
 } satisfies Record<string, string>

@@ -11,7 +11,7 @@ import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { SFIcon } from '../ui/SFIcon'
 import { CachedImage } from '../ui/CachedImage'
-import { aiErrorText } from './client'
+import { runAIJob, useAIJob } from './jobs'
 import { contextFromSave } from './context'
 import { recapSystem, recapUser, withHouseRules } from './prompts'
 import { AIProgressLine, aiRequestJSON, downloadBlob } from './common'
@@ -63,10 +63,12 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [startedAt, setStartedAt] = useState(Date.now())
-  const [progress, setProgress] = useState('')
-  const [errorText, setErrorText] = useState('')
+  // 生成在后台跑（ai/jobs.ts）：关掉复盘页也照样生成、存下来、发给玩家，再打开接着看进度
+  const job = useAIJob<RecapData>('recap', gameID)
+  const busy = !!job?.busy
+  const startedAt = job?.startedAt ?? 0
+  const progress = job?.progress ?? ''
+  const errorText = job?.error ?? ''
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
@@ -157,27 +159,29 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const generate = async (g: GameSaveData | null = game) => {
     if (!g) return
     const ctx = contextFromSave(g)
-    setBusy(true)
-    setErrorText('')
     setSavedMessage('')
-    setStartedAt(Date.now())
-    setProgress(t('正在思考…'))
-    try {
-      const object = await aiRequestJSON(withHouseRules(recapSystem), recapUser(ctx), t('正在写复盘…'), setProgress)
+    await runAIJob('recap', gameID, { title: t('AI 复盘') }, async (io) => {
+      const object = await aiRequestJSON(withHouseRules(recapSystem), recapUser(ctx), t('正在写复盘…'), io.progress)
       // 生成时说书人关掉了复盘页也照样存下来、发给玩家
       const result = recapFrom(object)
       // 说书人结束游戏时选了胜利方，就以说书人的为准
       if (g.winner === 'good' || g.winner === 'evil') result.winner = g.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
-      setRecap(result)
       await recapSave(gameID, result)
       await recapPosterDelete(gameID)
       onRecapRef.current?.(result)
-      void renderPoster(g, result)
-    } catch (e) {
-      setErrorText(aiErrorText(e))
-    }
-    setBusy(false)
+      return result
+    })
   }
+  // 生成好了（可能是关掉复盘页前开始的）：换上、画图
+  const shownResult = useRef<RecapData | null>(null)
+  useEffect(() => {
+    const r = job?.result
+    if (!r || !game || shownResult.current === r) return
+    shownResult.current = r
+    setRecap(r)
+    void renderPoster(game, r)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.result, game])
 
   const fileName = () => t('{name}-复盘.png', { name: game?.playName || t('复盘') })
 

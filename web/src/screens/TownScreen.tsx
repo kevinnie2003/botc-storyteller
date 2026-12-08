@@ -32,7 +32,7 @@ import { ExtraSetup } from '../panels/ExtraSetup'
 import { SetupView } from '../setup/SetupView'
 import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
-import { AIAdvisor, resetAIChat } from '../ai/AIAdvisor'
+import { AIAdvisor } from '../ai/AIAdvisor'
 import { AIPostDrawSheet } from '../ai/AIPostDrawSheet'
 import { uuid } from '../game/uuid'
 import { useCompact } from '../ui/compact'
@@ -219,8 +219,6 @@ export function TownScreen() {
       saveGame()
       clearUndo()
       stopHost()
-      // iPad 版的 AI 对话是 StoryTellerView 的 @State，离开小镇就没了
-      resetAIChat()
     }
   }, [])
 

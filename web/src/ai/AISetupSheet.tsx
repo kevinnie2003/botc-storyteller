@@ -1,10 +1,11 @@
 // AI 配版：生成抽卡堆。对应 iPad 版 AI/AISetupViews.swift 里的 AISetupSheet
 import { useState } from 'react'
+import { runAIJob, useAIJob } from './jobs'
 import type { Character } from '../game/types'
 import { Sheet } from '../ui/Sheet'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
-import { aiErrorText, AIError } from './client'
+import { AIError } from './client'
 import { setupSystem, setupUser, withHouseRules } from './prompts'
 import { teamCounts } from '../game/builtins'
 import { t } from '../i18n'
@@ -56,29 +57,27 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
   onApply: (bag: Character[], notes: string) => void
 }) {
   const [wish, setWish] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [startedAt, setStartedAt] = useState(Date.now())
-  const [progress, setProgress] = useState('')
-  const [errorText, setErrorText] = useState('')
-  const [plan, setPlan] = useState<AIBagPlan | null>(null)
+  // 生成在后台跑（ai/jobs.ts），关掉面板也接着生成；剧本、人数变了就不显示上一个结果
+  const jobKey = `${playerCount}|${playableCharacters.map((c) => c.name).join(',')}`
+  const job = useAIJob<AIBagPlan>('setup', jobKey)
+  const busy = !!job?.busy
+  const startedAt = job?.startedAt ?? 0
+  const progress = job?.progress ?? ''
+  const errorText = job?.error ?? ''
+  const plan = job?.result ?? null
 
   const cardsNeeded = Math.min(playerCount, 15)
   const compact = useCompact()
   const keyboard = useKeyboardInset(compact)
 
-  const generate = async () => {
-    setBusy(true)
-    setStartedAt(Date.now())
-    setProgress(t('正在思考…'))
-    setErrorText('')
-    setPlan(null)
+  const generate = () => {
     const candidates = playableCharacters.filter((c) => teams.includes(c.team))
-    try {
+    void runAIJob('setup', jobKey, { title: t('AI 配版') }, async (io) => {
       const object = await aiRequestJSON(
         withHouseRules(setupSystem),
         setupUser(candidates, playerCount, wish),
         t('正在写出配版…'),
-        setProgress,
+        io.progress,
       )
       const result: AIBagPlan = { bag: [], unknownNames: [], reasoning: '', tally: '', postDraw: [] }
       for (const name of strings(object.bag)) {
@@ -90,11 +89,8 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
       result.tally = str(object.tally)
       result.postDraw = strings(object.post_draw)
       if (result.bag.length === 0) throw new AIError('badFormat', t('没有给出任何剧本里的角色'))
-      setPlan(result)
-    } catch (e) {
-      setErrorText(aiErrorText(e))
-    }
-    setBusy(false)
+      return result
+    })
   }
 
   if (compact) {
