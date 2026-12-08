@@ -148,7 +148,8 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 别人换了角色、阵营
   工程师: { otherGain: (_c, g) => g.team === DEMON && g.prevTeam === DEMON && !!g.card && g.card !== g.prevCard && 'engineerDemon' },
   巡山人: { otherGain: (c, g) => isRoleName(c.startCard(g.who), '落难少女') && 'huntsmanSave' },
-  麻脸巫婆: { otherGain: (c) => !c.isDay && 'hagChanges' },
+  // 夜里别人换了角色，麻脸巫婆还活着；她在手机上选过人的局，只算她这一晚选的那个人或那个角色（别的是工程师、理发师这类换的）
+  麻脸巫婆: { otherGain: (c, g) => !c.isDay && !c.dead.has(c.me) && (!c.picks.length || c.picks.some((p) => p.night === c.night && (p.seats.includes(g.who) || p.roles.includes(g.card)))) && 'hagChanges' },
   灵言师: { turnEvil: () => 'mezTurn' },
 
   // 提名
