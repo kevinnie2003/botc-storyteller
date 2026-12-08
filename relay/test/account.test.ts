@@ -153,12 +153,20 @@ describe('说书人存档同步', () => {
   it('上传、下载一局，别人看不到', async () => {
     const a = await register()
     const b = await register()
-    const data = JSON.stringify({ gameID: 'x1', playName: '暗流涌动', allLogs: Array.from({ length: 200 }, (_, i) => ({ i, text: '一大段记录'.repeat(5) })) })
+    const data = JSON.stringify({ gameID: 'x1', playName: '暗流涌动', playersAssignedCharacters: [{ name: '厨师' }], allLogs: Array.from({ length: 200 }, (_, i) => ({ i, text: '一大段记录'.repeat(5) })) })
     expect((await call('/me/games/x1', { method: 'PUT', token: a.token, body: { savedAt: 100, data } })).status).toBe(200)
     const got = await call<{ savedAt: number; data: string }>('/me/games/x1', { token: a.token })
     expect(got.body.savedAt).toBe(100)
     expect(got.body.data).toBe(data)
     expect((await call('/me/games/x1', { token: b.token })).status).toBe(404)
+    // 管理接口：列出这个账号的存档、拿整份存档和复盘（只读）
+    await call('/me/recaps/x1', { method: 'PUT', token: a.token, body: '{"headline":"复盘"}' })
+    const list = await call<{ id: string }[]>(`/admin/games?user=${encodeURIComponent(a.username)}`, { token: 'test-admin' })
+    expect(list.body.map((g) => g.id)).toEqual(['x1'])
+    const one = await call<{ savedAt: number; save: { gameID: string }; recap: { headline: string } }>(`/admin/games/x1?user=${encodeURIComponent(a.username)}`, { token: 'test-admin' })
+    expect(one.body).toMatchObject({ savedAt: 100, save: { gameID: 'x1' }, recap: { headline: '复盘' } })
+    expect((await call('/admin/games/x1?user=nobody-here', { token: 'test-admin' })).status).toBe(404)
+    expect((await call(`/admin/games?user=${encodeURIComponent(a.username)}`, { token: 'wrong' })).status).toBe(404)
   })
 
   it('同步计划：两台设备之间', async () => {
@@ -615,6 +623,9 @@ describe('同一个存档里接着玩的第二局', () => {
     const d = await call<{ names: string[]; roles: string[] }>(`/admin/plays/${gameID}/detail?user=${alice.user.id}`, { token: admin })
     expect(d.body.names).toEqual([alice.username, bob.username])
     expect(d.body.roles).toEqual(['小恶魔（邪恶）', '厨师'])
+    // ?all=1 列出所有记过的局
+    const all = await call<{ gameId: string; users: string[] }[]>('/admin/plays?all=1', { token: admin })
+    expect(all.body.find((g) => g.gameId === gameID)?.users.sort()).toEqual([alice.username, bob.username].sort())
     // ?raw=1 拿整份精简复盘（全部记录）
     const raw = await call<{ game: { allLogs: unknown[] } }>(`/admin/plays/${gameID}/detail?user=${alice.user.id}&raw=1`, { token: admin })
     expect(raw.body.game.allLogs).toEqual([])

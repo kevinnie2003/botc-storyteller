@@ -18,6 +18,12 @@ const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
 
 function wake(info: OrderInfo) {
   const s = useGame.getState()
+  // 连点了两下（大屏是双击，手机上习惯了也会连点）：最后一条已经是唤醒这一行，就不再记一条
+  const last = s.allLogs.at(-1)
+  if (last?.type === 2 && last.messager === info.playerID + 1 && last.characterName === info.characterName) {
+    s.set({ currentlyAwakePlayerIndex: info.playerID })
+    return
+  }
   s.set({
     allLogs: [...s.allLogs, makeLog({
       message: info.reminder, messager: info.playerID + 1, source: '', type: 2,

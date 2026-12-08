@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseResult, chooseStatus, chooseWhat, guessChoose, guessMarks, isTextChoose } from './choose'
+import { abilityMarks, chooseResult, chooseStatus, chooseWhat, guessChoose, guessMarks, isTextChoose } from './choose'
 import type { RoomMessage } from './protocol'
 
 describe('让他选：按能力预先选好', () => {
@@ -101,5 +101,25 @@ describe('让他选：怎么写', () => {
     expect(chooseStatus({ ...base, picks: [], reply: '我猜我是厨师' })).toBe('回复：我猜我是厨师')
     expect(chooseStatus({ ...base, picks: [], skipped: true })).toBe('这次不发动')
     expect(chooseStatus({ ...base, count: 1, picks: [3], reply: '先看看' })).toBe('选了 4号，附言：先看看')
+  })
+})
+
+describe('从能力原文认标记（剧本没写标记）', () => {
+  it('恶魔杀人、投毒者、痢蛭首夜和之后不同', () => {
+    const lleech = '每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名存活的玩家：他中毒，只有当他处于死亡状态时你才会立即死亡。'
+    expect(abilityMarks(lleech)).toEqual(['死亡'])
+    expect(abilityMarks(lleech, true)).toEqual(['中毒'])
+    const wuchang = '每个夜晚*，你要选择一名玩家：他死亡。在首个夜晚，你要选择一名其他玩家：他得知无常在场且在第三个黎明变成邪恶的无常。[-1爪牙]'
+    expect(abilityMarks(wuchang)).toEqual(['死亡'])
+    expect(abilityMarks(wuchang, true)).toEqual([])
+    expect(abilityMarks('每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。', true)).toEqual(['中毒'])
+    expect(abilityMarks('每个夜晚*，你要选择两名玩家：他们死亡。')).toEqual(['死亡'])
+    expect(abilityMarks('Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.')).toEqual(['Dead'])
+    expect(abilityMarks('Each night, choose a player: they are poisoned tonight and tomorrow day.')).toEqual(['Poisoned'])
+  })
+  it('“如果……”和不放在被选的人身上的不认', () => {
+    expect(abilityMarks('每个夜晚，你要选择一名玩家：如果你选中了恶魔，你和他交换角色和阵营，然后他中毒。')).toEqual([])
+    expect(abilityMarks('每个夜晚，你要选择一名存活的玩家：你或他之一会醉酒直到下个黄昏。')).toEqual([])
+    expect(abilityMarks('每个夜晚*，你要选择一名玩家：他在当晚不会被恶魔杀害。')).toEqual([])
   })
 })

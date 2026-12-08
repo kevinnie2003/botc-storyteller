@@ -687,7 +687,14 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
   // “不能选上一晚选过的”在这里换成具体的座位
   const { notLast, ...opts } = settings
   const notSeats = notLast && opts.count ? lastPicks(seat) : []
-  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...opts, ...(notSeats.length ? { notSeats } : {}) })
+  const out = { ...opts, ...(notSeats.length ? { notSeats } : {}) }
+  // 这个阶段已经让他选过同样的（几人几个角色、说明都一样）、他还没回：多半是没看到发出去又点了一次，或者改了设置重发。
+  // 先收回旧的那条，免得他手机上两条都要回
+  const { messages, room } = useHost.getState()
+  const same = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === (room?.phase ?? '')
+    && m.text === prompt && (m.count ?? 1) === (out.count ?? 1) && (m.roles ?? 0) === (out.roles ?? 0))
+  if (same.length) userSend({ type: 'cancel', ids: same.map((m) => m.id) })
+  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out })
   if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }))
   return ok
 }

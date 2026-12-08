@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { game, useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
+import { team2Int } from '../game/loadScript'
 import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -10,7 +11,7 @@ import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
-import { CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, guessChoose, guessMarks } from '../net/choose'
+import { CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessChoose, guessMarks } from '../net/choose'
 import { addSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
@@ -123,14 +124,19 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
   const states = useGame((s) => s.playersStates)
   const reminders = useGame((s) => s.allReminders)
   const firstNight = useGame((s) => s.firstNightOrder)
+  const characters = useGame((s) => s.characters)
   const role = useGame((s) => s.playersAssignedCharacters[seat])
   const name = info.characterName
   const own = reminders.filter((r) => r.from === name && !r.isGlobal)
-  const marks = guessMarks({ id: role?.id, name }, info.reminder, own.map((r) => r.effect), firstNight)
+  const card = role?.name === name ? role : characters.find((c) => c.name === name)
+  const guessed = guessMarks({ id: role?.id, name }, info.reminder, own.map((r) => r.effect), firstNight)
+  // 剧本没写这个标记（很多中文自制剧本的角色不带标记）、提示里也没写：从能力原文认，标记现做一个
+  const marks = guessed.length ? guessed : abilityMarks(card?.ability ?? '', firstNight).map((effect) => ({ effect, pick: undefined, one: false }))
   const has = (p: number, effect: string) => !!states[p]?.some((r) => r.from === name && r.effect === effect)
   const label = (list: number[]) => list.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
   return marks.flatMap(({ effect, pick, one }) => {
     const reminder = own.find((r) => r.effect === effect)
+      ?? (guessed.length ? undefined : { from: name, effect, team: card ? team2Int(card.team) : 3, isGlobal: false, playerId: seat, isReversed: false })
     if (!reminder) return []
     const button = (targets: number[]) => (
       <button
