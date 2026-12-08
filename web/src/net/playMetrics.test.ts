@@ -266,10 +266,10 @@ describe('个人表现', () => {
     // 3号提名自己，4 票处决
     const self = { ...game, allLogs: [log(9), log(10), log(4, 3, [3, 3]), vote(3, [1, 2, 3, 4]), log(6, 3, [3])] }
     expect(seatPerf(self, 2)).toMatchObject({ selfNomExecuted: 1, death: 'executed' })
-    // 2号、3号都是 4 票平票，谁也没被处决：两个人都算刀下留人；1号 3 票不够
+    // 2号先 4 票上台，3号也 4 票平票（两个都下台），谁也没被处决：2号上过台算刀下留人，3号没单独上过台不算；1号 3 票不够
     const tie = { ...game, allLogs: [log(9), log(10), log(4, 1, [1, 2]), vote(1, [4, 5, 6, 7]), log(4, 1, [1, 3]), vote(1, [4, 5, 6, 8]), log(4, 2, [2, 1]), vote(2, [3, 4, 5]), log(11)] }
     expect(seatPerf(tie, 1)).toMatchObject({ blockSaved: 1 })
-    expect(seatPerf(tie, 2)).toMatchObject({ blockSaved: 1 })
+    expect(seatPerf(tie, 2).blockSaved).toBeUndefined()
     expect(seatPerf(tie, 0).blockSaved).toBeUndefined()
     // 2号 4 票、后面 3号 5 票被处决：2号刀下留人，3号不算；记录到白天结束也一样算
     const beaten = { ...game, allLogs: [log(9), log(10), log(4, 1, [1, 2]), vote(1, [4, 5, 6, 7]), log(4, 1, [1, 3]), vote(1, [4, 5, 6, 7, 8]), log(6, 3, [3])] }
@@ -602,3 +602,29 @@ describe('流放和旅行者', () => {
     expect(seatPerf(g(...imp), 3, roles([4, 6])).turned).toBeUndefined()
   })
 })
+
+describe('处决台、麻脸巫婆、保持阵营', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (who: number, effect: string) => { const e = log(1, who); e.message = effect; return e }
+  const said = (seat: number, message: string, seats: number[] = []) => { const e = log(3, seat, seats); e.message = message; return e }
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+
+  it('平票时两个人都不在处决台上；先上台、被平票挤下来的算上过台', () => {
+    // 8 人都活着，要 4 票：1号提名 2号 4 票（上台），3号提名 5号也 4 票（平票，都下台），当天没处决
+    const l = [log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 6]), log(4, 3, [3, 5]), vote(3, [1, 2, 3, 4]), log(11)]
+    expect(seatPerf(g(...l), 1).blockSaved).toBe(1)
+    expect(seatPerf(g(...l), 4).blockSaved).toBeUndefined()
+  })
+
+  it('麻脸巫婆死了以后别人换角色不算；手机上选过的局只算她选的那个', () => {
+    const l = [card(8, '麻脸巫婆', 2), log(8), log(9), log(11), said(8, '选了 5号、灵言师', [5]), card(5, '灵言师', 2), card(3, '亡骨魔', 3), log(6, 8, [8]), log(10), log(11), card(2, '小恶魔', 3)]
+    expect(seatPerf(g(...l), 7).hagChanges).toBe(1)
+  })
+
+  it('变成爪牙、挂“善良”保持阵营不算换阵营；之后挂“邪恶”才算', () => {
+    const keep = [card(5, '博学者'), log(8), log(9), log(11), card(5, '灵言师', 2), mark(5, '善良')] // i18n-ignore 测试用的标记
+    expect(seatPerf(g(...keep), 4).turned).toBeUndefined()
+    expect(seatPerf(g(...keep, log(10), mark(5, '邪恶')), 4).turned).toBe('evil') // i18n-ignore
+  })
+})
+

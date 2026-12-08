@@ -25,13 +25,26 @@ export function gameMinutes(game: unknown): number | undefined {
   return first && last && m > 0 && m < 24 * 60 ? m : undefined
 }
 
+/**
+ * 一天里上过处决台的人：票数过半、比之前的都多就上台；和台上的人平票，两个都下台（之后要超过这个票数才能上台）
+ */
+function onBlock(today: readonly Nomination[]): Set<number> {
+  const out = new Set<number>()
+  let top = 0
+  for (const x of today) {
+    if (x.need <= 0 || x.votes < x.need) continue
+    if (x.votes > top) { top = x.votes; out.add(x.nominee) }
+  }
+  return out
+}
+
 /** 几天、几夜 */
 function dayNight(logs: GameLogEntry[]) {
   return { days: logs.filter((e) => e.type === 10).length, nights: logs.filter((e) => e.type === 9 || e.type === 11).length }
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 8
+export const PERF_VERSION = 9
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -117,6 +130,15 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const travelerAligned = new Set<number>()
   /** 开局前挂在我身上的“善良”“邪恶”（比如善良的爪牙）：开局时我是哪边 */
   let setupSide: 'good' | 'evil' | null = null
+  /** 我现在是哪边（开局时按牌和开局前的标记定，之后跟着阵营标记变）：挂上和现在一样的标记不算换阵营，比如被麻脸巫婆变成爪牙、挂“善良”保持阵营 */
+  let mySide: 'good' | 'evil' | null = null
+
+  /** 开始游戏那一刻定下我是哪边 */
+  const startSide = () => {
+    if (started || mySide) return
+    const team = startTeams.get(me)
+    mySide = setupSide ?? (team === undefined ? null : team === MINION || team === DEMON ? 'evil' : 'good')
+  }
 
   /** 一个阶段结束：我手上的牌和阶段开始时不一样，算换了一次角色 */
   const closePhase = () => {
@@ -135,8 +157,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     if (c.isDay) give(mine()?.dayEnd?.(c))
     if (c.isDay) lastDayClean = executedToday.size === 0
     c.outsiderDiedLastDay = c.isDay && outsiderDiedToday
-    // 我上了处决台（票数过半）却没被处决
-    if (c.isDay && c.today.some((x) => x.nominee === me && x.need > 0 && x.votes >= x.need) && !executedToday.has(me)) bump('blockSaved')
+    // 我上了处决台（票数过半、比之前的都多；平票时谁都不在台上）却没被处决
+    if (c.isDay && !executedToday.has(me) && onBlock(c.today).has(me)) bump('blockSaved')
     // 得票最多的只有一个人、票数过半，当天却没人被处决
     if (c.isDay && c.today.length && !executedToday.size) {
       const top = Math.max(...c.today.map((x) => x.votes))
@@ -157,8 +179,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
 
   for (const e of logs) {
     switch (e.type) {
-      case 8: started = true; break
-      case 9: case 11: closePhase(); closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
+      case 8: startSide(); started = true; break
+      case 9: case 11: startSide(); closePhase(); closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
       case 10: closePhase(); closeDay(); started = true; c.isDay = true; c.day += 1; lastDayClean = false; break
       case 0: {
         const who = e.messager
@@ -184,7 +206,10 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
           travelerAligned.add(e.messager)
           side = null
         }
-        if (side && e.messager === me) p.turned = side
+        if (side && e.messager === me) {
+          if (side !== mySide) p.turned = side
+          mySide = side
+        }
         if (side === 'evil' && e.messager !== me) give(mine()?.turnEvil?.(c, e.messager))
         // 开局就放好的标记（红鲱鱼、“是酒鬼”这类）也记下，night 是 0；只有开局以后放的才算“说书人放了标记”
         if (e.messager > 0) {

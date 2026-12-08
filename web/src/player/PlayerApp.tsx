@@ -1303,6 +1303,9 @@ function EndView() {
   if (!ended) return null
   // 和中转记战绩用的编号一样（relay 的 recordPlays）
   const gameID = (final?.game as { gameID?: unknown } | null | undefined)?.gameID
+  // 手里的复盘是不是这一局的：断线时说书人开了新的一局又结束了，没收到中间那次“没结束”，旧复盘还在，新的还在路上。
+  // 这时不按旧复盘算成就发给说书人（会把上一局的成就当成这局的）
+  const fresh = !ended.gameId || ended.gameId === (typeof gameID === 'string' ? gameID.slice(0, 64) : '')
   const gameId = ended.playId || (typeof gameID === 'string' && gameID ? gameID.slice(0, 64) : `${code}-${ended.version}`)
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
@@ -1339,7 +1342,7 @@ function EndView() {
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={seats?.map((x) => x.name)} /></Suspense> : null}
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
-      {seat >= 0 && linked && final?.game ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
+      {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
