@@ -31,7 +31,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 6
+export const PERF_VERSION = 7
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -230,6 +230,10 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
           if (who !== me && hit.by === me && c.isDemon(who)) bump('calledDemon')
           if (who !== me && hit.by === me && c.isDemon(who) && seats - c.dead.size <= 4) bump('clutchDemon')
           if (who === me && c.evilOf(me) === false && hit.voters.filter((v) => c.evilOf(v) === false).length * 2 > hit.voters.length) p.executedByTeam = true
+          if (who === me) {
+            // 全票：所有人都投了，包括你自己，死了的也交了死人票
+            if (seats >= 5 && Array.from({ length: seats }, (_, i) => i + 1).every((n) => hit.voters.includes(n))) p.unanimousOut = true
+          }
           if (hit.voters.includes(me)) {
             p.votedOut += 1
             if (c.isDemon(who)) {
@@ -269,7 +273,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   }
   closePhase()
   closeDay()
-  if (startTeams.get(me) === DEMON && c.othersBecameDemon) p.passedDemon = true
+  // 开局是恶魔，后来恶魔换成了别人，我最后还是邪恶（被舞蛇人换成善良的不算传位）
+  if (startTeams.get(me) === DEMON && c.othersBecameDemon && c.evilOf(me) !== false) p.passedDemon = true
   // 小怪宝局里所有邪恶玩家都照看过小怪宝（身上放过小怪宝的标记，或者写着小怪宝的标记），我是其中之一
   const sitters = new Set(c.marks.filter((m) => isRoleName(m.from, '小怪宝') || /小怪宝|monsta/i.test(m.effect)).map((m) => m.who)) // i18n-ignore
   const evils = Array.from({ length: seats }, (_, i) => i + 1).filter((n) => c.evilOf(n) === true)

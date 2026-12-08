@@ -124,7 +124,7 @@ export default {
   '发角色': 'Deal characters',
   '发角色##单个座位': 'Deal',
   '分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。': 'Once characters are set, send them to everyone\'s phone. Players long-press to see their own character.',
-  '点“发角色…”，每个人手机上显示的就是魔典上他拿的那张牌。要换角色，先在魔典里改。': 'Tap "Deal characters…". Each phone shows the character that player holds in the Grimoire. To change it, change it in the Grimoire first.',
+  '点“发角色…”，默认每个人手机上显示魔典上他拿的那张牌，也可以给某个人另挑一个。': 'Tap "Deal characters…". By default each phone shows the card that player holds in the Grimoire, and you can pick a different one for anyone.',
   '点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。': 'Tap "Send all to phones" at the bottom. If a character changes mid-game (say the Snake Charmer swaps with the Demon), you can resend to just that player.',
   '帮我发': 'Send for me',
   '首夜：爪牙和恶魔信息': 'First night: Minion and Demon info',

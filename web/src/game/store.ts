@@ -92,6 +92,8 @@ export const initialGameState: Omit<GameState, 'set'> = {
   allLogs: [],
   gameID: '',
   gameWinner: '',
+  // 要写出来：进小镇时 setGame 是合并，不写的话上一局的结算（赞踩、MVP）会带进新的一局
+  endSummary: undefined,
   selectNewCharacter: false,
   currentSelectedPlayerID: 0,
   selectNewReminder: false,

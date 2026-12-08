@@ -1,7 +1,7 @@
 // 玩家战绩的统计：npm test
 import { describe, expect, it } from 'vitest'
 import { hostedStats, playStats, winRate } from './stats'
-import { achievements, gameAchievements, isRare } from './achievements'
+import { achievements, gameAchievements, hostGameAchievements, isRare } from './achievements'
 import type { PlayRecord } from '../net/protocol'
 
 const play = (role: string, evil: boolean, win: boolean, playName = '暗流涌动'): PlayRecord => ({
@@ -165,6 +165,9 @@ describe('战绩统计', () => {
     for (const id of ['drunk', 'lunatic', 'target', 'finalThree', 'ghostVote', 'goldenCicada', 'thrice', 'reborn', 'crowned', 'fallen', 'turncoat', 'disguise', 'heir', 'revive', 'marathonDay', 'hostClose']) {
       expect(get(id)?.done, id).toBe(true)
     }
+    // 恶魔被舞蛇人换走、自己变成善良赢了，不算后继有人
+    const charmed: PlayRecord[] = [{ ...play('舞蛇人', false, true), perf: { ...perf, passedDemon: true } }]
+    expect(achievements(playStats(charmed), null, charmed).find((a) => a.id === 'heir')?.done).toBe(false)
     expect(get('keyVote')).toMatchObject({ done: true, times: 2 })
     expect(get('friendlyFire')).toMatchObject({ done: true, times: 1 })
     expect(get('marionette')?.done).toBe(false)
@@ -189,6 +192,11 @@ describe('战绩统计', () => {
     ]
     const h = hostedStats(hosted)
     expect(h).toMatchObject({ likes: 11, dislikes: 3, praised: 1, mixed: 1, fiasco: 1 })
+    // 说书人结算页：第 3 局带完，口碑升到第一级（11 赞）、又一次众口难调；更晚的局不算
+    const got = hostGameAchievements([...hosted.slice(0, 2), { ...hosted[1], id: 'later', savedAt: 9, up: 9 }], hosted[2])
+    expect(got.find((a) => a.id === 'hostLikes')).toMatchObject({ change: 'new', level: 1 })
+    expect(got.find((a) => a.id === 'host')).toBeUndefined()
+    expect(hostGameAchievements([], hosted[0]).map((a) => a.id)).toEqual(expect.arrayContaining(['host', 'hostPraised', 'hostFiasco']))
     const list = achievements(playStats(plays), h, plays)
     const get = (id: string) => list.find((a) => a.id === id)
     for (const id of ['bystander', 'abstainer', 'swiftJustice', 'calledDemon', 'shapeshifter', 'selfSacrifice', 'hostPraised', 'hostMixed', 'hostFiasco']) expect(get(id)?.done, id).toBe(true)

@@ -16,9 +16,12 @@ import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
+import { hostedSummary } from '../net/playMetrics'
+import { gameEndedAt } from '../game/persistence'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
 const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
+const HostEndAchievements = lazy(() => import('../account/StatsView').then((m) => ({ default: m.HostEndAchievements })))
 
 export function HostEndSummary({ game }: { game: GameSaveData }) {
   const roomEnded = useHost((s) => (s.status !== 'off' ? s.room?.ended : undefined))
@@ -38,6 +41,8 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
   }, [saved])
   const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
   const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating
+  // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
+  const hostedNow = useMemo(() => game.gameID ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
 
@@ -67,6 +72,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended ? <HostMvp /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
       {rating ? <RatingCard rating={rating} closed={!ended || !!ended.ratingClosed} /> : null}
+      {hostedNow ? <Suspense fallback={null}><HostEndAchievements game={hostedNow} /></Suspense> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
         <Suspense fallback={null}><AchievementStats lists={lists} names={names} /></Suspense>

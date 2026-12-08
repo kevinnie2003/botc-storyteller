@@ -15,6 +15,7 @@ import { aiErrorText } from './client'
 import { contextFromSave } from './context'
 import { recapSystem, recapUser, withHouseRules } from './prompts'
 import { AIProgressLine, aiRequestJSON, downloadBlob } from './common'
+import { shareFiles } from '../ui/shareFiles'
 import { AISettingsView } from './AISettingsView'
 import { AISettings } from './providers'
 import { fetchIcons, iconIsCached, normalizeRecap, recapFrom, renderRecapPoster, type RecapData } from './RecapPoster'
@@ -186,10 +187,9 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     const file = new File([poster], fileName(), { type: 'image/png' })
     const touch = navigator.maxTouchPoints > 1
     if (touch && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] })
-        setSavedMessage(t('已保存到相册'))
-      } catch { /* 取消了 */ }
+      const r = await shareFiles([file])
+      if (r === 'shared') setSavedMessage(t('已保存到相册'))
+      else if (r === 'blocked') setSavedMessage(t('系统分享没有反应，可以长按图片存到相册'))
       return
     }
     downloadBlob(poster, fileName())
@@ -200,7 +200,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     if (!poster) return
     const file = new File([poster], fileName(), { type: 'image/png' })
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: t('复盘') }) } catch { /* 取消了 */ }
+      if (await shareFiles([file], t('复盘')) === 'blocked') setSavedMessage(t('系统分享没有反应，可以长按图片存到相册'))
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载

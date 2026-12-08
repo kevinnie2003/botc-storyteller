@@ -402,7 +402,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
     { targets: ['room.deal', 'room.dealPage'], title: t('发角色'), lines: [
       t('分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。'),
-      t('点“发角色…”，每个人手机上显示的就是魔典上他拿的那张牌。要换角色，先在魔典里改。'),
+      t('点“发角色…”，默认每个人手机上显示魔典上他拿的那张牌，也可以给某个人另挑一个。'),
       t('点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。'),
     ], prepare: () => { ensureSeated(); openRoomPanel('room.deal') }, interactive: true, done: rolesAllSent, skipLabel: t('帮我发'), autoMini: 'room.dealPage' },
   ]

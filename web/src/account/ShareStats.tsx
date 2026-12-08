@@ -7,6 +7,7 @@ import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
+import { shareFiles } from '../ui/shareFiles'
 import type { PlayStats } from './stats'
 import type { Achievement } from './achievements'
 
@@ -66,7 +67,9 @@ export function ImagePreview({ image, name, title, shareTitle, onClose }: { imag
   const save = async () => {
     const f = file()
     if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [f] })) {
-      try { await navigator.share({ files: [f] }); setMessage(t('已保存到相册')) } catch { /* 取消了 */ }
+      const r = await shareFiles([f])
+      if (r === 'shared') setMessage(t('已保存到相册'))
+      else if (r === 'blocked') setMessage(t('系统分享没有反应，可以长按图片存到相册'))
       return
     }
     download(image, name)
@@ -75,7 +78,7 @@ export function ImagePreview({ image, name, title, shareTitle, onClose }: { imag
   const share = async () => {
     const f = file()
     if (navigator.canShare?.({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: shareTitle }) } catch { /* 取消了 */ }
+      if (await shareFiles([f], shareTitle) === 'blocked') setMessage(t('系统分享没有反应，可以长按图片存到相册'))
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载

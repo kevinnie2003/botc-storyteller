@@ -1,4 +1,4 @@
-// 说书人这边的玩家评选 MVP：看几个人投了，可以提前公布；公布后看结果。放在结束游戏后的复盘页和联机面板里
+// 说书人这边的玩家评选 MVP：看几个人投了，可以提前公布；公布后看结果。放在结束游戏后复盘页的结算里
 import { revealMvp, useHost } from '../net/host'
 import { seatRoles } from './endGame'
 import { MvpCard } from './MvpCard'

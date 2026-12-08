@@ -1,5 +1,4 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
-import { HostMvp } from './HostMvp'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
@@ -10,9 +9,10 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, openWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
+import type { Character } from '../game/types'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { relayURL } from '../net/relay'
@@ -52,6 +52,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
   const demo = useNav((s) => s.demo)
   const [dealing, setDealing] = useState(false)
+  /** 正在给哪个座位另挑角色（-1 是没有） */
+  const [pickSeat, setPickSeat] = useState(-1)
   /** 正在和哪个座位私信（-1 是没打开） */
   const chatSeat = useHost((s) => s.chatSeat)
   const chatList = useHost((s) => s.chatList)
@@ -138,7 +140,6 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               </div>
             </STSection>
 
-            <HostMvp />
             <HostPush />
 
             <STSection title={t('座位')}>
@@ -195,8 +196,6 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               </div>
             </STSection>
 
-            <Whispers />
-            <Groups onEdit={setEditing} />
             <Spectators />
 
             <STSection title={t('角色')}>
@@ -218,14 +217,15 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
+      {pickSeat >= 0 && pickSeat < players.length ? <PickRole seat={pickSeat} onClose={() => setPickSeat(-1)} /> : null}
       {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
       {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
       {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
-      {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} /> : null}
+      {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
     </div>
   )
 
-  /** 只给一个座位发角色：发的就是魔典上他拿的那张牌（要发别的，先在魔典里换角色） */
+  /** 只给一个座位发角色：直接发魔典上他拿的那张牌，或者另挑一个（点了就发） */
   function dealOne(seat: number) {
     const actual = players[seat]
     showAlert({
@@ -234,6 +234,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       sheet: true,
       buttons: [
         { label: t('发：{name}', { name: actual.name }), action: () => { sendRoles([{ seat, role: roleInfo(actual), actual: actual.name }]) } },
+        { label: t('另挑一个…'), action: () => setPickSeat(seat) },
         { label: t('取消'), role: 'cancel' },
       ],
     })
@@ -483,17 +484,90 @@ function ShowBigText({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 /**
- * 发角色：每个人发魔典上他拿的那张牌，不能另挑一个（要发别的，先在魔典里换角色）。
- * 酒鬼、提线木偶这类没人拿着那张牌，拿的就是自己以为的角色（挂着“是酒鬼”），发的也是这张
+ * 给一个座位另挑一个角色（认知覆盖这类）：按角色类型分组，魔典上他那张牌框出来。
+ * 没给 onPick 时点哪个就发哪个；发角色页给了 onPick，点了只是换成这个，发还是在发角色页点
+ */
+function PickRole({ seat, current, onPick, onClose }: { seat: number; current?: string; onPick?: (c: Character) => void; onClose: () => void }) {
+  const players = useGame((s) => s.playersAssignedCharacters)
+  const playable = useGame((s) => s.playableCharacters)
+  const travelers = useGame((s) => s.travelers)
+  const actual = players[seat]
+  const options = [...new Map([...playable, ...travelers, ...players].filter((c) => c.name).map((c) => [c.name, c])).values()]
+  // 标题用文字色（爪牙、恶魔的底色在深色模式下太暗）
+  const groups: [string, string, string][] = [['townsfolk', t('镇民'), 'var(--townsfolk)'], ['outsider', t('外来者'), 'var(--outsider)'], ['minion', t('爪牙'), 'var(--minionInk)'], ['demon', t('恶魔'), 'var(--demonInk)'], ['traveler', t('旅行者'), 'var(--traveler)']]
+  const rest = options.filter((c) => !groups.some(([k]) => k === c.team))
+  const send = (name: string) => {
+    const c = options.find((o) => o.name === name)
+    if (!c) return
+    if (onPick) {
+      onPick(c)
+      onClose()
+    } else if (sendRoles([{ seat, role: roleInfo(c), actual: actual.name }])) onClose()
+  }
+  const item = (c: (typeof options)[number]) => {
+    const mine = c.name === actual.name
+    const chosen = !!current && current !== actual.name && c.name === current
+    return (
+      <button key={c.name} onClick={() => send(c.name)} style={{
+        display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 12, textAlign: 'left', minWidth: 0,
+        border: `2.5px solid ${chosen ? 'var(--warningRed)' : mine ? 'var(--ink)' : 'transparent'}`, background: mine || chosen ? 'transparent' : 'var(--paper)', color: chosen ? 'var(--warningRed)' : 'var(--ink)',
+      }}>
+        {c.imageURL ? <CachedImage url={c.imageURL} size={30} /> : <span style={{ width: 30, flexShrink: 0 }} />}
+        <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+        {mine ? <span style={{ ...rounded(11, 800), opacity: 0.6, flexShrink: 0 }}>{t('魔典上')}</span> : null}
+      </button>
+    )
+  }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
+      <STPageHeader title={t('给 {n}号 发哪个角色', { n: seat + 1 })} onClose={onClose} />
+      <div style={{ ...rounded(15), opacity: 0.7, marginTop: -4 }}>{onPick ? t('点一个换成它，回到发角色页再发。魔典上他拿的是 {name}，记录里会写真实的角色。', { name: actual.name }) : t('点一个就发到他手机上。魔典上他拿的是 {name}，记录里会写真实的角色。', { name: actual.name })}</div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        {[...groups.map(([k, title, color]) => [title, options.filter((c) => c.team === k), color] as const), [t('其他'), rest, undefined] as const].map(([title, list, color]) => list.length ? (
+          <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ ...rounded(14, 900), color: color ?? 'var(--ink)' }}>{title}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>{list.map(item)}</div>
+          </div>
+        ) : null)}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 发角色：默认发魔典上他拿的那张牌。酒鬼、提线木偶这类没人拿着那张牌，拿的就是自己以为的角色（挂着“是酒鬼”），发的也是这张。
+ * 也可以给某个人另挑一个（认知覆盖这类板子，玩家以为自己是别的角色），不用先在魔典里改了再改回来；
+ * 发出去的和真实的不一样会记进记录。上次给他发的是另挑的、魔典上的牌也没变，再打开就还选着那个
  */
 function DealRoles({ onClose }: { onClose: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
+  const playable = useGame((s) => s.playableCharacters)
+  const travelers = useGame((s) => s.travelers)
   const room = useHost((s) => s.room)
   const messages = useHost((s) => s.messages)
   const dealt = useHost((s) => s.dealt)
   const changed = new Set(changedRoleSeats(dealt, players, room))
+  const options = [...new Map([...players, ...playable, ...travelers].filter((c) => c.name).map((c) => [c.name, c])).values()]
+  const byName = new Map(options.map((c) => [c.name, c]))
+  // 另挑的角色（座位 → 角色名）；没挑的发魔典上的牌，魔典上换了牌也跟着变
+  const [picked, setPicked] = useState<Record<number, string>>(() => {
+    const { messages: sent, dealt: was } = useHost.getState()
+    const out: Record<number, string> = {}
+    players.forEach((c, seat) => {
+      const last = lastRoleFor(sent, seat)
+      if (last && last.name !== c.name && was[seat] === c.name && byName.has(last.name)) out[seat] = last.name
+    })
+    return out
+  })
+  const roleFor = (seat: number) => byName.get(picked[seat] ?? '') ?? players[seat]
+  const pick = (seat: number, name: string) => setPicked((v) => {
+    const next = { ...v }
+    if (name === players[seat].name) delete next[seat]
+    else next[seat] = name
+    return next
+  })
 
-  const entry = (seat: number) => ({ seat, role: roleInfo(players[seat]), actual: players[seat].name })
+  const entry = (seat: number) => ({ seat, role: roleInfo(roleFor(seat)), actual: players[seat].name })
   const sendAll = () => {
     const list = players.map((_, seat) => entry(seat)).filter(({ seat }) => room?.seats[seat]?.taken)
     if (sendRoles(list)) {
@@ -502,6 +576,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
     }
   }
   const [flash, setFlash] = useState(-1)
+  const [changing, setChanging] = useState(-1)
   const sendOne = (seat: number) => {
     if (sendRoles([entry(seat)])) {
       setFlash(seat)
@@ -512,20 +587,29 @@ function DealRoles({ onClose }: { onClose: () => void }) {
   return (
     <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title={t('发角色')} onClose={onClose} />
-      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('玩家手机上显示魔典上他拿的那张牌。要换角色，先在魔典里改。')}</div>
+      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('默认发魔典上他拿的那张牌。也可以给他另挑一个（比如认知覆盖），记录里会写真实的角色。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {players.map((c, i) => {
           const taken = room?.seats[i]?.taken
           const last = lastRoleFor(messages, i)
           const state = !taken ? t('没入座') : flash === i ? t('已发出') : changed.has(i) ? t('角色变了') : last ? t('已发：{name}', { name: last.name }) : t('还没发')
+          const r = roleFor(i)
+          const other = r.name !== c.name
+          const sub = [taken ? room?.seats[i]?.name : '', other ? t('真实：{name}', { name: c.name }) : ''].filter(Boolean).join(' · ')
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
               <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{t('{n}号', { n: i + 1 })}</span>
-              {c.imageURL ? <CachedImage url={c.imageURL} size={34} /> : <span style={{ width: 34, flexShrink: 0 }} />}
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
-                <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
-                {taken && room?.seats[i]?.name ? (
-                  <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.seats[i].name}</span>
+              {r.imageURL ? <CachedImage url={r.imageURL} size={34} /> : <span style={{ width: 34, flexShrink: 0 }} />}
+              <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, lineHeight: 1.2 }}>
+                <button
+                  onClick={() => setChanging(i)}
+                  style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6, width: '100%', minWidth: 0, padding: '6px 10px', borderRadius: 10, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: other ? 'var(--warningRed)' : 'var(--ink)', textAlign: 'left' }}
+                >
+                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+                  <span style={{ ...rounded(12, 800), opacity: 0.55, flexShrink: 0 }}>{t('换')}</span>
+                </button>
+                {sub ? (
+                  <span style={{ ...rounded(12, 700), opacity: other ? 1 : 0.6, color: other ? 'var(--warningRed)' : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
                 ) : null}
               </span>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, flexShrink: 0, width: 64 }}>
@@ -545,46 +629,10 @@ function DealRoles({ onClose }: { onClose: () => void }) {
           <span style={rounded(18, 900)}>{t('全部发到玩家手机')}</span>
         </STChoice>
       </div>
-    </div>
-  )
-}
-
-/** 玩家发来的私信、申请发动能力、申请私聊 */
-function Whispers() {
-  const whispers = useHost((s) => s.whispers)
-  const roomSeats = useHost((s) => s.room?.seats)
-  const seatNames = (roomSeats ?? []).map((x) => x.name)
-  const players = useGame((s) => s.playersAssignedCharacters)
-  const unread = whispers.filter((w) => !w.readAt).map((w) => w.id)
-  return (
-    <STSection title={t('玩家私信')}>
-      {whispers.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有私信')}</div> : null}
-      {unread.length ? (
-        <div><STChoice selected={false} onClick={() => markWhispersRead(unread)}><span style={rounded(15, 800)}>{t('全部标为已读')}</span></STChoice></div>
+      {changing >= 0 && changing < players.length ? (
+        <PickRole seat={changing} current={roleFor(changing).name} onPick={(c) => pick(changing, c.name)} onClose={() => setChanging(-1)} />
       ) : null}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {[...whispers].reverse().slice(0, 30).map((w) => (
-          <div key={w.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <span style={{
-              width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: team[players[w.seat]?.team ?? ''] ?? 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(15, 900),
-            }}>{w.seat + 1}</span>
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ ...rounded(13, 700), opacity: 0.6 }}>
-                {[seatNames[w.seat], players[w.seat]?.name, w.phase && phaseText(w.phase), w.readAt ? t('已读') : t('未读')].filter(Boolean).join(' · ')}
-              </span>
-              <span style={{ ...rounded(16, w.readAt ? 600 : 900), whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {whisperText(w)}
-              </span>
-            </div>
-            <button
-              onClick={() => openWhisper(w.seat, true)}
-              style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}
-            >{t('回复')}</button>
-          </div>
-        ))}
-      </div>
-    </STSection>
+    </div>
   )
 }
 
@@ -615,46 +663,6 @@ function HostPush() {
 }
 
 const seatLabel = (i: number, nick?: string) => (nick ? t('{n}号 {name}', { n: i + 1, name: nick }) : t('{n}号', { n: i + 1 }))
-
-/** 拉群：说书人挑几个座位进群，群里的人和说书人都能发（比如邪恶阵营夜里商量）。新的一局自动解散 */
-function Groups({ onEdit }: { onEdit: (g: GroupInfo | 'new') => void }) {
-  const groups = useHost((s) => s.groups)
-  const asks = useHost((s) => s.groupAsks.length)
-  const roomSeats = useHost((s) => s.room?.seats)
-  return (
-    <STSection title={t('拉群')}>
-      {asks ? (
-        <button onClick={openWhisperList} style={{ ...rounded(15, 900), display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--mainbg)', textAlign: 'left' }}>
-          <SFIcon name="person.2" size={16} />
-          <span style={{ flex: 1 }}>{t('{n} 个玩家想拉群，去看看', { n: asks })}</span>
-          <SFIcon name="chevron.right" size={14} weight="bold" />
-        </button>
-      ) : null}
-      <STRow title={t('把几个玩家拉进一个群')} hint={t('群里的人和你都能发消息，别人看不到。比如让邪恶阵营夜里商量。玩家也可以申请拉群，你同意了才建。新的一局自动解散。')}>
-        <div><STChoice selected={false} onClick={() => onEdit('new')}><span style={rounded(16, 800)}>{t('拉群…')}</span></STChoice></div>
-      </STRow>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {groups.map((g) => {
-          const last = g.messages.at(-1)
-          return (
-            <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button onClick={() => openGroupChat(g.id)} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3, textAlign: 'left', color: 'inherit', padding: 0 }}>
-                <span style={{ ...rounded(16, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {g.name || t('群聊')} <span style={{ opacity: 0.55, fontWeight: 700 }}>· {t('{n} 人', { n: g.seats.length })}</span>
-                </span>
-                <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? `${last.from < 0 ? t('说书人') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、'))}
-                </span>
-              </button>
-              <button onClick={() => openGroupChat(g.id)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('聊天')}</button>
-              <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('编辑')}</button>
-            </div>
-          )
-        })}
-      </div>
-    </STSection>
-  )
-}
 
 /** 拉群、改群：群名和成员（点座位选） */
 function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () => void }) {
@@ -722,7 +730,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
 }
 
 /** 说书人在群里聊天 */
-function GroupChat({ id, onClose }: { id: string; onClose: () => void }) {
+function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (g: GroupInfo) => void }) {
   const g = useHost((s) => s.groups.find((x) => x.id === id))
   const roomSeats = useHost((s) => s.room?.seats)
   const [text, setText] = useState('')
@@ -739,7 +747,10 @@ function GroupChat({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
       <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
-      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: -6 }}>
+        <div style={{ ...rounded(14, 700), opacity: 0.6, flex: 1, minWidth: 0 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
+        <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('编辑')}</button>
+      </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {g.messages.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {g.messages.map((m) => {

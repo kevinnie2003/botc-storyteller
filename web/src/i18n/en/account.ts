@@ -191,6 +191,7 @@ export default {
   '成就 {done}/{all}': 'Achievements {done}/{all}',
   '已达成': 'Unlocked',
   '这局达成的成就': 'Achievements this game',
+  '说书人这局达成的成就': 'Your Storyteller achievements this game',
   '第 {n} 次': 'Again (×{n})',
   '新达成': 'New',
   '升级': 'Level up',

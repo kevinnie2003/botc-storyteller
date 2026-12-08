@@ -14,7 +14,7 @@ import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
-import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
+import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -770,14 +770,34 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
   return <GameAchievementGrid list={list} />
 }
 
+/**
+ * 说书人结算页里说书人自己这局达成的成就（带局数、口碑这些）。登录了、没隐藏战绩才显示；
+ * 这局在账号里设了不计入就不显示。game 是这局的摘要（net/playMetrics 的 hostedSummary），赞踩变了会换一个新的
+ */
+export function HostEndAchievements({ game }: { game: HostedGame }) {
+  const user = useAccount((s) => s.user)
+  const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
+  useEffect(() => {
+    if (!user || user.hideStats) return
+    let alive = true
+    fetchHosted().then((all) => {
+      if (!alive) return
+      setList(all.some((g) => g.id === game.id && g.hidden) ? [] : hostGameAchievements(counted(all), game))
+    }).catch(() => { /* 读不到就不显示 */ })
+    return () => { alive = false }
+  }, [user, game])
+  if (!user || user.hideStats) return null
+  return <GameAchievementGrid list={list} title={t('说书人这局达成的成就')} />
+}
+
 /** “这局达成的成就”卡片（结算页、战绩里点开一局）。一个都没有就不显示 */
-export function GameAchievementGrid({ list }: { list: ReturnType<typeof gameAchievements> }) {
+export function GameAchievementGrid({ list, title }: { list: ReturnType<typeof gameAchievements>; title?: string }) {
   // 稀有的排前面
   const shown = list.filter((a) => BADGES[a.id]).map((a, i) => ({ a, i })).sort((x, y) => Number(isRare(y.a.id, y.a.level)) - Number(isRare(x.a.id, x.a.level)) || x.i - y.i).map((x) => x.a)
   if (!shown.length) return null
   return (
     <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
-      <div style={rounded(17, 900)}>{t('这局达成的成就')}</div>
+      <div style={rounded(17, 900)}>{title ?? t('这局达成的成就')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 4px' }}>
         {shown.map((a) => <Badge key={a.id} a={a} count={false} note={a.change === 'up' ? t('升级') : a.change === 'again' ? t('第 {n} 次', { n: a.times ?? 1 }) : t('新达成')} />)}
       </div>
