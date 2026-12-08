@@ -21,6 +21,8 @@ function slimLog(v: unknown) {
     id: e.id ?? '', type: e.type ?? 0, message: e.message ?? '', messager: e.messager ?? 0, characterName: e.characterName ?? '',
     logText: e.logText ?? '', playerNumbers: list(e.playerNumbers), playerCharacters: list(e.playerCharacters), playerTeams: list(e.playerTeams),
     ...(e.exile ? { exile: true } : {}),
+    // 标记是哪个角色放的（僧侣、占卜师这些角色专属成就认它）
+    ...(e.type === 1 && e.source ? { source: e.source } : {}),
   }
 }
 

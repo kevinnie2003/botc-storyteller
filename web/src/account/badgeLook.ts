@@ -19,11 +19,11 @@ const METALS: Record<Metal, { bg: string; fg: string; edge: string }> = {
  * 按阵营算的（恶魔得胜、在善良阵营赢 10 局）、中途变成恶魔或善良、邪恶的也算
  */
 const TEAM_IDS: Record<string, string> = {
-  townsfolk: 'slayerShot virginSword snakeCharmer mayorStandoff professorRevive philosopher farmerPass ravenkeeper sage teaLady alchemist banshee princess huntsman choirboy minstrel grandmother engineer cultLeader pacifist fool atheist gnome goodWin10 redeemed',
-  outsider: 'outsiderWin drunk lunatic saintMartyr golemPunch politician recluse mutant goon damsel tinker klutz barber hatter ogre moonchild lunaticExecuted',
-  minion: 'minionWin marionette scarletHeir hagChef witchCurse mastermind grimoirePeek psychopath goblin vizier boomdandy summoner godfather cerenovus devilsAdvocate mezepheles harpy scapegoat fallen disguise',
-  demon: 'demonWin evilWin10 demonTwice charmedAway possessed leviathan starPass fangJump vortox poBurst riot shabaloth hadikhia vigormortis lleech zombuul yaggababble crowned heir demonDown1 goldenCicada invisible',
-  traveler: 'traveler exiled gunKill butcher scapegoatTraveler harlot gangster judge voudon',
+  townsfolk: 'slayerShot virginSword snakeCharmer mayorStandoff professorRevive philosopher farmerPass ravenkeeper sage teaLady alchemist banshee princess huntsman choirboy minstrel grandmother engineer cultLeader pacifist fool atheist gnome goodWin10 redeemed f4Day1 f4Plays empathFlanked undertaker monk innkeeper exorcist redHerring courtier cannibal villageIdiot sailor alsaahir townCrier flowergirl bountyHunter king gossip preacher lycanthrope soldier nightwatchman pixie oracle juggler mathematician acrobat poppyGrower',
+  outsider: 'outsiderWin drunk lunatic saintMartyr golemPunch politician recluse mutant goon damsel tinker klutz barber hatter ogre moonchild lunaticExecuted f4Drunk butler sweetheart zealot plagueDoctor heretic',
+  minion: 'minionWin marionette scarletHeir hagChef witchCurse mastermind grimoirePeek psychopath goblin vizier boomdandy summoner godfather cerenovus devilsAdvocate mezepheles harpy scapegoat fallen disguise baron fearmonger evilTwin poisoner assassin wizard organGrinder lilMonsta',
+  demon: 'demonWin evilWin10 demonTwice charmedAway possessed leviathan starPass fangJump vortox poBurst riot shabaloth hadikhia vigormortis lleech zombuul yaggababble crowned heir demonDown1 goldenCicada invisible ojo pukka legion noDashii lordOfTyphon',
+  traveler: 'traveler exiled gunKill butcher scapegoatTraveler harlot gangster judge voudon deviant beggar cacklejack boneCollector bishop thief bureaucrat barista',
 }
 /** 角色成就在“全部成就”里按镇民、外来者、爪牙、恶魔、旅行者的顺序排，和哪类角色都无关的（千面人、剧本通）放最前 */
 const TEAM_RANK: Record<string, number> = Object.fromEntries(Object.values(TEAM_IDS).flatMap((ids, rank) => ids.split(' ').map((id) => [id, rank])))

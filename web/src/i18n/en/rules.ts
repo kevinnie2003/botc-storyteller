@@ -25,7 +25,7 @@ export default {
   '提线木偶（{seats}）以为自己是好人，不会收到爪牙信息': 'The Marionette ({seats}) thinks they are good and does not get Minion info',
   '疯子（{seats}）不算恶魔，爪牙只会得知真恶魔。': 'The Lunatic ({seats}) is not the Demon. Minions only learn the real Demon.',
   '疯子（{seats}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。': 'The Lunatic ({seats}) thinks they are the Demon and gets this info too. Fill in their bluffs (usually different from the real Demon\'s). The real Demon learns who the Lunatic is.',
-  '炼金术师（{seats}）是善良的，没算进爪牙': 'The Alchemist ({seats}) is good and is not counted as a Minion',
+  '炼金术士（{seats}）是善良的，没算进爪牙': 'The Alchemist ({seats}) is good and is not counted as a Minion',
   '{seats}挂着“善良”，没算进爪牙': '{seats} is marked Good and is not counted as a Minion',
   '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。': 'The Poppy Grower is in play: the Demon does not learn the Minions, only the bluffs.',
   '魔术师（{seats}）已经混进去了，按座位号排，看不出谁是魔术师。': 'The Magician ({seats}) is mixed in, sorted by seat, so nobody can tell who the Magician is.',

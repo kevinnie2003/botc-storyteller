@@ -1,5 +1,5 @@
 // 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
-// 提线木偶、疯子、炼金术师不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
+// 提线木偶、疯子、炼金术士不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
 import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, withTrueRoles, type FirstNightTable } from './rules'
 import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
@@ -21,7 +21,7 @@ const 男爵 = char('男爵', 'minion')
 const 管家 = char('管家', 'outsider')
 const 罂粟种植者 = char('罂粟种植者', 'townsfolk')
 const 魔术师 = char('魔术师', 'townsfolk')
-const 炼金术师 = char('炼金术师', 'townsfolk')
+const 炼金术士 = char('炼金术士', 'townsfolk')
 const 替罪羊 = char('替罪羊', 'traveler')
 const bluffs = [char('士兵', 'townsfolk'), char('镇长', 'townsfolk'), char('僧侣', 'townsfolk')]
 
@@ -81,12 +81,12 @@ describe('isEvil：结束游戏时算不算邪恶', () => {
   it('疯子挂了“邪恶”标记算邪恶', () => {
     expect(isEvil(小恶魔, [mark('疯子', '是疯子'), stMark('邪恶')])).toBe(true)
   })
-  it('拿着爪牙牌、挂“是炼金术师”的炼金术师算善良', () => {
-    expect(isEvil(间谍, [mark('炼金术师', '是炼金术师')])).toBe(false)
-    expect(isEvil(间谍, [stMark('是炼金术师')])).toBe(false)
+  it('拿着爪牙牌、挂“是炼金术士”的炼金术士算善良', () => {
+    expect(isEvil(间谍, [mark('炼金术士', '是炼金术士')])).toBe(false)
+    expect(isEvil(间谍, [stMark('是炼金术士')])).toBe(false)
   })
-  it('炼金术师挂了“邪恶”标记算邪恶', () => {
-    expect(isEvil(间谍, [mark('炼金术师', '是炼金术师'), stMark('邪恶')])).toBe(true)
+  it('炼金术士挂了“邪恶”标记算邪恶', () => {
+    expect(isEvil(间谍, [mark('炼金术士', '是炼金术士'), stMark('邪恶')])).toBe(true)
   })
 })
 
@@ -238,25 +238,29 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
     })
   })
 
-  describe('炼金术师（拿着爪牙牌、挂“是炼金术师”）', () => {
-    // 4 号拿着间谍牌，其实是善良的炼金术师
-    const t = table([洗衣妇, 小恶魔, 投毒者, [间谍, mark('炼金术师', '是炼金术师')], 厨师])
+  describe('炼金术士（拿着爪牙牌、挂“是炼金术士”）', () => {
+    // 4 号拿着间谍牌，其实是善良的炼金术士
+    const t = table([洗衣妇, 小恶魔, 投毒者, [间谍, mark('炼金术士', '是炼金术士')], 厨师])
     it('不收爪牙信息，也不算别的爪牙的同伴', () => {
       const d = firstNightInfo('minion', t)
       expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })
-      expect(d.notes).toEqual(['炼金术师（4号）是善良的，没算进爪牙，不会收到爪牙信息。'])
+      expect(d.notes).toEqual(['炼金术士（4号）是善良的，没算进爪牙，不会收到爪牙信息。'])
     })
     it('恶魔的爪牙名单里没有他', () => {
       const d = firstNightInfo('demon', t)
       expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')
-      expect(d.notes).toEqual(['炼金术师（4号）是善良的，没算进爪牙，恶魔不会看到他。'])
+      expect(d.notes).toEqual(['炼金术士（4号）是善良的，没算进爪牙，恶魔不会看到他。'])
     })
-    it('说书人自己写的“是炼金术师”也算', () => {
+    it('说书人自己写的“是炼金术士”也算', () => {
+      const d = firstNightInfo('demon', table([小恶魔, [男爵, stMark('是炼金术士')]]))
+      expect(textsBySeat(d)[1]).toBe('你的爪牙：没有\n不在场的角色：士兵、镇长、僧侣')
+    })
+    it('剧本里写的“炼金术师”（非官方译名）也认', () => {
       const d = firstNightInfo('demon', table([小恶魔, [男爵, stMark('是炼金术师')]]))
       expect(textsBySeat(d)[1]).toBe('你的爪牙：没有\n不在场的角色：士兵、镇长、僧侣')
     })
-    it('直接拿着炼金术师牌的是镇民，本来就不算，也不提醒', () => {
-      const d = firstNightInfo('demon', table([炼金术师, 小恶魔, 投毒者]))
+    it('直接拿着炼金术士牌的是镇民，本来就不算，也不提醒', () => {
+      const d = firstNightInfo('demon', table([炼金术士, 小恶魔, 投毒者]))
       expect(textsBySeat(d)[2]).toBe('你的爪牙：3号\n不在场的角色：士兵、镇长、僧侣')
       expect(d.notes).toEqual([])
     })

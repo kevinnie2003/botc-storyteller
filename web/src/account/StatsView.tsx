@@ -490,27 +490,58 @@ const catTitle = (c: Category): string => ({
 })[c]
 const CAT_OF = new Map(ACHIEVEMENTS.map((d) => [d.id, d.cat]))
 
+/** 阵营和角色这一类再按角色类型分页：-1 是和哪类角色都无关的（千面人、剧本通），0 到 4 是镇民、外来者、爪牙、恶魔、旅行者（badgeLook.ts 的 TEAM_IDS） */
+const TEAM_PAGES: { rank: number; title: () => string; color?: string }[] = [
+  { rank: -1, title: () => t('综合') },
+  { rank: 0, title: () => t('镇民'), color: 'var(--townsfolk)' },
+  { rank: 1, title: () => t('外来者'), color: 'var(--outsider)' },
+  { rank: 2, title: () => t('爪牙'), color: 'var(--minionInk)' },
+  { rank: 3, title: () => t('恶魔'), color: 'var(--demonInk)' },
+  { rank: 4, title: () => t('旅行者'), color: 'var(--traveler)' },
+]
+
 /**
- * 全部成就单独一页（从账号页打开，左上角返回）：按分类列，每类里达成的在前；上面可以只看达成的、没达成的、稀有的
+ * 全部成就单独一页（从账号页打开，左上角返回）：按分类分页，阵营和角色再按角色类型分页，每页里达成的在前；
+ * 两栏最前面都有“全部”，一页里按分类（角色类型）分段列出。下面可以只看达成的、没达成的、稀有的
  */
 export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack: () => void }) {
   const compact = useCompact()
   const [filter, setFilter] = useState<'all' | 'done' | 'todo' | 'rare'>('all')
+  const [cat, setCat] = useState<'all' | Category>('all')
+  const [team, setTeam] = useState<'all' | number>('all')
+  const scroller = useRef<HTMLDivElement>(null)
   const sorted = sortBadges(list)
   const done = sorted.filter((a) => a.done).length
-  const shown = sorted.filter((a) => filter === 'all' || (filter === 'done' ? a.done : filter === 'todo' ? !a.done : isRare(a.id, a.levels)))
-  // 阵营和角色这一类先按镇民、外来者、爪牙、恶魔分组，组里还是达成的在前
-  const inCat = (c: Category) => {
-    const l = shown.filter((a) => CAT_OF.get(a.id) === c)
-    return c === 'roles' ? l.map((a, i) => ({ a, i })).sort((x, y) => teamRank(x.a.id) - teamRank(y.a.id) || x.i - y.i).map((x) => x.a) : l
-  }
-  const cats = [...new Set(ACHIEVEMENTS.map((d) => d.cat))].map((c) => [c, inCat(c)] as const).filter(([, l]) => l.length)
-  const chip = (key: typeof filter, label: string) => (
-    <button key={key} onClick={() => setFilter(key)} style={{
-      ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
-      background: filter === key ? 'var(--ink)' : 'transparent', color: filter === key ? 'var(--mainbg)' : 'var(--ink)',
-    }}>{label}</button>
+  const cats = [...new Set(ACHIEVEMENTS.map((d) => d.cat))]
+  const ofCat = (c: Category) => sorted.filter((a) => CAT_OF.get(a.id) === c)
+  const ofTeam = (rank: number) => ofCat('roles').filter((a) => teamRank(a.id) === rank)
+  const teams = TEAM_PAGES.filter((p) => ofTeam(p.rank).length)
+  const keep = (a: Achievement) => filter === 'all' || (filter === 'done' ? a.done : filter === 'todo' ? !a.done : isRare(a.id, a.levels))
+  // 这一页要列的段：选了某一类（某个角色类型）就只有一段、不写标题；选“全部”按分类分段，阵营和角色再按角色类型分段
+  type Part = { key: string; title?: string; color?: string; all: Achievement[] }
+  const teamParts = (prefix: boolean): Part[] => teams.map((p) => ({
+    key: `roles${p.rank}`, title: prefix ? `${catTitle('roles')} · ${p.title()}` : p.title(), color: p.color, all: ofTeam(p.rank),
+  }))
+  const parts: Part[] = cat === 'all'
+    ? cats.flatMap((c) => (c === 'roles' ? teamParts(true) : [{ key: c, title: catTitle(c), all: ofCat(c) }]))
+    : cat === 'roles'
+      ? team === 'all' ? teamParts(false) : [{ key: 'team', all: ofTeam(team) }]
+      : [{ key: cat, all: ofCat(cat) }]
+  const shownParts = parts.map((p) => ({ ...p, shown: p.all.filter(keep) })).filter((p) => p.shown.length)
+  // 换一页回到最上面
+  useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [cat, team, filter])
+  const pill = (selected: boolean, onClick: () => void, label: string, count: string, color?: string) => (
+    <button onClick={onClick} style={{
+      ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
+      background: selected ? 'var(--ink)' : 'transparent', color: selected ? 'var(--mainbg)' : 'var(--ink)',
+    }}>
+      {color ? <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, flexShrink: 0 }} /> : null}
+      {label}
+      <span style={{ ...rounded(12, 700), opacity: 0.6 }}>{count}</span>
+    </button>
   )
+  const tally = (l: Achievement[]) => `${l.filter((a) => a.done).length}/${l.length}`
+  const row = { display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 } as const
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
@@ -523,19 +554,39 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0 }}>{t('成就')}</div>
         <div style={{ ...rounded(15, 800), color: dim(60), flexShrink: 0 }}>{done}/{sorted.length}</div>
       </div>
-      <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>
-        {chip('all', t('全部'))}{chip('done', t('已达成'))}{chip('todo', t('没达成'))}{chip('rare', t('稀有'))}
+      {/* 分类 */}
+      <div className="scroll-hidden" style={row}>
+        {pill(cat === 'all', () => setCat('all'), t('全部'), tally(sorted))}
+        {cats.map((c) => <span key={c} style={{ display: 'contents' }}>{pill(cat === c, () => setCat(c), catTitle(c), tally(ofCat(c)))}</span>)}
       </div>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 30 }}>
-        {cats.length ? cats.map(([c, l]) => (
-          <div key={c} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={rounded(17, 900)}>{catTitle(c)}</span>
-              <span style={{ ...rounded(13, 700), color: dim(55) }}>{l.filter((a) => a.done).length}/{l.length}</span>
-            </div>
+      {/* 阵营和角色：再按角色类型分 */}
+      {cat === 'roles' ? (
+        <div className="scroll-hidden" style={row}>
+          {pill(team === 'all', () => setTeam('all'), t('全部'), tally(ofCat('roles')))}
+          {teams.map((p) => <span key={p.rank} style={{ display: 'contents' }}>{pill(team === p.rank, () => setTeam(p.rank), p.title(), tally(ofTeam(p.rank)), p.color)}</span>)}
+        </div>
+      ) : null}
+      <div className="scroll-hidden" style={{ ...row, gap: 6 }}>
+        {(['all', 'done', 'todo', 'rare'] as const).map((k) => (
+          <button key={k} onClick={() => setFilter(k)} style={{
+            ...rounded(13, 800), padding: '3px 10px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap',
+            border: `2px solid ${filter === k ? 'var(--ink)' : dim(30)}`, color: filter === k ? 'var(--ink)' : dim(60),
+          }}>{{ all: t('全部'), done: t('已达成'), todo: t('没达成'), rare: t('稀有') }[k]}</button>
+        ))}
+      </div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 30 }}>
+        {shownParts.length ? shownParts.map((p) => (
+          <div key={p.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {p.title ? (
+              <div style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 6 }}>
+                {p.color ? <span style={{ width: 10, height: 10, borderRadius: '50%', background: p.color, flexShrink: 0 }} /> : null}
+                {p.title}
+                <span style={{ ...rounded(13, 700), color: dim(55) }}>{tally(p.all)}</span>
+              </div>
+            ) : null}
             <div style={card}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: '14px 4px' }}>
-                {l.map((a) => <Badge key={a.id} a={a} />)}
+                {p.shown.map((a) => <Badge key={a.id} a={a} />)}
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
+import { PERF_VERSION } from '../../web/src/net/playMetrics'
 import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
 
 const BASE = 'https://relay.test'
@@ -459,13 +460,13 @@ describe('玩家战绩', () => {
     expect(plays[0].perf?.death).toBeUndefined()
     expect(plays[0].mvp).toEqual(['win'])
     // 2 个人 1 个活着，1 票刚好够：关键一票；游戏结束时活着 1 个
-    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: 4 })
+    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: PERF_VERSION })
     // 旧版本算的表现（没有 v）：读的时候从存下的复盘重算
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
       state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, minutes: 42 } }))
     })
     const again = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
-    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: 4 })
+    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: PERF_VERSION })
     // 精简过的复盘没有时间戳：时长用以前记的
     expect(again[0].perf?.minutes).toBe(42)
   })
