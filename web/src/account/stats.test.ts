@@ -297,6 +297,35 @@ describe('战绩统计', () => {
     const short = [{ ...play('利维坦', true, true), team: 'demon', perf: { ...perf, days: 4 } }]
     expect(achievements(playStats(short), null, short).find((a) => a.id === 'leviathan')?.done).toBe(false)
   })
+  it('F4 成就和戏法师', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
+    const f4 = (role: string) => ({ ...play(role, false, true), perf })
+    const plays: PlayRecord[] = [
+      { ...play('厨师', false, false), perf: { ...perf, death: 'executed', deathDay: 1 } },
+      { ...play('酒鬼', false, true), team: 'outsider', perf: { ...perf, f4Drunk: true } },
+      { ...play('戏法师', false, true), perf: { ...perf, alsaahirCall: true } },
+      { ...play('King', false, false), perf: { ...perf, death: 'night' } },
+      { ...play('罂粟种植者', false, false), perf },
+      { ...play('异端分子', false, true), team: 'outsider', perf },
+      { ...play('巫师', true, true), team: 'minion', perf: { ...perf, wizardWish: true } },
+      ...['洗衣妇', 'Librarian', '调查员', '事务官', '骑士', '贵族', '钟表匠', '修行者'].map(f4),
+    ]
+    const list = achievements(playStats(plays), null, plays)
+    for (const id of ['f4Day1', 'f4Drunk', 'alsaahir', 'king', 'wizard', 'poppyGrower', 'heretic']) expect(list.find((a) => a.id === id)?.done, id).toBe(true)
+    // 9 局 F4（酒鬼那局不算），还差 1 局到情报员
+    expect(list.find((a) => a.id === 'f4Plays')).toMatchObject({ done: false, have: 9, need: 10 })
+    // 第二天被处决、不是 F4 都不算；戏法师那局邪恶赢了不算
+    const no: PlayRecord[] = [
+      { ...play('厨师', false, false), perf: { ...perf, death: 'executed', deathDay: 2 } },
+      { ...play('共情者', false, false), perf: { ...perf, death: 'executed', deathDay: 1 } },
+      { ...play('戏法师', false, false), perf: { ...perf, alsaahirCall: true } },
+      { ...play('巫师', true, false), team: 'minion', perf: { ...perf, wizardWish: true } },
+      { ...play('罂粟种植者', false, true), perf: { ...perf, death: 'night' } },
+      { ...play('异端分子', false, false), team: 'outsider', perf },
+    ]
+    const nope = achievements(playStats(no), null, no)
+    for (const id of ['f4Day1', 'alsaahir', 'wizard', 'poppyGrower', 'heretic']) expect(nope.find((a) => a.id === id)?.done, id).toBe(false)
+  })
   it('角色专属（第四批）', () => {
     const perf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
     const plays: PlayRecord[] = [
@@ -308,16 +337,24 @@ describe('战绩统计', () => {
       { ...play('守鸦人', false, true), perf: { ...perf, death: 'night' } },
       { ...play('贤者', false, false), perf: { ...perf, death: 'night' } },
       { ...play('精神病患者', true, true), team: 'minion', perf: { ...perf, psychoKill: true } },
-      { ...play('隐士', false, false), team: 'outsider', perf: { ...perf, death: 'executed' } },
+      { ...play('陌客', false, false), team: 'outsider', perf: { ...perf, death: 'executed' } },
       { ...play('畸形秀演员', false, true), team: 'outsider', perf: { ...perf, mutantExecuted: true, death: 'day' } },
       { ...play('莽夫', true, true), team: 'outsider', perf: { ...perf, turned: 'evil' } },
       { ...play('茶艺师', false, true), perf: { ...perf, neighborsAlive: true } },
-      { ...play('炼金术师', false, true), perf },
+      { ...play('炼金术士', false, true), perf },
     ]
     const list = achievements(playStats(plays), null, plays)
     for (const id of ['starPass', 'fangJump', 'politician', 'vortox', 'farmerPass', 'ravenkeeper', 'sage', 'psychopath', 'recluse', 'mutant', 'goon', 'teaLady', 'alchemist']) {
       expect(list.find((a) => a.id === id)?.done, id).toBe(true)
     }
+    // 隐士是 Hermit，被处决不算陌客的背锅侠；以前写的“炼金术师”照样算炼金术士
+    const old: PlayRecord[] = [{ ...play('隐士', false, false), team: 'outsider', perf: { ...perf, death: 'executed' } }, { ...play('炼金术师', false, true), perf }]
+    const names = achievements(playStats(old), null, old)
+    expect(names.find((a) => a.id === 'recluse')?.done).toBe(false)
+    expect(names.find((a) => a.id === 'alchemist')?.done).toBe(true)
+    // 半兽人是 Lycanthrope，不算食人魔（Ogre）的物以类聚
+    const lyc: PlayRecord[] = [{ ...play('半兽人', true, true), perf }]
+    expect(achievements(playStats(lyc), null, lyc).find((a) => a.id === 'ogre')?.done).toBe(false)
     // 政客没有邪恶标记（还是善良）不算；涡流赢了但最后一天处决了人不算
     const no: PlayRecord[] = [
       { ...play('政客', false, true), team: 'outsider', perf },
@@ -336,7 +373,7 @@ describe('战绩统计', () => {
       { ...play('Boomdandy', true, true), team: 'minion', perf: { ...perf, death: 'executed', aliveEnd: 3 } },
       { ...play('呆瓜', false, true), team: 'outsider', perf: { ...perf, death: 'day' } },
       { ...play('召唤师', true, true), team: 'minion', perf: { ...perf, summoned: true } },
-      { ...play('半兽人', true, true), team: 'outsider', perf },
+      { ...play('食人魔', true, true), team: 'outsider', perf },
       { ...play('镇长', false, true), perf: { ...perf, noExecEnd: true, aliveEnd: 3 } },
       { ...play('异教领袖', true, true), perf: { ...perf, turned: 'evil' } },
       { ...play('疯子', false, true), team: 'outsider', perf: { ...perf, death: 'executed' } },

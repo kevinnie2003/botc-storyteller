@@ -7,7 +7,7 @@ export const ROLES: Record<string, [id: string, english: string]> = {
   酒鬼: ['drunk', 'Drunk'], // i18n-ignore
   疯子: ['lunatic', 'Lunatic'], // i18n-ignore
   提线木偶: ['marionette', 'Marionette'], // i18n-ignore
-  炼金术师: ['alchemist', 'Alchemist'], // i18n-ignore
+  炼金术士: ['alchemist', 'Alchemist'], // i18n-ignore
   罂粟种植者: ['poppygrower', 'Poppy Grower'], // i18n-ignore
   魔术师: ['magician', 'Magician'], // i18n-ignore
   间谍: ['spy', 'Spy'], // i18n-ignore
@@ -36,7 +36,7 @@ export const ROLES: Record<string, [id: string, english: string]> = {
   守鸦人: ['ravenkeeper', 'Ravenkeeper'], // i18n-ignore
   贤者: ['sage', 'Sage'], // i18n-ignore
   精神病患者: ['psychopath', 'Psychopath'], // i18n-ignore
-  隐士: ['recluse', 'Recluse'], // i18n-ignore
+  陌客: ['recluse', 'Recluse'], // i18n-ignore
   畸形秀演员: ['mutant', 'Mutant'], // i18n-ignore
   莽夫: ['goon', 'Goon'], // i18n-ignore
   茶艺师: ['tealady', 'Tea Lady'], // i18n-ignore
@@ -62,7 +62,8 @@ export const ROLES: Record<string, [id: string, english: string]> = {
   洗脑师: ['cerenovus', 'Cerenovus'], // i18n-ignore
   祖母: ['grandmother', 'Grandmother'], // i18n-ignore
   帽匠: ['hatter', 'Hatter'], // i18n-ignore
-  半兽人: ['ogre', 'Ogre'], // i18n-ignore
+  食人魔: ['ogre', 'Ogre'], // i18n-ignore
+  半兽人: ['lycanthrope', 'Lycanthrope'], // i18n-ignore
   替罪羊: ['scapegoat', 'Scapegoat'], // i18n-ignore
   哈迪寂亚: ['alhadikhia', 'Al-Hadikhia'], // i18n-ignore
   工程师: ['engineer', 'Engineer'], // i18n-ignore
@@ -83,14 +84,78 @@ export const ROLES: Record<string, [id: string, english: string]> = {
   鹰身女妖: ['harpy', 'Harpy'], // i18n-ignore
   牙噶巴卜: ['yaggababble', 'Yaggababble'], // i18n-ignore
   侏儒: ['gnome', 'Gnome'], // i18n-ignore
+  // F4（只在首夜得到信息的镇民）
+  洗衣妇: ['washerwoman', 'Washerwoman'], // i18n-ignore
+  图书管理员: ['librarian', 'Librarian'], // i18n-ignore
+  调查员: ['investigator', 'Investigator'], // i18n-ignore
+  厨师: ['chef', 'Chef'], // i18n-ignore
+  事务官: ['steward', 'Steward'], // i18n-ignore
+  骑士: ['knight', 'Knight'], // i18n-ignore
+  贵族: ['noble', 'Noble'], // i18n-ignore
+  钟表匠: ['clockmaker', 'Clockmaker'], // i18n-ignore
+  修行者: ['shugenja', 'Shugenja'], // i18n-ignore
+  共情者: ['empath', 'Empath'], // i18n-ignore
+  送葬者: ['undertaker', 'Undertaker'], // i18n-ignore
+  水手: ['sailor', 'Sailor'], // i18n-ignore
+  男爵: ['baron', 'Baron'], // i18n-ignore
+  奥赫: ['ojo', 'Ojo'], // i18n-ignore
+  怪咖: ['deviant', 'Deviant'], // i18n-ignore
+  乞丐: ['beggar', 'Beggar'], // i18n-ignore
+  戏法师: ['alsaahir', 'Alsaahir'], // i18n-ignore
+  旅店老板: ['innkeeper', 'Innkeeper'], // i18n-ignore
+  驱魔人: ['exorcist', 'Exorcist'], // i18n-ignore
+  占卜师: ['fortuneteller', 'Fortune Teller'], // i18n-ignore
+  侍臣: ['courtier', 'Courtier'], // i18n-ignore
+  食人族: ['cannibal', 'Cannibal'], // i18n-ignore
+  村夫: ['villageidiot', 'Village Idiot'], // i18n-ignore
+  管家: ['butler', 'Butler'], // i18n-ignore
+  恐惧之灵: ['fearmonger', 'Fearmonger'], // i18n-ignore
+  镜像双子: ['eviltwin', 'Evil Twin'], // i18n-ignore
+  城镇公告员: ['towncrier', 'Town Crier'], // i18n-ignore
+  卖花女孩: ['flowergirl', 'Flowergirl'], // i18n-ignore
+  赏金猎人: ['bountyhunter', 'Bounty Hunter'], // i18n-ignore
+  造谣者: ['gossip', 'Gossip'], // i18n-ignore
+  笑匠: ['cacklejack', 'Cacklejack'], // i18n-ignore
+  普卡: ['pukka', 'Pukka'], // i18n-ignore
+  刺客: ['assassin', 'Assassin'], // i18n-ignore
+  传教士: ['preacher', 'Preacher'], // i18n-ignore
+  投毒者: ['poisoner', 'Poisoner'], // i18n-ignore
+  心上人: ['sweetheart', 'Sweetheart'], // i18n-ignore
+  集骨者: ['bonecollector', 'Bone Collector'], // i18n-ignore
+  军团: ['legion', 'Legion'], // i18n-ignore
+  主教: ['bishop', 'Bishop'], // i18n-ignore
+  狂热者: ['zealot', 'Zealot'], // i18n-ignore
+  士兵: ['soldier', 'Soldier'], // i18n-ignore
+  守夜人: ['nightwatchman', 'Nightwatchman'], // i18n-ignore
+  小精灵: ['pixie', 'Pixie'], // i18n-ignore
+  瘟疫医生: ['plaguedoctor', 'Plague Doctor'], // i18n-ignore
+  '诺-达鲺': ['nodashii', 'No Dashii'], // i18n-ignore
+  窃贼: ['thief', 'Thief'], // i18n-ignore
+  官员: ['bureaucrat', 'Bureaucrat'], // i18n-ignore
+  堤丰之首: ['lordoftyphon', 'Lord of Typhon'], // i18n-ignore
+  神谕者: ['oracle', 'Oracle'], // i18n-ignore
+  杂耍艺人: ['juggler', 'Juggler'], // i18n-ignore
+  数学家: ['mathematician', 'Mathematician'], // i18n-ignore
+  杂技演员: ['acrobat', 'Acrobat'], // i18n-ignore
+  巫师: ['wizard', 'Wizard'], // i18n-ignore
+  咖啡师: ['barista', 'Barista'], // i18n-ignore
+  异端分子: ['heretic', 'Heretic'], // i18n-ignore
+  街头风琴手: ['organgrinder', 'Organ Grinder'], // i18n-ignore
+  小怪宝: ['lilmonsta', "Lil' Monsta"], // i18n-ignore
 }
 
-/** 这个角色的各种叫法：中文名，加上英文名 */
-export const namesOf = (name: string) => (ROLES[name] ? [name, ROLES[name][1]] : [name])
+/** 有的剧本用的非官方中文译名（以前这里也这么写过），一样认。注意隐士是 Hermit，不是陌客（Recluse）；半兽人是 Lycanthrope，Ogre 是食人魔 */
+const ALIASES: Record<string, string[]> = {
+  炼金术士: ['炼金术师'], // i18n-ignore
+  镜像双子: ['邪恶双子'], // i18n-ignore
+}
+
+/** 这个角色的各种叫法：中文名，加上英文名和别的译名 */
+export const namesOf = (name: string) => (ROLES[name] ? [name, ROLES[name][1], ...(ALIASES[name] ?? [])] : [name])
 
 /** 这个名字是不是这个角色（中文名或英文名） */
 export const isRoleName = (name: string, role: string) => namesOf(role).includes(name)
 
-const byEnglish = new Map(Object.entries(ROLES).map(([zh, [, en]]) => [en, zh]))
-/** 角色名（中文名或英文名）对应的中文名，就是 ROLES 的键；不认识的原样返回 */
+const byEnglish = new Map<string, string>([...Object.entries(ROLES).map(([zh, [, en]]): [string, string] => [en, zh]), ...Object.entries(ALIASES).flatMap(([zh, l]) => l.map((a): [string, string] => [a, zh]))])
+/** 角色名（中文名、英文名或别的译名）对应的中文名，就是 ROLES 的键；不认识的原样返回 */
 export const roleKey = (name: string): string => (Object.hasOwn(ROLES, name) ? name : byEnglish.get(name) ?? name)

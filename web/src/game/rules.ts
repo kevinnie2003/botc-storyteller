@@ -81,10 +81,10 @@ const marked = (states: Reminder[] | undefined, word: '善良' | '邪恶') => { 
  * 这个座位最后算不算邪恶：
  * - 爪牙、恶魔（包括拿着好人牌、挂“是提线木偶”的提线木偶）是邪恶，除非挂了“善良”标记
  * - 其他角色（镇民、外来者、旅行者）是善良，除非挂了“邪恶”标记。
- *   拿着恶魔牌、挂“是疯子”的疯子，拿着爪牙牌、挂“是炼金术师”的炼金术师，也是善良的
+ *   拿着恶魔牌、挂“是疯子”的疯子，拿着爪牙牌、挂“是炼金术士”的炼金术士，也是善良的
  */
 export function isEvil(c: Character, states: Reminder[] = []): boolean {
-  const secretlyGood = seatIs(c, states, '疯子') || seatIs(c, states, '炼金术师')
+  const secretlyGood = seatIs(c, states, '疯子') || seatIs(c, states, '炼金术士')
   const evilCharacter = !secretlyGood && (c.team === 'minion' || c.team === 'demon' || seatIs(c, states, '提线木偶'))
   return evilCharacter ? !marked(states, '善良') : marked(states, '邪恶')
 }
@@ -124,7 +124,7 @@ const seatsText = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 }))
  * - 提线木偶以为自己是好人，不收爪牙信息，但恶魔知道他是提线木偶
  * - 疯子以为自己是恶魔，不算真恶魔：爪牙只得知真恶魔；真恶魔得知谁是疯子（罂粟种植者在场也一样）；
  *   疯子也收一条恶魔信息，格式和真恶魔一样，爪牙先写真爪牙，伪装留空给说书人填
- * - 炼金术师拿着爪牙牌（挂“是炼金术师”）其实是善良的，不算爪牙：不收信息，恶魔的名单里也没有他
+ * - 炼金术士拿着爪牙牌（挂“是炼金术士”）其实是善良的，不算爪牙：不收信息，恶魔的名单里也没有他
  * - 挂着“善良”标记的爪牙也一样，不算爪牙
  * - 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
  * - 魔术师在场：爪牙看到的恶魔、恶魔看到的爪牙里都多一个魔术师（按座位号排，看不出是谁）
@@ -135,8 +135,8 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
   const seats = players.map((_, i) => i)
   const marionettes = seats.filter((i) => is(i, '提线木偶'))
   const lunatics = seats.filter((i) => is(i, '疯子'))
-  // 拿着爪牙牌的炼金术师（真拿着炼金术师牌的本来就是镇民，不用管）
-  const alchemists = seats.filter((i) => is(i, '炼金术师') && players[i].team === 'minion')
+  // 拿着爪牙牌的炼金术士（真拿着炼金术士牌的本来就是镇民，不用管）
+  const alchemists = seats.filter((i) => is(i, '炼金术士') && players[i].team === 'minion')
   // 挂着“善良”的爪牙
   const goodMinions = seats.filter((i) => players[i].team === 'minion' && !alchemists.includes(i) && marked(states[i], '善良'))
   const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
@@ -166,7 +166,7 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
     lunatics.length ? (kind === 'minion'
       ? t('疯子（{seats}）不算恶魔，爪牙只会得知真恶魔。', { seats: seatsText(lunatics) })
       : t('疯子（{seats}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。', { seats: seatsText(lunatics) })) : '',
-    alchemists.length ? t('炼金术师（{seats}）是善良的，没算进爪牙', { seats: seatsText(alchemists) }) + notMinion(alchemists) + t('。') : '',
+    alchemists.length ? t('炼金术士（{seats}）是善良的，没算进爪牙', { seats: seatsText(alchemists) }) + notMinion(alchemists) + t('。') : '',
     goodMinions.length ? t('{seats}挂着“善良”，没算进爪牙', { seats: seatsText(goodMinions) }) + notMinion(goodMinions) + t('。') : '',
     poppy && kind === 'demon' ? t('罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。') : '',
     magicians.length && !poppy ? t('魔术师（{seats}）已经混进去了，按座位号排，看不出谁是魔术师。', { seats: seatsText(magicians) }) : '',

@@ -491,6 +491,103 @@ export interface SeatPerf {
   yaggaBurst?: boolean
   /** 当侏儒（活着）时，有人发起提名后、投票前当场死了 */
   gnomeKill?: boolean
+  /** 拿着 F4（只在首夜得到信息的镇民）的牌，其实是酒鬼 */
+  f4Drunk?: boolean
+  /** 当共情者，开局两边邻座都是爪牙或恶魔 */
+  empathFlanked?: boolean
+  /** 当送葬者（活着）时，恶魔被处决了 */
+  undertakerDemon?: boolean
+  /** 当水手，票数过半（得票最多）却没被处决 */
+  sailorSurvive?: boolean
+  /** 当男爵时，有外来者被处决了 */
+  baronOutsider?: boolean
+  /** 当奥赫时，一晚死了至少两个人 */
+  ojoDouble?: boolean
+  /** 当怪咖，被提名流放，那天还活着 */
+  deviantSafe?: boolean
+  /** 当乞丐投了票 */
+  beggarVote?: boolean
+  /** 当戏法师（活着），游戏在白天结束，那天没有处决，恶魔都活着 */
+  alsaahirCall?: boolean
+  /** 当僧侣、旅店老板、驱魔人（驱魔人选的是恶魔）：第二晚起你放了标记的那一晚是平安夜（要说书人在魔典上放了标记） */
+  monkSave?: boolean
+  innkeeperSave?: boolean
+  exorcistSave?: boolean
+  /** 当占卜师时，红鲱鱼（占卜师的标记）被处决了 */
+  redHerringExec?: boolean
+  /** 当侍臣时，你的标记放在了爪牙或恶魔身上 */
+  courtierEvil?: boolean
+  /** 当食人族，你被放上了食人族的“中毒” */
+  cannibalPoisoned?: boolean
+  /** 当村夫，你被放上了村夫的“醉酒” */
+  idiotDrunk?: boolean
+  /** 当管家，跟着主人（管家的标记）一起举手至少 3 次 */
+  butlerFollow?: boolean
+  /** 当恐惧之灵时，你最后选中的人（恐惧之灵的标记）被处决了 */
+  fearExec?: boolean
+  /** 当镜像双子时，你的双子（镜像双子的标记，善良的）被处决了 */
+  twinExec?: boolean
+  /** 当城镇公告员时，有爪牙发起了提名 */
+  crierMinion?: boolean
+  /** 当卖花女孩时，恶魔举手投了票 */
+  flowergirlDemon?: boolean
+  /** 当赏金猎人时，有邪恶的镇民被处决了 */
+  bountyEvil?: boolean
+  /** 当造谣者、刺客时，一晚死了至少两个人 */
+  gossipDouble?: boolean
+  assassinDouble?: boolean
+  /** 当笑匠时，有人在夜里换了角色 */
+  cacklejackSwap?: boolean
+  /** 当普卡时，连着 3 晚都有人死（不是平安夜） */
+  pukkaChain?: boolean
+  /** 当传教士时，你的标记放在了爪牙身上 */
+  preacherMinion?: boolean
+  /** 当投毒者时，你下过毒（投毒者的标记）的善良玩家被处决了 */
+  poisonerExec?: boolean
+  /** 当心上人，你死了以后有人被放上心上人的醉酒 */
+  sweetheartDrunk?: boolean
+  /** 当集骨者时，你的标记放在了死了的玩家身上 */
+  boneCollect?: boolean
+  /** 当半兽人（活着）时，有善良玩家在夜里死了 */
+  lycanKill?: boolean
+  /** 当军团时，有人票数过半、投票的全是邪恶，当天却没被处决 */
+  legionHold?: boolean
+  /** 当主教时，说书人提名的人被处决了 */
+  bishopExec?: boolean
+  /** 当狂热者，一局里投了至少 10 次票 */
+  zealotVotes?: boolean
+  /** 当士兵，活到了第 4 天 */
+  soldierDay4?: boolean
+  /** 当守夜人，用了能力（自己身上放了守夜人的标记） */
+  nightwatchUsed?: boolean
+  /** 当小精灵，获得了能力（小精灵的标记） */
+  pixieGain?: boolean
+  /** 当瘟疫医生，你死了以后放了瘟疫医生的标记（说书人获得了爪牙能力） */
+  plagueSpread?: boolean
+  /** 当诺-达鲺时，被你毒到的邻座（诺-达鲺的中毒标记）被处决了 */
+  nodashiiExec?: boolean
+  /** 一次提名举手的人够半数，因为负票没过半：当窃贼时 */
+  thiefSteal?: boolean
+  /** 举手的人不够半数，加上多给的票过了半数，被处决了：当官员时 */
+  bureaucratExec?: boolean
+  /** 当堤丰之首，开局两边的爪牙都被处决了 */
+  typhonSacrifice?: boolean
+  /** 当神谕者（活着）时，死了的人里至少有 2 个邪恶 */
+  oracleDead?: boolean
+  /** 当杂耍艺人，放了至少 3 个杂耍艺人的标记（猜中了） */
+  jugglerThree?: boolean
+  /** 当数学家，同一晚放了至少 3 个数学家的标记（能力出了异常） */
+  mathChaos?: boolean
+  /** 当杂技演员在夜里死了，那晚你选的人身上有中毒或醉酒 */
+  acrobatFall?: boolean
+  /** 当巫师，放了巫师的标记（愿望实现了） */
+  wizardWish?: boolean
+  /** 当咖啡师，放了咖啡师“生效两次”的标记 */
+  baristaTwice?: boolean
+  /** 当街头风琴手，整局没被放上街头风琴手的醉酒 */
+  grinderSober?: boolean
+  /** 小怪宝局里所有邪恶玩家都照看过小怪宝（身上放过小怪宝的标记） */
+  monstaAll?: boolean
 }
 
 /** 说书人带的一局（同步上来的存档算出的摘要） */

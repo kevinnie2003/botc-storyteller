@@ -1,6 +1,8 @@
 // 战绩里的个人表现、MVP、说书人带局摘要：npm test
 import { describe, expect, it } from 'vitest'
-import { hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
+import { PERF_VERSION, hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
+import { slimFinal } from './playDetail'
+import type { FinalInfo } from './protocol'
 import { ROLE_FEATS } from './roleFeats'
 import { ROLES } from '../game/roleNames'
 
@@ -28,7 +30,7 @@ describe('个人表现', () => {
     expect(Object.keys(ROLE_FEATS).filter((k) => !(k in ROLES))).toEqual([])
   })
   it('占卜师：提名两次，三次投票都处决了人，其中一次是恶魔（自己提名的），活到最后', () => {
-    expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: 4 })
+    expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: PERF_VERSION })
   })
   it('角色专属：猎手开枪、贞洁者、舞蛇人', () => {
     const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
@@ -284,6 +286,188 @@ describe('个人表现', () => {
     // 8号的牌是僧侣，但真实身份算恶魔：第一天投 8号 的 1、2、3、4、6 号都算投出了恶魔
     expect(seatPerf(game, 2, roles).votedDemon).toBe(1)
   })
+  it('角色专属（第五批）：F4 酒鬼、共情者、送葬者、水手、男爵、奥赫、怪咖、乞丐、戏法师', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    // 1号拿着洗衣妇的牌，其实是酒鬼
+    expect(seatPerf(g(card(1, '洗衣妇'), log(8), log(9)), 0, [{ name: '酒鬼', evil: false }]).f4Drunk).toBe(true)
+    expect(seatPerf(g(card(1, '洗衣妇'), log(8), log(9)), 0, [{ name: '洗衣妇', evil: false }]).f4Drunk).toBeUndefined()
+    expect(seatPerf(g(card(1, '共情者'), log(8), log(9)), 0, [{ name: '酒鬼', evil: false }]).f4Drunk).toBeUndefined()
+    // 3号共情者，开局两边是爪牙、恶魔
+    expect(seatPerf(g(card(2, '投毒者', 2), card(3, '共情者'), card(4, '小恶魔', 3), log(8), log(9)), 2).empathFlanked).toBe(true)
+    expect(seatPerf(g(card(2, '洗衣妇'), card(3, '共情者'), card(4, '小恶魔', 3), log(8), log(9)), 2).empathFlanked).toBeUndefined()
+    // 7号送葬者：6号恶魔被处决，送葬者还活着
+    expect(seatPerf(g(card(7, '送葬者'), log(8), log(9), log(10), log(4, 1, [1, 6]), vote(1, [1, 2, 3, 4, 5]), log(6, 6, [6])), 6).undertakerDemon).toBe(true)
+    // 2号水手：票数过半却没死
+    expect(seatPerf(g(card(2, '水手'), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 5, 6]), log(11)), 1).sailorSurvive).toBe(true)
+    // 4号男爵：5号外来者被处决
+    expect(seatPerf(g(card(4, '男爵', 2), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 3).baronOutsider).toBe(true)
+    // 6号奥赫：一晚死了两个
+    expect(seatPerf(g(card(6, '奥赫', 3), log(8), log(9), log(10), log(11), log(6, 1, [1]), log(6, 2, [2])), 5).ojoDouble).toBe(true)
+    expect(seatPerf(g(card(6, '奥赫', 3), log(8), log(9), log(10), log(11), log(6, 1, [1])), 5).ojoDouble).toBeUndefined()
+    // 2号怪咖：被提名流放，当天没死；被流放了不算
+    expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1]), log(11)), 1).deviantSafe).toBe(true)
+    expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 5, 6]), log(6, 2, [2])), 1).deviantSafe).toBeUndefined()
+    // 2号乞丐投了票
+    expect(seatPerf(g(card(2, '乞丐', 4), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [2])), 1).beggarVote).toBe(true)
+    // 2号戏法师：白天结束游戏，那天没有处决，恶魔活着；那天处决了人、恶魔死了都不算
+    expect(seatPerf(g(card(2, '戏法师'), log(8), log(9), log(10)), 1).alsaahirCall).toBe(true)
+    expect(seatPerf(g(card(2, '戏法师'), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).alsaahirCall).toBeUndefined()
+    expect(seatPerf(g(card(2, '戏法师'), log(8), log(9), log(10), log(6, 6, [6])), 1).alsaahirCall).toBeUndefined()
+    expect(seatPerf(g(card(2, '戏法师'), log(8), log(9), log(10), log(11)), 1).alsaahirCall).toBeUndefined()
+  })
+  it('角色专属（靠标记的）：僧侣、旅店老板、驱魔人、占卜师、侍臣、食人族、村夫、管家、恐惧之灵、镜像双子', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    // 8号僧侣第二晚守护 1号，那晚没人死；第一晚放的不算；天亮后、提名前点死的也不算平安夜
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), log(10)), 7).monkSave).toBe(true)
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), mark(1, '僧侣', '受保护'), log(10)), 7).monkSave).toBeUndefined()
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), log(10), log(6, 2, [2])), 7).monkSave).toBeUndefined()
+    expect(seatPerf(g(card(8, 'Monk'), log(8), log(9), log(10), log(11), mark(1, 'Monk', 'Safe'), log(10)), 7).monkSave).toBe(true)
+    // 旅店老板放的醉酒不算保护
+    expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), log(10), log(11), mark(1, '旅店老板', '受保护'), log(10)), 7).innkeeperSave).toBe(true)
+    expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), log(10), log(11), mark(1, '旅店老板', '醉酒'), log(10)), 7).innkeeperSave).toBeUndefined()
+    // 驱魔人选中了 6号恶魔
+    expect(seatPerf(g(card(8, '驱魔人'), log(8), log(9), log(10), log(11), mark(6, '驱魔人', '被选择'), log(10)), 7).exorcistSave).toBe(true)
+    expect(seatPerf(g(card(8, '驱魔人'), log(8), log(9), log(10), log(11), mark(1, '驱魔人', '被选择'), log(10)), 7).exorcistSave).toBeUndefined()
+    // 2号占卜师的红鲱鱼 5号被处决
+    expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), mark(5, '占卜师', '红鲱鱼'), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).redHerringExec).toBe(true)
+    expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), mark(7, '占卜师', '红鲱鱼'), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).redHerringExec).toBeUndefined()
+    // 侍臣灌醉 4号爪牙；食人族、村夫自己被放上中毒、醉酒
+    expect(seatPerf(g(card(1, '侍臣'), log(8), log(9), mark(4, '侍臣', '醉酒 3')), 0).courtierEvil).toBe(true)
+    expect(seatPerf(g(card(1, '侍臣'), log(8), log(9), mark(3, '侍臣', '醉酒 3')), 0).courtierEvil).toBeUndefined()
+    expect(seatPerf(g(card(1, '食人族'), log(8), log(9), mark(1, '食人族', '中毒')), 0).cannibalPoisoned).toBe(true)
+    expect(seatPerf(g(card(1, '村夫'), log(8), log(9), mark(1, '村夫', '醉酒')), 0).idiotDrunk).toBe(true)
+    expect(seatPerf(g(card(1, '村夫'), log(8), log(9), mark(2, '村夫', '醉酒')), 0).idiotDrunk).toBeUndefined()
+    // 5号管家，主人 1号：一起举手 3 次；主人有一次没举手就只有 2 次
+    const noms = (voters3: number[]) => [log(4, 2, [2, 3]), vote(2, [1, 5]), log(4, 2, [2, 4]), vote(2, [1, 5]), log(4, 2, [2, 6]), vote(2, voters3)]
+    expect(seatPerf(g(card(5, '管家', 1), log(8), log(9), mark(1, '管家', '主人'), log(10), ...noms([1, 5])), 4).butlerFollow).toBe(true)
+    expect(seatPerf(g(card(5, '管家', 1), log(8), log(9), mark(1, '管家', '主人'), log(10), ...noms([5])), 4).butlerFollow).toBeUndefined()
+    // 4号恐惧之灵最后选的是 3号：处决 3号算，处决先前选的 1号不算
+    const fear = (dead: number) => g(card(4, '恐惧之灵', 2), log(8), log(9), mark(1, '恐惧之灵', '恐惧'), log(10), log(11), mark(dead === 1 ? 1 : 3, '恐惧之灵', '恐惧'), mark(3, '恐惧之灵', '恐惧'), log(10), log(4, 2, [2, dead]), vote(2, [1, 2, 5, 6, 7]), log(6, dead, [dead]))
+    expect(seatPerf(fear(3), 3).fearExec).toBe(true)
+    expect(seatPerf(fear(1), 3).fearExec).toBeUndefined()
+    // 4号镜像双子，善良双子 1号被处决
+    const twin = g(card(4, '镜像双子', 2), log(8), log(9), mark(1, '镜像双子', '双子'), log(10), log(4, 2, [2, 1]), vote(2, [2, 3, 5, 6, 7]), log(6, 1, [1]))
+    expect(seatPerf(twin, 3, board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))).twinExec).toBe(true)
+    // 精简的复盘留着标记是哪个角色放的
+    const slim = slimFinal({ winner: 'good', results: [], roles: [], game: twin } as unknown as FinalInfo)
+    expect(seatPerf(slim.game, 3, board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))).twinExec).toBe(true)
+  })
+  it('角色专属（第六批）：城镇公告员、卖花女孩、赏金猎人、造谣者、刺客、笑匠、普卡、传教士、投毒者、心上人、集骨者', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    // 1号城镇公告员：4号爪牙提名
+    expect(seatPerf(g(card(1, '城镇公告员'), log(8), log(9), log(10), log(4, 4, [4, 2])), 0).crierMinion).toBe(true)
+    expect(seatPerf(g(card(1, '城镇公告员'), log(8), log(9), log(10), log(4, 3, [3, 2])), 0).crierMinion).toBeUndefined()
+    // 1号卖花女孩：6号恶魔举手
+    expect(seatPerf(g(card(1, '卖花女孩'), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [3, 6])), 0).flowergirlDemon).toBe(true)
+    expect(seatPerf(g(card(1, '卖花女孩'), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [3])), 0).flowergirlDemon).toBeUndefined()
+    // 1号赏金猎人：邪恶的镇民 3号被处决
+    const bounty = g(card(1, '赏金猎人'), log(8), log(9), log(10), log(4, 2, [2, 3]), vote(2, [2, 4, 5, 6, 7]), log(6, 3, [3]))
+    expect(seatPerf(bounty, 0, board.map((name, i) => ({ name, evil: i === 2 || i === 3 || i === 5, team: teams[i] }))).bountyEvil).toBe(true)
+    expect(seatPerf(bounty, 0, board.map((name, i) => ({ name, evil: i === 3 || i === 5, team: teams[i] }))).bountyEvil).toBeUndefined()
+    // 造谣者、刺客：一晚死了两个
+    expect(seatPerf(g(card(1, '造谣者'), log(8), log(9), log(10), log(11), log(6, 2, [2]), log(6, 3, [3])), 0).gossipDouble).toBe(true)
+    expect(seatPerf(g(card(4, '刺客', 2), log(8), log(9), log(10), log(11), log(6, 2, [2]), log(6, 3, [3])), 3).assassinDouble).toBe(true)
+    // 笑匠：夜里有人换了角色，白天换的不算
+    expect(seatPerf(g(card(1, '笑匠', 4), log(8), log(9), log(10), log(11), card(3, '僧侣')), 0).cacklejackSwap).toBe(true)
+    expect(seatPerf(g(card(1, '笑匠', 4), log(8), log(9), log(10), card(3, '僧侣')), 0).cacklejackSwap).toBeUndefined()
+    // 6号普卡：第二、三、四晚都有人死（第四晚是天亮后点的）；中间平安夜就不算
+    const pukka = (mid: ReturnType<typeof log>[]) => g(card(6, '普卡', 3), log(8), log(9), log(10), log(11), log(6, 1, [1]), log(10), log(11), ...mid, log(10), log(11), log(10), log(6, 3, [3]))
+    expect(seatPerf(pukka([log(6, 2, [2])]), 5).pukkaChain).toBe(true)
+    expect(seatPerf(pukka([]), 5).pukkaChain).toBeUndefined()
+    // 传教士选中 4号爪牙
+    expect(seatPerf(g(card(1, '传教士'), log(8), log(9), mark(4, '传教士', '失去能力')), 0).preacherMinion).toBe(true)
+    expect(seatPerf(g(card(1, '传教士'), log(8), log(9), mark(3, '传教士', '失去能力')), 0).preacherMinion).toBeUndefined()
+    // 4号投毒者毒过 2号，2号被处决
+    expect(seatPerf(g(card(4, '投毒者', 2), log(8), log(9), mark(2, '投毒者', '中毒'), log(10), log(4, 3, [3, 2]), vote(3, [1, 3, 5, 6, 7]), log(6, 2, [2])), 3, board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))).poisonerExec).toBe(true)
+    // 5号心上人死后，2号被放上心上人的醉酒；死前放的不算
+    expect(seatPerf(g(card(5, '心上人', 1), log(8), log(9), log(10), log(11), log(6, 5, [5]), mark(2, '心上人', '醉酒')), 4).sweetheartDrunk).toBe(true)
+    expect(seatPerf(g(card(5, '心上人', 1), log(8), log(9), mark(2, '心上人', '醉酒')), 4).sweetheartDrunk).toBeUndefined()
+    // 集骨者给死了的 2号放标记
+    expect(seatPerf(g(card(1, '集骨者', 4), log(8), log(9), log(10), log(11), log(6, 2, [2]), log(10), mark(2, '集骨者', '有能力')), 0).boneCollect).toBe(true)
+    expect(seatPerf(g(card(1, '集骨者', 4), log(8), log(9), log(10), mark(2, '集骨者', '有能力')), 0).boneCollect).toBeUndefined()
+  })
+  it('角色专属（第七批）：半兽人、军团、主教、狂热者、士兵、守夜人、小精灵、瘟疫医生、诺-达鲺', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    const evil = board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))
+    // 1号半兽人：夜里善良的 2号死了；死的是邪恶不算
+    expect(seatPerf(g(card(1, '半兽人'), log(8), log(9), log(10), log(11), log(6, 2, [2])), 0, evil).lycanKill).toBe(true)
+    expect(seatPerf(g(card(1, '半兽人'), log(8), log(9), log(10), log(11), log(6, 4, [4])), 0, evil).lycanKill).toBeUndefined()
+    // 6号军团：2号票数过半，投票的全是邪恶（4、6号和挂了邪恶的 3、5号），当天没被处决
+    const legionEvil = board.map((name, i) => ({ name, evil: [2, 3, 4, 5].includes(i) }))
+    expect(seatPerf(g(card(6, '军团', 3), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [3, 4, 5, 6]), log(11)), 5, legionEvil).legionHold).toBe(true)
+    expect(seatPerf(g(card(6, '军团', 3), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [1, 4, 5, 6]), log(11)), 5, legionEvil).legionHold).toBeUndefined()
+    // 1号主教：说书人（21）提名 4号，4号被处决
+    expect(seatPerf(g(card(1, '主教', 4), log(8), log(9), log(10), log(4, 21, [21, 4]), vote(21, [1, 2, 3, 5, 7]), log(6, 4, [4])), 0).bishopExec).toBe(true)
+    expect(seatPerf(g(card(1, '主教', 4), log(8), log(9), log(10), log(4, 2, [2, 4]), vote(2, [1, 2, 3, 5, 7]), log(6, 4, [4])), 0).bishopExec).toBeUndefined()
+    // 2号狂热者：投了 10 次票
+    const many = Array.from({ length: 10 }, (_, i) => [log(4, 3, [3, (i % 6) + 4]), vote(3, [2, 3])]).flat()
+    expect(seatPerf(g(card(2, '狂热者', 1), log(8), log(9), log(10), ...many), 1).zealotVotes).toBe(true)
+    // 2号士兵：活到第 4 天；第 4 夜死了不算，第 4 天死了算
+    const days = [log(8), log(9), log(10), log(11), log(10), log(11), log(10), log(11)]
+    expect(seatPerf(g(card(2, '士兵'), ...days, log(10)), 1).soldierDay4).toBe(true)
+    expect(seatPerf(g(card(2, '士兵'), ...days, log(6, 2, [2]), log(10)), 1).soldierDay4).toBeUndefined()
+    expect(seatPerf(g(card(2, '士兵'), ...days, log(10), log(6, 2, [2])), 1).soldierDay4).toBe(true)
+    // 守夜人用了能力；小精灵获得了能力
+    expect(seatPerf(g(card(1, '守夜人'), log(8), log(9), log(10), log(11), mark(1, '守夜人', '失去能力')), 0).nightwatchUsed).toBe(true)
+    expect(seatPerf(g(card(1, '小精灵'), log(8), log(9), mark(1, '小精灵', '获得能力')), 0).pixieGain).toBe(true)
+    expect(seatPerf(g(card(1, '小精灵'), log(8), log(9), mark(3, '小精灵', '疯狂')), 0).pixieGain).toBeUndefined()
+    // 5号瘟疫医生死后放了瘟疫医生的标记
+    expect(seatPerf(g(card(5, '瘟疫医生', 1), log(8), log(9), log(10), log(11), log(6, 5, [5]), mark(4, '瘟疫医生', '说书人能力')), 4).plagueSpread).toBe(true)
+    // 6号诺-达鲺：中毒的邻座 7号被处决
+    expect(seatPerf(g(card(6, '诺-达鲺', 3), log(8), log(9), mark(7, '诺-达鲺', '中毒'), log(10), log(4, 2, [2, 7]), vote(2, [1, 2, 3, 5, 8]), log(6, 7, [7])), 5).nodashiiExec).toBe(true)
+  })
+  it('角色专属（第八批）：窃贼、官员、堤丰之首、神谕者、杂耍艺人、数学家、杂技演员、巫师、咖啡师', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    const evil = board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))
+    // 1号窃贼：4 个人举手（够 8 人的一半），一张负票，只有 3 票
+    const thief = (extra: string[]) => g(card(1, '窃贼', 4), log(8), log(9), log(10), log(4, 2, [2, 5]), log(5, 2, [2, 3, 4, 6, ...extra.map(() => 21)], ['占卜师', '共情者', '投毒者', '小恶魔', ...extra]))
+    expect(seatPerf(thief(['负']), 0).thiefSteal).toBe(true)
+    expect(seatPerf(thief([]), 0).thiefSteal).toBeUndefined()
+    // 1号官员：2 个人举手加两张正票，5号被处决
+    expect(seatPerf(g(card(1, '官员', 4), log(8), log(9), log(10), log(4, 2, [2, 5]), log(5, 2, [2, 3, 21, 21], ['占卜师', '共情者', '正', '正']), log(6, 5, [5])), 0).bureaucratExec).toBe(true)
+    expect(seatPerf(g(card(1, '官员', 4), log(8), log(9), log(10), log(4, 2, [2, 5]), vote(2, [1, 2, 3, 4]), log(6, 5, [5])), 0).bureaucratExec).toBeUndefined()
+    // 5号堤丰之首，两边 4、6号是爪牙，都被处决
+    const typhon = (second: number) => g(card(4, '投毒者', 2), card(5, '堤丰之首', 3), card(6, '男爵', 2), log(8), log(9), log(10), log(4, 1, [1, 4]), vote(1, [1, 2, 3, 7, 8]), log(6, 4, [4]), log(11), log(10), log(4, 1, [1, second]), vote(1, [1, 2, 3, 7]), log(6, second, [second]))
+    expect(seatPerf(typhon(6), 4).typhonSacrifice).toBe(true)
+    expect(seatPerf(typhon(3), 4).typhonSacrifice).toBeUndefined()
+    // 1号神谕者：4、6号邪恶都死了
+    expect(seatPerf(g(card(1, '神谕者'), log(8), log(9), log(10), log(11), log(6, 4, [4]), log(10), log(11), log(6, 6, [6])), 0, evil).oracleDead).toBe(true)
+    expect(seatPerf(g(card(1, '神谕者'), log(8), log(9), log(10), log(11), log(6, 4, [4]), log(6, 2, [2])), 0, evil).oracleDead).toBeUndefined()
+    // 杂耍艺人 3 个“正确”；数学家同一晚 3 个“异常”，分两晚不算
+    expect(seatPerf(g(card(1, '杂耍艺人'), log(8), log(9), log(10), log(11), mark(1, '杂耍艺人', '正确'), mark(1, '杂耍艺人', '正确'), mark(1, '杂耍艺人', '正确')), 0).jugglerThree).toBe(true)
+    expect(seatPerf(g(card(1, '数学家'), log(8), log(9), mark(1, '数学家', '异常'), mark(1, '数学家', '异常'), log(10), mark(1, '数学家', '异常')), 0).mathChaos).toBe(true)
+    expect(seatPerf(g(card(1, '数学家'), log(8), log(9), mark(1, '数学家', '异常'), mark(1, '数学家', '异常'), log(10), log(11), mark(1, '数学家', '异常')), 0).mathChaos).toBeUndefined()
+    // 1号杂技演员第二晚选了 3号，3号中毒，1号死了；3号没中毒不算
+    expect(seatPerf(g(card(1, '杂技演员'), log(8), log(9), log(10), log(11), mark(3, '杂技演员', '被选择'), mark(3, '投毒者', '中毒'), log(6, 1, [1])), 0).acrobatFall).toBe(true)
+    expect(seatPerf(g(card(1, '杂技演员'), log(8), log(9), log(10), log(11), mark(3, '杂技演员', '被选择'), log(6, 1, [1])), 0).acrobatFall).toBeUndefined()
+    // 巫师放了标记；咖啡师生效两次
+    expect(seatPerf(g(card(4, '巫师', 2), log(8), log(9), mark(4, '巫师', '?')), 3).wizardWish).toBe(true)
+    expect(seatPerf(g(card(1, '咖啡师', 4), log(8), log(9), mark(3, '咖啡师', '生效两次')), 0).baristaTwice).toBe(true)
+    expect(seatPerf(g(card(1, '咖啡师', 4), log(8), log(9), mark(3, '咖啡师', '清醒健康')), 0).baristaTwice).toBeUndefined()
+  })
+  it('角色专属（第九批）：街头风琴手、小怪宝', () => {
+    const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+    const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+    const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+    // 4号街头风琴手：整局没被放上自己的醉酒；放过就不算
+    expect(seatPerf(g(card(4, '街头风琴手', 2), log(8), log(9), log(10), log(11)), 3).grinderSober).toBe(true)
+    expect(seatPerf(g(card(4, '街头风琴手', 2), log(8), log(9), mark(4, '街头风琴手', '醉酒'), log(10), log(11)), 3).grinderSober).toBeUndefined()
+    // 邪恶的 4、6号都照看过小怪宝（小怪宝的标记，或者写着小怪宝的标记）
+    const evil = board.map((name, i) => ({ name, evil: i === 3 || i === 5 }))
+    const monsta = (second: number) => g(log(8), log(9), mark(4, '小怪宝', '是恶魔'), log(10), log(11), mark(second, '说书人', '是小怪宝'))
+    expect(seatPerf(monsta(6), 3, evil).monstaAll).toBe(true)
+    expect(seatPerf(monsta(6), 0, evil).monstaAll).toBeUndefined()
+    expect(seatPerf(monsta(4), 3, evil).monstaAll).toBeUndefined()
+  })
   it('死人票、误伤自己人、刚好够票', () => {
     const roles = board.map((name, i) => ({ name, evil: i === 3 || i === 5, team: teams[i] }))
     // 1号第二夜死了，第三天用死人票投出了小恶魔
@@ -322,7 +506,7 @@ describe('个人表现', () => {
     expect(seatPerf(none, 0).roleChanges).toBeUndefined()
   })
   it('没有记录的旧存档：都是 0', () => {
-    expect(seatPerf({}, 0)).toEqual({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, v: 4 })
+    expect(seatPerf({}, 0)).toEqual({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, v: PERF_VERSION })
   })
 })
 

@@ -4,7 +4,7 @@ import type { GameLogEntry } from '../game/types'
 import { STORYTELLER_SEAT, executionOf, voteCount } from '../game/deathRules'
 import type { HostedGame, SeatPerf, SeatRole } from './protocol'
 import { isRoleName } from '../game/roleNames'
-import { DEMON, OUTSIDER, featsOf, type Feat, type PerfCtx } from './roleFeats'
+import { DEMON, OUTSIDER, featsOf, isF4, type Feat, type Nomination, type PerfCtx } from './roleFeats'
 
 type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {})
@@ -31,7 +31,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 4
+export const PERF_VERSION = 5
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -75,6 +75,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     me, seats, isDay: false, day: 0, night: 0, dead: new Set(), today: [], pending: null,
     dayDeaths: 0, nightDeaths: 0, execsToday: 0, myNomsToday: 0, outsiderDiedLastDay: false,
     nightDead: new Map(), gains: [], execs: [], myDeath: null, othersBecameDemon: false, perf: p,
+    marks: [], noms: [],
+    peaceful: (n) => !c.nightDead.get(n)?.length && !dawnDead.has(n),
     teamOf,
     isDemon: (n) => teamOf(n) === 'demon',
     isMinion: (n) => teamOf(n) === 'minion',
@@ -103,6 +105,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   let executedToday = new Set<number>(), execFrom = 0, outsiderDiedToday = false
   /** 最近一个白天没有处决，而且之后没人死（涡流） */
   let lastDayClean = false
+  /** 天亮后、当天第一次提名前死了人（不是处决）的是哪几晚的第二天：说书人天亮后才点昨晚死的人 */
+  const dawnDead = new Set<number>()
 
   /** 一个阶段结束：我手上的牌和阶段开始时不一样，算换了一次角色 */
   const closePhase = () => {
@@ -118,6 +122,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
 
   /** 一天结束（天黑、或者记录完了） */
   const closeDay = () => {
+    if (c.isDay) give(mine()?.dayEnd?.(c))
     if (c.isDay) lastDayClean = executedToday.size === 0
     c.outsiderDiedLastDay = c.isDay && outsiderDiedToday
     // 我上了处决台（票数过半）却没被处决
@@ -163,6 +168,11 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         const side = started ? alignment(e.message) : null
         if (side && e.messager === me) p.turned = side
         if (side === 'evil' && e.messager !== me) give(mine()?.turnEvil?.(c, e.messager))
+        if (started && e.messager > 0) {
+          const m = { who: e.messager, from: String(e.source ?? ''), effect: String(e.message ?? ''), night: c.night, isDay: c.isDay, noms: c.noms.length }
+          c.marks.push(m)
+          give(mine()?.mark?.(c, m))
+        }
         break
       }
       case 4: {
@@ -174,7 +184,9 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         if (c.isDay && !c.today.length) { bump('nomDays'); if (by === me) bump('firstNoms') }
         c.pending = by && nominee ? { by, nominee } : null
         // 处决要的票数：活人的一半（向上取整）
-        c.today.push({ by: by ?? -1, nominee: nominee ?? STORYTELLER_SEAT, votes: 0, voters: [], dead: [], need: Math.ceil(Math.max(0, seats - c.dead.size) / 2) })
+        const nom: Nomination = { by: by ?? -1, nominee: nominee ?? STORYTELLER_SEAT, votes: 0, voters: [], dead: [], need: Math.ceil(Math.max(0, seats - c.dead.size) / 2) }
+        c.today.push(nom)
+        c.noms.push(nom)
         give(mine()?.nominate?.(c, by ?? -1, nominee ?? STORYTELLER_SEAT))
         break
       }
@@ -185,6 +197,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         last.votes = voteCount(e)
         last.voters = nums(e.playerNumbers).filter((n) => n < STORYTELLER_SEAT)
         last.dead = last.voters.filter((n) => c.dead.has(n))
+        give(mine()?.vote?.(c, last))
         if (last.voters.includes(me)) {
           p.votes += 1
           if (c.dead.has(me)) bump('deadVotes')
@@ -218,6 +231,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
             if (who !== me && mineEvil !== undefined && mineEvil === theirs) bump('votedTeammate')
           }
         }
+        if (c.isDay && !hit && !c.today.length) dawnDead.add(c.night)
         if (c.isDay) {
           c.dayDeaths += 1
           if (teamOf(who) === 'outsider') outsiderDiedToday = true
@@ -245,6 +259,12 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   closePhase()
   closeDay()
   if (startTeams.get(me) === DEMON && c.othersBecameDemon) p.passedDemon = true
+  // 小怪宝局里所有邪恶玩家都照看过小怪宝（身上放过小怪宝的标记，或者写着小怪宝的标记），我是其中之一
+  const sitters = new Set(c.marks.filter((m) => isRoleName(m.from, '小怪宝') || /小怪宝|monsta/i.test(m.effect)).map((m) => m.who)) // i18n-ignore
+  const evils = Array.from({ length: seats }, (_, i) => i + 1).filter((n) => c.evilOf(n) === true)
+  if (c.evilOf(me) === true && evils.length >= 2 && evils.every((n) => sitters.has(n))) p.monstaAll = true
+  // 拿着 F4 的牌，其实是酒鬼
+  if (roles?.[seat]?.name && isRoleName(roles[seat].name, '酒鬼') && isF4(myStart)) p.f4Drunk = true // i18n-ignore
   give(mine()?.end?.(c))
   if (lastDayClean && c.day > 0) p.noExecEnd = true
   const end = aliveAtEnd(game)
