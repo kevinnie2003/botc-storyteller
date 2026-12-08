@@ -80,13 +80,24 @@ export function reseatPlay(play: PlayRecord, final: FinalInfo, map: Record<numbe
 export async function handleAdmin(request: Request, env: Env, parts: string[], url: URL): Promise<Response> {
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (!env.ADMIN_TOKEN || !same(token, env.ADMIN_TOKEN)) return json({ error: 'not found' }, 404)
-  if (parts[1] !== 'plays') return json({ error: 'not found' }, 404)
   const method = request.method
+  if (parts[1] === 'games' && method === 'GET') return adminGames(env, parts, url)
+  if (parts[1] !== 'plays') return json({ error: 'not found' }, 404)
 
   if (parts.length === 2 && method === 'GET') {
     const name = url.searchParams.get('name') ?? ''
     const id = url.searchParams.get('id') ?? ''
-    if (!name && !id) return json({ error: '要 name 或 id' }, 400)
+    // ?all=1：所有账号记过的局，一局一行，新的在前（找要查的局用）
+    if (url.searchParams.get('all') === '1') {
+      const games = new Map<string, { gameId: string; playName: string; roomCode: string; endedAt: number; playerCount: number; users: string[] }>()
+      for (const { username, play: p } of await findPlays(env, () => true)) {
+        const g = games.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount, users: [] }
+        g.users.push(username)
+        games.set(p.gameId, g)
+      }
+      return json([...games.values()].sort((a, b) => b.endedAt - a.endedAt))
+    }
+    if (!name && !id) return json({ error: '要 name、id 或 all=1' }, 400)
     const found = await findPlays(env, (p) => (id ? p.gameId === id : p.playName === name))
     return json(found.map(({ userId, username, play: p }) => ({
       userId, username, gameId: p.gameId, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount,
@@ -196,4 +207,23 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     return json({ fixed: out })
   }
   return json({ error: 'not found' }, 404)
+}
+
+/**
+ * 说书人同步上来的存档（不开房间的局也有，记录带时间）：
+ * GET /admin/games?user=名字 列出这个账号的存档摘要；GET /admin/games/<编号>?user=名字 拿整份存档和 AI 复盘。只读
+ */
+async function adminGames(env: Env, parts: string[], url: URL): Promise<Response> {
+  const name = url.searchParams.get('user') ?? ''
+  const users = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).allUsers()
+  const user = users.find((u) => u.name === name)
+  if (!user) return json({ error: '没有这个账号' }, 404)
+  const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
+  if (parts.length === 2) return json(await data.hosted())
+  let id = ''
+  try { id = decodeURIComponent(parts[2] ?? '') } catch { /* 下面报错 */ }
+  const game = id && parts.length === 3 ? await data.getGame(id) : null
+  if (!game) return json({ error: '没有这一局' }, 404)
+  const recap = await data.getRecap(id)
+  return new Response(`{"savedAt":${game.savedAt},"save":${game.data},"recap":${recap ?? 'null'}}`, { headers: { 'Content-Type': 'application/json' } })
 }

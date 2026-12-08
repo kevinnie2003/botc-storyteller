@@ -125,3 +125,21 @@ export function guessMarks(role: { id?: string; name: string }, reminder: string
     return new RegExp(`(那名|这名|这两名|这些|两名|该|选中的|被选择的)玩家[^。，,；;]{0,4}?${x}|其中一人${x}`).test(text) // i18n-ignore 匹配夜晚提示
   }).map((effect) => (new RegExp(`其中一人${escapeRe(effect.trim())}`).test(text) ? { effect, one: true } : { effect })) // i18n-ignore 匹配夜晚提示
 }
+
+/**
+ * 剧本没写标记、夜晚提示也认不出来时（比如“让他攻击一名玩家”），从能力原文认“选择一名玩家：他死亡/中毒/醉酒”。
+ * 分句看：写了“首个夜晚”的只在首夜算，“每个夜晚*”首夜不算（痢蛭首夜中毒、之后死亡）。“如果……”的不认，说书人自己判断。
+ * 返回标记名，中文能力用中文名，英文能力用官方英文名
+ */
+export function abilityMarks(ability: string, firstNight = false): string[] {
+  const found: string[] = []
+  for (const clause of ability.split(/[。；;]|\.(?:\s|$)/)) {
+    const first = /首个夜晚|首夜|first night/i.test(clause) // i18n-ignore 匹配能力文字
+    if (first !== firstNight && (first || /每个夜晚\*|each night\*/i.test(clause))) continue // i18n-ignore 匹配能力文字
+    const zh = clause.match(/选择[^：:]{0,12}玩家[：:]他们?[^。，,：:]{0,10}?(死亡|中毒|醉酒)/) // i18n-ignore 匹配能力文字
+    const en = clause.match(/choose[^:]{0,20}players?:\s*(?:they|that player)\s+(?:dies?|(?:is|are)\s+(poisoned|drunk))/i) // i18n-ignore 匹配能力文字
+    const effect = zh ? zh[1] : en ? (en[1] ? (en[1].toLowerCase() === 'drunk' ? 'Drunk' : 'Poisoned') : 'Dead') : ''
+    if (effect && !found.includes(effect)) found.push(effect)
+  }
+  return found
+}
