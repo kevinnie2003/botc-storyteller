@@ -12,8 +12,11 @@
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
+//   POST /me/plays/<gameId>/achievements {list}     这局我新达成的成就（手机按现在的规则重算的），说书人结算页的成就统计用
+//   GET  /plays/<gameId>/achievements               一局里各座位重算过的成就 {seats: {座位: [...]}}，不用登录（局的编号只有同桌的人知道）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
+import { cleanNotes } from './accounts'
 import { verifyGoogleToken } from './google'
 import type { SyncRequest } from '../../web/src/net/protocol'
 
@@ -37,6 +40,13 @@ async function body<T>(request: Request): Promise<T | null> {
 
 const bearer = (request: Request) => (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
 const validID = (id: string | undefined): id is string => !!id && id.length <= 80 && /^[\w.-]+$/.test(id)
+
+/** GET /plays/<gameId>/achievements：说书人结算页取各座位重算过的成就 */
+export async function handleEndNotes(env: Env, gameId: string): Promise<Response> {
+  if (!gameId || gameId.length > 80) return json({ error: '格式不对' }, 400)
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  return json({ seats: await accounts.endNotes(gameId) })
+}
 
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
@@ -95,6 +105,16 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const b = await body<{ hidden: boolean }>(request)
     if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不对' }, 400)
     await data.setHostedHidden(id, b.hidden)
+    return json({ ok: true })
+  }
+  if (parts[1] === 'plays' && parts.length === 4 && parts[3] === 'achievements' && method === 'POST') {
+    const id = decodeURIComponent(parts[2])
+    const b = await body<{ list?: unknown }>(request)
+    if (!b || id.length > 80) return json({ error: '格式不对' }, 400)
+    const seat = await data.playSeat(id)
+    if (seat === null) return json({ error: '战绩里没有这一局' }, 404)
+    // 隐藏了战绩：不给说书人看，存过的也删掉
+    await accounts.setEndNotes(id, seat, user.id, user.hideStats ? null : cleanNotes(b.list))
     return json({ ok: true })
   }
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {

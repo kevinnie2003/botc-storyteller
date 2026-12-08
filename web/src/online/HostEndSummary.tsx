@@ -1,12 +1,13 @@
 // 说书人结束游戏后的“结算”：和玩家结算页看到的一样（玩家评选 MVP、全场表现），再加上这局玩家达成了哪些成就（有几个稀有的），
 // 可以存成一张图分享。放在结束游戏后的复盘页里（ai/ReviewView 的 summary）。成就统计和画图的代码用到时才加载。
 // 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
-import type { FinalInfo, MvpInfo, Winner } from '../net/protocol'
+import type { AchievementNote, FinalInfo, MvpInfo, Winner } from '../net/protocol'
 import { revealRating, useHost } from '../net/host'
-import { useGame } from '../game/store'
+import { setGame, useGame } from '../game/store'
+import { accountAvailable, fetchEndNotes } from '../net/account'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
@@ -17,7 +18,7 @@ import { rounded, STChoice } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
-import { gameEndedAt, gameStartedAt } from '../game/persistence'
+import { gameEndedAt, gameStartedAt, saveGame } from '../game/persistence'
 import { clockText, dayText, lengthText, sameDay } from './gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
@@ -34,7 +35,26 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
   const winner: Winner = game.winner === 'evil' ? 'evil' : 'good'
   const final = useMemo<FinalInfo>(() => ({ winner, results: [], recap: null, game, roles: seatRoles() }), [game, winner])
   const names = useMemo(() => (ended ? (seats ?? []).map((s) => (s.taken ? s.name : '')) : saved?.names ?? []), [ended, seats, saved])
-  const lists = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
+  const snapshot = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
+  // 玩家手机按现在的规则重算过的（account/endNotes.ts）：有的座位换掉结束时的快照
+  const playId = ended?.playId ?? saved?.playId ?? game.gameID
+  const [fresh, setFresh] = useState<Record<string, AchievementNote[]> | null>(null)
+  useEffect(() => {
+    setFresh(null)
+    if (!playId || !game.winner || !accountAvailable()) return
+    let alive = true
+    fetchEndNotes(playId).then((r) => { if (alive) setFresh(r.seats) }).catch(() => { /* 取不到就看快照 */ })
+    return () => { alive = false }
+  }, [playId, game.winner])
+  const lists = useMemo(() => mergeNotes(snapshot, fresh, names.length), [snapshot, fresh, names.length])
+  // 房间关了以后换掉的存回存档（分享图、没网时也是新的）；房间还开着时存档跟着房间走（net/host.ts 的 keepEndSummary）
+  const loaded = useGame((s) => s.gameID === game.gameID)
+  useEffect(() => {
+    if (ended || !loaded || !fresh || !lists || !saved) return
+    if (JSON.stringify(lists) === JSON.stringify(saved.achievements ?? null)) return
+    setGame({ endSummary: { ...saved, achievements: lists } })
+    saveGame()
+  }, [ended, loaded, fresh, lists, saved])
   const savedMvp = useMemo<MvpInfo | undefined>(() => {
     if (!saved?.mvp) return undefined
     const total = saved.mvp.counts.reduce((a, b) => a + b, 0)
@@ -85,6 +105,13 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
       </Sheet>
     </>
   )
+}
+
+/** 结束时的快照和重算过的合起来：重算过的座位用新的，其他照旧。都没有是 undefined */
+function mergeNotes(snapshot: (AchievementNote[] | null)[] | undefined, fresh: Record<string, AchievementNote[]> | null, seats: number): (AchievementNote[] | null)[] | undefined {
+  if (!fresh || !Object.keys(fresh).length) return snapshot
+  const n = Math.max(seats, snapshot?.length ?? 0, ...Object.keys(fresh).map((k) => Number(k) + 1))
+  return Array.from({ length: n }, (_, i) => fresh[i] ?? snapshot?.[i] ?? null)
 }
 
 /** 这局几点开始、几点结束、玩了多久 */

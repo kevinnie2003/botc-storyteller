@@ -7,8 +7,8 @@ import {
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
-import { Accounts, UserData } from './accounts'
-import { handleAccount } from './accountRoutes'
+import { Accounts, UserData, cleanNotes } from './accounts'
+import { handleAccount, handleEndNotes } from './accountRoutes'
 import { handleAdmin } from './admin'
 import { slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -196,6 +196,7 @@ export default {
 
     // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
     if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
+    if (parts[0] === 'plays' && parts.length === 3 && parts[2] === 'achievements' && request.method === 'GET') return handleEndNotes(env, decodeURIComponent(parts[1]))
     // 管理：修正记错的战绩（admin.ts）
     if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)
 
@@ -1080,14 +1081,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player' || !data.ended) return
         const token = data.seats[who.seat]?.token
         if (!token || !Array.isArray(msg.list)) return
-        const changes = new Set(['new', 'up', 'again'])
-        const list: AchievementNote[] = msg.list.slice(0, 60).flatMap((a) => {
-          const id = String(a?.id ?? '').slice(0, 40)
-          const level = Math.floor(Number(a?.level))
-          if (!id || !(level >= 0 && level < 20) || !changes.has(a?.change)) return []
-          const times = Math.floor(Number(a?.times))
-          return [{ id, level, change: a.change, ...(times > 0 ? { times: Math.min(times, 100_000) } : {}) }]
-        })
+        const list = cleanNotes(msg.list)
         data.achievements = { ...(data.achievements ?? {}), [token]: list }
         await this.save()
         this.broadcastRoom(data)

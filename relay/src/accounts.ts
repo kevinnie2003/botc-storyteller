@@ -4,13 +4,26 @@
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 /** 一局存档压缩后最大多少（Durable Object 的一行最多 2MB） */
 const MAX_BLOB = 1_900_000
 
 export type Result<T> = T | { error: string }
+
+/** 玩家手机上算好的“这局新达成的成就”：只留认得的字段，最多 60 个（房间里结束时发来的、之后按新规则重算传上来的都用它） */
+export function cleanNotes(raw: unknown): AchievementNote[] {
+  if (!Array.isArray(raw)) return []
+  const changes = new Set(['new', 'up', 'again'])
+  return raw.slice(0, 60).flatMap((a) => {
+    const id = String(a?.id ?? '').slice(0, 40)
+    const level = Math.floor(Number(a?.level))
+    if (!id || !(level >= 0 && level < 20) || !changes.has(a?.change)) return []
+    const times = Math.floor(Number(a?.times))
+    return [{ id, level, change: a.change, ...(times > 0 ? { times: Math.min(times, 100_000) } : {}) }]
+  })
+}
 
 const enc = new TextEncoder()
 const b64 = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -63,6 +76,9 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)')
     // 隐藏战绩：有人不想看，账号页和结算页就不显示（战绩照样记）
     if (!cols.includes('hide_stats')) sql.exec('ALTER TABLE users ADD COLUMN hide_stats INTEGER')
+    // 每局每个座位新达成的成就：玩家手机按现在的规则重算后传上来（改了算法以前的局也跟着变），说书人结算页的成就统计用它换掉结束时的快照
+    sql.exec(`CREATE TABLE IF NOT EXISTS end_notes (game_id TEXT NOT NULL, seat INTEGER NOT NULL, user_id TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (game_id, seat))`)
+    sql.exec('CREATE INDEX IF NOT EXISTS end_notes_user ON end_notes(user_id)')
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -131,6 +147,20 @@ export class Accounts extends DurableObject<object> {
     return out
   }
 
+  /** 存下一局里我那个座位新达成的成就（重算的）；notes 是 null 就删掉（隐藏了战绩） */
+  async setEndNotes(gameId: string, seat: number, userId: string, notes: AchievementNote[] | null): Promise<void> {
+    if (!notes) { this.sql.exec('DELETE FROM end_notes WHERE game_id = ? AND user_id = ?', gameId, userId); return }
+    this.sql.exec('INSERT OR REPLACE INTO end_notes (game_id, seat, user_id, json, updated_at) VALUES (?, ?, ?, ?, ?)', gameId, seat, userId, JSON.stringify(notes), Date.now())
+  }
+
+  /** 一局里各座位重算过的成就（隐藏了战绩、删了账号的不给） */
+  async endNotes(gameId: string): Promise<Record<number, AchievementNote[]>> {
+    const out: Record<number, AchievementNote[]> = {}
+    const rows = this.sql.exec<{ seat: number; json: string }>('SELECT end_notes.seat, end_notes.json FROM end_notes JOIN users ON users.id = end_notes.user_id WHERE end_notes.game_id = ? AND users.hide_stats IS NULL', gameId).toArray()
+    for (const r of rows) out[r.seat] = JSON.parse(r.json) as AchievementNote[]
+    return out
+  }
+
   /** 所有账号（管理接口找某一局记在了谁身上，见 admin.ts） */
   async allUsers(): Promise<{ id: string; name: string }[]> {
     return this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users').toArray()
@@ -141,6 +171,7 @@ export class Accounts extends DurableObject<object> {
     const user = await this.verify(token)
     if (!user) return { error: '请重新登录' }
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM end_notes WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
     return { id: user.id }
   }
@@ -295,6 +326,14 @@ export class UserData extends DurableObject<object> {
   async playDetail(gameId: string): Promise<string | null> {
     const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM play_details WHERE game_id = ?', gameId).toArray()[0]
     return row ? gunzip(row.data) : null
+  }
+
+  /** 战绩里这一局我坐几号（从 0 开始）；没有这一局是 null */
+  async playSeat(gameId: string): Promise<number | null> {
+    const row = this.sql.exec<{ json: string }>('SELECT json FROM plays WHERE game_id = ?', gameId).toArray()[0]
+    if (!row) return null
+    const seat = (JSON.parse(row.json) as PlayRecord).seat
+    return typeof seat === 'number' && seat >= 0 ? seat : null
   }
 
   /** 存着的战绩原样拿出来（不重算，管理接口用） */

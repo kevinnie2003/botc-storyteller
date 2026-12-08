@@ -39,7 +39,7 @@ import {
 import { t } from '../i18n'
 import { isRoleName } from '../game/rules'
 import { isF4 } from '../net/roleFeats'
-import type { HostedGame, PlayRecord } from '../net/protocol'
+import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { BIG_TABLE, EPIC_MINUTES, FINAL, hostedStats, LONG, playStats, type HostedStats, type PlayStats, TEAMS } from './stats'
 
 export interface Achievement {
@@ -488,6 +488,10 @@ const DEFS = new Map(ACHIEVEMENTS.map((d) => [d.id, d]))
 
 /** 成就的徽章（图标、名字、说明）：分级的是每一级 */
 export const BADGES: Record<string, BadgeInfo | readonly TierBadge[]> = Object.fromEntries(ACHIEVEMENTS.map((d) => [d.id, d.badge]))
+
+/** 这局新达成的成就发给说书人（成就统计）时只要编号、第几级、怎么变的 */
+export const toNotes = (list: (Achievement & { change: AchievementNote['change'] })[]): AchievementNote[] =>
+  list.filter((a) => BADGES[a.id]).map((a) => ({ id: a.id, level: a.level, change: a.change, ...(a.times ? { times: a.times } : {}) }))
 
 /** 稀有成就：手挑的，或者分级的到了最高一级 */
 export function isRare(id: string, level: number): boolean {

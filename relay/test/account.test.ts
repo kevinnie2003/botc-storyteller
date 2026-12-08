@@ -499,6 +499,45 @@ describe('玩家战绩', () => {
   })
 })
 
+describe('重算过的“这局新达成的成就”', () => {
+  it('玩家传上来按局、座位存着，说书人不用登录就能取；隐藏战绩、战绩里没有这局的不收', async () => {
+    const alice = await register(uniq('爱丽丝'))
+    const bob = await register(uniq('鲍勃'))
+    const gameId = `notes-${crypto.randomUUID()}`
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    for (const [seat, who] of [[0, alice], [2, bob]] as const) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: who.token })
+      await p.waitFor('account')
+    }
+    const final = { winner: 'good', results: [true, true, false], recap: null, game: { gameID: gameId, playName: '暗流涌动' }, roles: [{ name: '厨师', evil: false }, { name: '洗衣妇', evil: false }, { name: '小恶魔', evil: true }] }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+
+    const post = (token: string, id: string, list: unknown) => call(`/me/plays/${encodeURIComponent(id)}/achievements`, { token, body: { list } })
+    expect((await post(alice.token, gameId, [{ id: 'games', level: 1, change: 'up' }, { id: '', level: 1, change: 'new' }, { id: 'x', level: 1, change: 'bad' }])).status).toBe(200)
+    expect((await post(bob.token, gameId, [{ id: 'win', level: 0, change: 'new', times: 3 }])).status).toBe(200)
+    // 战绩里没有的局不收
+    expect((await post(alice.token, 'no-such-game', [{ id: 'games', level: 1, change: 'up' }])).status).toBe(404)
+    expect((await call(`/me/plays/${gameId}/achievements`, { body: { list: [] } })).status).toBe(401)
+
+    const get = async () => (await call<{ seats: Record<string, unknown> }>(`/plays/${encodeURIComponent(gameId)}/achievements`)).body.seats
+    expect(await get()).toEqual({ 0: [{ id: 'games', level: 1, change: 'up' }], 2: [{ id: 'win', level: 0, change: 'new', times: 3 }] })
+    // 再传就换掉
+    await post(alice.token, gameId, [])
+    expect((await get())[0]).toEqual([])
+    // 隐藏了战绩：取的时候不给，再传就删掉
+    await call('/me/prefs', { token: bob.token, body: { hideStats: true } })
+    expect((await get())[2]).toBeUndefined()
+    await post(bob.token, gameId, [{ id: 'win', level: 0, change: 'new' }])
+    await call('/me/prefs', { token: bob.token, body: { hideStats: false } })
+    expect((await get())[2]).toBeUndefined()
+  })
+})
+
 describe('说书人战绩', () => {
   it('同步上来的存档算出摘要；删掉的局不算', async () => {
     const alice = await register()
