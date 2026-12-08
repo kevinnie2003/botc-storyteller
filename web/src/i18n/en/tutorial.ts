@@ -140,7 +140,7 @@ export default {
   '看{seat}那一行的状态：他手机上一显示出来，就变成“已读，正在选”；选好了变成“选了几号”。': 'Watch the status in the row for {seat}: once it shows on their phone it says "Seen, choosing…", and when they pick it shows who they chose.',
   '玩家点的顺序会照原样给你，有些能力顺序有用。': 'You get the picks in the order the player tapped them, which matters for some abilities.',
   '演示玩家几秒后就会选好，选好自动进入下一步。': 'The demo player picks in a few seconds, then the tutorial moves on.',
-  '{name}：请选择 {n} 名玩家': '{name}: choose {n:player|players}',
+  '请选择 {n} 名玩家': 'Choose {n:player|players}',
   '把结果发给他': 'Send them the result',
   '在{seat}那一行点“发信息”，会打开和他的私信。': 'In the row for {seat}, tap "Send info". Your whispers with them open.',
   '用下面的词块拼好结果，比如“是”或者“不是”，也可以直接打字，点“发送”，他手机上就会显示这句话。想当面举给人看，就点“展示”，全屏大字。': 'Build the result with the words below, for example "yes" or "no", or just type it, and tap "Send". The sentence shows on their phone. To hold it up for someone in person, tap "Show" for big full-screen text.',

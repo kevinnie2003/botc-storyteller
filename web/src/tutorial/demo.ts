@@ -8,6 +8,7 @@ import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
 import { setMobileUI } from '../mobile/uiStore'
 import { openRoom, roleInfo, sendChoose, sendRoles, useHost } from '../net/host'
+import { closeOrderSheets } from '../online/OrderActions'
 import { demoSeatAll, demoWhisper } from '../net/demoRoom'
 import { normalizeRoleId } from '../game/officialRoles'
 import { cardIs } from '../game/rules'
@@ -127,7 +128,9 @@ function scrollTown(to: 'top' | 'setup') {
 function closePanels(menu = false, scroll: 'top' | 'setup' = 'top') {
   scrollTown(scroll)
   setGame({ showMenu: menu, selectNewReminder: false, showNotepad: false, showConversation: false, showAllCharacterInfos: false })
-  useHost.setState({ showPanel: false })
+  // 点错打开的私信、私信列表、群聊，夜晚顺序里的“让他选”“发到手机”设置页也关掉，不然盖着下一步
+  useHost.setState({ showPanel: false, chatSeat: -1, chatList: false, openGroup: '' })
+  closeOrderSheets()
   // 手机版：关掉信息页、收起底部的流程面板
   setMobileUI({ info: false, sheetExpanded: false })
 }
@@ -414,12 +417,12 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       t('在“爪牙信息”下面点“发到手机…”，看一眼写好的内容，可以改，再点“发送”。恶魔信息也一样。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => host().messages.some((m) => m.kind === 'text' && game().playersAssignedCharacters[m.seat]?.team === 'minion'), skipLabel: t('下一步'), autoMini: 'draft.sheet' },
-    { targets: ['rightPanel'], title: t('让他选'), lines: () => [
+    { targets: ['rightPanel', 'choose.sheet'], title: t('让他选'), lines: () => [
       t('找到{seat}那一行，点“让他选”，看一眼设置再点“发送”。', { seat: seatLabel(chooserSeat()) }),
       t('他手机上会出现座位让他点，选好的人会显示在这一行，也会记进整局记录。'),
       t('设置里能选几名玩家、几个角色，人和角色都不选就是让他打字回答，比如失忆者猜能力。旁边的“发信息”打开和他的私信，写一句话发给他。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
-    done: () => !!lastChoose(chooserSeat()), skipLabel: t('帮我做') },
+    done: () => !!lastChoose(chooserSeat()), skipLabel: t('帮我做'), autoMini: 'choose.sheet' },
     { targets: ['rightPanel'], title: t('看他的回应'), lines: () => [
       t('看{seat}那一行的状态：他手机上一显示出来，就变成“已读，正在选”；选好了变成“选了几号”。', { seat: seatLabel(chooserSeat()) }),
       t('玩家点的顺序会照原样给你，有些能力顺序有用。'),
@@ -428,7 +431,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       ensureRolesSent(); ensureStarted(); closePanels(); expandSheet()
       const seat = chooserSeat()
       // 跳过了上一步的话，替说书人发一个
-      window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, { count: 2 }, t('{name}：请选择 {n} 名玩家', { name: game().playersAssignedCharacters[seat]?.name ?? '', n: 2 })) }, 1300)
+      window.setTimeout(() => { if (!lastChoose(seat)) sendChoose(seat, { count: 2 }, '') }, 1300)
     }, done: () => !!lastChoose(chooserSeat())?.picks, skipLabel: t('下一步') },
     { targets: ['rightPanel', 'room.chat'], title: t('把结果发给他'), lines: () => [
       t('在{seat}那一行点“发信息”，会打开和他的私信。', { seat: seatLabel(chooserSeat()) }),

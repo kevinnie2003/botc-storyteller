@@ -8,7 +8,7 @@ import { team2Int } from '../game/loadScript'
 import { Sheet } from '../ui/Sheet'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
-import { aiErrorText } from './client'
+import { clearAIJob, runAIJob, setAIJobError, setAIJobResult, useAIJob } from './jobs'
 import { makeAIContext } from './context'
 import { postDrawSystem, postDrawUser, withHouseRules } from './prompts'
 import {
@@ -66,32 +66,30 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
   const setupNotes = useGame((s) => s.aiSetupNotes)
   const [wish, setWish] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [startedAt, setStartedAt] = useState(Date.now())
-  const [progress, setProgress] = useState('')
-  const [errorText, setErrorText] = useState('')
-  const [plan, setPlan] = useState<AIPostDrawPlan | null>(null)
+  // 生成在后台跑（ai/jobs.ts），关掉面板也接着生成；按这一局记
+  const jobKey = useGame((s) => s.gameID)
+  const job = useAIJob<AIPostDrawPlan>('postDraw', jobKey)
+  const busy = !!job?.busy
+  const startedAt = job?.startedAt ?? 0
+  const progress = job?.progress ?? ''
+  const errorText = job?.error ?? ''
+  const plan = job?.result ?? null
   const [applyBluffs, setApplyBluffs] = useState(true)
   const compact = useCompact()
   const keyboard = useKeyboardInset(compact)
 
-  const generate = async () => {
+  const generate = () => {
     const ctx = makeAIContext()
     if (ctx.players.length === 0 || ctx.players.some((c) => c.name === '')) {
-      setErrorText(t('还有玩家没有角色，请先让所有人抽完卡。'))
+      setAIJobError('postDraw', jobKey, t('还有玩家没有角色，请先让所有人抽完卡。'))
       return
     }
-    setBusy(true)
-    setStartedAt(Date.now())
-    setProgress(t('正在思考…'))
-    setErrorText('')
-    setPlan(null)
-    try {
+    void runAIJob('postDraw', jobKey, { title: t('AI 补完配版'), open: () => useGame.setState({ showAIPostDraw: true }) }, async (io) => {
       const object = await aiRequestJSON(
         withHouseRules(postDrawSystem),
         postDrawUser(ctx, wish),
         t('正在写出结果…'),
-        setProgress,
+        io.progress,
       )
       const result: AIPostDrawPlan = { tags: [], bluffs: [], bluffsReason: '', notes: '' }
       const items = Array.isArray(object.tags) ? object.tags.filter(isObject) : []
@@ -114,15 +112,12 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
       }
       result.bluffsReason = str(object.bluffs_reason)
       result.notes = str(object.notes)
-      setPlan(result)
-    } catch (e) {
-      setErrorText(aiErrorText(e))
-    }
-    setBusy(false)
+      return result
+    })
   }
 
   const setTagEnabled = (i: number, on: boolean) =>
-    setPlan((p) => (p ? { ...p, tags: p.tags.map((tag, j) => (j === i ? { ...tag, enabled: on } : tag)) } : p))
+    setAIJobResult<AIPostDrawPlan>('postDraw', jobKey, (p) => ({ ...p, tags: p.tags.map((tag, j) => (j === i ? { ...tag, enabled: on } : tag)) }))
 
   const apply = () => {
     if (!plan) return
@@ -130,6 +125,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
     const bluffs = applyBluffs && plan.bluffs.length === 3 ? plan.bluffs : []
     onClose()
     applyAIPostDraw(tags, bluffs)
+    clearAIJob('postDraw')
   }
 
   if (compact) {

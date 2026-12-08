@@ -688,7 +688,7 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
   const { notLast, ...opts } = settings
   const notSeats = notLast && opts.count ? lastPicks(seat) : []
   const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...opts, ...(notSeats.length ? { notSeats } : {}) })
-  if (ok) logSent(seat, isTextChoose(opts) ? t('请发动能力：{prompt}', { prompt }) : t('请选 {what}', { what: chooseWhat(opts) }))
+  if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }))
   return ok
 }
 
