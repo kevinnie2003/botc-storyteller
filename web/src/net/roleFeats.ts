@@ -118,6 +118,11 @@ export interface RoleFeat {
 
 /** 白天别人死了，不是被处决、不是提名后投票前当场死的，我还活着（精神病患者、洗脑师、鹰身女妖、黑帮） */
 const dayKill = (c: PerfCtx, who: number, hit?: Nomination) => c.isDay && !hit && who !== c.me && !c.pending && !c.dead.has(c.me)
+/** 死的是我昨晚用手机选的人（洗脑师、鹰身女妖）；昨晚没用手机选（举设备给他看）就不管 */
+const pickedLastNight = (c: PerfCtx, who: number) => {
+  const last = c.picks.filter((p) => p.night === c.night)
+  return !last.length || last.some((p) => p.seats.includes(who))
+}
 /** 处决的票没过半（维齐尔、法官） */
 const short = (hit?: Nomination) => !!hit && hit.need > 0 && hit.votes < hit.need
 /** 我死后（白天死的是接下来那一晚）换了角色的别人有几个（理发师、帽匠） */
@@ -204,8 +209,8 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 刚投完票，投票的人死了
   枪手: { death: (c, who, hit) => c.isDay && !hit && who !== c.me && !c.pending && !!c.today.at(-1)?.voters.includes(who) && 'gunKill' },
   精神病患者: { death: (c, who, hit) => dayKill(c, who, hit) && 'psychoKill' },
-  洗脑师: { death: (c, who, hit) => dayKill(c, who, hit) && 'cerenovusExec' },
-  鹰身女妖: { death: (c, who, hit) => dayKill(c, who, hit) && 'harpyExec' },
+  洗脑师: { death: (c, who, hit) => dayKill(c, who, hit) && pickedLastNight(c, who) && 'cerenovusExec' },
+  鹰身女妖: { death: (c, who, hit) => dayKill(c, who, hit) && pickedLastNight(c, who) && 'harpyExec' },
   黑帮: { death: (c, who, hit) => dayKill(c, who, hit) && c.aliveNeighbors().includes(who) && 'gangsterKill' },
   暴乱: { death: (c) => c.isDay && c.dayDeaths >= 3 && 'riotBurst' },
   // 我白天死了，不是投票处决的，也不是自己提名当场死的
@@ -287,7 +292,7 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 提名、投票
   // 举手的人够半数，因为有负票（窃贼）没过半
   窃贼: { vote: (_c, n) => n.need > 0 && n.voters.length >= n.need && n.votes < n.need && 'thiefSteal' },
-  城镇公告员: { nominate: (c, by) => by !== c.me && c.isMinion(by) && 'crierMinion' },
+  城镇公告员: { nominate: (c, by) => by !== c.me && !c.dead.has(c.me) && c.isMinion(by) && 'crierMinion' },
   卖花女孩: { vote: (c, n) => n.voters.some((v) => v !== c.me && c.isDemon(v)) && 'flowergirlDemon' },
   // 别人夜里换了角色
   笑匠: { otherGain: (c) => !c.isDay && 'cacklejackSwap' },

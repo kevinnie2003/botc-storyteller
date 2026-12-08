@@ -44,7 +44,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 9
+export const PERF_VERSION = 10
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -177,7 +177,24 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     c.pending = null
   }
 
-  for (const e of logs) {
+  /**
+   * 白天有人死了、不是处决：是不是提名当场死的（女巫诅咒的人提名、提名贞洁者、魔像提名）。
+   * 提名和投票要投完票才一起记下来，所以当场死的人记录里排在那次提名前面：往后看，下一次提名之前没别的死亡、没换阶段，
+   * 那次提名是他提名的或者提名他的，就是它。没投票就放弃的提名不进记录，只认得出女巫：他挂着女巫昨晚放的标记
+   */
+  const nomAfter = (i: number, who: number): { by: number; nominee: number } | null => {
+    for (let k = i + 1; k < logs.length; k++) {
+      const x = logs[k]
+      if (x.type === 6 || x.type === 10 || x.type === 11 || x.type === 12) break
+      if (x.type !== 4 || isExile(x)) continue
+      const [by, nominee] = nums(x.playerNumbers)
+      return by === who || nominee === who ? { by, nominee } : null
+    }
+    const cursed = c.marks.some((m) => m.who === who && m.night === c.night && !m.isDay && isRoleName(m.from, '女巫')) // i18n-ignore
+    return cursed ? { by: who, nominee: -1 } : null
+  }
+
+  for (const [i, e] of logs.entries()) {
     switch (e.type) {
       case 8: startSide(); started = true; break
       case 9: case 11: startSide(); closePhase(); closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
@@ -278,6 +295,9 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         // 白天被流放：今天有一次流放他、有人投了票（流放的票不和提名比）
         const exiled = c.isDay ? c.exiles.find((x) => x.nominee === who && x.votes > 0) : undefined
         const hit = c.isDay && !exiled ? executionOf(c.today, execFrom, who) : undefined
+        const looked = c.isDay && !hit && !exiled && !c.pending ? nomAfter(i, who) : null
+        if (looked) c.pending = looked
+        const onNom = !!c.pending
         if (hit) {
           executedToday.add(who)
           execFrom = c.today.length
@@ -306,7 +326,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
             if (who !== me && mineEvil !== undefined && mineEvil === theirs) bump('votedTeammate')
           }
         }
-        if (c.isDay && !hit && !exiled && !c.today.length) dawnDead.set(c.night, [...(dawnDead.get(c.night) ?? []), who])
+        if (c.isDay && !hit && !exiled && !onNom && !c.today.length) dawnDead.set(c.night, [...(dawnDead.get(c.night) ?? []), who])
         if (c.isDay) {
           c.dayDeaths += 1
           if (teamOf(who) === 'outsider') outsiderDiedToday = true
@@ -317,6 +337,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         }
         // 角色表里流放也按“投票死的”算（猎手、枪手这些白天技能杀人的不认它）
         give(mine()?.death?.(c, who, hit ?? exiled))
+        // 往后看认出来的提名只给这一次死亡用，真正的提名记录到了再算
+        if (looked) c.pending = null
         if (who === me) {
           c.myDeath = { night: c.night, isDay: c.isDay }
           p.death = hit ? 'executed' : exiled ? 'exiled' : c.isDay ? 'day' : 'night'
