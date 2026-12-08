@@ -61,6 +61,7 @@ export interface GameLogEntry {
   characterName: string
   logText: string
   audioURL: string
+  /** 发言（type 3）里是玩家用手机选了的座位（从 1 开始，按点的顺序） */
   playerNumbers: number[]
   playerCharacters: string[]
   playerTeams: number[]

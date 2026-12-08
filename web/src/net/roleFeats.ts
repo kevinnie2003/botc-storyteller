@@ -22,6 +22,9 @@ export interface Mark { who: number; from: string; effect: string; night: number
 export interface Nomination { by: number; nominee: number; votes: number; voters: number[]; dead: number[]; need: number }
 
 /** seatPerf 走到当前这条记录时的情况（座位号都从 1 开始） */
+/** 我夜里用手机选的：座位从 1 开始，按点的顺序；roles 是选的角色名（照剧本写） */
+export interface Pick { night: number; seats: number[]; roles: string[] }
+
 export interface PerfCtx {
   me: number
   seats: number
@@ -65,12 +68,16 @@ export interface PerfCtx {
   startTeam(n: number): number | undefined
   /** 我两边最近的活人 */
   aliveNeighbors(): number[]
-  /** 开局以后放过的标记 */
+  /** 放过的标记（开局就放好的 night 是 0） */
   marks: Mark[]
+  /** 我夜里用手机选的人、角色 */
+  picks: Pick[]
   /** 整局的每一次提名（today 里的也在） */
   noms: Nomination[]
   /** 第几晚是平安夜：那一晚没人死，第二天第一次提名前也没有不是处决的死亡（说书人天亮后才点死的） */
   peaceful(night: number): boolean
+  /** 第几晚死的人：夜里死的，加上第二天第一次提名前不是处决死的 */
+  killedAt(night: number): number[]
 }
 
 /** 能记的项：SeatPerf 里的是非项，加上麻脸巫婆的次数 */
@@ -96,6 +103,8 @@ export interface RoleFeat {
   revive?: (c: PerfCtx, who: number) => Got
   /** 说书人放了一个标记（开局以后） */
   mark?: (c: PerfCtx, m: Mark) => Got
+  /** 我夜里用手机选了人或角色（说书人“让他选”） */
+  pick?: (c: PerfCtx, p: Pick) => Got
   /** 一个白天结束（天黑、或者记录完了），today 还在 */
   dayEnd?: (c: PerfCtx) => Got
   /** 一天结束：得票最多的只有一个人（可能是说书人座位 21）、票数过半，当天却没人被处决 */
@@ -158,7 +167,13 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 白天死人
   送葬者: { death: (c, who, hit) => !!hit && who !== c.me && c.isDemon(who) && !c.dead.has(c.me) && 'undertakerDemon' },
   男爵: { death: (c, who, hit) => !!hit && who !== c.me && c.teamOf(who) === 'outsider' && 'baronOutsider' },
-  奥赫: { death: (c) => !c.isDay && c.nightDeaths >= 2 && 'ojoDouble' },
+  // 奥赫每次猜的角色都在场，那个人当晚死了（天亮后、第一次提名前才点死的也算），至少猜了两晚
+  奥赫: {
+    end: (c) => {
+      const ps = c.picks.filter((p) => p.roles.length)
+      return ps.length >= 2 && ps.every((p) => c.killedAt(p.night).some((w) => w !== c.me && p.roles.some((r) => roleKey(r) === roleKey(c.cardOf(w))))) && 'ojoHit'
+    },
+  },
   半兽人: { death: (c, who) => !c.isDay && who !== c.me && c.evilOf(who) === false && !c.dead.has(c.me) && 'lycanKill' },
   主教: { death: (c, who, hit) => !!hit && hit.by === STORYTELLER_SEAT && who !== c.me && 'bishopExec' },
   '诺-达鲺': { death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '诺-达鲺').some((m) => m.who === who && /毒|poison/i.test(m.effect)) && 'nodashiiExec' }, // i18n-ignore
@@ -170,8 +185,11 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   刺客: { death: (c) => !c.isDay && c.nightDeaths >= 2 && 'assassinDouble' },
   赏金猎人: { death: (c, who, hit) => !!hit && who !== c.me && c.teamOf(who) === 'townsfolk' && c.evilOf(who) === true && 'bountyEvil' },
   投毒者: { death: (c, who, hit) => !!hit && who !== c.me && c.evilOf(who) === false && marksFrom(c, '投毒者').some((m) => m.who === who) && 'poisonerExec' },
-  // 占卜师的标记只有红鲱鱼
-  占卜师: { death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '占卜师').some((m) => m.who === who) && 'redHerringExec' },
+  // 占卜师的标记只有红鲱鱼（多半开局就放好）
+  占卜师: {
+    death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '占卜师').some((m) => m.who === who) && 'redHerringExec',
+    pick: (c, { seats }) => seats.some((n) => c.isDemon(n)) && seats.some((n) => !c.isDemon(n) && marksFrom(c, '占卜师').some((m) => m.who === n)) && 'ftDemonHerring',
+  },
   恐惧之灵: { death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '恐惧之灵').at(-1)?.who === who && 'fearExec' },
   镜像双子: { death: (c, who, hit) => !!hit && who !== c.me && c.evilOf(who) === false && marksFrom(c, '镜像双子').some((m) => m.who === who) && 'twinExec' },
   猎手: { death: (c, who, hit) => c.isDay && !hit && who !== c.me && c.isDemon(who) && 'slayerShot' },

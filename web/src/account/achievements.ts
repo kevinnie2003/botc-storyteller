@@ -31,9 +31,10 @@ import {
   GiScrollUnfurled, GiShakingHands, GiShamblingZombie, GiSharpSmile, GiShouting, GiSkeleton, GiSnake, GiSnakeBite, GiSparkSpirit, GiSpartanHelmet, GiSpeaker,
   GiSpellBook, GiSpiderWeb, GiSpikedHalo, GiSprout, GiSpy, GiSpyglass, GiStamper, GiStarFormation, GiStarMedal, GiStarsStack, GiStarStruck,
   GiStarSwirl, GiStoneWall, GiStopwatch, GiSun, GiSunrise, GiSwitchWeapon, GiSwordman, GiSyringe, GiTalk, GiTargetArrows, GiTavernSign,
-  GiTeapotLeaves, GiTheater, GiThreeFriends, GiThroneKing, GiThumbUp, GiThunderStruck, GiTiara, GiTicket, GiTightrope, GiTombstone, GiTopHat,
-  GiTransform, GiTrophyCup, GiTurban, GiTwoShadows, GiUnfriendlyFire, GiUnlitBomb, GiVisoredHelm, GiVoodooDoll, GiVortex, GiVote, GiWantedReward,
-  GiWaves, GiWheat, GiWindsock, GiWineBottle, GiWingedSword, GiWitchFlight, GiWizardStaff, GiWolfHead, GiWolfTrap, GiWoodenFence, GiYinYang,
+  GiTeapotLeaves, GiTheater, GiThirdEye, GiThreeFriends, GiThroneKing, GiThumbUp, GiThunderStruck, GiTiara, GiTicket, GiTightrope, GiTombstone,
+  GiTopHat, GiTransform, GiTrophyCup, GiTurban, GiTwoShadows, GiUnfriendlyFire, GiUnlitBomb, GiVisoredHelm, GiVoodooDoll, GiVortex, GiVote,
+  GiWantedReward, GiWaves, GiWheat, GiWindsock, GiWineBottle, GiWingedSword, GiWitchFlight, GiWizardStaff, GiWolfHead, GiWolfTrap, GiWoodenFence,
+  GiYinYang,
 } from 'react-icons/gi'
 import { t } from '../i18n'
 import { isRoleName } from '../game/rules'
@@ -215,8 +216,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'undertaker', cat: 'roles', badge: B(GiTombstone, () => t('验明正身'), () => t('当送葬者，恶魔被处决了')), calc: (c) => c.many(c.perf((f) => !!f.undertakerDemon)) },
   { id: 'monk', cat: 'roles', badge: B(GiPrayer, () => t('佛光普照'), () => t('当僧侣，你守护了人的那晚是平安夜')), calc: (c) => c.many(c.perf((f) => !!f.monkSave)) },
   { id: 'innkeeper', cat: 'roles', badge: B(GiTavernSign, () => t('宾至如归'), () => t('当旅店老板，你保护了人的那晚是平安夜')), calc: (c) => c.many(c.perf((f) => !!f.innkeeperSave)) },
-  { id: 'exorcist', cat: 'roles', badge: B(GiHolyWater, () => t('驱邪'), () => t('当驱魔人选中了恶魔，那晚是平安夜')), calc: (c) => c.many(c.perf((f) => !!f.exorcistSave)) },
+  { id: 'exorcist', cat: 'roles', rare: true, badge: B(GiHolyWater, () => t('驱邪'), () => t('当驱魔人选中了恶魔，那晚是平安夜')), calc: (c) => c.many(c.perf((f) => !!f.exorcistSave)) },
   { id: 'redHerring', cat: 'roles', badge: B(GiFishingHook, () => t('咬钩了'), () => t('当占卜师，红鲱鱼被处决了')), calc: (c) => c.many(c.perf((f) => !!f.redHerringExec)) },
+  { id: 'ftBoth', cat: 'roles', rare: true, badge: B(GiThirdEye, () => t('真假难辨'), () => t('当占卜师，一晚同时验了恶魔和红鲱鱼')), calc: (c) => c.many(c.perf((f) => !!f.ftDemonHerring)) },
   { id: 'courtier', cat: 'roles', badge: B(GiWineBottle, () => t('灌醉'), () => t('当侍臣，灌醉了爪牙或恶魔')), calc: (c) => c.many(c.perf((f) => !!f.courtierEvil)) },
   { id: 'cannibal', cat: 'roles', badge: B(GiRoastChicken, () => t('食物中毒'), () => t('当食人族，吃到了邪恶，中毒了')), calc: (c) => c.many(c.perf((f) => !!f.cannibalPoisoned)) },
   { id: 'villageIdiot', cat: 'roles', badge: B(GiDunceCap, () => t('糊涂虫'), () => t('当村夫，几个村夫里醉的是你')), calc: (c) => c.many(c.perf((f) => !!f.idiotDrunk)) },
@@ -309,7 +311,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'lleech', cat: 'roles', rare: true, badge: B(GiLeechingWorm, () => t('不死之身'), () => t('当痢蛭，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.lleechSurvive)) },
   { id: 'zombuul', cat: 'roles', badge: B(GiShamblingZombie, () => t('装死'), () => t('当僵怖，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.zombuulSurvive)) },
   { id: 'yaggababble', cat: 'roles', rare: true, badge: B(GiTalk, () => t('一语成谶'), () => t('当牙噶巴卜，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.yaggaBurst)) },
-  { id: 'ojo', cat: 'roles', badge: B(GiEyeball, () => t('按图索骥'), () => t('当奥赫，一晚死了至少 2 个人')), calc: (c) => c.many(c.perf((f) => !!f.ojoDouble)) },
+  { id: 'ojo', cat: 'roles', rare: true, badge: B(GiEyeball, () => t('指名道姓'), () => t('当奥赫，每晚猜的角色都在场，杀的都是猜中的人（至少猜了两晚）')), calc: (c) => c.many(c.perf((f) => !!f.ojoHit)) },
   { id: 'pukka', cat: 'roles', badge: B(GiPoisonGas, () => t('慢性毒药'), () => t('当普卡，连着 3 晚都有人死')), calc: (c) => c.many(c.perf((f) => !!f.pukkaChain)) },
   { id: 'legion', cat: 'roles', rare: true, badge: B(GiSpartanHelmet, () => t('众志成城'), () => t('当军团，有人票数过半，但投票的全是邪恶，当天没被处决')), calc: (c) => c.many(c.perf((f) => !!f.legionHold)) },
   { id: 'noDashii', cat: 'roles', badge: B(GiCentipede, () => t('毒邻'), () => t('当诺-达鲺，被你毒到的邻座被处决了')), calc: (c) => c.many(c.perf((f) => !!f.nodashiiExec)) },

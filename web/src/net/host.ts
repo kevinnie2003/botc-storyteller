@@ -133,6 +133,8 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
         message: isTextChoose(m) && !m.skipped ? t('发动能力：{reply}', { reply: m.reply ?? '' }) : chooseStatus(m),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
+        // 选了哪几个座位（从 1 开始，按点的顺序）：战绩里认占卜师验了谁这类要用，文字会翻译、带昵称，不好认
+        ...(m.picks?.length && !m.skipped ? { playerNumbers: m.picks.map((p) => p + 1) } : {}),
       }))
     }
   }

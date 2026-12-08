@@ -302,9 +302,13 @@ describe('个人表现', () => {
     expect(seatPerf(g(card(2, '水手'), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 5, 6]), log(11)), 1).sailorSurvive).toBe(true)
     // 4号男爵：5号外来者被处决
     expect(seatPerf(g(card(4, '男爵', 2), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 3).baronOutsider).toBe(true)
-    // 6号奥赫：一晚死了两个
-    expect(seatPerf(g(card(6, '奥赫', 3), log(8), log(9), log(10), log(11), log(6, 1, [1]), log(6, 2, [2])), 5).ojoDouble).toBe(true)
-    expect(seatPerf(g(card(6, '奥赫', 3), log(8), log(9), log(10), log(11), log(6, 1, [1])), 5).ojoDouble).toBeUndefined()
+    // 6号奥赫第二晚猜“洗衣妇”1号死，第三晚猜“厨师”（3号共情者不是）说书人另杀了 3号；天亮后第一次提名前才点死的也算；只猜了一晚的不算
+    const said3 = (seat: number, message: string) => { const e = log(3, seat); e.message = message; return e }
+    const ojo = (...l: ReturnType<typeof log>[]) => seatPerf(g(card(6, '奥赫', 3), log(8), log(9), log(10), log(11), ...l), 5).ojoHit
+    expect(ojo(said3(6, '选了 洗衣妇'), log(6, 1, [1]), log(10), log(11), said3(6, 'Chose Empath'), log(10), log(6, 3, [3]))).toBe(true)
+    expect(ojo(said3(6, '选了 洗衣妇'), log(6, 1, [1]), log(10), log(11), said3(6, '选了 厨师'), log(6, 3, [3]))).toBeUndefined()
+    expect(ojo(said3(6, '选了 洗衣妇'), log(6, 1, [1]), log(10), log(11), said3(6, '选了 共情者'), log(10), log(4, 2, [2, 5]), log(6, 3, [3]))).toBeUndefined()
+    expect(ojo(said3(6, '选了 洗衣妇'), log(6, 1, [1]))).toBeUndefined()
     // 2号怪咖：被提名流放，当天没死；被流放了不算
     expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1]), log(11)), 1).deviantSafe).toBe(true)
     expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 5, 6]), log(6, 2, [2])), 1).deviantSafe).toBeUndefined()
@@ -334,6 +338,19 @@ describe('个人表现', () => {
     // 2号占卜师的红鲱鱼 5号被处决
     expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), mark(5, '占卜师', '红鲱鱼'), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).redHerringExec).toBe(true)
     expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), mark(7, '占卜师', '红鲱鱼'), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).redHerringExec).toBeUndefined()
+    // 开局就放好的红鲱鱼也算
+    expect(seatPerf(g(card(2, '占卜师'), mark(5, '占卜师', '红鲱鱼'), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 1).redHerringExec).toBe(true)
+    // 占卜师一晚同时验了 6号恶魔和 5号红鲱鱼：记录里存了选的座位；以前的记录只有文字（附言里的座位不算）
+    const said = (seat: number, message: string, picks: number[] = []) => { const e = log(3, seat, picks); e.message = message; return e }
+    const ft = (...l: ReturnType<typeof log>[]) => seatPerf(g(card(2, '占卜师'), mark(5, '占卜师', '红鲱鱼'), log(8), log(9), ...l), 1).ftDemonHerring
+    expect(ft(said(2, '选了 6号（小明）、5号', [6, 5]))).toBe(true)
+    expect(ft(said(2, '选了 6号、5号'))).toBe(true)
+    expect(ft(said(2, 'Chose #5, #6'))).toBe(true)
+    expect(ft(said(2, '选了 6号、3号', [6, 3]))).toBeUndefined()
+    expect(ft(said(2, '选了 6号、3号，附言：5号是红鲱鱼吧'))).toBeUndefined()
+    // 别人选的、白天发的不算
+    expect(ft(said(3, '选了 6号、5号', [6, 5]))).toBeUndefined()
+    expect(ft(log(10), said(2, '选了 6号、5号', [6, 5]))).toBeUndefined()
     // 侍臣灌醉 4号爪牙；食人族、村夫自己被放上中毒、醉酒
     expect(seatPerf(g(card(1, '侍臣'), log(8), log(9), mark(4, '侍臣', '醉酒 3')), 0).courtierEvil).toBe(true)
     expect(seatPerf(g(card(1, '侍臣'), log(8), log(9), mark(3, '侍臣', '醉酒 3')), 0).courtierEvil).toBeUndefined()
