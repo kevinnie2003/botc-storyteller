@@ -103,7 +103,8 @@ export function playStats(plays: PlayRecord[]): PlayStats {
       const P = s.perf
       P.games += 1
       P.nominations += f.nominations; P.nominated += f.nominated; P.votes += f.votes; P.votedOut += f.votedOut; P.votedDemon += f.votedDemon
-      P.death[f.death ?? 'alive'] += 1
+      // 被流放算在被处决里（都是投票死的）
+      P.death[f.death === 'exiled' ? 'executed' : f.death ?? 'alive'] += 1
       P.days += f.days
       if (f.minutes) { P.timed += 1; P.minutes += f.minutes }
     }

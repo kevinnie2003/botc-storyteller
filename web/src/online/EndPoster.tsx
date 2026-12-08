@@ -9,6 +9,7 @@ import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { EveryoneTable } from './PerfCard'
 import { tallyAchievements, TallyLine } from '../account/EndStats'
 import { isEnglish, locale, t } from '../i18n'
+import { clockText, lengthText } from './gameTime'
 
 const W = 900
 const BG = '#dedacd'
@@ -28,6 +29,9 @@ export interface EndPosterData {
   achievements?: (AchievementNote[] | null)[]
   /** 玩家给说书人的赞、踩 */
   rating?: { up: number; down: number }
+  /** 开始游戏、结束游戏的时刻（毫秒，以前的存档可能没有） */
+  startedAt?: number
+  endedAt?: number
 }
 
 const seatName = (i: number, names: string[]) => (names[i]?.trim() ? t('{n}号 {name}', { n: i + 1, name: names[i].trim() }) : t('{n}号', { n: i + 1 }))
@@ -40,14 +44,16 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
   // 没当选但有票的，票多的在前（和结算页一样写在下面一行）
   const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c || a.i - b.i)
   const rows = tallyAchievements(d.achievements ?? [])
-  const date = new Date().toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
+  // 日期写这局结束的那天（以前的存档找不到就写今天），后面跟几点到几点、玩了多久
+  const date = new Date(d.endedAt || Date.now()).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
+  const span = d.startedAt && d.endedAt && d.endedAt > d.startedAt ? `${clockText(d.startedAt)}–${clockText(d.endedAt)} · ${lengthText(d.endedAt - d.startedAt)}` : ''
   return (
     <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#000', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
       {/* 剧本、日期、哪一方赢 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.playName || t('结算')}</div>
-          <div style={{ ...rounded(18, 700), color: dim(60) }}>{t('{date} · {n} 人', { date, n: players })}</div>
+          <div style={{ ...rounded(18, 700), color: dim(60) }}>{[t('{date} · {n} 人', { date, n: players }), span].filter(Boolean).join(' · ')}</div>
         </div>
         <div style={{ ...rounded(28, 900), padding: '12px 24px', borderRadius: 999, flexShrink: 0, color: '#f6f1e2', background: evil ? 'var(--demon)' : 'var(--townsfolk)' }}>
           {evil ? t('邪恶阵营胜利') : t('善良阵营胜利')}

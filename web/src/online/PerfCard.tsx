@@ -21,6 +21,7 @@ const card: React.CSSProperties = {
 function fate(p: SeatPerf): string {
   const n = p.deathDay ?? 0
   if (p.death === 'executed') return n ? t('第 {n} 天被处决', { n }) : t('被处决')
+  if (p.death === 'exiled') return n ? t('第 {n} 天被流放', { n }) : t('被流放')
   if (p.death === 'night') return n ? t('第 {n} 夜死亡', { n }) : t('夜里死')
   if (p.death === 'day') return n ? t('第 {n} 天死亡', { n }) : t('白天别的原因')
   return t('活到了最后')
@@ -30,6 +31,7 @@ function fate(p: SeatPerf): string {
 function shortFate(p: SeatPerf): string {
   const n = p.deathDay ?? 0
   if (p.death === 'executed') return n ? t('第 {n} 天被处决##短', { n }) : t('被处决')
+  if (p.death === 'exiled') return n ? t('第 {n} 天被流放##短', { n }) : t('被流放')
   if (p.death === 'night') return n ? t('第 {n} 夜死', { n }) : t('夜里死')
   if (p.death === 'day') return n ? t('第 {n} 天死', { n }) : t('白天死')
   return t('存活')

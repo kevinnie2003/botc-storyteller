@@ -1303,7 +1303,7 @@ function EndView() {
   if (!ended) return null
   // 和中转记战绩用的编号一样（relay 的 recordPlays）
   const gameID = (final?.game as { gameID?: unknown } | null | undefined)?.gameID
-  const gameId = typeof gameID === 'string' && gameID ? gameID.slice(0, 64) : `${code}-${ended.version}`
+  const gameId = ended.playId || (typeof gameID === 'string' && gameID ? gameID.slice(0, 64) : `${code}-${ended.version}`)
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 

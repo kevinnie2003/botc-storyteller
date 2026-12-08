@@ -109,6 +109,8 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     const f = found.find((x) => x.userId === url.searchParams.get('user')) ?? found[0]
     const raw = await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(gameId)
     if (!raw) return json({ error: '这个账号没存复盘' }, 404)
+    // ?raw=1：整份精简复盘（全部记录、AI 复盘），查一局哪里算错了用
+    if (url.searchParams.get('raw') === '1') return new Response(raw, { headers: { 'Content-Type': 'application/json' } })
     const d = JSON.parse(raw) as FinalInfo
     const g = (d.game ?? {}) as { allLogs?: unknown[]; playersAssignedCharacters?: { name?: string }[]; playersIsAlive?: boolean[] }
     return json({

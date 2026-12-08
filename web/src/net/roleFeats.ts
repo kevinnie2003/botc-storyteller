@@ -5,11 +5,12 @@ import type { SeatPerf } from './protocol'
 import { STORYTELLER_SEAT } from '../game/deathRules'
 import { isRoleName, roleKey } from '../game/roleNames'
 
-/** 记录里的角色类型编号（loadScript.ts 的 team2Int）：0 镇民，1 外来者，2 爪牙，3 恶魔 */
+/** 记录里的角色类型编号（loadScript.ts 的 team2Int）：0 镇民，1 外来者，2 爪牙，3 恶魔，4 旅行者 */
 export const TOWNSFOLK = 0
 export const OUTSIDER = 1
 export const MINION = 2
 export const DEMON = 3
+export const TRAVELER = 4
 
 /** F4：只在首夜得到信息的镇民（F4 成就按真实身份认，achievements.ts） */
 export const F4_ROLES = ['洗衣妇', '图书管理员', '调查员', '厨师', '事务官', '骑士', '贵族', '钟表匠', '修行者'] // i18n-ignore
@@ -36,6 +37,8 @@ export interface PerfCtx {
   dead: Set<number>
   /** 今天的提名 */
   today: Nomination[]
+  /** 今天的流放（提名旅行者）：不在 today 里，不算提名、处决 */
+  exiles: Nomination[]
   /** 刚发起、还没投票的提名（投票前有人死了：女巫、魔像、贞洁者） */
   pending: { by: number; nominee: number } | null
   /** 今天死了几个人、这一晚死了几个人、今天处决了几个人、我今天提名了几次 */
@@ -310,7 +313,7 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
     },
   },
   // 一个白天结束：被提名流放，这天还活着
-  怪咖: { dayEnd: (c) => c.today.some((x) => x.nominee === c.me) && !c.dead.has(c.me) && 'deviantSafe' },
+  怪咖: { dayEnd: (c) => [...c.exiles, ...c.today].some((x) => x.nominee === c.me) && !c.dead.has(c.me) && 'deviantSafe' },
 }
 
 /** 这张牌（中文名或英文名）在表里的那一行 */

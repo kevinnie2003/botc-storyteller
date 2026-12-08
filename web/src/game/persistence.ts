@@ -46,6 +46,8 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
     globalStates: s.globalStates,
     gameID: s.gameID,
     winner: s.gameWinner,
+    ...(s.startedAt ? { startedAt: s.startedAt } : {}),
+    ...(s.endedAt && s.gameWinner ? { endedAt: s.endedAt } : {}),
     ...(s.endSummary ? { endSummary: s.endSummary } : {}),
   }
 }
@@ -81,6 +83,8 @@ export function applySaveData(d: GameSaveData) {
     globalStates: d.globalStates,
     gameID: d.gameID || uuid(),
     gameWinner: d.winner ?? '',
+    startedAt: gameStartedAt(d),
+    endedAt: gameEndedAt(d),
     endSummary: d.endSummary,
   })
 }
@@ -122,9 +126,21 @@ export interface ArchiveEntry {
   winner: string
 }
 
+/** 像个时刻的数字（毫秒）：iPad 版的旧存档有的记录时间是 0 或者秒 */
+const isTime = (v: unknown): v is number => typeof v === 'number' && v > 1e12
+
+/** 这一局点“开始游戏”的时刻：存档里记了就用；以前的存档按“游戏开始”“第一夜”那条记录的时间。还没开始是 0 */
+export function gameStartedAt(d: GameSaveData): number {
+  if (isTime(d.startedAt)) return d.startedAt
+  if (d.gameState === 0) return 0
+  const log = (d.allLogs ?? []).find((l) => l.type === 8 || l.type === 9)
+  return log && isTime(log.timestamp) ? log.timestamp : 0
+}
+
 /** 点“结束游戏”的时间：找最后一条“游戏结束”记录（以前的记录没写 source，按说书人发的“游戏结束：”认）。没结束、找不到是 0 */
 export function gameEndedAt(d: GameSaveData): number {
   if (d.winner !== 'good' && d.winner !== 'evil') return 0
+  if (isTime(d.endedAt)) return d.endedAt
   const logs = d.allLogs ?? []
   for (let i = logs.length - 1; i >= 0; i--) {
     const l = logs[i]

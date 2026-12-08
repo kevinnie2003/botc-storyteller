@@ -1,7 +1,7 @@
 // 游戏时长、白天/夜晚时长、计时器（可倒计时）。对应 iPad 版 SubViews/timer/TimerView.swift
 import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
-import { bumpTimer, restoreTimer, stopTimersAtEnd, timerClock, timerState } from './timer'
+import { bumpTimer, restoreTimer, stopTimersAtEnd, timerClock, timerState, timesFromSave } from './timer'
 import { useSettings, settings } from '../settings/store'
 import { usePress } from '../ui/gestures'
 import { alertInputValue, showAlert } from '../ui/Alert'
@@ -36,11 +36,11 @@ const section: React.CSSProperties = {
   flex: '1 1 0', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0, /* 两个 Text 之间 SwiftUI 默认不留空 */
 }
 
-/** 读进来的是已经结束的一局（比如以前存的、结束后刷新）：计时停在最后一条记录（“游戏结束”）那一刻 */
+/** 读进来的是已经结束的一局（比如以前存的、结束后刷新）：计时停在点“结束游戏”那一刻（找不到就是最后一条记录） */
 function endIfWon() {
   const s = game()
   if (!s.gameWinner || timerState.endedAt) return
-  const last = s.allLogs.reduce((m, l) => Math.max(m, l.timestamp || 0), 0)
+  const last = s.endedAt || s.allLogs.reduce((m, l) => Math.max(m, l.timestamp || 0), 0)
   stopTimersAtEnd(last || Date.now(), settings().countdownSeconds)
 }
 
@@ -96,11 +96,12 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     timerState.gameID = gameID
     timerState.endedAt = 0
     timerState.phaseState = gs
-    const startedAt = Date.now()
+    // 本机没存过这一局的计时：按存档里开始、结束的时刻算（打开以前结束的局，时长不会是 0）
+    const { gameStart, phaseStart } = timesFromSave(game())
     if (gs !== 0) {
-      timerState.gameStartTime = startedAt
-      if (gs === 1 || gs === 3) timerState.nightTimeStart = startedAt
-      else timerState.dayTimeStart = startedAt
+      timerState.gameStartTime = gameStart
+      if (gs === 1 || gs === 3) timerState.nightTimeStart = phaseStart
+      else timerState.dayTimeStart = phaseStart
     }
     timerState.timerStopped = true
     timerState.previousTimerElapsed = 0

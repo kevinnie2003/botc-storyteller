@@ -34,6 +34,8 @@ export function restoreTimer(gameID: string): boolean {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<typeof timerState> | null
     if (!saved || saved.gameID !== gameID || !gameID) return false
+    // 以前打开结束了的旧存档时，开始时间记成了打开的那一刻、比结束还晚（时长全是 0）：不要这份，按存档里的时间重算
+    if (saved.endedAt && (saved.gameStartTime ?? 0) > saved.endedAt) return false
     Object.assign(timerState, { endedAt: 0 }, saved)
     return true
   } catch { return false }
@@ -54,6 +56,19 @@ export function timerElapsedNow(at = Date.now()): number {
 
 /** 算时长用的“现在”：游戏结束了就是结束那一刻，不再往上走 */
 export const timerClock = (now = Date.now()) => timerState.endedAt || now
+
+/**
+ * 读进来的一局本机没存过计时（换了设备、打开以前的存档）：按存档里开始游戏的时刻、最后一次换白天黑夜的记录接着算。
+ * 没结束、开始了超过 12 小时的（比如昨天没玩完的）就从现在算，免得时长写着几十个小时
+ */
+export function timesFromSave(s: { gameState: number; startedAt: number; endedAt: number; gameWinner: string; allLogs: { type: number; timestamp: number }[] }, now = Date.now()) {
+  const ok = (v: number) => v > 1e12 && v <= now
+  const end = s.gameWinner && ok(s.endedAt) ? s.endedAt : 0
+  const start = ok(s.startedAt) && (end || now - s.startedAt < 12 * 3600_000) ? s.startedAt : 0
+  if (!start) return { gameStart: now, phaseStart: now, end }
+  const phase = s.allLogs.reduce((m, l) => ((l.type === 9 || l.type === 10 || l.type === 11) && ok(l.timestamp) && l.timestamp >= start ? Math.max(m, l.timestamp) : m), 0)
+  return { gameStart: start, phaseStart: phase || start, end }
+}
 
 /** 游戏结束：所有计时停在这一刻（计时器在走就暂停，倒计时不超过总时长） */
 export function stopTimersAtEnd(at = Date.now(), countdown = 0) {

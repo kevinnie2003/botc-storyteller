@@ -17,7 +17,8 @@ import { rounded, STChoice } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
-import { gameEndedAt } from '../game/persistence'
+import { gameEndedAt, gameStartedAt } from '../game/persistence'
+import { clockText, dayText, lengthText, sameDay } from './gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
 const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
@@ -43,6 +44,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
   const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating
   // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
   const hostedNow = useMemo(() => game.gameID ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
+  const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
 
@@ -51,7 +53,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
     setBusy(true)
     try {
       const { renderEndPoster } = await import('./EndPoster')
-      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists, rating })
+      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists, rating, startedAt, endedAt })
       if (blob) setImage(blob)
       else throw new Error('empty')
     } catch {
@@ -69,6 +71,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
           </span>
         </STChoice>
       </div>
+      {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended ? <HostMvp /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
       {rating ? <RatingCard rating={rating} closed={!ended || !!ended.ratingClosed} /> : null}
@@ -81,6 +84,30 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
         {image ? <ImagePreview image={image} name={t('{name}结算.png', { name: game.playName || t('说书人') })} title={t('结算图')} shareTitle={t('结算')} onClose={() => setImage(null)} /> : null}
       </Sheet>
     </>
+  )
+}
+
+/** 这局几点开始、几点结束、玩了多久 */
+function TimeCard({ start, end }: { start: number; end: number }) {
+  const item = (name: string, value: string, sub?: string) => (
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+      <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{name}</span>
+      <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15 }}>{value}</span>
+      {sub ? <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{sub}</span> : null}
+    </div>
+  )
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ ...rounded(18, 900), flex: 1 }}>{t('游戏时间')}</span>
+        <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{dayText(start)}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {item(t('开始'), clockText(start))}
+        {item(t('结束'), clockText(end), sameDay(start, end) ? undefined : dayText(end))}
+        {item(t('时长'), lengthText(end - start))}
+      </div>
+    </div>
   )
 }
 

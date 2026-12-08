@@ -340,10 +340,21 @@ export class Room extends DurableObject<Env> {
         if (prev?.recap && prev.recapBy) { final = { ...final, recap: prev.recap, recapBy: prev.recapBy }; recapBy = prev.recapBy }
       } catch { /* 坏了就不留 */ }
     } else delete final.recapBy
+    const version = (data.endedSeq = (data.endedSeq ?? data.ended?.version ?? 0) + 1)
+    data.ended = { winner: final.winner, results, version }
+    const playId = this.playIdOf(data, final)
     data.ended = {
-      winner: final.winner, results, version: (data.endedSeq = (data.endedSeq ?? data.ended?.version ?? 0) + 1),
+      winner: final.winner, results, version,
       ...(typeof gameID === 'string' && gameID ? { gameId: gameID.slice(0, 64) } : {}),
+      ...(playId !== (typeof gameID === 'string' ? gameID.slice(0, 64) : '') ? { playId } : {}),
       ...(recapBy ? { recapBy } : {}),
+    }
+    // 同一次结束换了一份 AI 复盘：按旧复盘算的“AI 点赞”撤掉（见 dropStaleMvp）
+    if (sameEnd) {
+      try {
+        const prev = JSON.parse((await this.ctx.storage.get<string>('final')) ?? 'null') as FinalInfo | null
+        if (prev?.recap) this.dropStaleMvp(data, prev.recap, final.recap)
+      } catch { /* 坏了就不管 */ }
     }
     // 结束那一刻各座位的昵称：复盘长图画在座位下面（之后大家离座、换人也还是这一局的人）
     const names = data.endSeats.seats.map((x) => x.name)
@@ -353,6 +364,20 @@ export class Room extends DurableObject<Env> {
     if (first) data.seats.forEach((_, seat) => this.notify(data, seat))
     await this.recordPlays(data, final, results)
     return 'ok'
+  }
+
+  /**
+   * AI 复盘换了一份（说书人重新生成）：以前被评为 MVP、现在不是的座位，手机上按旧复盘算的“AI 点赞”“双料 MVP”从成就统计里撤掉。
+   * 还在结算页的人会按新复盘重算再发；已经走了的人不会，不撤的话说书人的成就统计里就留着给错了人的 AI 点赞
+   */
+  private dropStaleMvp(data: RoomData, oldRecap: unknown, newRecap: unknown) {
+    const list = data.achievements
+    if (!list) return
+    ;(data.endSeats?.seats ?? data.seats).forEach((s, seat) => {
+      const notes = s.token ? list[s.token] : undefined
+      if (!notes || !mvpOf(oldRecap, seat).length || mvpOf(newRecap, seat).length) return
+      list[s.token!] = notes.filter((n) => n.id !== 'mvp' && n.id !== 'doubleMvp')
+    })
   }
 
   /**
@@ -406,19 +431,28 @@ export class Room extends DurableObject<Env> {
 
   /** 登录了账号的玩家：把这一局记进他的战绩（同一局再传一次就更新） */
   /** only：只记这一个座位（游戏结束后才登录的人），同桌的人还是按整桌算 */
+  /**
+   * 这次结束记进战绩用的编号：存档的 gameID；同一个存档里接着玩的第二局（结束游戏的记录编号不一样）另起一个编号，不把上一局的盖掉。
+   * 第一次见到的结束记录编号记进 data.endIds（调用的人负责存）
+   */
+  private playIdOf(data: RoomData, final: FinalInfo): string {
+    const game = (final.game ?? {}) as { gameID?: unknown }
+    const base = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
+    const endId = typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''
+    if (!endId) return base
+    const firsts = data.endIds ?? {}
+    if (!firsts[base]) {
+      data.endIds = Object.fromEntries([...Object.entries(firsts), [base, endId]].slice(-20))
+      return base
+    }
+    return firsts[base] !== endId ? `${base}-${endId.slice(0, 8)}` : base
+  }
+
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
     const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
-    const base = typeof game.gameID === 'string' && game.gameID ? game.gameID.slice(0, 64) : `${data.code}-${data.ended?.version ?? 0}`
-    // 同一个存档里接着玩的第二局（结束游戏的记录编号不一样）：另起一个战绩编号，不把上一局的盖掉
-    let gameId = base
-    const endId = typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''
-    if (endId) {
-      const firsts = data.endIds ?? {}
-      if (!firsts[base]) {
-        data.endIds = Object.fromEntries([...Object.entries(firsts), [base, endId]].slice(-20))
-        await this.save()
-      } else if (firsts[base] !== endId) gameId = `${base}-${endId.slice(0, 8)}`
-    }
+    const known = { ...(data.endIds ?? {}) }
+    const gameId = this.playIdOf(data, final)
+    if (JSON.stringify(known) !== JSON.stringify(data.endIds ?? {})) await this.save()
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
