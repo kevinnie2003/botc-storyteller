@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 236 个成就（分级的算一个），手挑的稀有成就 72 个。
+一共 237 个成就（分级的算一个），手挑的稀有成就 75 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -75,8 +75,9 @@
 | 验明正身 | 当送葬者，恶魔被处决了 | 多次 |  | Positive ID | `undertaker` | GiTombstone |
 | 佛光普照 | 当僧侣，你守护了人的那晚是平安夜 | 多次 |  | Sanctuary | `monk` | GiPrayer |
 | 宾至如归 | 当旅店老板，你保护了人的那晚是平安夜 | 多次 |  | Safe lodging | `innkeeper` | GiTavernSign |
-| 驱邪 | 当驱魔人选中了恶魔，那晚是平安夜 | 多次 |  | Cast out | `exorcist` | GiHolyWater |
+| 驱邪 | 当驱魔人选中了恶魔，那晚是平安夜 | 多次 | ★ | Cast out | `exorcist` | GiHolyWater |
 | 咬钩了 | 当占卜师，红鲱鱼被处决了 | 多次 |  | Took the bait | `redHerring` | GiFishingHook |
+| 真假难辨 | 当占卜师，一晚同时验了恶魔和红鲱鱼 | 多次 | ★ | Double yes | `ftBoth` | GiThirdEye |
 | 灌醉 | 当侍臣，灌醉了爪牙或恶魔 | 多次 |  | One for the road | `courtier` | GiWineBottle |
 | 食物中毒 | 当食人族，吃到了邪恶，中毒了 | 多次 |  | Food poisoning | `cannibal` | GiRoastChicken |
 | 糊涂虫 | 当村夫，几个村夫里醉的是你 | 多次 |  | Muddlehead | `villageIdiot` | GiDunceCap |
@@ -165,7 +166,7 @@
 | 不死之身 | 当痢蛭，票数过半上了处决台却没死 | 多次 | ★ | Undying | `lleech` | GiLeechingWorm |
 | 装死 | 当僵怖，票数过半上了处决台却没死 | 多次 |  | Playing dead | `zombuul` | GiShamblingZombie |
 | 一语成谶 | 当牙噶巴卜，一晚死了至少 3 个人 | 多次 | ★ | Famous last words | `yaggababble` | GiTalk |
-| 按图索骥 | 当奥赫，一晚死了至少 2 个人 | 多次 |  | Right on target | `ojo` | GiEyeball |
+| 指名道姓 | 当奥赫，每晚猜的角色都在场，杀的都是猜中的人（至少猜了两晚） | 多次 | ★ | Named and claimed | `ojo` | GiEyeball |
 | 慢性毒药 | 当普卡，连着 3 晚都有人死 | 多次 |  | Slow poison | `pukka` | GiPoisonGas |
 | 众志成城 | 当军团，有人票数过半，但投票的全是邪恶，当天没被处决 | 多次 | ★ | Strength in numbers | `legion` | GiSpartanHelmet |
 | 毒邻 | 当诺-达鲺，被你毒到的邻座被处决了 | 多次 |  | Toxic neighbor | `noDashii` | GiCentipede |

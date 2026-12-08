@@ -501,8 +501,8 @@ export interface SeatPerf {
   sailorSurvive?: boolean
   /** 当男爵时，有外来者被处决了 */
   baronOutsider?: boolean
-  /** 当奥赫时，一晚死了至少两个人 */
-  ojoDouble?: boolean
+  /** 当奥赫时，每晚猜的角色都在场，那个人当晚死了（至少猜了两晚） */
+  ojoHit?: boolean
   /** 当怪咖，被提名流放，那天还活着 */
   deviantSafe?: boolean
   /** 当乞丐投了票 */
@@ -515,6 +515,8 @@ export interface SeatPerf {
   exorcistSave?: boolean
   /** 当占卜师时，红鲱鱼（占卜师的标记）被处决了 */
   redHerringExec?: boolean
+  /** 当占卜师时，一晚同时验了恶魔和红鲱鱼 */
+  ftDemonHerring?: boolean
   /** 当侍臣时，你的标记放在了爪牙或恶魔身上 */
   courtierEvil?: boolean
   /** 当食人族，你被放上了食人族的“中毒” */

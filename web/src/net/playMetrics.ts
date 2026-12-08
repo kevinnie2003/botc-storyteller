@@ -31,7 +31,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 5
+export const PERF_VERSION = 6
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -75,8 +75,9 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     me, seats, isDay: false, day: 0, night: 0, dead: new Set(), today: [], pending: null,
     dayDeaths: 0, nightDeaths: 0, execsToday: 0, myNomsToday: 0, outsiderDiedLastDay: false,
     nightDead: new Map(), gains: [], execs: [], myDeath: null, othersBecameDemon: false, perf: p,
-    marks: [], noms: [],
+    marks: [], noms: [], picks: [],
     peaceful: (n) => !c.nightDead.get(n)?.length && !dawnDead.has(n),
+    killedAt: (n) => [...(c.nightDead.get(n) ?? []), ...(dawnDead.get(n) ?? [])],
     teamOf,
     isDemon: (n) => teamOf(n) === 'demon',
     isMinion: (n) => teamOf(n) === 'minion',
@@ -106,7 +107,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   /** 最近一个白天没有处决，而且之后没人死（涡流） */
   let lastDayClean = false
   /** 天亮后、当天第一次提名前死了人（不是处决）的是哪几晚的第二天：说书人天亮后才点昨晚死的人 */
-  const dawnDead = new Set<number>()
+  const dawnDead = new Map<number, number[]>()
 
   /** 一个阶段结束：我手上的牌和阶段开始时不一样，算换了一次角色 */
   const closePhase = () => {
@@ -168,11 +169,21 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         const side = started ? alignment(e.message) : null
         if (side && e.messager === me) p.turned = side
         if (side === 'evil' && e.messager !== me) give(mine()?.turnEvil?.(c, e.messager))
-        if (started && e.messager > 0) {
+        // 开局就放好的标记（红鲱鱼、“是酒鬼”这类）也记下，night 是 0；只有开局以后放的才算“说书人放了标记”
+        if (e.messager > 0) {
           const m = { who: e.messager, from: String(e.source ?? ''), effect: String(e.message ?? ''), night: c.night, isDay: c.isDay, noms: c.noms.length }
           c.marks.push(m)
-          give(mine()?.mark?.(c, m))
+          if (started) give(mine()?.mark?.(c, m))
         }
+        break
+      }
+      case 3: {
+        if (!started || c.isDay || e.messager !== me) break
+        const seats = picksOf(e), roles = rolePicksOf(e)
+        if (!seats.length && !roles.length) break
+        const pick = { night: c.night, seats, roles }
+        c.picks.push(pick)
+        give(mine()?.pick?.(c, pick))
         break
       }
       case 4: {
@@ -231,7 +242,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
             if (who !== me && mineEvil !== undefined && mineEvil === theirs) bump('votedTeammate')
           }
         }
-        if (c.isDay && !hit && !c.today.length) dawnDead.add(c.night)
+        if (c.isDay && !hit && !c.today.length) dawnDead.set(c.night, [...(dawnDead.get(c.night) ?? []), who])
         if (c.isDay) {
           c.dayDeaths += 1
           if (teamOf(who) === 'outsider') outsiderDiedToday = true
@@ -281,6 +292,27 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const minutes = gameMinutes(game)
   if (minutes) p.minutes = minutes
   return p
+}
+
+/**
+ * 玩家用手机选了的座位（从 1 开始）：记录里的 playerNumbers；以前的记录没有，从“选了 3号、5号”“Chose #3, #5”里认（附言不算）
+ */
+function picksOf(e: { message?: unknown; playerNumbers?: unknown }): number[] {
+  const n = nums(e.playerNumbers).filter((x) => x > 0 && x < STORYTELLER_SEAT)
+  if (n.length) return n
+  const text = typeof e.message === 'string' ? e.message : ''
+  if (!/^(选了|Chose) /.test(text)) return [] // i18n-ignore 记录里的文字
+  const body = text.split(/，附言：|, note: /)[0] // i18n-ignore
+  return [...body.matchAll(/(\d{1,2})\s*号|#(\d{1,2})/g)].map((m) => Number(m[1] ?? m[2])) // i18n-ignore
+}
+
+/** 玩家用手机选了的角色：只记在文字里，“选了 3号、洗衣妇”去掉座位号就是（附言不算） */
+function rolePicksOf(e: { message?: unknown }): string[] {
+  const text = typeof e.message === 'string' ? e.message : ''
+  const m = /^(?:选了|Chose) (.*)$/s.exec(text) // i18n-ignore 记录里的文字
+  if (!m) return []
+  return m[1].split(/，附言：|, note: /)[0].split(/、|, /).map((x) => x.trim()) // i18n-ignore
+    .filter((x) => x && !/^(\d{1,2}\s*号|#\d{1,2})/.test(x) && x !== '没有人' && x !== 'nobody') // i18n-ignore
 }
 
 /** “2号 占卜师”“#2 Fortune Teller”“Seat 2” 里的座位号（从 1 开始），认不出是 0 */
