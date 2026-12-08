@@ -63,7 +63,7 @@ async function finish(winner: Winner) {
     message: t('游戏结束：{winner}', { winner: winnerText(winner) }), messager: 21, type: 3, characterName: t('说书人'), source: 'end',
     playerCharacters: [t('说书人')], playerTeams: [5],
   })
-  setGame((s) => ({ gameWinner: winner, allLogs: [...s.allLogs, log], showMenu: false }))
+  setGame((s) => ({ gameWinner: winner, allLogs: [...s.allLogs, log], showMenu: false, endedAt: log.timestamp }))
   // 游戏结束了，计时都停下（玩家手机上同步的计时也跟着停）
   stopTimersAtEnd(log.timestamp, settings().countdownSeconds)
   // 复盘页从存档里读，先存好

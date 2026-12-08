@@ -343,6 +343,8 @@ export default {
   '投票##全场表现': 'Votes',
   '我': 'you',
   '第 {n} 天被处决##短': 'Executed D{n}',
+  '第 {n} 天被流放##短': 'Exiled D{n}',
+  '第 {n} 天被流放': 'Exiled on day {n}',
   '第 {n} 夜死': 'Died N{n}',
   '第 {n} 天死': 'Died D{n}',
   '白天死': 'Died by day',
@@ -463,4 +465,8 @@ export default {
   '写在标题下面，比如：今晚只能选你的邻座': 'Shown under the title, e.g. only your neighbours tonight',
   '发给 {n}号': 'Send to #{n}',
   '没有别的限制': 'No other limits',
+  '{h} 小时 {m} 分钟': '{h} h {m} min',
+  '游戏时间': 'Game time',
+  '结束': 'Ended',
+  '时长': 'Length',
 } satisfies Record<string, string>

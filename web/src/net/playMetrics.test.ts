@@ -317,6 +317,9 @@ describe('个人表现', () => {
     // 2号怪咖：被提名流放，当天没死；被流放了不算
     expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1]), log(11)), 1).deviantSafe).toBe(true)
     expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), log(4, 1, [1, 2]), vote(1, [1, 3, 4, 5, 6]), log(6, 2, [2])), 1).deviantSafe).toBeUndefined()
+    // 真的流放记录（exile）：被提名流放、当天没死也算
+    const exileNom = (by: number, who: number) => Object.assign(log(4, by, [by, who]), { exile: true })
+    expect(seatPerf(g(card(2, '怪咖', 4), log(8), log(9), log(10), exileNom(1, 2), vote(1, [1]), log(11)), 1).deviantSafe).toBe(true)
     // 2号乞丐投了票
     expect(seatPerf(g(card(2, '乞丐', 4), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [2])), 1).beggarVote).toBe(true)
     // 2号戏法师：白天结束游戏，那天没有处决，恶魔活着；那天处决了人、恶魔死了都不算
@@ -563,5 +566,39 @@ describe('说书人带的局', () => {
     expect(hostedSummary('g7', 5, { ...game, selectedFabledCharacters: [{ id: 'deus_ex_fiasco', name: 'Deus ex Fiasco' }] })?.fiasco).toBe(true)
     expect(hostedSummary('g8', 5, { ...game, selectedFabledCharacters: [{ id: 'x', name: '失败的上帝' }] })?.fiasco).toBe(true) // i18n-ignore
     expect(hostedSummary('g9', 5, { ...game, selectedFabledCharacters: [{ id: 'doomsayer', name: '末日预言者' }] })?.fiasco).toBeUndefined() // i18n-ignore
+  })
+})
+
+describe('流放和旅行者', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const exileNom = (by: number, who: number) => Object.assign(log(4, by, [by, who]), { exile: true })
+  const mark = (who: number, effect: string) => { const e = log(1, who); e.message = effect; return e }
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+  const roles = (evil: number[]) => board.map((name, i) => ({ name, evil: evil.includes(i + 1), team: teams[i] }))
+
+  it('流放不算提名、投票，也不是处决；同一天流放后照样能处决', () => {
+    // 白天 9号旅行者入场；1号提名流放 9号（2、3、4、5、6号投票），9号被流放；接着 3号提名 8号，处决
+    const l = [log(8), log(9), log(10), card(9, '窃贼', 4), mark(9, '邪恶'), exileNom(1, 9), vote(1, [2, 3, 4, 5, 6]), log(6, 9, [9]), log(4, 3, [3, 8]), vote(3, [1, 2, 3, 4, 5]), log(6, 8, [8])] // i18n-ignore 测试用的标记
+    const nine = seatPerf({ ...g(...l), playersAssignedCharacters: [...game.playersAssignedCharacters, { name: '窃贼', team: 'traveler' }] }, 8, [...roles([4, 6]), { name: '窃贼', evil: true, team: 'traveler' }])
+    expect(nine).toMatchObject({ death: 'exiled', deathDay: 1, nominated: 0 })
+    // 旅行者入场时挂的“邪恶”是定阵营，不是换阵营
+    expect(nine.turned).toBeUndefined()
+    expect(seatPerf(g(...l), 0)).toMatchObject({ nominations: 0, votes: 1, votedOut: 1, nomsTotal: 1 })
+    expect(seatPerf(g(...l), 7)).toMatchObject({ death: 'executed', nominated: 1 })
+    expect(seatPerf(g(...l), 2).nomExecuted).toBe(1)
+  })
+
+  it('死人投流放票不算用掉死人票；票数过半的流放没执行不算“上了处决台没死”', () => {
+    const l = [log(8), log(9), log(6, 2, [2]), log(10), card(9, '窃贼', 4), exileNom(3, 9), vote(3, [1, 2, 3, 4, 5, 6]), log(11)]
+    expect(seatPerf(g(...l), 1).deadVotes).toBeUndefined()
+    expect(seatPerf(g(...l), 8).blockSaved).toBeUndefined()
+  })
+
+  it('舞蛇人和恶魔对换：两边都算换了阵营；小恶魔传给爪牙不算', () => {
+    const l = [card(1, '舞蛇人'), card(6, '小恶魔', 3), log(8), log(9), card(1, '小恶魔', 3), card(6, '舞蛇人'), log(10)]
+    expect(seatPerf(g(...l), 0, roles([1, 4])).turned).toBe('evil')
+    expect(seatPerf(g(...l), 5, roles([1, 4])).turned).toBe('good')
+    const imp = [card(4, '投毒者', 2), card(6, '小恶魔', 3), log(8), log(9), card(4, '小恶魔', 3), log(10)]
+    expect(seatPerf(g(...imp), 3, roles([4, 6])).turned).toBeUndefined()
   })
 })

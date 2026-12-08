@@ -578,8 +578,9 @@ describe('同一个存档里接着玩的第二局', () => {
     const bob = await register(uniq('鲍勃'))
     const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
     const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    let last: Client | null = null
     for (const [seat, who] of [[0, alice], [1, bob]] as const) {
-      const p = await connect(code)
+      const p = last = await connect(code)
       p.send({ type: 'hello' })
       p.send({ type: 'claim', seat, name: who.username })
       await p.waitFor('seated')
@@ -597,7 +598,11 @@ describe('同一个存档里接着玩的第二局', () => {
     })
     await up('end-aaaaaaaa-1', 0)
     await up('end-aaaaaaaa-1', 0) // AI 复盘好了又传一次：还是同一局
+    expect((await last!.waitFor('room', (m) => (m.room.ended?.version ?? 0) >= 2)).room.ended?.playId).toBeUndefined()
     await up('end-bbbbbbbb-2', 1) // 接着玩的第二局
+    // 玩家页按 playId 找这一局的战绩（算这局新达成的成就），不拿到第一局的
+    const ended = await last!.waitFor('room', (m) => !!m.room.ended?.playId)
+    expect(ended.room.ended?.playId).toBe(`${gameID}-end-bbbb`)
     const plays = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.filter((p) => p.gameId.startsWith(gameID))
     expect(plays.map((p) => [p.gameId, p.role]).sort()).toEqual([[gameID, '小恶魔'], [`${gameID}-end-bbbb`, '厨师']].sort())
 
@@ -610,6 +615,9 @@ describe('同一个存档里接着玩的第二局', () => {
     const d = await call<{ names: string[]; roles: string[] }>(`/admin/plays/${gameID}/detail?user=${alice.user.id}`, { token: admin })
     expect(d.body.names).toEqual([alice.username, bob.username])
     expect(d.body.roles).toEqual(['小恶魔（邪恶）', '厨师'])
+    // ?raw=1 拿整份精简复盘（全部记录）
+    const raw = await call<{ game: { allLogs: unknown[] } }>(`/admin/plays/${gameID}/detail?user=${alice.user.id}&raw=1`, { token: admin })
+    expect(raw.body.game.allLogs).toEqual([])
     expect((await call<{ moved: string[] }>(`/admin/plays/${gameID}/move`, { token: admin, body: { users: [bob.user.id], to: `${gameID}-2` } })).body.moved).toEqual([bob.username])
     // 已经有这一局的不能重记
     expect((await call(`/admin/plays/${gameID}/rebuild`, { token: admin, body: { from: alice.user.id, seats: { [alice.user.id]: 0 } } })).status).toBe(400)

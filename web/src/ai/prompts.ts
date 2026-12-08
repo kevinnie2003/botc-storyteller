@@ -273,7 +273,7 @@ export const recapSystem = `你是一位资深的血染钟楼（Blood on the Clo
   "mvp_lose": {"player": "几号什么角色", "reason": "不超过 25 字"}
 }
 turning_points 给 2 到 4 条，按时间顺序。key_info 给 2 到 4 条，挑对局势影响最大的信息（可以是让好人找到邪恶的真信息，也可以是带偏好人的假信息）；记录里明确写了的 inferred 填 false，推出来的填 true。
-mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：输了但打得最好的人。两个都不限阵营，例如邪恶赢了，胜方 MVP 也可以是一个关键操作帮了邪恶的好人，但要讲清楚他做对了什么。MVP 只能因为打得好而得：好的推理、精准的查验、漂亮的伪装、关键的提名或刀人。不要因为一个失误、一次没人注意到的操作或者背锅给人 MVP，这类事放进 turning_points 里，并且讲成故事，不要让当事人难堪。胜负判断不了时，mvp_win 给善良方，mvp_lose 给邪恶方。`
+mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：输了但打得最好的人，他的理由必须是帮输的那一方争取胜利的操作。胜方 MVP 不限阵营，例如邪恶赢了，胜方 MVP 也可以是一个关键操作帮了邪恶的好人，但要讲清楚他做对了什么。有人中途换过阵营（舞蛇人和恶魔对换、方古跳人、被转成邪恶等），他的每个操作按做的时候帮了哪一方算：例如舞蛇人咬中恶魔、之后自己成了恶魔输掉，咬中那一口帮的是赢的善良方，可以拿来评胜方 MVP，不能拿来评败方 MVP。MVP 只能因为打得好而得：好的推理、精准的查验、漂亮的伪装、关键的提名或刀人。不要因为一个失误、一次没人注意到的操作或者背锅给人 MVP，这类事放进 turning_points 里，并且讲成故事，不要让当事人难堪。胜负判断不了时，mvp_win 给善良方，mvp_lose 给邪恶方。`
 
 export function recapUser(ctx: AIGameContext): string {
   const logs = aiLogLines(ctx.logs).slice(-600).join('\n')

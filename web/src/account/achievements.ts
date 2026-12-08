@@ -324,7 +324,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'gangster', cat: 'roles', badge: B(GiBrassKnuckles, () => t('清理门户'), () => t('当黑帮，邻座在白天死了，不是被处决的')), calc: (c) => c.many(c.perf((f) => !!f.gangsterKill)) },
   { id: 'judge', cat: 'roles', badge: B(GiGavel, () => t('金口玉言'), () => t('当法官，有人票数没过半就被处决了，或者过半了却没被处决')), calc: (c) => c.many(c.perf((f) => !!f.judgeCall)) },
   { id: 'voudon', cat: 'roles', rare: true, badge: B(GiVoodooDoll, () => t('亡灵审判'), () => t('当巫毒师，有人被只有死人（和你）投的票处决了')), calc: (c) => c.many(c.perf((f) => !!f.voudonExec)) },
-  { id: 'exiled', cat: 'roles', badge: B(GiExitDoor, () => t('逐客令'), () => t('当旅行者被流放')), calc: (c) => c.many(c.perf((f, p) => p.team === 'traveler' && f.death === 'executed')) },
+  { id: 'exiled', cat: 'roles', badge: B(GiExitDoor, () => t('逐客令'), () => t('当旅行者被流放')), calc: (c) => c.many(c.perf((f, p) => f.death === 'exiled' || (p.team === 'traveler' && f.death === 'executed'))) },
   { id: 'deviant', cat: 'roles', badge: B(GiClown, () => t('逗你玩'), () => t('当怪咖被提名流放，当天却没死')), calc: (c) => c.many(c.perf((f) => !!f.deviantSafe)) },
   { id: 'beggar', cat: 'roles', badge: B(GiBowlOfRice, () => t('化缘'), () => t('当乞丐投了票')), calc: (c) => c.many(c.perf((f) => !!f.beggarVote)) },
   { id: 'cacklejack', cat: 'roles', badge: B(GiPartyHat, () => t('恶作剧'), () => t('当笑匠，有人在夜里换了角色')), calc: (c) => c.many(c.perf((f) => !!f.cacklejackSwap)) },

@@ -107,6 +107,9 @@ export interface GameSaveData {
   gameID?: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
+  /** 点“开始游戏”的时刻、点“结束游戏”的时刻（毫秒）。以前的存档没有，读的时候从记录里认（persistence 的 gameStartedAt、gameEndedAt） */
+  startedAt?: number
+  endedAt?: number
   /** 联机的结算，没开房间、以前的存档没有 */
   endSummary?: EndSummary
 }

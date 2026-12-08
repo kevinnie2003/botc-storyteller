@@ -36,6 +36,9 @@ export interface GameState {
   gameID: string
   /** 结束游戏时选的胜利方：good / evil，没结束是空（结束后不能撤销） */
   gameWinner: string
+  /** 开始游戏、结束游戏的时刻（毫秒，0 是还没有）：存进存档，打开以前的局时计时按它们算 */
+  startedAt: number
+  endedAt: number
   /** 联机的结算（玩家评选 MVP、成就统计），中转发来后存下（net/host.ts 的 keepEndSummary） */
   endSummary?: EndSummary
 
@@ -92,6 +95,8 @@ export const initialGameState: Omit<GameState, 'set'> = {
   allLogs: [],
   gameID: '',
   gameWinner: '',
+  startedAt: 0,
+  endedAt: 0,
   // 要写出来：进小镇时 setGame 是合并，不写的话上一局的结算（赞踩、MVP）会带进新的一局
   endSummary: undefined,
   selectNewCharacter: false,

@@ -162,6 +162,8 @@ export interface EndedInfo {
   version: number
   /** 结束的是哪一局（存档的 gameID）：说书人打开别的存档时不拿这一局的 MVP、成就。以前的没有 */
   gameId?: string
+  /** 记进战绩用的编号：同一个存档里结束第二次时是 gameId 加结束记录的编号（relay 的 playIdOf），玩家页按它找这局的战绩。以前的没有，就是 gameId */
+  playId?: string
   /** 玩家评选 MVP：中转按房间里的票算好再发（见 MvpInfo） */
   mvp?: MvpInfo
   /** 每个座位这局新达成的成就（登录了的玩家手机上算好发来的，按座位排，没发是 null）；只发给说书人 */
@@ -329,8 +331,8 @@ export interface SeatPerf {
   /** 投的票最后处决了人几次，其中处决的是恶魔几次 */
   votedOut: number
   votedDemon: number
-  /** 怎么死的：夜里、被处决（流放也算）、白天别的原因；活到最后没有 */
-  death?: 'night' | 'executed' | 'day'
+  /** 怎么死的：夜里、被处决、被流放（旅行者；PERF_VERSION 8 以前流放也记成 executed）、白天别的原因；活到最后没有 */
+  death?: 'night' | 'executed' | 'exiled' | 'day'
   /** 死在第几天（白天）或第几夜 */
   deathDay?: number
   /** 这局有几天几夜、多少分钟 */

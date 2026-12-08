@@ -349,7 +349,7 @@ export function startGame() {
   }
   logs.push(makeLog({ message: '游戏开始', messager: 0, source: '说书人', type: 8, characterName: '' })) // i18n-ignore 记录的字段是数据
   logs.push(makeLog({ message: '第一夜', messager: 0, source: '说书人', type: 9, characterName: '' })) // i18n-ignore 记录的字段是数据
-  setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false })
+  setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false, startedAt: s.startedAt || Date.now() })
 }
 
 // MARK: AI 补完配版

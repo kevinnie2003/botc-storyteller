@@ -372,6 +372,16 @@ describe('成就统计', () => {
     expect(r.room.ended?.achievements).toEqual([[{ id: 'games', level: 1, change: 'up' }], null, null])
     await players[1].settle()
     expect(players[1].room()?.ended?.achievements).toBeUndefined()
+    // 说书人重新生成了 AI 复盘，MVP 换了人：按旧复盘算的 AI 点赞撤掉（他已经走了，不会再重算）
+    const upload = (mvp: string) => exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'good', results: [true, true, true], recap: { mvpWinPlayer: mvp }, game: { gameID: 'mvp-game' }, roles: [] }),
+    })
+    await upload('1号 厨师')
+    players[0].send({ type: 'achievements', list: [{ id: 'games', level: 1, change: 'up' }, { id: 'mvp', level: 1, change: 'new' }] })
+    await host.waitFor('room', (m) => m.room.ended?.achievements?.[0]?.length === 2)
+    await upload('2号 僧侣')
+    expect((await host.waitFor('room', (m) => m.room.ended?.achievements?.[0]?.length === 1)).room.ended?.achievements?.[0]).toEqual([{ id: 'games', level: 1, change: 'up' }])
     host.send({ type: 'kick', seat: 0 })
     expect((await host.waitFor('room', (m) => !m.room.seats[0].taken, host.log.length)).room.ended?.achievements?.[0]).toBeNull()
     host.send({ type: 'reset' })
