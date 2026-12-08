@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { showAlert } from '../ui/Alert'
 import { iconDataURLs } from '../ui/iconData'
 import { t } from '../i18n'
+import { shareFiles } from '../ui/shareFiles'
 
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 /** Safari 的画布最多一千六百多万像素 */
@@ -67,17 +68,7 @@ function download(files: File[]) {
 
 type SaveResult = 'shared' | 'downloaded' | 'cancelled'
 
-async function share(files: File[]): Promise<SaveResult | 'blocked'> {
-  try {
-    await navigator.share({ files })
-    return 'shared'
-  } catch (e) {
-    const name = (e as Error)?.name
-    if (name === 'AbortError') return 'cancelled'
-    if (name === 'NotAllowedError') return 'blocked'
-    return 'blocked'
-  }
-}
+const share = (files: File[]) => shareFiles(files)
 
 /**
  * 保存图片。触屏设备上能分享文件就弹分享（可以存进相册），否则下载。

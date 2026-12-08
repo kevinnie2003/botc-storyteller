@@ -378,6 +378,8 @@ export interface SeatPerf {
   firstNoms?: number
   /** 你是善良，被处决时投你的人大多是善良的 */
   executedByTeam?: boolean
+  /** 被全票处决：所有人都投了票，包括你自己，死了的也交了死人票 */
+  unanimousOut?: boolean
   /** 只剩 4 人以内时你提名的恶魔被处决几次 */
   clutchDemon?: number
   /** 当猎手时恶魔白天死了、不是被处决的（开枪打中） */

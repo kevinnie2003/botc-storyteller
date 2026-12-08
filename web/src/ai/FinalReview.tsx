@@ -9,6 +9,7 @@ import { rounded, STChoiceRow } from '../ui/kit'
 import { ReviewTimeline } from './ReviewTimeline'
 import { fetchIcons, iconIsCached, normalizeRecap, renderRecapPoster } from './RecapPoster'
 import { t } from '../i18n'
+import { shareFiles } from '../ui/shareFiles'
 
 const saveButton: React.CSSProperties = {
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
@@ -26,6 +27,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
   const [tab, setTab] = useState<'timeline' | 'recap'>('timeline')
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
+  const [blocked, setBlocked] = useState(false)
 
   // AI 复盘到了：画成长图（先用手上有的图标画，再补下载缺的图标重画），并切过去
   useEffect(() => {
@@ -56,7 +58,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
     if (!poster) return
     const file = new File([poster], game.playName ? t('{name}-复盘.png', { name: game.playName }) : t('复盘.png'), { type: 'image/png' })
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }) } catch { /* 取消了 */ }
+      setBlocked(await shareFiles([file]) === 'blocked')
       return
     }
     const a = document.createElement('a')
@@ -78,6 +80,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
             ) : null}
             <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }} />
             <button style={saveButton} onClick={() => { void savePoster() }}>{t('保存图片')}</button>
+            {blocked ? <div style={{ ...rounded(14, 700), opacity: 0.7, textAlign: 'center' }}>{t('系统分享没有反应，可以长按图片存到相册')}</div> : null}
           </>
         ) : (
           <>

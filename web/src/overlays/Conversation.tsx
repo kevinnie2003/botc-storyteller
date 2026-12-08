@@ -87,7 +87,8 @@ function ConversationView() {
 
   const send = () => {
     if (inputText === '') return
-    const isPlayer = currentSelection < players.length
+    // 开着联机房间只能记说书人自己的话：玩家的话从手机发过来，自动记进去
+    const isPlayer = !roomOpen && currentSelection < players.length
     const name = isPlayer ? players[currentSelection].name : '说书人' // i18n-ignore 记录的字段是数据
     setGame((s) => ({
       allLogs: [...s.allLogs, makeLog({
@@ -102,10 +103,10 @@ function ConversationView() {
     ...players.map((p, i) => ({ value: i, label: `${t('{n}号', { n: i + 1 })} ${p.name}` })),
     { value: players.length, label: t('说书人') },
   ]
-  // 底栏只是把谁说了什么记进记录，不发给任何人。开着联机房间时不显示：说书人老当成私信，
-  // 而私信、回复、发出的信息本来就会自动记进去
-  const placeholder = t('记一句话')
-  const showInput = !roomOpen
+  // 底栏只是把谁说了什么记进记录，不发给任何人。开着联机房间时只能记说书人自己的话（不选是谁说的，
+  // 免得当成私信、替玩家说话），玩家的私信、回复、发出的信息本来就会自动记进去
+  const placeholder = roomOpen ? t('记一句说书人的话（不发给玩家）') : t('记一句话')
+  const showPicker = !roomOpen
 
   if (compact) {
     return (
@@ -130,10 +131,10 @@ function ConversationView() {
             </div>
           </div>
           {/* 底栏：谁说的、说了什么、记下（只记进记录） */}
-          {showInput ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '3px solid var(--ink)', flexShrink: 0 }}>
-            <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '3px solid var(--ink)', flexShrink: 0 }}>
+            {showPicker ? <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
               <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" style={{ width: '100%' }} />
-            </div>
+            </div> : null}
             <PlainTextArea
               singleLine
               value={inputText}
@@ -157,7 +158,7 @@ function ConversationView() {
               <SFIcon name="pencil" size={16} weight="bold" />
               {t('记下')}
             </button>
-          </div> : null}
+          </div>
         </div>
       </MobilePage>
     )
@@ -198,10 +199,10 @@ function ConversationView() {
           </div>
         </div>
 
-        {showInput ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 5px' }}>
-          <div style={{ width: 150, flexShrink: 0, padding: '5px 5px', ...stroke(2, 10) }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 5px' }}>
+          {showPicker ? <div style={{ width: 150, flexShrink: 0, padding: '5px 5px', ...stroke(2, 10) }}>
             <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" />
-          </div>
+          </div> : null}
           <PlainTextArea
             singleLine
             value={inputText}
@@ -209,7 +210,7 @@ function ConversationView() {
             onChange={setInputText}
             onEnter={() => (document.activeElement as HTMLElement | null)?.blur()}
             style={{
-              ...rounded(20, 600), color: 'var(--ink)', width: 520, flexShrink: 0, padding: 10,
+              ...rounded(20, 600), color: 'var(--ink)', width: showPicker ? 520 : 678, flexShrink: 0, padding: 10,
               background: 'transparent', border: 'none', ...stroke(2, 10),
             }}
           />
@@ -219,7 +220,7 @@ function ConversationView() {
               {t('记下')}
             </button>
           </div>
-        </div> : null}
+        </div>
       </div>
     </OverlayLayer>
   )

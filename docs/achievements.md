@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 237 个成就（分级的算一个），手挑的稀有成就 75 个。
+一共 238 个成就（分级的算一个），手挑的稀有成就 76 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -235,6 +235,7 @@
 | 刀下留人 | 票数过半上了处决台，当天却没被处决 | 多次 |  | Stay of execution | `blockSaved` | GiHealingShield |
 | 吃瓜群众 | 一整局没提名、没被提名，活到了最后 | 多次 | ★ | Popcorn eater | `bystander` | GiPopcorn |
 | 队友祭天 | 你是善良，被处决时投你的大多是善良的人 | 多次 |  | Thrown under the bus | `teamSacrifice` | GiCampfire |
+| 全票打飞 | 被全票处决：所有人都投了票，包括你自己，死了的也交了死人票 | 多次 | ★ | Landslide | `unanimousOut` | GiBootKick |
 | 第一刀 | 第一天就被处决 | 多次 |  | First blood | `firstBlood` | GiBattleAxe |
 | 出师未捷 | 当恶魔第一天就被处决 | 多次 | ★ | Early exit | `demonDown1` | GiBrokenSkull |
 | 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 多次 | ★ | Shed skin | `goldenCicada` | GiCloak |

@@ -155,6 +155,8 @@ export default {
   '九死一生': 'Narrow escape',
   '一局里两次上了处决台都没死': 'On the block twice in one game and survived',
   '队友祭天': 'Thrown under the bus',
+  '全票打飞': 'Landslide',
+  '被全票处决：所有人都投了票，包括你自己，死了的也交了死人票': 'Executed unanimously: everyone voted, yourself included, the dead spending their ghost votes too',
   '你是善良，被处决时投你的大多是善良的人': 'Executed as good, mostly by good players’ votes',
   '闪电战': 'Blitz',
   '一局 30 分钟内打完': 'Finished a game within 30 minutes',

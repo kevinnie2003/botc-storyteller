@@ -12,7 +12,7 @@ import {
   GiAbacus, GiAlarmClock, GiAllSeeingEye, GiAnchor, GiAncientColumns, GiAngelWings, GiAngryEyes, GiArtificialIntelligence, GiBabyBottle, GiBackpack, GiBackstab,
   GiBadGnome, GiBanana, GiBat, GiBattleAxe, GiBatWing, GiBatwingEmblem, GiBeerStein, GiBlackBook, GiBodySwapping, GiBookmark, GiBookPile,
   GiBookshelf, GiBowArrow, GiBowlOfRice, GiBowTie, GiBrain, GiBrainTentacle, GiBrassKnuckles, GiBrokenHeart, GiBrokenRibbon, GiBrokenSkull, GiBrokenTablet,
-  GiBugleCall, GiBullseye, GiBurningBook, GiCalendar, GiCampfire, GiCancel, GiCandleLight, GiCardJoker, GiCardRandom, GiCarnivalMask, GiCastle,
+  GiBootKick, GiBugleCall, GiBullseye, GiBurningBook, GiCalendar, GiCampfire, GiCancel, GiCandleLight, GiCardJoker, GiCardRandom, GiCarnivalMask, GiCastle,
   GiCauldron, GiCentipede, GiChainedHeart, GiChampions, GiCheckedShield, GiCheerful, GiChemicalDrop, GiChessKing, GiChessKnight, GiChurch, GiCigar,
   GiCircuitry, GiClapperboard, GiCloak, GiClockwork, GiClover, GiClown, GiCoffeeBeans, GiCoffeeCup, GiCoffin, GiConversation, GiCrackedShield,
   GiCrossbow, GiCrossedSwords, GiCrown, GiCrownedHeart, GiCrownedSkull, GiCrownOfThorns, GiCrystalBall, GiCrystalWand, GiCultist, GiCycle, GiDevilMask,
@@ -339,7 +339,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'thrice', cat: 'change', rare: true, badge: B(GiCycle, () => t('三生三世'), () => t('一局里至少换了两次角色')), calc: (c) => c.many(c.perf((f) => (f.roleChanges ?? 0) >= 2)) },
   { id: 'shapeshifter', cat: 'change', rare: true, badge: B(GiMirrorMirror, () => t('变幻莫测'), () => t('一局里至少换了三次角色')), calc: (c) => c.many(c.perf((f) => (f.roleChanges ?? 0) >= 3)) },
   { id: 'crowned', cat: 'change', badge: B(GiCrown, () => t('黄袍加身'), () => t('游戏中途变成了恶魔')), calc: (c) => c.many(c.perf((f) => !!f.becameDemon)) },
-  { id: 'heir', cat: 'change', rare: true, badge: B(GiFamilyTree, () => t('后继有人'), () => t('当恶魔时恶魔换成了别人，邪恶最后还是赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.passedDemon && p.win)) },
+  { id: 'heir', cat: 'change', rare: true, badge: B(GiFamilyTree, () => t('后继有人'), () => t('当恶魔时恶魔换成了别人，邪恶最后还是赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.passedDemon && p.evil && p.win)) },
   { id: 'redeemed', cat: 'change', badge: B(GiSun, () => t('弃暗投明'), () => t('游戏中途变成了善良')), calc: (c) => c.many(c.perf((f) => f.turned === 'good')) },
   { id: 'fallen', cat: 'change', badge: B(GiBatWing, () => t('误入歧途'), () => t('游戏中途变成了邪恶')), calc: (c) => c.many(c.perf((f) => f.turned === 'evil')) },
   { id: 'turncoat', cat: 'change', rare: true, badge: B(GiSwitchWeapon, () => t('反戈一击'), () => t('游戏中途换了阵营，还赢了')), calc: (c) => c.many(c.perf((f, p) => !!f.turned && p.win)) },
@@ -378,6 +378,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'blockSaved', cat: 'play', badge: B(GiHealingShield, () => t('刀下留人'), () => t('票数过半上了处决台，当天却没被处决')), calc: (c) => c.many(c.sum((f) => f.blockSaved ?? 0)) },
   { id: 'bystander', cat: 'play', rare: true, badge: B(GiPopcorn, () => t('吃瓜群众'), () => t('一整局没提名、没被提名，活到了最后')), calc: (c) => c.many(c.perf((f) => f.days >= 2 && f.nominations === 0 && f.nominated === 0 && !f.death)) },
   { id: 'teamSacrifice', cat: 'play', badge: B(GiCampfire, () => t('队友祭天'), () => t('你是善良，被处决时投你的大多是善良的人')), calc: (c) => c.many(c.perf((f) => !!f.executedByTeam)) },
+  { id: 'unanimousOut', cat: 'play', rare: true, badge: B(GiBootKick, () => t('全票打飞'), () => t('被全票处决：所有人都投了票，包括你自己，死了的也交了死人票')), calc: (c) => c.many(c.perf((f) => !!f.unanimousOut)) },
   { id: 'firstBlood', cat: 'play', badge: B(GiBattleAxe, () => t('第一刀'), () => t('第一天就被处决')), calc: (c) => c.many(c.perf((f) => f.death === 'executed' && f.deathDay === 1)) },
   { id: 'demonDown1', cat: 'play', rare: true, badge: B(GiBrokenSkull, () => t('出师未捷'), () => t('当恶魔第一天就被处决')), calc: (c) => c.many(c.perf((f, p) => p.team === 'demon' && p.evil && f.death === 'executed' && f.deathDay === 1)) },
   { id: 'goldenCicada', cat: 'play', rare: true, badge: B(GiCloak, () => t('金蝉脱壳'), () => t('当恶魔被处决了，邪恶还是赢了')), calc: (c) => c.many(c.perf((f, p) => p.team === 'demon' && f.death === 'executed' && p.win)) },
@@ -584,12 +585,28 @@ export function gameAchievements(plays: PlayRecord[], hosted: HostedGame[], game
   const endedAt = plays[at].endedAt
   const hostedThen = hosted.filter((g) => g.savedAt <= endedAt)
   const h = hostedThen.length ? hostedStats(hostedThen) : null
-  const before = new Map(achievements(playStats(others), h, others).map((a) => [a.id, a]))
-  return achievements(playStats(upto), h, upto).flatMap((a): (Achievement & { change: AchievementChange })[] => {
-    const b = before.get(a.id)
+  return newlyDone(achievements(playStats(others), h, others), achievements(playStats(upto), h, upto))
+}
+
+/** 加上这一局前后比一比：新达成、升级、又达成一次的 */
+function newlyDone(before: Achievement[], after: Achievement[]): (Achievement & { change: AchievementChange })[] {
+  const was = new Map(before.map((a) => [a.id, a]))
+  return after.flatMap((a): (Achievement & { change: AchievementChange })[] => {
+    const b = was.get(a.id)
     if (!a.done) return []
     if (!b?.done) return [{ ...a, change: 'new' }]
     if (a.level > b.level) return [{ ...a, change: 'up' }]
     return (a.times ?? 0) > (b.times ?? 0) ? [{ ...a, change: 'again' }] : []
   })
+}
+
+/**
+ * 说书人带的这一局新达成的说书人成就（说书人结算页用）。这局的摘要在本机现算（还没同步上去也行，赞踩也是最新的），
+ * 别的局用账号里同步上来的，只算这局之前的
+ */
+export function hostGameAchievements(hosted: HostedGame[], game: HostedGame): (Achievement & { change: AchievementChange })[] {
+  const others = hosted.filter((g) => g.id !== game.id && g.savedAt <= game.savedAt)
+  const host = new Set(ACHIEVEMENTS.filter((d) => d.cat === 'host').map((d) => d.id))
+  const calc = (list: HostedGame[]) => achievements(playStats([]), list.length ? hostedStats(list) : null).filter((a) => host.has(a.id))
+  return newlyDone(calc(others), calc([...others, game]))
 }

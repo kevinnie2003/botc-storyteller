@@ -234,6 +234,11 @@ describe('个人表现', () => {
     expect(seatPerf(game, 7, roles).executedByTeam).toBe(true)
     // 6号是邪恶，不算
     expect(seatPerf(game, 5, roles).executedByTeam).toBeUndefined()
+    // 全票打飞：8 个人都投了，包括 8号自己（1号死了，交了死人票）；有人没投不算
+    const day1 = (voters: number[]) => ({ ...game, allLogs: [log(9), log(6, 1, [1]), log(10), log(4, 3, [3, 8]), vote(3, voters), log(6, 8, [8])] })
+    expect(seatPerf(day1([1, 2, 3, 4, 5, 6, 7, 8]), 7).unanimousOut).toBe(true)
+    expect(seatPerf(day1([1, 2, 3, 4, 5, 6, 7]), 7).unanimousOut).toBeUndefined()
+    expect(seatPerf(game, 7).unanimousOut).toBeUndefined()
     // 第三天只剩 4 人，2号提名 6号小恶魔被处决
     expect(seatPerf(game, 1)).toMatchObject({ clutchDemon: 1, firstNoms: 2, nomDays: 3, nomsTotal: 3 })
     expect(seatPerf(game, 2)).toMatchObject({ firstNoms: 1 })
@@ -507,6 +512,8 @@ describe('个人表现', () => {
     const swap2 = log(0, 3, [], ['僧侣']); swap2.playerTeams = [0]
     const g = { playersAssignedCharacters: [{}, {}, {}], allLogs: [...start, log(8), log(9), log(10), log(6, 1, [1]), log(11), become, turn, swap, log(10), swap2, log(6, 3, [3]), log(12, 3, [3])] }
     expect(seatPerf(g, 0)).toMatchObject({ passedDemon: true })
+    // 恶魔被舞蛇人换成了善良：不算把恶魔传给了别人
+    expect(seatPerf(g, 0, [{ name: '舞蛇人', evil: false }]).passedDemon).toBeUndefined()
     expect(seatPerf(g, 1)).toMatchObject({ roleChanges: 1, becameDemon: true })
     expect(seatPerf(g, 2)).toMatchObject({ roleChanges: 2, turned: 'evil', revived: 1 })
     expect(seatPerf(g, 2).becameDemon).toBeUndefined()
