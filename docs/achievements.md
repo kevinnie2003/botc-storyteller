@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 236 个成就（分级的算一个），手挑的稀有成就 71 个。
+一共 236 个成就（分级的算一个），手挑的稀有成就 72 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -17,11 +17,14 @@
 | 常客 | 玩满 10 局 | 分级 2/4 |  | Regular |  | GiTicket |
 | 老玩家 | 玩满 50 局 | 分级 3/4 |  | Veteran |  | GiMedal |
 | 老戏骨 | 玩满 100 局 | 分级 4/4 | ★ | Old hand |  | GiDramaMasks |
-| 首胜 | 赢下第一局 | 分级 1/2 |  | First win | `wins` | GiTrophyCup |
-| 常胜将军 | 赢满 25 局 | 分级 2/2 | ★ | Champion |  | GiLaurelsTrophy |
-| 三连胜 | 连赢 3 局 | 分级 1/3 |  | Hat trick | `streak` | GiFlame |
-| 五连胜 | 连赢 5 局 | 分级 2/3 |  | On fire |  | GiHeavyLightning |
-| 十连胜 | 连赢 10 局 | 分级 3/3 | ★ | Ten straight |  | GiRocket |
+| 首胜 | 赢下第一局 | 分级 1/4 |  | First win | `wins` | GiTrophyCup |
+| 小有斩获 | 赢满 10 局 | 分级 2/4 |  | On the board |  | GiPodium |
+| 常胜将军 | 赢满 25 局 | 分级 3/4 |  | Champion |  | GiLaurelsTrophy |
+| 战无不胜 | 赢满 50 局 | 分级 4/4 | ★ | Unstoppable |  | GiChampions |
+| 三连胜 | 连赢 3 局 | 分级 1/4 |  | Hat trick | `streak` | GiFlame |
+| 五连胜 | 连赢 5 局 | 分级 2/4 |  | On fire |  | GiHeavyLightning |
+| 七连胜 | 连赢 7 局 | 分级 3/4 |  | Seven straight |  | GiFireRing |
+| 十连胜 | 连赢 10 局 | 分级 4/4 | ★ | Ten straight |  | GiRocket |
 | 正义之师 | 在善良阵营赢 10 局 | 一次 |  | Force for good | `goodWin10` | GiCheckedShield |
 | 黑暗势力 | 在邪恶阵营赢 10 局 | 一次 |  | Dark forces | `evilWin10` | GiMoonBats |
 | 屡败屡战 | 连输 5 局还在玩 | 一次 |  | Never give up | `loseStreak` | GiMailedFist |
@@ -35,8 +38,10 @@
 | 百变 | 镇民、外来者、爪牙、恶魔都当过 | 一次 | ★ | Chameleon | `allTeams` | GiCardRandom |
 | 千面人 | 当过 20 个不同的角色 | 一次 | ★ | Many faces | `roles20` | GiCarnivalMask |
 | 本命角色 | 同一个角色玩 10 次 | 一次 | ★ | Signature role | `mainRole` | GiHeartKey |
-| 剧本通 | 玩过 3 个剧本 | 分级 1/2 |  | Well read | `scripts` | GiOpenBook |
-| 剧本收藏家 | 玩过 10 个剧本 | 分级 2/2 | ★ | Collector |  | GiBookshelf |
+| 换换口味 | 玩过 3 个剧本 | 分级 1/4 |  | Change of pace | `scripts` | GiOpenBook |
+| 剧本通 | 玩过 10 个剧本 | 分级 2/4 |  | Well read |  | GiBookPile |
+| 剧本收藏家 | 玩过 20 个剧本 | 分级 3/4 |  | Collector |  | GiBookshelf |
+| 博览群书 | 玩过 30 个剧本 | 分级 4/4 | ★ | Bookworm |  | GiSpellBook |
 | 情有独钟 | 同一个剧本玩 20 局 | 一次 |  | Devoted | `oneScript` | GiBookmark |
 | 一枪毙命 | 当猎手，恶魔白天死了，而且不是被处决的 | 多次 | ★ | One shot, one kill | `slayerShot` | GiCrossbow |
 | 贞洁之剑 | 当贞洁者被提名，提名你的人当场死了 | 多次 | ★ | Pure of heart | `virginSword` | GiLotusFlower |
@@ -62,9 +67,10 @@
 | 推翻神权 | 当无神论者，说书人票数过半被处决，善良赢了 | 多次 | ★ | No gods | `atheist` | GiBrokenTablet |
 | 护友心切 | 当侏儒，有人发起提名后，投票前当场死了 | 多次 |  | Protective friend | `gnome` | GiBadGnome |
 | 功成身退 | 当 F4（只在首夜得到信息的镇民），第一天被处决了 | 多次 |  | Job done | `f4Day1` | GiCoffin |
-| 情报员 | 当 F4（洗衣妇、厨师这类只在首夜得到信息的镇民）玩满 10 局 | 分级 1/3 |  | Informant | `f4Plays` | GiMagnifyingGlass |
-| 情报专家 | 当 F4 玩满 25 局 | 分级 2/3 |  | Intelligence expert |  | GiSpyglass |
-| 情报头子 | 当 F4 玩满 50 局 | 分级 3/3 | ★ | Spymaster |  | GiSpy |
+| 情报员 | 当 F4（洗衣妇、厨师这类只在首夜得到信息的镇民）玩满 5 局 | 分级 1/4 |  | Informant | `f4Plays` | GiMagnifyingGlass |
+| 情报专家 | 当 F4 玩满 10 局 | 分级 2/4 |  | Intelligence expert |  | GiSpyglass |
+| 情报头子 | 当 F4 玩满 20 局 | 分级 3/4 |  | Spymaster |  | GiSpy |
+| 情报之王 | 当 F4 玩满 30 局 | 分级 4/4 | ★ | Master of secrets |  | GiSpiderWeb |
 | 腹背受敌 | 当共情者，开局两边邻座都是邪恶 | 多次 |  | Surrounded | `empathFlanked` | GiTwoShadows |
 | 验明正身 | 当送葬者，恶魔被处决了 | 多次 |  | Positive ID | `undertaker` | GiTombstone |
 | 佛光普照 | 当僧侣，你守护了人的那晚是平安夜 | 多次 |  | Sanctuary | `monk` | GiPrayer |
@@ -140,8 +146,10 @@
 | 心想事成 | 当巫师许愿成功，邪恶赢了 | 多次 |  | Wish granted | `wizard` | GiMagicLamp |
 | 琴声悠扬 | 当街头风琴手，琴声整局没停过（一次也没让自己醉酒） | 多次 |  | The music plays on | `organGrinder` | GiPianoKeys |
 | 轮流带娃 | 小怪宝局里，所有邪恶玩家都照看过小怪宝，你是其中之一 | 多次 | ★ | Shared babysitting | `lilMonsta` | GiBabyBottle |
-| 恶魔得胜 | 当恶魔赢一局 | 分级 1/2 |  | Demon victory | `demonWin` | GiHornedSkull |
-| 恶魔领主 | 当恶魔赢 5 局 | 分级 2/2 | ★ | Demon lord |  | GiCrownedSkull |
+| 恶魔得胜 | 当恶魔赢一局 | 分级 1/4 |  | Demon victory | `demonWin` | GiHornedSkull |
+| 恶魔领主 | 当恶魔赢 3 局 | 分级 2/4 |  | Demon lord |  | GiCrownedSkull |
+| 魔王 | 当恶魔赢 5 局 | 分级 3/4 |  | Archfiend |  | GiImpLaugh |
+| 万魔之主 | 当恶魔赢 10 局 | 分级 4/4 | ★ | Lord of all demons |  | GiBatwingEmblem |
 | 天选之魔 | 连着两局拿到恶魔 | 多次 | ★ | Born Demon | `demonTwice` | GiDiceFire |
 | 反被蛇咬 | 当恶魔被舞蛇人选中，换成了舞蛇人 | 多次 | ★ | Bitten back | `charmedAway` | GiSnakeBite |
 | 被附身 | 开局是外来者，后来变成了恶魔（比如方古跳到你身上） | 多次 | ★ | Possessed | `possessed` | GiBrainTentacle |
@@ -156,7 +164,7 @@
 | 亡者大军 | 当亡骨魔，夜里死了一个爪牙 | 多次 |  | Army of the dead | `vigormortis` | GiRaiseZombie |
 | 不死之身 | 当痢蛭，票数过半上了处决台却没死 | 多次 | ★ | Undying | `lleech` | GiLeechingWorm |
 | 装死 | 当僵怖，票数过半上了处决台却没死 | 多次 |  | Playing dead | `zombuul` | GiShamblingZombie |
-| 一语成谶 | 当牙噶巴卜，一晚死了至少 3 个人 | 多次 |  | Famous last words | `yaggababble` | GiTalk |
+| 一语成谶 | 当牙噶巴卜，一晚死了至少 3 个人 | 多次 | ★ | Famous last words | `yaggababble` | GiTalk |
 | 按图索骥 | 当奥赫，一晚死了至少 2 个人 | 多次 |  | Right on target | `ojo` | GiEyeball |
 | 慢性毒药 | 当普卡，连着 3 晚都有人死 | 多次 |  | Slow poison | `pukka` | GiPoisonGas |
 | 众志成城 | 当军团，有人票数过半，但投票的全是邪恶，当天没被处决 | 多次 | ★ | Strength in numbers | `legion` | GiSpartanHelmet |
@@ -197,8 +205,10 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 猎魔人 | 投票处决了恶魔 | 分级 1/2 |  | Demon hunter | `demonHunter` | GiBowArrow |
-| 火眼金睛 | 投票处决恶魔 5 次 | 分级 2/2 | ★ | Eagle eye |  | GiAllSeeingEye |
+| 猎魔人 | 投票处决了恶魔 | 分级 1/4 |  | Demon hunter | `demonHunter` | GiBowArrow |
+| 火眼金睛 | 投票处决恶魔 5 次 | 分级 2/4 |  | Eagle eye |  | GiAllSeeingEye |
+| 降妖除魔 | 投票处决恶魔 10 次 | 分级 3/4 |  | Exorcist of the town |  | GiWingedSword |
+| 屠魔英雄 | 投票处决恶魔 25 次 | 分级 4/4 | ★ | Demonslayer |  | GiHolyGrail |
 | 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 多次 | ★ | Betrayal | `betrayal` | GiBackstab |
 | 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 | ★ | Ghost vote | `ghostVote` | GiGhostAlly |
 | 关键一票 | 你这一票刚好够处决 | 多次 |  | Deciding vote | `keyVote` | GiKey |
@@ -244,9 +254,10 @@
 | 闪电战 | 一局 30 分钟内打完 | 多次 |  | Blitz | `blitz` | GiFastArrow |
 | 史诗之战 | 一局打了至少 3 小时 | 多次 |  | Epic | `epic` | GiMountains |
 | 座无虚席 | 玩一局至少 15 人的 | 多次 |  | Full house | `bigTable` | GiRoundTable |
-| 守夜人 | 累计玩满 10 小时 | 分级 1/3 |  | Night watch | `hours` | GiCandleLight |
-| 通宵达旦 | 累计玩满 24 小时 | 分级 2/3 |  | All-nighter |  | GiCoffeeCup |
-| 钟楼常驻 | 累计玩满 100 小时 | 分级 3/3 | ★ | Clocktower resident |  | GiRingingBell |
+| 挑灯夜战 | 累计玩满 10 小时 | 分级 1/4 |  | Midnight oil | `hours` | GiCandleLight |
+| 通宵达旦 | 累计玩满 24 小时 | 分级 2/4 |  | All-nighter |  | GiCoffeeCup |
+| 钟楼常驻 | 累计玩满 50 小时 | 分级 3/4 |  | Clocktower resident |  | GiRingingBell |
+| 钟楼之魂 | 累计玩满 100 小时 | 分级 4/4 | ★ | Soul of the clocktower |  | GiSandsOfTime |
 | 连轴转 | 一天里玩 5 局 | 一次 |  | Back to back | `marathonDay` | GiClockwork |
 | 钟楼打卡 | 连续 7 天每天都玩了 | 一次 |  | Daily regular | `dayStreak` | GiCalendar |
 | 早鸟 | 一局在上午 6 点到 12 点之间结束 | 多次 |  | Early bird | `earlyBird` | GiRooster |
@@ -256,13 +267,14 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 众望所归 | 被同桌玩家投票评为本局 MVP | 分级 1/4 |  | People's choice | `peerMvp` | GiThumbUp |
-| 人气之星 | 被同桌玩家评为 MVP 5 次 | 分级 2/4 |  | Crowd favorite |  | GiPartyPopper |
-| 万众瞩目 | 被同桌玩家评为 MVP 20 次 | 分级 3/4 |  | In the spotlight |  | GiStarStruck |
-| 名人堂 | 被同桌玩家评为 MVP 50 次 | 分级 4/4 | ★ | Hall of Fame |  | GiAncientColumns |
-| 小有名气 | 累计得到 10 张 MVP 票 | 分级 1/3 |  | Getting Noticed | `peerVotes` | GiVote |
-| 人见人爱 | 累计得到 50 张 MVP 票 | 分级 2/3 |  | Everyone's Darling |  | GiLoveLetter |
-| 万人迷 | 累计得到 200 张 MVP 票 | 分级 3/3 | ★ | Heartthrob |  | GiCrownedHeart |
+| 脱颖而出 | 被同桌玩家投票评为本局 MVP | 分级 1/4 |  | Standout | `peerMvp` | GiThumbUp |
+| 人气之星 | 被同桌玩家评为 MVP 3 次 | 分级 2/4 |  | Crowd favorite |  | GiPartyPopper |
+| 众望所归 | 被同桌玩家评为 MVP 5 次 | 分级 3/4 |  | People's choice |  | GiStarStruck |
+| 名人堂 | 被同桌玩家评为 MVP 10 次 | 分级 4/4 | ★ | Hall of Fame |  | GiAncientColumns |
+| 小有名气 | 累计得到 10 张 MVP 票 | 分级 1/4 |  | Getting Noticed | `peerVotes` | GiVote |
+| 人见人爱 | 累计得到 25 张 MVP 票 | 分级 2/4 |  | Everyone's Darling |  | GiLoveLetter |
+| 人气爆棚 | 累计得到 50 张 MVP 票 | 分级 3/4 |  | Crowd favourite |  | GiStarsStack |
+| 万人迷 | 累计得到 100 张 MVP 票 | 分级 4/4 | ★ | Heartthrob |  | GiCrownedHeart |
 | 中流砥柱 | 在善良阵营被同桌玩家评为 MVP | 多次 |  | Pillar of the Town | `peerGoodMvp` | GiGuardedTower |
 | 八面玲珑 | 在善良、邪恶阵营都被同桌玩家评为过 MVP | 一次 |  | Both Sides Shine | `peerBothSides` | GiYinYang |
 | 一致好评 | 投 MVP 的人全都投了你（至少 5 票） | 多次 | ★ | Unanimous | `unanimous` | GiLaurelCrown |
@@ -271,9 +283,10 @@
 | 英魂不散 | 中途死了，还是被同桌玩家评为 MVP | 多次 |  | Spirit Lives On | `peerDeadMvp` | GiSparkSpirit |
 | 蝉联 | 连着两局被同桌玩家评为 MVP | 多次 | ★ | Back to Back | `peerRepeat` | GiLaurels |
 | 三连冠 | 连着三局被同桌玩家评为 MVP | 多次 | ★ | Three-peat | `peerThree` | GiPodiumWinner |
-| AI 钦点 | 被 AI 复盘评为 MVP | 分级 1/3 |  | AI's Pick | `mvp` | GiRobotAntennas |
-| AI 偏爱 | 被 AI 复盘评为 MVP 5 次 | 分级 2/3 |  | AI's Favorite |  | GiMicrochip |
-| AI 御用 | 被 AI 复盘评为 MVP 20 次 | 分级 3/3 | ★ | AI Approved |  | GiCircuitry |
+| AI 点赞 | 被 AI 复盘评为 MVP | 分级 1/4 |  | AI Thumbs Up | `mvp` | GiRobotAntennas |
+| AI 偏爱 | 被 AI 复盘评为 MVP 3 次 | 分级 2/4 |  | AI's Favorite |  | GiMicrochip |
+| AI 钦点 | 被 AI 复盘评为 MVP 5 次 | 分级 3/4 |  | AI's Pick |  | GiCircuitry |
+| AI 封神 | 被 AI 复盘评为 MVP 10 次 | 分级 4/4 | ★ | AI Legend |  | GiArtificialIntelligence |
 | 双料 MVP | 同一局里 AI 复盘和同桌玩家都评你为 MVP | 多次 |  | Double MVP | `doubleMvp` | GiGems |
 
 ## 一起玩的人
@@ -291,9 +304,10 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 说书人 | 带完一局 | 分级 1/3 |  | Storyteller | `host` | GiQuill |
-| 资深说书人 | 带完 10 局 | 分级 2/3 |  | Seasoned Storyteller |  | GiCrystalWand |
-| 传奇说书人 | 带完 50 局 | 分级 3/3 | ★ | Legendary Storyteller |  | GiCastle |
+| 说书人 | 带完一局 | 分级 1/4 |  | Storyteller | `host` | GiQuill |
+| 资深说书人 | 带完 10 局 | 分级 2/4 |  | Seasoned Storyteller |  | GiCrystalWand |
+| 说书宗师 | 带完 50 局 | 分级 3/4 |  | Grandmaster Storyteller |  | GiWizardStaff |
+| 传奇说书人 | 带完 100 局 | 分级 4/4 | ★ | Legendary Storyteller |  | GiCastle |
 | 大场面 | 带一局至少 15 人的 | 多次 |  | Big stage | `hostBig` | GiTheater |
 | 漫漫长夜 | 带一局打到第 6 天的 | 多次 |  | Long night | `hostLong` | GiNightSleep |
 | 势均力敌 | 带的一局打到只剩 3 人才分胜负 | 多次 |  | Down to the wire | `hostClose` | GiScales |
@@ -301,9 +315,10 @@
 | 熬鹰 | 带的一局打了至少 3 小时 | 多次 |  | Marathon session | `hostEpic` | GiEagleHead |
 | 本命剧本 | 同一个剧本带 20 次 | 一次 |  | Signature script | `hostMainScript` | GiBlackBook |
 | 百宝箱 | 带完 5 个不同的剧本 | 一次 |  | Treasure chest | `hostScripts` | GiOpenTreasureChest |
-| 小有口碑 | 带的局一共收到玩家 10 个赞 | 分级 1/3 |  | Well liked | `hostLikes` | GiCheerful |
-| 口碑说书人 | 带的局一共收到玩家 50 个赞 | 分级 2/3 |  | Fan favorite |  | GiStarMedal |
-| 金牌说书人 | 带的局一共收到玩家 200 个赞 | 分级 3/3 | ★ | Gold Storyteller |  | GiDiamondTrophy |
+| 小有口碑 | 带的局一共收到玩家 10 个赞 | 分级 1/4 |  | Well liked | `hostLikes` | GiCheerful |
+| 有口皆碑 | 带的局一共收到玩家 25 个赞 | 分级 2/4 |  | Universally praised |  | GiStarMedal |
+| 金牌说书人 | 带的局一共收到玩家 50 个赞 | 分级 3/4 |  | Gold Storyteller |  | GiDiamondTrophy |
+| 金字招牌 | 带的局一共收到玩家 100 个赞 | 分级 4/4 | ★ | Household name |  | GiFireworkRocket |
 | 好评如潮 | 带的一局收到至少 5 个赞，一个踩都没有 | 多次 | ★ | Rave reviews | `hostPraised` | GiWaves |
 | 众星捧月 | 带的一局全桌都点了赞（至少 5 人） | 多次 | ★ | Standing ovation | `hostAllLikes` | GiStarFormation |
 | 众口难调 | 带的一局赞和踩都至少有 2 个 | 多次 |  | Can’t please everyone | `hostMixed` | GiConversation |
