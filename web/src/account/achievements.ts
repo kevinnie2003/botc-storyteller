@@ -9,30 +9,31 @@ import { createElement, type ComponentType } from 'react'
 import type { IconType } from 'react-icons'
 // 徽章图标都来自 game-icons.net（CC BY 3.0，README 致谢里署了名），用 react-icons 的 gi 那套
 import {
-  GiAbacus, GiAlarmClock, GiAllSeeingEye, GiAnchor, GiAncientColumns, GiAngelWings, GiAngryEyes, GiBabyBottle, GiBackpack, GiBackstab, GiBadGnome,
-  GiBanana, GiBat, GiBattleAxe, GiBatWing, GiBeerStein, GiBlackBook, GiBodySwapping, GiBookmark, GiBookshelf, GiBowArrow, GiBowlOfRice, GiBowTie,
-  GiBrain, GiBrainTentacle, GiBrassKnuckles, GiBrokenHeart, GiBrokenRibbon, GiBrokenSkull, GiBrokenTablet, GiBugleCall, GiBullseye, GiBurningBook,
-  GiCalendar, GiCampfire, GiCancel, GiCandleLight, GiCardJoker, GiCardRandom, GiCarnivalMask, GiCastle, GiCauldron, GiCentipede, GiChainedHeart,
-  GiCheckedShield, GiCheerful, GiChemicalDrop, GiChessKing, GiChessKnight, GiChurch, GiCigar, GiCircuitry, GiClapperboard, GiCloak, GiClockwork,
-  GiClover, GiClown, GiCoffeeBeans, GiCoffeeCup, GiCoffin, GiConversation, GiCrackedShield, GiCrossbow, GiCrossedSwords, GiCrown, GiCrownedHeart,
-  GiCrownedSkull, GiCrownOfThorns, GiCrystalBall, GiCrystalWand, GiCultist, GiCycle, GiDevilMask, GiDiamondTrophy, GiDiceFire, GiDiceSixFacesThree,
-  GiDominoMask, GiDoubleFaceMask, GiDramaMasks, GiDrippingKnife, GiDunceCap, GiEagleHead, GiEvilBook, GiEvilFork, GiExecutionerHood, GiExitDoor,
-  GiEyeball, GiFairy, GiFamilyTree, GiFastArrow, GiFishingHook, GiFizzingFlask, GiFlame, GiFloatingGhost, GiFlyingFlag, GiFootprint, GiGavel,
-  GiGears, GiGemini, GiGems, GiGhost, GiGhostAlly, GiGiantSquid, GiGoat, GiGoblinHead, GiGuardedTower, GiGuillotine, GiHammerDrop, GiHand, GiHarpy,
-  GiHealing, GiHealingShield, GiHeartBeats, GiHeartKey, GiHeavyLightning, GiHolySymbol, GiHolyWater, GiHoodedFigure, GiHornedSkull, GiHourglass,
-  GiHumanTarget, GiHuntingHorn, GiIdea, GiInvisible, GiJesterHat, GiJuggler, GiKey, GiKneeling, GiKnightBanner, GiLantern, GiLaurelCrown, GiLaurels,
-  GiLaurelsTrophy, GiLeechingWorm, GiLifeBuoy, GiLifeInTheBalance, GiLinkedRings, GiLips, GiLotusFlower, GiLoveLetter, GiLoveMystery, GiLyre,
-  GiMagicLamp, GiMagicPalm, GiMagnet, GiMagnifyingGlass, GiMailedFist, GiMartini, GiMeatCleaver, GiMedal, GiMegaphone, GiMicrochip, GiMirrorMirror,
-  GiMoebiusTriangle, GiMonkeyWrench, GiMoon, GiMoonBats, GiMountains, GiMuscleUp, GiMusicalNotes, GiNewspaper, GiNightSleep, GiOgre, GiOpenBook,
-  GiOpenTreasureChest, GiPartyHat, GiPartyPopper, GiPeaceDove, GiPentagramRose, GiPianoKeys, GiPlagueDoctorProfile, GiPlainDagger, GiPodiumWinner,
-  GiPointing, GiPoisonBottle, GiPoisonGas, GiPopcorn, GiPoppy, GiPrayer, GiPuppet, GiQuill, GiRaiseZombie, GiRaven, GiRazor, GiRevolver,
-  GiRingingBell, GiRiotShield, GiRoastChicken, GiRobber, GiRobotAntennas, GiRocket, GiRockGolem, GiRockingChair, GiRooster, GiRose, GiRoundTable,
-  GiSacrificialDagger, GiScales, GiScreaming, GiScrollUnfurled, GiShakingHands, GiShamblingZombie, GiSharpSmile, GiShouting, GiSkeleton, GiSnake,
-  GiSnakeBite, GiSparkSpirit, GiSpartanHelmet, GiSpeaker, GiSpikedHalo, GiSprout, GiSpy, GiSpyglass, GiStamper, GiStarFormation, GiStarMedal,
-  GiStarStruck, GiStarSwirl, GiStoneWall, GiStopwatch, GiSun, GiSunrise, GiSwitchWeapon, GiSwordman, GiSyringe, GiTalk, GiTargetArrows, GiTavernSign,
+  GiAbacus, GiAlarmClock, GiAllSeeingEye, GiAnchor, GiAncientColumns, GiAngelWings, GiAngryEyes, GiArtificialIntelligence, GiBabyBottle, GiBackpack, GiBackstab,
+  GiBadGnome, GiBanana, GiBat, GiBattleAxe, GiBatWing, GiBatwingEmblem, GiBeerStein, GiBlackBook, GiBodySwapping, GiBookmark, GiBookPile,
+  GiBookshelf, GiBowArrow, GiBowlOfRice, GiBowTie, GiBrain, GiBrainTentacle, GiBrassKnuckles, GiBrokenHeart, GiBrokenRibbon, GiBrokenSkull, GiBrokenTablet,
+  GiBugleCall, GiBullseye, GiBurningBook, GiCalendar, GiCampfire, GiCancel, GiCandleLight, GiCardJoker, GiCardRandom, GiCarnivalMask, GiCastle,
+  GiCauldron, GiCentipede, GiChainedHeart, GiChampions, GiCheckedShield, GiCheerful, GiChemicalDrop, GiChessKing, GiChessKnight, GiChurch, GiCigar,
+  GiCircuitry, GiClapperboard, GiCloak, GiClockwork, GiClover, GiClown, GiCoffeeBeans, GiCoffeeCup, GiCoffin, GiConversation, GiCrackedShield,
+  GiCrossbow, GiCrossedSwords, GiCrown, GiCrownedHeart, GiCrownedSkull, GiCrownOfThorns, GiCrystalBall, GiCrystalWand, GiCultist, GiCycle, GiDevilMask,
+  GiDiamondTrophy, GiDiceFire, GiDiceSixFacesThree, GiDominoMask, GiDoubleFaceMask, GiDramaMasks, GiDrippingKnife, GiDunceCap, GiEagleHead, GiEvilBook, GiEvilFork,
+  GiExecutionerHood, GiExitDoor, GiEyeball, GiFairy, GiFamilyTree, GiFastArrow, GiFireRing, GiFireworkRocket, GiFishingHook, GiFizzingFlask, GiFlame,
+  GiFloatingGhost, GiFlyingFlag, GiFootprint, GiGavel, GiGears, GiGemini, GiGems, GiGhost, GiGhostAlly, GiGiantSquid, GiGoat,
+  GiGoblinHead, GiGuardedTower, GiGuillotine, GiHammerDrop, GiHand, GiHarpy, GiHealing, GiHealingShield, GiHeartBeats, GiHeartKey, GiHeavyLightning,
+  GiHolyGrail, GiHolySymbol, GiHolyWater, GiHoodedFigure, GiHornedSkull, GiHourglass, GiHumanTarget, GiHuntingHorn, GiIdea, GiImpLaugh, GiInvisible,
+  GiJesterHat, GiJuggler, GiKey, GiKneeling, GiKnightBanner, GiLantern, GiLaurelCrown, GiLaurels, GiLaurelsTrophy, GiLeechingWorm, GiLifeBuoy,
+  GiLifeInTheBalance, GiLinkedRings, GiLips, GiLotusFlower, GiLoveLetter, GiLoveMystery, GiLyre, GiMagicLamp, GiMagicPalm, GiMagnet, GiMagnifyingGlass,
+  GiMailedFist, GiMartini, GiMeatCleaver, GiMedal, GiMegaphone, GiMicrochip, GiMirrorMirror, GiMoebiusTriangle, GiMonkeyWrench, GiMoon, GiMoonBats,
+  GiMountains, GiMuscleUp, GiMusicalNotes, GiNewspaper, GiNightSleep, GiOgre, GiOpenBook, GiOpenTreasureChest, GiPartyHat, GiPartyPopper, GiPeaceDove,
+  GiPentagramRose, GiPianoKeys, GiPlagueDoctorProfile, GiPlainDagger, GiPodium, GiPodiumWinner, GiPointing, GiPoisonBottle, GiPoisonGas, GiPopcorn, GiPoppy,
+  GiPrayer, GiPuppet, GiQuill, GiRaiseZombie, GiRaven, GiRazor, GiRevolver, GiRingingBell, GiRiotShield, GiRoastChicken, GiRobber,
+  GiRobotAntennas, GiRocket, GiRockGolem, GiRockingChair, GiRooster, GiRose, GiRoundTable, GiSacrificialDagger, GiSandsOfTime, GiScales, GiScreaming,
+  GiScrollUnfurled, GiShakingHands, GiShamblingZombie, GiSharpSmile, GiShouting, GiSkeleton, GiSnake, GiSnakeBite, GiSparkSpirit, GiSpartanHelmet, GiSpeaker,
+  GiSpellBook, GiSpiderWeb, GiSpikedHalo, GiSprout, GiSpy, GiSpyglass, GiStamper, GiStarFormation, GiStarMedal, GiStarsStack, GiStarStruck,
+  GiStarSwirl, GiStoneWall, GiStopwatch, GiSun, GiSunrise, GiSwitchWeapon, GiSwordman, GiSyringe, GiTalk, GiTargetArrows, GiTavernSign,
   GiTeapotLeaves, GiTheater, GiThreeFriends, GiThroneKing, GiThumbUp, GiThunderStruck, GiTiara, GiTicket, GiTightrope, GiTombstone, GiTopHat,
   GiTransform, GiTrophyCup, GiTurban, GiTwoShadows, GiUnfriendlyFire, GiUnlitBomb, GiVisoredHelm, GiVoodooDoll, GiVortex, GiVote, GiWantedReward,
-  GiWaves, GiWheat, GiWindsock, GiWineBottle, GiWitchFlight, GiWolfHead, GiWolfTrap, GiWoodenFence, GiYinYang,
+  GiWaves, GiWheat, GiWindsock, GiWineBottle, GiWingedSword, GiWitchFlight, GiWizardStaff, GiWolfHead, GiWolfTrap, GiWoodenFence, GiYinYang,
 } from 'react-icons/gi'
 import { t } from '../i18n'
 import { isRoleName } from '../game/rules'
@@ -143,13 +144,16 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'wins', cat: 'games', calc: (c) => c.tier(c.s.wins), badge: [
       T(1, GiTrophyCup, () => t('首胜'), () => t('赢下第一局')),
+      T(10, GiPodium, () => t('小有斩获'), () => t('赢满 10 局')),
       T(25, GiLaurelsTrophy, () => t('常胜将军'), () => t('赢满 25 局')),
+      T(50, GiChampions, () => t('战无不胜'), () => t('赢满 50 局')),
     ],
   },
   {
     id: 'streak', cat: 'games', calc: (c) => c.tier(c.s.bestStreak), badge: [
       T(3, GiFlame, () => t('三连胜'), () => t('连赢 3 局')),
       T(5, GiHeavyLightning, () => t('五连胜'), () => t('连赢 5 局')),
+      T(7, GiFireRing, () => t('七连胜'), () => t('连赢 7 局')),
       T(10, GiRocket, () => t('十连胜'), () => t('连赢 10 局')),
     ],
   },
@@ -168,8 +172,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'mainRole', cat: 'roles', rare: true, badge: B(GiHeartKey, () => t('本命角色'), () => t('同一个角色玩 10 次')), calc: (c) => c.once(c.maxOf(c.s.roles.map((r) => r.games)), 10) },
   {
     id: 'scripts', cat: 'roles', calc: (c) => c.tier(c.s.scripts), badge: [
-      T(3, GiOpenBook, () => t('剧本通'), () => t('玩过 3 个剧本')),
-      T(10, GiBookshelf, () => t('剧本收藏家'), () => t('玩过 10 个剧本')),
+      T(3, GiOpenBook, () => t('换换口味'), () => t('玩过 3 个剧本')),
+      T(10, GiBookPile, () => t('剧本通'), () => t('玩过 10 个剧本')),
+      T(20, GiBookshelf, () => t('剧本收藏家'), () => t('玩过 20 个剧本')),
+      T(30, GiSpellBook, () => t('博览群书'), () => t('玩过 30 个剧本')),
     ],
   },
   { id: 'oneScript', cat: 'roles', badge: B(GiBookmark, () => t('情有独钟'), () => t('同一个剧本玩 20 局')), calc: (c) => c.once(c.maxOf(c.s.byScript.map((x) => x.games)), 20) },
@@ -199,9 +205,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'f4Day1', cat: 'roles', badge: B(GiCoffin, () => t('功成身退'), () => t('当 F4（只在首夜得到信息的镇民），第一天被处决了')), calc: (c) => c.many(c.perf((f, p) => isF4(p.role) && f.death === 'executed' && f.deathDay === 1)) },
   {
     id: 'f4Plays', cat: 'roles', calc: (c) => c.tier(c.count((p) => isF4(p.role))), badge: [
-      T(10, GiMagnifyingGlass, () => t('情报员'), () => t('当 F4（洗衣妇、厨师这类只在首夜得到信息的镇民）玩满 10 局')),
-      T(25, GiSpyglass, () => t('情报专家'), () => t('当 F4 玩满 25 局')),
-      T(50, GiSpy, () => t('情报头子'), () => t('当 F4 玩满 50 局')),
+      T(5, GiMagnifyingGlass, () => t('情报员'), () => t('当 F4（洗衣妇、厨师这类只在首夜得到信息的镇民）玩满 5 局')),
+      T(10, GiSpyglass, () => t('情报专家'), () => t('当 F4 玩满 10 局')),
+      T(20, GiSpy, () => t('情报头子'), () => t('当 F4 玩满 20 局')),
+      T(30, GiSpiderWeb, () => t('情报之王'), () => t('当 F4 玩满 30 局')),
     ],
   },
   { id: 'empathFlanked', cat: 'roles', badge: B(GiTwoShadows, () => t('腹背受敌'), () => t('当共情者，开局两边邻座都是邪恶')), calc: (c) => c.many(c.perf((f) => !!f.empathFlanked)) },
@@ -282,7 +289,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'demonWin', cat: 'roles', repeat: true, calc: (c) => c.tier(c.teamWin('demon')), badge: [
       T(1, GiHornedSkull, () => t('恶魔得胜'), () => t('当恶魔赢一局')),
-      T(5, GiCrownedSkull, () => t('恶魔领主'), () => t('当恶魔赢 5 局')),
+      T(3, GiCrownedSkull, () => t('恶魔领主'), () => t('当恶魔赢 3 局')),
+      T(5, GiImpLaugh, () => t('魔王'), () => t('当恶魔赢 5 局')),
+      T(10, GiBatwingEmblem, () => t('万魔之主'), () => t('当恶魔赢 10 局')),
     ],
   },
   { id: 'demonTwice', cat: 'roles', rare: true, badge: B(GiDiceFire, () => t('天选之魔'), () => t('连着两局拿到恶魔')), calc: (c) => c.many(c.demonPairs) },
@@ -299,7 +308,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'vigormortis', cat: 'roles', badge: B(GiRaiseZombie, () => t('亡者大军'), () => t('当亡骨魔，夜里死了一个爪牙')), calc: (c) => c.many(c.perf((f) => !!f.vigorMinion)) },
   { id: 'lleech', cat: 'roles', rare: true, badge: B(GiLeechingWorm, () => t('不死之身'), () => t('当痢蛭，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.lleechSurvive)) },
   { id: 'zombuul', cat: 'roles', badge: B(GiShamblingZombie, () => t('装死'), () => t('当僵怖，票数过半上了处决台却没死')), calc: (c) => c.many(c.perf((f) => !!f.zombuulSurvive)) },
-  { id: 'yaggababble', cat: 'roles', badge: B(GiTalk, () => t('一语成谶'), () => t('当牙噶巴卜，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.yaggaBurst)) },
+  { id: 'yaggababble', cat: 'roles', rare: true, badge: B(GiTalk, () => t('一语成谶'), () => t('当牙噶巴卜，一晚死了至少 3 个人')), calc: (c) => c.many(c.perf((f) => !!f.yaggaBurst)) },
   { id: 'ojo', cat: 'roles', badge: B(GiEyeball, () => t('按图索骥'), () => t('当奥赫，一晚死了至少 2 个人')), calc: (c) => c.many(c.perf((f) => !!f.ojoDouble)) },
   { id: 'pukka', cat: 'roles', badge: B(GiPoisonGas, () => t('慢性毒药'), () => t('当普卡，连着 3 晚都有人死')), calc: (c) => c.many(c.perf((f) => !!f.pukkaChain)) },
   { id: 'legion', cat: 'roles', rare: true, badge: B(GiSpartanHelmet, () => t('众志成城'), () => t('当军团，有人票数过半，但投票的全是邪恶，当天没被处决')), calc: (c) => c.many(c.perf((f) => !!f.legionHold)) },
@@ -338,6 +347,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     id: 'demonHunter', cat: 'play', repeat: true, calc: (c) => c.tier(c.s.perf.votedDemon), badge: [
       T(1, GiBowArrow, () => t('猎魔人'), () => t('投票处决了恶魔')),
       T(5, GiAllSeeingEye, () => t('火眼金睛'), () => t('投票处决恶魔 5 次')),
+      T(10, GiWingedSword, () => t('降妖除魔'), () => t('投票处决恶魔 10 次')),
+      T(25, GiHolyGrail, () => t('屠魔英雄'), () => t('投票处决恶魔 25 次')),
     ],
   },
   { id: 'betrayal', cat: 'play', rare: true, badge: B(GiBackstab, () => t('大义灭亲'), () => t('自己是邪恶，却投票处决了恶魔')), calc: (c) => c.many(c.perf((f, p) => p.evil && f.votedDemon > 0)) },
@@ -384,9 +395,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'bigTable', cat: 'length', badge: B(GiRoundTable, () => t('座无虚席'), () => t('玩一局至少 15 人的')), calc: (c) => c.many(c.count((p) => p.playerCount >= BIG_TABLE), BIG_TABLE, c.maxOf(c.plays.map((p) => p.playerCount))) },
   {
     id: 'hours', cat: 'length', calc: (c) => c.tier(Math.floor(c.s.perf.minutes / 60)), badge: [
-      T(10, GiCandleLight, () => t('守夜人'), () => t('累计玩满 10 小时')),
+      T(10, GiCandleLight, () => t('挑灯夜战'), () => t('累计玩满 10 小时')),
       T(24, GiCoffeeCup, () => t('通宵达旦'), () => t('累计玩满 24 小时')),
-      T(100, GiRingingBell, () => t('钟楼常驻'), () => t('累计玩满 100 小时')),
+      T(50, GiRingingBell, () => t('钟楼常驻'), () => t('累计玩满 50 小时')),
+      T(100, GiSandsOfTime, () => t('钟楼之魂'), () => t('累计玩满 100 小时')),
     ],
   },
   { id: 'marathonDay', cat: 'length', badge: B(GiClockwork, () => t('连轴转'), () => t('一天里玩 5 局')), calc: (c) => c.once(c.maxOf([...c.byDay.values()].map((ps) => ps.length)), 5) },
@@ -397,18 +409,19 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ——— MVP ———
   {
     id: 'peerMvp', cat: 'mvp', repeat: true, calc: (c) => c.tier(c.s.peerMvp.mvp), badge: [
-      T(1, GiThumbUp, () => t('众望所归'), () => t('被同桌玩家投票评为本局 MVP')),
-      T(5, GiPartyPopper, () => t('人气之星'), () => t('被同桌玩家评为 MVP 5 次')),
-      T(20, GiStarStruck, () => t('万众瞩目'), () => t('被同桌玩家评为 MVP 20 次')),
-      T(50, GiAncientColumns, () => t('名人堂'), () => t('被同桌玩家评为 MVP 50 次')),
+      T(1, GiThumbUp, () => t('脱颖而出'), () => t('被同桌玩家投票评为本局 MVP')),
+      T(3, GiPartyPopper, () => t('人气之星'), () => t('被同桌玩家评为 MVP 3 次')),
+      T(5, GiStarStruck, () => t('众望所归'), () => t('被同桌玩家评为 MVP 5 次')),
+      T(10, GiAncientColumns, () => t('名人堂'), () => t('被同桌玩家评为 MVP 10 次')),
     ],
   },
   {
     // 投给你的 MVP 票加起来（没当选的那几局的票也算）
     id: 'peerVotes', cat: 'mvp', calc: (c) => c.tier(c.s.peerMvp.votes), badge: [
       T(10, GiVote, () => t('小有名气'), () => t('累计得到 10 张 MVP 票')),
-      T(50, GiLoveLetter, () => t('人见人爱'), () => t('累计得到 50 张 MVP 票')),
-      T(200, GiCrownedHeart, () => t('万人迷'), () => t('累计得到 200 张 MVP 票')),
+      T(25, GiLoveLetter, () => t('人见人爱'), () => t('累计得到 25 张 MVP 票')),
+      T(50, GiStarsStack, () => t('人气爆棚'), () => t('累计得到 50 张 MVP 票')),
+      T(100, GiCrownedHeart, () => t('万人迷'), () => t('累计得到 100 张 MVP 票')),
     ],
   },
   { id: 'peerGoodMvp', cat: 'mvp', badge: B(GiGuardedTower, () => t('中流砥柱'), () => t('在善良阵营被同桌玩家评为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && !p.evil)) },
@@ -422,9 +435,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // AI 复盘评的 MVP 少一点，以玩家评选为主
   {
     id: 'mvp', cat: 'mvp', repeat: true, calc: (c) => c.tier(c.s.mvp.win + c.s.mvp.lose + c.s.mvp.mvp), badge: [
-      T(1, GiRobotAntennas, () => t('AI 钦点'), () => t('被 AI 复盘评为 MVP')),
-      T(5, GiMicrochip, () => t('AI 偏爱'), () => t('被 AI 复盘评为 MVP 5 次')),
-      T(20, GiCircuitry, () => t('AI 御用'), () => t('被 AI 复盘评为 MVP 20 次')),
+      T(1, GiRobotAntennas, () => t('AI 点赞'), () => t('被 AI 复盘评为 MVP')),
+      T(3, GiMicrochip, () => t('AI 偏爱'), () => t('被 AI 复盘评为 MVP 3 次')),
+      T(5, GiCircuitry, () => t('AI 钦点'), () => t('被 AI 复盘评为 MVP 5 次')),
+      T(10, GiArtificialIntelligence, () => t('AI 封神'), () => t('被 AI 复盘评为 MVP 10 次')),
     ],
   },
   { id: 'doubleMvp', cat: 'mvp', badge: B(GiGems, () => t('双料 MVP'), () => t('同一局里 AI 复盘和同桌玩家都评你为 MVP')), calc: (c) => c.many(c.count((p) => !!p.peerMvp && (p.mvp?.length ?? 0) > 0)) },
@@ -442,7 +456,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     id: 'host', cat: 'host', calc: (c) => c.tier(c.h?.finished ?? 0), badge: [
       T(1, GiQuill, () => t('说书人'), () => t('带完一局')),
       T(10, GiCrystalWand, () => t('资深说书人'), () => t('带完 10 局')),
-      T(50, GiCastle, () => t('传奇说书人'), () => t('带完 50 局')),
+      T(50, GiWizardStaff, () => t('说书宗师'), () => t('带完 50 局')),
+      T(100, GiCastle, () => t('传奇说书人'), () => t('带完 100 局')),
     ],
   },
   { id: 'hostBig', cat: 'host', badge: B(GiTheater, () => t('大场面'), () => t('带一局至少 15 人的')), calc: (c) => c.many(c.h?.bigGames ?? 0, BIG_TABLE, c.h?.maxPlayers ?? 0) },
@@ -455,8 +470,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'hostLikes', cat: 'host', calc: (c) => c.tier(c.h?.likes ?? 0), badge: [
       T(10, GiCheerful, () => t('小有口碑'), () => t('带的局一共收到玩家 10 个赞')),
-      T(50, GiStarMedal, () => t('口碑说书人'), () => t('带的局一共收到玩家 50 个赞')),
-      T(200, GiDiamondTrophy, () => t('金牌说书人'), () => t('带的局一共收到玩家 200 个赞')),
+      T(25, GiStarMedal, () => t('有口皆碑'), () => t('带的局一共收到玩家 25 个赞')),
+      T(50, GiDiamondTrophy, () => t('金牌说书人'), () => t('带的局一共收到玩家 50 个赞')),
+      T(100, GiFireworkRocket, () => t('金字招牌'), () => t('带的局一共收到玩家 100 个赞')),
     ],
   },
   { id: 'hostPraised', cat: 'host', rare: true, badge: B(GiWaves, () => t('好评如潮'), () => t('带的一局收到至少 5 个赞，一个踩都没有')), calc: (c) => c.many(c.h?.praised ?? 0) },
