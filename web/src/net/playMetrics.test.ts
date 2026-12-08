@@ -387,6 +387,8 @@ describe('个人表现', () => {
     // 1号城镇公告员：4号爪牙提名
     expect(seatPerf(g(card(1, '城镇公告员'), log(8), log(9), log(10), log(4, 4, [4, 2])), 0).crierMinion).toBe(true)
     expect(seatPerf(g(card(1, '城镇公告员'), log(8), log(9), log(10), log(4, 3, [3, 2])), 0).crierMinion).toBeUndefined()
+    // 公告员已经死了，夜里收不到
+    expect(seatPerf(g(card(1, '城镇公告员'), log(8), log(9), log(6, 1, [1]), log(10), log(4, 4, [4, 2])), 0).crierMinion).toBeUndefined()
     // 1号卖花女孩：6号恶魔举手
     expect(seatPerf(g(card(1, '卖花女孩'), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [3, 6])), 0).flowergirlDemon).toBe(true)
     expect(seatPerf(g(card(1, '卖花女孩'), log(8), log(9), log(10), log(4, 3, [3, 2]), vote(3, [3])), 0).flowergirlDemon).toBeUndefined()
@@ -628,3 +630,43 @@ describe('处决台、麻脸巫婆、保持阵营', () => {
   })
 })
 
+
+describe('提名当场死（记录里死亡排在提名前面）', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (who: number, effect: string, from: string) => Object.assign(log(1, who), { message: effect, source: from })
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+
+  it('女巫诅咒的人提名后死了：先记死亡、投完票才记提名，也认得；精神病患者不算杀人', () => {
+    const l = [card(2, '女巫', 2), card(4, '精神病患者', 2), log(8), log(9), mark(3, '被诅咒', '女巫'), log(10), log(6, 3, [3]), log(4, 3, [3, 5]), vote(3, [3])] // i18n-ignore 测试用的标记
+    expect(seatPerf(g(...l), 1).witchCurse).toBe(true)
+    expect(seatPerf(g(...l), 3).psychoKill).toBeUndefined()
+    // 死了以后算的是白天死的，不是昨晚死的
+    expect(seatPerf(g(...l), 2).death).toBe('day')
+  })
+
+  it('没投票就放弃的提名不进记录：挂着女巫昨晚的标记白天死了也算', () => {
+    const l = [card(2, '女巫', 2), log(8), log(9), mark(3, '被诅咒', '女巫'), log(10), log(6, 3, [3])] // i18n-ignore 测试用的标记
+    expect(seatPerf(g(...l), 1).witchCurse).toBe(true)
+    // 隔了一晚的标记不算
+    expect(seatPerf(g(card(2, '女巫', 2), log(8), log(9), mark(3, '被诅咒', '女巫'), log(10), log(11), log(10), log(6, 3, [3])), 1).witchCurse).toBeUndefined() // i18n-ignore
+  })
+
+  it('贞洁者、魔像：死亡在提名前面也认得；别人的提名不算', () => {
+    expect(seatPerf(g(card(2, '贞洁者'), log(8), log(9), log(10), log(6, 3, [3]), log(4, 3, [3, 2]), vote(3, [3])), 1).virginKill).toBe(true)
+    expect(seatPerf(g(card(2, '魔像', 1), log(8), log(9), log(10), log(6, 5, [5]), log(4, 2, [2, 5]), vote(2, [2])), 1).golemKill).toBe(true)
+    expect(seatPerf(g(card(2, '魔像', 1), log(8), log(9), log(10), log(6, 5, [5]), log(4, 3, [3, 4]), vote(3, [3])), 1).golemKill).toBeUndefined()
+  })
+})
+
+describe('鹰身女妖、洗脑师：白天死的得是她昨晚选的人', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const said = (seat: number, message: string, seats: number[] = []) => Object.assign(log(3, seat, seats), { message })
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+  it('手机上选了 4号、5号，白天死的是 9号：不算；死的是 5号：算；没用手机选的照旧', () => {
+    const start = [card(1, '鹰身女妖', 2), log(8), log(9), said(1, '选了 4号、5号', [4, 5]), log(10)]
+    expect(seatPerf(g(...start, log(6, 9, [9])), 0).harpyExec).toBeUndefined()
+    expect(seatPerf(g(...start, log(6, 5, [5])), 0).harpyExec).toBe(true)
+    expect(seatPerf(g(card(1, '鹰身女妖', 2), log(8), log(9), log(10), log(6, 9, [9])), 0).harpyExec).toBe(true)
+    expect(seatPerf(g(card(1, '洗脑师', 2), log(8), log(9), said(1, '选了 3号', [3]), log(10), log(6, 4, [4])), 0).cerenovusExec).toBeUndefined()
+  })
+})
