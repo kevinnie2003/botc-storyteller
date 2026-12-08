@@ -14,7 +14,7 @@ import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
-import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, type Achievement, type BadgeInfo, type Category } from './achievements'
+import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -758,7 +758,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
         const got = gameAchievements(plays, hosted, gameId)
         setList(got)
         // 告诉说书人（他的结算页做成就统计）
-        onListRef.current?.(got.filter((a) => BADGES[a.id]).map((a) => ({ id: a.id, level: a.level, change: a.change, ...(a.times ? { times: a.times } : {}) })))
+        onListRef.current?.(toNotes(got))
       } catch { /* 读不到就不显示 */ }
     }
     // 中转广播完才记战绩（AI 复盘好了也是再记一遍），等一下再读

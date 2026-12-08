@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { relayURL } from './relay'
 import { t } from '../i18n'
-import type { AccountUser, AuthResult, PlayRecord, FinalInfo, HostedGame } from './protocol'
+import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, HostedGame } from './protocol'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -114,6 +114,10 @@ export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.
 /** 不计入（或恢复计入）说书人战绩里的一局；改完发 plays-changed，账号页重新读 */
 export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
+/** 这局我新达成的成就（按现在的规则重算的）传给中转，说书人结算页的成就统计用（account/endNotes.ts） */
+export const postEndNotes = (gameId: string, list: AchievementNote[]) => accountAPI<{ ok: true }>(`/me/plays/${encodeURIComponent(gameId)}/achievements`, { body: { list } })
+/** 一局里各座位重算过的成就（不用登录）：座位从 0 开始 */
+export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */
 export async function refreshAccount() {

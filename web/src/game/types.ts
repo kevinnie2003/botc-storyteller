@@ -76,6 +76,8 @@ export interface EndSummary {
   achievements?: (AchievementNote[] | null)[]
   /** 玩家给说书人点的赞、踩（匿名，只有数量） */
   rating?: { up: number; down: number }
+  /** 这局在玩家战绩里的编号（同一个存档结束第二次时和 gameID 不一样，见 EndedInfo.playId）：结算页按它取玩家重算过的成就 */
+  playId?: string
 }
 
 export interface GameSaveData {

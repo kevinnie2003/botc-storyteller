@@ -425,6 +425,7 @@ function keepEndSummary(room: RoomInfo | null) {
   const rating = ended.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : s.endSummary?.rating
   const summary: EndSummary = {
     names: room.seats.map((x) => (x.taken ? x.name : '')), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
+    ...(ended.playId ? { playId: ended.playId } : {}),
   }
   if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return
   setGame({ endSummary: summary })
