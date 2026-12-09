@@ -1,6 +1,7 @@
 // 中转（relay/）返回的错误文字。中转只写中文，网页收到后用 t(message) 翻译，所以这里的键要和 relay/src 里一字不差
 export default {
   '房间号用完了，请稍后再试': 'No room codes left. Please try again later.',
+  '开房间太频繁了，请过一分钟再试': 'Too many rooms opened. Please try again in a minute.',
   '房间号不对': 'Wrong room code',
   '不是这个房间的说书人': 'You are not the Storyteller of this room',
   '需要 WebSocket': 'WebSocket required',

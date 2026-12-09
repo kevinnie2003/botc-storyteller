@@ -7,10 +7,15 @@ export const dayText = (ms: number) => new Date(ms).toLocaleDateString(locale, {
 /** 20:05 */
 export const clockText = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })
 
+/** 玩了几小时几分钟（四舍五入到分钟） */
+export function lengthParts(ms: number): { h: number; m: number } {
+  const total = Math.max(0, Math.round(ms / 60000))
+  return { h: Math.floor(total / 60), m: total % 60 }
+}
+
 /** 2 小时 26 分钟；不到一小时只写分钟 */
 export function lengthText(ms: number): string {
-  const total = Math.max(0, Math.round(ms / 60000))
-  const h = Math.floor(total / 60), m = total % 60
+  const { h, m } = lengthParts(ms)
   return h > 0 ? t('{h} 小时 {m} 分钟', { h, m }) : t('{n} 分钟', { n: m })
 }
 

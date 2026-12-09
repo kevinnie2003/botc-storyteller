@@ -12,6 +12,7 @@ export default {
   '本机的存档保留，不再同步。': 'Saves on this device stay, but stop syncing.',
   '之后入座不再记战绩。': 'Your games will no longer be recorded.',
   '退出登录': 'Sign out',
+  '退出所有设备': 'Sign out everywhere',
   '删除账号': 'Delete account',
   '删除账号和全部数据？': 'Delete your account and all data?',
   '云端的存档、复盘和战绩会全部删除，无法恢复。本机的存档保留。': 'Cloud saves, recaps and stats will be deleted for good. Saves on this device stay.',

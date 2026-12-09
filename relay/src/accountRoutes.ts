@@ -1,6 +1,8 @@
 // 账号的接口（都在中转上）：
 //   POST /auth/google   {credential}                用 Google 账号登录（credential 是 Google 给的 ID token），第一次就新建账号
 //   POST /auth/logout                               退出这台设备
+//   POST /auth/logout-all                           退出所有设备（丢了手机时用）
+// 登录口令 90 天没用过就失效（accounts.ts 的 SESSION_TTL）
 //   GET  /me                                        我是谁
 //   POST /me/username   {username}                  改用户名（登录也用新的）
 //   POST /me/prefs      {hideStats}                 隐藏或显示自己的战绩（战绩照样记）
@@ -12,13 +14,12 @@
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
-//   POST /me/plays/<gameId>/achievements {list}     这局我新达成的成就（手机按现在的规则重算的），说书人结算页的成就统计用
-//   GET  /plays/<gameId>/achievements               一局里各座位重算过的成就 {seats: {座位: [...]}}，不用登录（局的编号只有同桌的人知道）
+//   GET  /plays/<gameId>/achievements               一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
-import { cleanNotes } from './accounts'
 import { verifyGoogleToken } from './google'
-import type { SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, SyncRequest } from '../../web/src/net/protocol'
+import type { Accounts } from './accounts'
 
 const headers = {
   'Content-Type': 'application/json',
@@ -45,8 +46,40 @@ const validID = (id: string | undefined): id is string => !!id && id.length <= 8
 export async function handleEndNotes(env: Env, gameId: string): Promise<Response> {
   if (!gameId || gameId.length > 80) return json({ error: '格式不对' }, 400)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
-  return json({ seats: await accounts.endNotes(gameId) })
+  // 加对照表以前记的战绩：第一次用时把所有账号的战绩扫一遍补进去（只补一次）
+  if (!(await accounts.playUsersFilled())) {
+    for (const u of await accounts.allUsers()) {
+      const plays = await env.USERDATA.get(env.USERDATA.idFromName(u.id)).rawPlays()
+      await accounts.addPlayUsers(plays.map((p) => ({ gameId: p.gameId, userId: u.id })))
+    }
+    await accounts.markPlayUsersFilled()
+  }
+  // 每个账号按他现在的全部战绩算这一局新达成的（改了算法以前的局也跟着变）
+  const seats: Record<number, AchievementNote[]> = {}
+  await Promise.all((await accounts.playUsers(gameId)).map(async (id) => {
+    const r = await env.USERDATA.get(env.USERDATA.idFromName(id)).endNotes(gameId)
+    if (r) seats[r.seat] = r.notes
+  }))
+  return json({ seats })
 }
+
+/**
+ * 读数据的请求（GET）验证过的口令记 30 秒，不用每次都问全站唯一的 Accounts（人多了它会排队）。
+ * 改东西的请求照样每次问；退出、退出所有设备、删账号时清掉
+ */
+const verified = new Map<string, { user: AccountUser; until: number }>()
+const VERIFY_CACHE_MS = 30_000
+async function verifyFor(accounts: DurableObjectStub<Accounts>, token: string, cacheable: boolean): Promise<AccountUser | null> {
+  const now = Date.now()
+  const hit = verified.get(token)
+  if (cacheable && hit && hit.until > now) return hit.user
+  const user = await accounts.verify(token)
+  if (user) verified.set(token, { user, until: now + VERIFY_CACHE_MS })
+  else verified.delete(token)
+  if (verified.size > 5000) verified.clear()
+  return user
+}
+const forgetUser = (id: string) => { for (const [k, v] of verified) if (v.user.id === id) verified.delete(k) }
 
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
@@ -62,15 +95,28 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
         if (!profile) return json({ error: 'Google 登录没有成功，请再试一次' }, 400)
         return json(await accounts.googleLogin(profile.sub, profile.name))
       }
-      case 'logout': await accounts.logout(bearer(request)); return json({ ok: true })
+      case 'logout': {
+        const hit = verified.get(bearer(request))
+        if (hit) forgetUser(hit.user.id)
+        await accounts.logout(bearer(request))
+        return json({ ok: true })
+      }
+      case 'logout-all': {
+        const user = await accounts.verify(bearer(request))
+        if (!user || !(await accounts.logoutAll(bearer(request)))) return json({ error: '请重新登录' }, 401)
+        forgetUser(user.id)
+        return json({ ok: true })
+      }
     }
     return json({ error: 'not found' }, 404)
   }
 
   if (parts[0] !== 'me') return json({ error: 'not found' }, 404)
   const token = bearer(request)
-  const user = await accounts.verify(token)
+  const user = await verifyFor(accounts, token, method === 'GET')
   if (!user) return json({ error: '请重新登录' }, 401)
+  // 改东西（改名、隐藏战绩等）后，记着的用户信息作废
+  if (method !== 'GET') forgetUser(user.id)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
@@ -83,6 +129,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return reply(await accounts.setHideStats(token, b.hideStats === true))
   }
   if (parts[1] === 'delete' && method === 'POST') {
+    forgetUser(user.id)
     const r = await accounts.deleteUser(token)
     if ('error' in r) return json(r, 400)
     await data.wipe()
@@ -105,16 +152,6 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const b = await body<{ hidden: boolean }>(request)
     if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不对' }, 400)
     await data.setHostedHidden(id, b.hidden)
-    return json({ ok: true })
-  }
-  if (parts[1] === 'plays' && parts.length === 4 && parts[3] === 'achievements' && method === 'POST') {
-    const id = decodeURIComponent(parts[2])
-    const b = await body<{ list?: unknown }>(request)
-    if (!b || id.length > 80) return json({ error: '格式不对' }, 400)
-    const seat = await data.playSeat(id)
-    if (seat === null) return json({ error: '战绩里没有这一局' }, 404)
-    // 隐藏了战绩：不给说书人看，存过的也删掉
-    await accounts.setEndNotes(id, seat, user.id, user.hideStats ? null : cleanNotes(b.list))
     return json({ ok: true })
   }
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {

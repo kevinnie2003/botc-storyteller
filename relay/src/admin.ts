@@ -4,12 +4,17 @@
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
 //   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
+//   GET    /admin/stats                              用户数、最近 7 天新用户和登录过的人、记了几局
+//   POST   /admin/daily                              马上跑一次定时任务（清口令、重算、备份一批用户），返回做了什么
+//   GET    /admin/backups                            R2 里有哪些天的备份
+//   POST   /admin/restore {user, day}                把一个账号的数据换成那天备份里的（会覆盖现在的，先确认）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
 //   POST   /admin/plays/<gameId>/rebuild {from, seats}  按 from 账号里存的复盘，给 seats（{ 账号: 座位 }）里的账号重新记这一局
 //                                                    （他们自己的那条被别的局盖掉了时用；已经有这一局的账号不动）
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
+import { backupDays, runDaily } from './daily'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
@@ -34,6 +39,20 @@ async function findPlays(env: Env, match: (p: PlayRecord) => boolean): Promise<F
   for (const u of users) {
     const plays = await env.USERDATA.get(env.USERDATA.idFromName(u.id)).rawPlays()
     for (const play of plays) if (match(play)) out.push({ userId: u.id, username: u.name, play })
+  }
+  return out
+}
+
+/** 一局记在了哪些账号上：查对照表（play_users），表里没有的（以前的）才扫全部账号 */
+async function findPlaysOf(env: Env, gameId: string): Promise<Found[]> {
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  const ids = await accounts.playUsersAll(gameId)
+  if (!ids.length) return findPlays(env, (p) => p.gameId === gameId)
+  const names = await accounts.usernames(ids)
+  const out: Found[] = []
+  for (const id of ids) {
+    const play = (await env.USERDATA.get(env.USERDATA.idFromName(id)).rawPlays()).find((p) => p.gameId === gameId)
+    if (play) out.push({ userId: id, username: names[id] ?? id, play })
   }
   return out
 }
@@ -82,6 +101,19 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (!env.ADMIN_TOKEN || !same(token, env.ADMIN_TOKEN)) return json({ error: 'not found' }, 404)
   const method = request.method
   if (parts[1] === 'games' && method === 'GET') return adminGames(env, parts, url)
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
+  if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
+  if (parts[1] === 'backups' && method === 'GET') return env.BACKUP ? json(await backupDays(env.BACKUP)) : json({ error: '没有绑定 R2（BACKUP）' }, 400)
+  if (parts[1] === 'restore' && method === 'POST') {
+    if (!env.BACKUP) return json({ error: '没有绑定 R2（BACKUP）' }, 400)
+    const b = (await request.json().catch(() => null)) as { user?: string; day?: string } | null
+    if (!b?.user || !/^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) return json({ error: '要 user 和 day（YYYY-MM-DD）' }, 400)
+    const obj = await env.BACKUP.get(`${b.day}/users/${b.user}.json.gz`)
+    if (!obj) return json({ error: '那天没有这个账号的备份' }, 404)
+    await env.USERDATA.get(env.USERDATA.idFromName(b.user)).importGz(await obj.arrayBuffer())
+    return json({ restored: b.user, day: b.day })
+  }
   if (parts[1] !== 'plays') return json({ error: 'not found' }, 404)
 
   if (parts.length === 2 && method === 'GET') {
@@ -108,7 +140,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   let gameId = ''
   try { gameId = decodeURIComponent(parts[2] ?? '') } catch { /* 下面报错 */ }
   if (!gameId || parts.length > 4) return json({ error: 'not found' }, 404)
-  const found = await findPlays(env, (p) => p.gameId === gameId)
+  const found = await findPlaysOf(env, gameId)
   if (!found.length) return json({ error: '没有账号记了这一局' }, 404)
 
   if (parts.length === 3 && method === 'DELETE') {
@@ -141,6 +173,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       if (!users.has(f.userId)) continue
       if (!(await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).movePlay(gameId, to))) return json({ error: `${f.username} 已经有编号 ${to} 的局了` }, 400)
       moved.push(f.username)
+      await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).addPlayUsers([{ gameId: to, userId: f.userId }])
     }
     return json({ moved })
   }
@@ -176,6 +209,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
         mates: [...seatOf].flatMap(([o, s]) => (o !== id ? [{ id: o, evil: !!final.roles?.[s]?.evil }] : [])),
       }
       await env.USERDATA.get(env.USERDATA.idFromName(id)).recordPlay(rec, raw)
+      await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).addPlayUsers([{ gameId, userId: id }])
       out.push({ username: users.get(id) ?? id, seat, role: rec.role, nickname: rec.nickname })
     }
     return json({ rebuilt: out })

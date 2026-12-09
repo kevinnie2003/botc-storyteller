@@ -12,6 +12,7 @@ import { BADGES, type Achievement } from './achievements'
 import { Star } from 'lucide-react'
 import { badgeOf, longWord } from './StatsView'
 import { badgeFace, rareRing } from './badgeLook'
+import { BadgeGlyph } from './badgeIcons'
 
 const W = 900
 const BG = '#dedacd'
@@ -68,7 +69,7 @@ function RoleIcon({ r, icons }: { r: RoleTally; icons: Record<string, string | n
 function PosterBadge({ a }: { a: Achievement }) {
   const b = badgeOf(a)
   if (!b) return null
-  const Icon = b.now.icon
+  const icon = b.now.icon
   const ring = rareRing(a.id, a.level, a.done, 3.5, 3)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -77,7 +78,7 @@ function PosterBadge({ a }: { a: Achievement }) {
         ...badgeFace(a.id, a.level, a.levels, a.done, 3.5),
       }}>
         {ring ? <span style={ring} /> : null}
-        <Icon size={35} />
+        <BadgeGlyph name={icon} size={35} />
         {ring ? (
           <span style={{
             position: 'absolute', left: -9, top: -8, width: 29, height: 29, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',

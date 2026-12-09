@@ -368,6 +368,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const sitters = new Set(c.marks.filter((m) => isRoleName(m.from, '小怪宝') || /小怪宝|monsta/i.test(m.effect)).map((m) => m.who)) // i18n-ignore
   const evils = Array.from({ length: seats }, (_, i) => i + 1).filter((n) => c.evilOf(n) === true)
   if (c.evilOf(me) === true && evils.length >= 2 && evils.every((n) => sitters.has(n))) p.monstaAll = true
+  if (p.roleChanges && myStart && myCard && myStart !== myCard) p.startRole = myStart
   // 拿着 F4 的牌，其实是酒鬼
   if (roles?.[seat]?.name && isRoleName(roles[seat].name, '酒鬼') && isF4(myStart)) p.f4Drunk = true // i18n-ignore
   give(mine()?.end?.(c))
