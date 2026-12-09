@@ -126,6 +126,11 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 ![End and recap](docs/images/en/ending.jpg)
 
+- "My play" on the end screen lists, night by night and day by day, who you picked, what info you received, your messages with the Storyteller, your nominations and votes, and how you died.
+- "Everyone" is one chart with a line per player across the nights and days: team-coloured while alive, changing colour when they switch teams (for example a Snake Charmer swap), dashed after death, with nominations, executions and deaths marked. Tap a row to see that player's timeline.
+
+![Who did what](docs/images/en/perf.jpg)
+
 ### My stats
 
 - Players who sign in before taking a seat get each game recorded in "My stats" when it ends: character, result, nominations, votes and whether they survived. The end screen also shows the achievements earned that game.

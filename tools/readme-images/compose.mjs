@@ -26,6 +26,7 @@ const english = {
   'player-night.jpg': ['Receiving info', 'Choose players, read info and hold to see your character, no eyes closed'],
   'player-day.jpg': ['Notes', 'Jot down claims or mark them on the seat circle, lock your character, check every ability'],
   'ending.jpg': ['End and recap', 'Confetti for the winners, an MVP vote and a Storyteller rating, and the recap on every phone'],
+  'perf.jpg': ['Who did what', 'Night by night and day by day: picks, info received, nominations and votes, with everyone on one chart'],
   'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs and achievements'],
 }
 const slides = [
@@ -40,6 +41,7 @@ const slides = [
   ['player-night.jpg', '收信息，easy', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
   ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，也能在座位圆盘上标，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png', 310) + phone('p-notes.png', 310) + phone('p-notes-circle.png', 310) + phone('p-script.png', 310)],
   ['ending.jpg', '结束和复盘，easy', '胜利方放礼炮，大家评 MVP、给说书人打分，复盘推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
+  ['perf.jpg', '看表现，easy', '每一夜选了谁、收到什么信息，每一天提名投票，全场一张图看完', phone('p-perf-mine.png') + phone('p-perf-all.png')],
   ['stats.jpg', '查战绩，easy', '登录后每局自动记战绩，胜率、提名投票、MVP 一目了然，还能解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
 ]
 
