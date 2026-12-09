@@ -116,9 +116,9 @@ function mergeNotes(snapshot: (AchievementNote[] | null)[] | undefined, fresh: R
 
 /** 这局几点开始、几点结束、玩了多久 */
 function TimeCard({ start, end }: { start: number; end: number }) {
-  // 时长那格宽一点：开始、结束只是“13:29”，最窄的手机上“2小时22分钟”也放得下
-  const item = (name: string, value: React.ReactNode, sub?: string, grow = 1) => (
-    <div style={{ flex: grow, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+  // 每格至少和内容一样宽，多的地方平分（iPhone 的字体比别的宽，按比例分会截掉“钟”）；实在放不下时长换到下一行
+  const item = (name: string, value: React.ReactNode, sub?: string, fit = false) => (
+    <div style={{ flex: '1 0 auto', minWidth: 'max-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: fit ? '8px 12px' : '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
       <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{name}</span>
       <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{value}</span>
       {sub ? <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{sub}</span> : null}
@@ -130,10 +130,10 @@ function TimeCard({ start, end }: { start: number; end: number }) {
         <span style={{ ...rounded(18, 900), flex: 1 }}>{t('游戏时间')}</span>
         <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{dayText(start)}</span>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {item(t('开始'), clockText(start))}
         {item(t('结束'), clockText(end), sameDay(start, end) ? undefined : dayText(end))}
-        {item(t('时长'), <LengthValue ms={end - start} />, undefined, 1.75)}
+        {item(t('时长'), <LengthValue ms={end - start} />, undefined, true)}
       </div>
     </div>
   )
@@ -142,7 +142,9 @@ function TimeCard({ start, end }: { start: number; end: number }) {
 /** 时长：数字大、单位小，“2小时22分钟”，不换行 */
 function LengthValue({ ms }: { ms: number }) {
   const { h, m } = lengthParts(ms)
-  const unit = (s: string) => <span style={{ ...rounded(11.5, 800), opacity: 0.75 }}>{s}</span>
+  // 单位用颜色变淡，不用 opacity：iPhone 的 Safari 给带 opacity 的行内文字单独画一层，按字宽裁掉，
+  // 加粗的苹方最后一个字笔画超出字宽一点（“钟”右边那一竖）就被裁掉了
+  const unit = (s: string) => <span style={{ ...rounded(11.5, 800), letterSpacing: 0, paddingRight: 1, color: 'color-mix(in srgb, var(--ink) 75%, transparent)' }}>{s}</span>
   return <>{h > 0 ? <>{h}{unit(t('小时##时长'))}{m}{unit(t('分钟##时长'))}</> : <>{m}{unit(t('分钟##时长'))}</>}</>
 }
 

@@ -1,10 +1,14 @@
 // “我的表现 / 全场表现”：一张卡片，上面切换。
-// 我的表现：一个座位这一局的表现（提名、投票、怎么死的、换没换角色）；全场表现：本局之最，按阵营分组每人一行，写角色变化、结局和这局发生了的事。
-// 都用 net/playMetrics.ts 的 seatPerf 算（和中转记战绩的算法一样）：玩家结算页从收到的复盘里现算，战绩里点开一局时“我的”用存下的
+// 我的表现：这个座位按第几夜、第几天摆开的时间线（选了谁、提名、被提名、投票、换角色、被放的标记、怎么死的），上面是提名投票的数和这局发生了的事；
+// 全场表现：本局之最，下面一张表，每人一行（按阵营分组）、每个阶段一格，点一行在下面看这个人的时间线。
+// 时间线由 net/timeline.ts 从整局记录算；数和“发生了的事”用 net/playMetrics.ts 的 seatPerf（和中转记战绩的算法一样），战绩里点开一局时“我的”用存下的。
+// 以前的战绩没有存整局记录的，“我的”只写数
 import { Fragment, useMemo, useState } from 'react'
+import { Moon, Sun } from 'lucide-react'
 import { seatPerf } from '../net/playMetrics'
+import { gameTimeline, lastDeath, timelineOf, type DeathHow, type Phase, type SeatEvent } from '../net/timeline'
 import type { FinalInfo, SeatPerf, SeatRole } from '../net/protocol'
-import { isEvilTeam, teamColor } from '../game/teams'
+import { isEvilTeam, teamColor, teamIdColor } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
@@ -18,84 +22,33 @@ const card: React.CSSProperties = {
 }
 
 /** 结局：活到最后、第几天被处决、第几夜死 */
-function fate(p: SeatPerf): string {
-  const n = p.deathDay ?? 0
-  if (p.death === 'executed') return n ? t('第 {n} 天被处决', { n }) : t('被处决')
-  if (p.death === 'exiled') return n ? t('第 {n} 天被流放', { n }) : t('被流放')
-  if (p.death === 'night') return n ? t('第 {n} 夜死亡', { n }) : t('夜里死')
-  if (p.death === 'day') return n ? t('第 {n} 天死亡', { n }) : t('白天别的原因')
+function fateText(how: DeathHow | undefined, n: number): string {
+  if (how === 'executed') return n ? t('第 {n} 天被处决', { n }) : t('被处决')
+  if (how === 'exiled') return n ? t('第 {n} 天被流放', { n }) : t('被流放')
+  if (how === 'night') return n ? t('第 {n} 夜死亡', { n }) : t('夜里死')
+  if (how === 'day') return n ? t('第 {n} 天死亡', { n }) : t('白天别的原因')
   return t('活到了最后')
 }
 
 /** 全场表格里的短写法 */
-function shortFate(p: SeatPerf): string {
-  const n = p.deathDay ?? 0
-  if (p.death === 'executed') return n ? t('第 {n} 天被处决##短', { n }) : t('被处决')
-  if (p.death === 'exiled') return n ? t('第 {n} 天被流放##短', { n }) : t('被流放')
-  if (p.death === 'night') return n ? t('第 {n} 夜死', { n }) : t('夜里死')
-  if (p.death === 'day') return n ? t('第 {n} 天死', { n }) : t('白天死')
+function shortFateText(how: DeathHow | undefined, n: number): string {
+  if (how === 'executed') return n ? t('第 {n} 天被处决##短', { n }) : t('被处决')
+  if (how === 'exiled') return n ? t('第 {n} 天被流放##短', { n }) : t('被流放')
+  if (how === 'night') return n ? t('第 {n} 夜死', { n }) : t('夜里死')
+  if (how === 'day') return n ? t('第 {n} 天死', { n }) : t('白天死')
   return t('存活')
 }
 
-/** 发生了才写的几件事 */
-function extras(p: SeatPerf): string[] {
-  return [
-    p.revived ? t('被救活 {n} 次', { n: p.revived }) : '',
-    p.roleChanges ? t('换过 {n} 次角色', { n: p.roleChanges }) : '',
-    p.becameDemon ? t('变成了恶魔') : '',
-    p.passedDemon ? t('把恶魔传给了别人') : '',
-    p.turned === 'evil' ? t('中途转为邪恶') : p.turned === 'good' ? t('中途转为善良') : '',
-    p.deadVotes ? t('用死人票投了 {n} 次', { n: p.deadVotes }) : '',
-    p.keyVote ? t('关键一票 {n} 次', { n: p.keyVote }) : '',
-    p.votedTeammate ? t('投出了队友 {n} 次', { n: p.votedTeammate }) : '',
-    p.selfVote ? t('投了处决自己的票') : '',
-  ].filter(Boolean)
+/** 有时间线时按时间线认怎么死的（被救活过的按最后一次），没有就用 seatPerf 记的 */
+function deathOf(p: SeatPerf, tl: Phase[] | null, seat: number): { how?: DeathHow; n: number } {
+  if (tl) {
+    const d = lastDeath(tl, seat)
+    return d ? { how: d.how, n: d.phase.n } : { n: 0 }
+  }
+  return { how: p.death, n: p.deathDay ?? 0 }
 }
 
-const length = (p: SeatPerf) => `${t('这局 {d} 天 {n} 夜', { d: p.days, n: p.nights })}${p.minutes ? ` · ${t('{n} 分钟', { n: p.minutes })}` : ''}`
-
-function Fact({ value, name, sub }: { value: number; name: string; sub?: string }) {
-  return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ ...rounded(22, 900), lineHeight: 1.1 }}>{value}</div>
-      <div style={{ ...rounded(13, 700), color: dim(60) }}>{name}</div>
-      {sub ? <div style={{ ...rounded(12, 600), color: dim(50) }}>{sub}</div> : null}
-    </div>
-  )
-}
-
-function Mine({ perf: p, role }: { perf: SeatPerf; role?: SeatRole }) {
-  const more = extras(p)
-  const alive = !p.death
-  return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        {role?.icon ? <CachedImage url={role.icon} size={40} /> : null}
-        <div style={{ ...rounded(16, 900), flex: 1, minWidth: 0, color: role?.team ? inkOf(role.team) : dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {role?.name ? `${role.name} · ${role.evil ? t('邪恶') : t('善良')}` : ''}
-        </div>
-        <span style={{
-          ...rounded(14, 900), flexShrink: 0, padding: '4px 10px', borderRadius: 999,
-          background: alive ? 'var(--ink)' : 'transparent', color: alive ? 'var(--paper)' : 'var(--ink)', border: '2px solid var(--ink)',
-        }}>{fate(p)}</span>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <Fact value={p.nominations} name={t('提名##我的表现')} />
-        <Fact value={p.nominated} name={t('被提名')} />
-        <Fact value={p.votes} name={t('投票##我的表现')} />
-        <Fact value={p.votedOut} name={t('投票处决了人')} sub={p.votedDemon ? t('其中恶魔 {n} 次', { n: p.votedDemon }) : undefined} />
-      </div>
-      {more.length ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {more.map((x) => <span key={x} style={{ ...rounded(13, 800), padding: '3px 10px', borderRadius: 999, border: `2px solid ${dim(35)}` }}>{x}</span>)}
-        </div>
-      ) : null}
-      <div style={{ ...rounded(13, 700), color: dim(60) }}>{length(p)}</div>
-    </>
-  )
-}
-
-/** 全场表格里每个人这局发生了的事（没发生的不写），短写法。死人票、投出队友太常见（善良赢的局人人都有），不写 */
+/** 这个人这局发生了的事（没发生的不写），短写法。死人票、投出队友太常见（善良赢的局人人都有），不写 */
 function highlights(p: SeatPerf, mvp: boolean): string[] {
   return [
     mvp ? 'MVP' : '',
@@ -112,79 +65,297 @@ function highlights(p: SeatPerf, mvp: boolean): string[] {
   ].filter(Boolean)
 }
 
-/** 死得早晚：第 n 夜在第 n 天前面；活到最后的最晚 */
-const deathOrder = (p: SeatPerf) => (!p.death ? Infinity : (p.deathDay ?? 0) * 2 - (p.death === 'night' ? 1 : 0))
+const length = (p: SeatPerf) => `${t('这局 {d} 天 {n} 夜', { d: p.days, n: p.nights })}${p.minutes ? ` · ${t('{n} 分钟', { n: p.minutes })}` : ''}`
+
+function Chips({ tags }: { tags: string[] }) {
+  if (!tags.length) return null
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {tags.map((x) => (
+        <span key={x} style={{ ...rounded(11.5, 800), padding: '1px 7px', borderRadius: 999, border: `1.5px solid ${x === 'MVP' ? 'var(--ink)' : dim(30)}`, ...(x === 'MVP' ? { background: 'var(--ink)', color: 'var(--paper)' } : {}) }}>{x}</span>
+      ))}
+    </div>
+  )
+}
+
+/** 时间线里提到的座位：“6号”加上他（结束时）的角色，阵营色 */
+type Who = (n: number) => { name: string; team: string }
+function Ref({ n, who }: { n: number; who: Who }) {
+  const r = who(n)
+  return (
+    <span style={{ whiteSpace: 'nowrap' }}>
+      <span style={{ fontWeight: 900 }}>{t('{n}号', { n })}</span>
+      {r.name ? <span style={{ color: r.team ? inkOf(r.team) : dim(60) }}> {r.name}</span> : null}
+    </span>
+  )
+}
+
+/** 一个阶段里一个座位的事，一件一行；投票合成一行 */
+function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  const outcome = (o: string, mine: boolean) => o === 'executed' ? <b style={{ color: 'var(--demonInk)' }}>{mine ? t('，被处决') : t('，处决')}</b>
+    : o === 'exiled' ? <b style={{ color: 'var(--demonInk)' }}>{mine ? t('，被流放') : t('，流放')}</b> : null
+  const self = (e: SeatEvent) => e.k === 'nominate' && e.target === seat + 1
+  const nominatedMe = evs.some((e) => (e.k === 'nominated' || self(e)) && 'out' in e && e.out !== 'none')
+  for (const e of evs) {
+    if (e.k === 'role') out.push(<>{e.enter ? t('作为旅行者入场') : t('变成了')} <b style={{ color: e.team !== undefined ? teamIdColor(e.team) : undefined }}>{e.card}</b></>)
+    else if (e.k === 'turned') out.push(<b>{e.side === 'evil' ? t('转为邪恶') : t('转为善良')}</b>)
+    else if (e.k === 'mark') out.push(<>{t('被放上“{tag}”', { tag: e.tag })}<span style={{ color: dim(55) }}>{t('（{from}）', { from: e.from })}</span></>)
+    else if (e.k === 'pick') out.push(<>{t('选了')} {e.seats.map((n, k) => <Fragment key={k}>{k ? '、' : ''}<Ref n={n} who={who} /></Fragment>)}{e.seats.length && e.roles.length ? '、' : ''}{e.roles.join('、')}</>)
+    else if (e.k === 'nominate' && self(e)) out.push(<>{t('提名了自己')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
+    else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放') : t('提名')} <Ref n={e.target} who={who} />{t('，{n} 票', { n: e.votes })}{outcome(e.out, false)}</>)
+    else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} /> {e.exile ? t('要求流放') : t('提名##被')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
+    else if (e.k === 'revived') out.push(<b>{t('被救活了')}</b>)
+    else if (e.k === 'death' && (e.how === 'night' || e.how === 'day' || !nominatedMe)) out.push(<b style={{ color: 'var(--demonInk)' }}>{t('死亡')}</b>)
+  }
+  const votes = evs.filter((e): e is Extract<SeatEvent, { k: 'vote' }> => e.k === 'vote')
+  if (votes.length) {
+    out.push(<>{t('投票给')} {votes.map((v, k) => <Fragment key={k}>{k ? '、' : ''}<Ref n={v.target} who={who} />{v.out !== 'none' ? <span style={{ color: 'var(--demonInk)' }}>{v.out === 'exiled' ? t('（被流放）') : t('（被处决）')}</span> : null}</Fragment>)}
+      {votes.some((v) => v.dead) ? <span style={{ color: dim(55) }}>{t('（死人票）')}</span> : null}</>)
+  }
+  return out
+}
+
+/** 一个座位的时间线：只列有事的阶段 */
+function SeatStory({ tl, seat, who }: { tl: Phase[]; seat: number; who: Who }) {
+  const rows = tl.map((ph) => ({ ph, lines: phaseLines(ph.seats[seat] ?? [], who, seat) })).filter((r) => r.lines.length)
+  if (!rows.length) return <div style={{ ...rounded(13, 700), color: dim(55) }}>{t('这局没有提名、投票，也没有别的事')}</div>
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 10, rowGap: 6 }}>
+      {rows.map(({ ph, lines }) => (
+        <Fragment key={`${ph.night}${ph.n}`}>
+          <span style={{ ...rounded(12.5, 800), color: ph.night ? dim(50) : dim(75), whiteSpace: 'nowrap', paddingTop: 1 }}>{ph.night ? t('第 {n} 夜', { n: ph.n }) : t('第 {n} 天', { n: ph.n })}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 10, borderLeft: `2px solid ${dim(ph.night ? 15 : 30)}`, ...rounded(13.5, 700), lineHeight: 1.4 }}>
+            {lines.map((l, k) => <div key={k}>{l}</div>)}
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
+/** 座位（从 1 开始）结束时的角色和角色类型 */
+function whoOf(final: FinalInfo | null | undefined): Who {
+  const cards = (final?.game as { playersAssignedCharacters?: { name?: string; team?: string }[] } | null)?.playersAssignedCharacters ?? []
+  return (n) => ({ name: final?.roles?.[n - 1]?.name ?? cards[n - 1]?.name ?? '', team: final?.roles?.[n - 1]?.team ?? cards[n - 1]?.team ?? '' })
+}
+
+function Fact({ value, name, sub }: { value: number; name: string; sub?: string }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...rounded(22, 900), lineHeight: 1.1 }}>{value}</div>
+      <div style={{ ...rounded(13, 700), color: dim(60) }}>{name}</div>
+      {sub ? <div style={{ ...rounded(12, 600), color: dim(50) }}>{sub}</div> : null}
+    </div>
+  )
+}
+
+function Mine({ perf: p, role, final, seat }: { perf: SeatPerf; role?: SeatRole; final?: FinalInfo | null; seat: number }) {
+  const tl = useMemo(() => (final?.game && seat >= 0 ? gameTimeline(final.game) : null), [final, seat])
+  const d = deathOf(p, tl, seat)
+  const alive = !d.how
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        {role?.icon ? <CachedImage url={role.icon} size={40} /> : null}
+        <div style={{ ...rounded(16, 900), flex: 1, minWidth: 0, color: role?.team ? inkOf(role.team) : dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {p.startRole ? <span style={{ color: dim(55) }}>{p.startRole} → </span> : null}
+          {role?.name ? `${role.name} · ${role.evil ? t('邪恶') : t('善良')}` : ''}
+        </div>
+        <span style={{
+          ...rounded(14, 900), flexShrink: 0, padding: '4px 10px', borderRadius: 999,
+          background: alive ? 'var(--ink)' : 'transparent', color: alive ? 'var(--paper)' : 'var(--ink)', border: '2px solid var(--ink)',
+        }}>{fateText(d.how, d.n)}</span>
+      </div>
+      {tl ? (
+        <>
+          <div style={{ ...rounded(12.5, 800), color: dim(60) }}>{t('提名 {a} · 被提名 {b} · 投票 {c}', { a: p.nominations, b: p.nominated, c: p.votes })}</div>
+          <Chips tags={highlights(p, false)} />
+          <SeatStory tl={tl} seat={seat} who={whoOf(final)} />
+        </>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Fact value={p.nominations} name={t('提名##我的表现')} />
+            <Fact value={p.nominated} name={t('被提名')} />
+            <Fact value={p.votes} name={t('投票##我的表现')} />
+            <Fact value={p.votedOut} name={t('投票处决了人')} sub={p.votedDemon ? t('其中恶魔 {n} 次', { n: p.votedDemon }) : undefined} />
+          </div>
+          <Chips tags={highlights(p, false)} />
+        </>
+      )}
+      <div style={{ ...rounded(13, 700), color: dim(60) }}>{length(p)}</div>
+    </>
+  )
+}
+
+/** 投了一票：实心点，死人票是空心点 */
+function VoteDot({ dead, size = 5 }: { dead?: boolean; size?: number }) {
+  return <span style={{ width: size, height: size, borderRadius: size, flexShrink: 0, boxSizing: 'border-box', background: dead ? 'var(--paper)' : dim(60), border: `1.3px solid ${dim(60)}` }} />
+}
+
+/** 生命线上的记号之间留一圈纸色，把线断开 */
+const ring = '0 0 0 2px var(--paper)'
+/** 处决、流放：亮红，和普通死亡的黑点、邪恶阵营的深红线分得开（深浅模式都看得清） */
+const EXEC_RED = '#e5372c'
+
+/** 提名了谁：带座位号的小圆标；他被处决、流放了是红底；要流放的是虚线框 */
+function NomPill({ target, out, exile }: { target: number; out: string; exile: boolean }) {
+  const hit = out !== 'none'
+  return (
+    <span style={{
+      ...rounded(10.5, 900), letterSpacing: 0, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 9, boxSizing: 'border-box',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, boxShadow: ring,
+      background: hit ? EXEC_RED : 'var(--paper)', color: hit ? 'var(--paper)' : 'var(--ink)',
+      border: `1.8px ${exile ? 'dashed' : 'solid'} ${hit ? EXEC_RED : 'var(--ink)'}`,
+    }}>{target}</span>
+  )
+}
+
+/** 死了：圆点，处决、流放是红的 */
+function DeathDot({ how, size = 12 }: { how: DeathHow; size?: number }) {
+  return <span style={{ width: size, height: size, borderRadius: size, flexShrink: 0, boxShadow: ring, background: how === 'executed' || how === 'exiled' ? EXEC_RED : 'var(--ink)' }} />
+}
+
+/** 换了角色：新角色类型颜色的菱形 */
+function Diamond({ color, size = 9 }: { color: string; size?: number }) {
+  return <span style={{ width: size, height: size, flexShrink: 0, transform: 'rotate(45deg)', borderRadius: 2, boxShadow: ring, background: color, margin: '0 2px' }} />
+}
+
+/** 这件事之后是哪边：转阵营、换成另一边的角色 */
+const sideAfter = (e: SeatEvent, side: 'good' | 'evil') => (e.k === 'turned' ? e.side : e.k === 'role' && e.side ? e.side : side)
+
+const sideColor = (side: 'good' | 'evil') => (side === 'evil' ? 'var(--minionInk)' : 'var(--townsfolk)')
+
+/** 一段生命线：活着是阵营色的粗线，死了是淡虚线 */
+function Track({ alive, side, from, to }: { alive: boolean; side: 'good' | 'evil'; from: string; to: string }) {
+  return alive
+    ? <span style={{ position: 'absolute', left: from, right: to, top: '50%', height: 3, marginTop: -1.5, background: sideColor(side) }} />
+    : <span style={{ position: 'absolute', left: from, right: to, top: '50%', height: 0, marginTop: -0.75, borderTop: `1.5px dashed ${dim(28)}` }} />
+}
+
+/** 全场表里一格：这个人这个阶段的生命线和线上的记号（提名、死亡、换角色），投票是线下的小点 */
+function Lane({ evs, alive, side, night, last, absent, entering }: {
+  evs: SeatEvent[]; alive: boolean; side: 'good' | 'evil'; night: boolean; last: boolean
+  /** 还没入场（旅行者）：这格空着；entering：这一格入场，线从中间开始 */
+  absent?: boolean; entering?: boolean
+}) {
+  if (absent) return <td style={{ padding: 0, height: 40, background: night ? dim(4) : undefined }} />
+  const death = evs.find((e): e is Extract<SeatEvent, { k: 'death' }> => e.k === 'death')
+  const revived = evs.some((e) => e.k === 'revived')
+  const after = { alive: death ? false : revived ? true : alive, side: evs.reduce((s, e) => sideAfter(e, s), side) }
+  const votes = evs.filter((e): e is Extract<SeatEvent, { k: 'vote' }> => e.k === 'vote')
+  const marks: React.ReactNode[] = []
+  for (const e of evs) {
+    if (e.k === 'nominate') marks.push(<NomPill target={e.target} out={e.out} exile={e.exile} />)
+    else if (e.k === 'role' && e.enter) marks.push(<span style={{ width: 9, height: 9, borderRadius: 9, flexShrink: 0, background: sideColor(evs.reduce((s, x) => sideAfter(x, s), side)), boxShadow: ring }} />)
+    else if (e.k === 'role') marks.push(<Diamond color={e.team !== undefined ? teamIdColor(e.team) : 'var(--ink)'} />)
+    else if (e.k === 'turned' && !evs.some((x) => x.k === 'role')) marks.push(<Diamond color={sideColor(e.side)} />)
+    else if (e.k === 'revived') marks.push(<span style={{ width: 11, height: 11, borderRadius: 11, boxSizing: 'border-box', border: `2.5px solid ${sideColor(after.side)}`, background: 'var(--paper)', boxShadow: ring }} />)
+  }
+  if (death) marks.push(<DeathDot how={death.how} />)
+  return (
+    <td style={{ position: 'relative', padding: 0, height: 40, background: night ? dim(4) : undefined }}>
+      {entering ? null : <Track alive={alive} side={side} from="0" to="50%" />}
+      <Track alive={after.alive} side={after.side} from="50%" to={last ? '6px' : '0'} />
+      {marks.length ? (
+        <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '0 3px' }}>
+          {marks.map((m, k) => <Fragment key={k}>{m}</Fragment>)}
+        </span>
+      ) : null}
+      {votes.length ? (
+        <span style={{ position: 'absolute', left: 0, right: 0, bottom: 4, display: 'flex', justifyContent: 'center', gap: 2 }}>
+          {votes.map((v, k) => <VoteDot key={k} dead={v.dead} />)}
+        </span>
+      ) : null}
+    </td>
+  )
+}
+
+/** 表下面的图例：画出记号，旁边写是什么 */
+function Legend() {
+  const item = (mark: React.ReactNode, text: string) => (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>{mark}<span>{text}</span></span>
+  )
+  const line = (alive: boolean) => <span style={{ width: 16, height: 0, borderTop: alive ? '3px solid var(--townsfolk)' : `1.5px dashed ${dim(35)}` }} />
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 12, rowGap: 6, ...rounded(11.5, 700), color: dim(60) }}>
+      {item(<NomPill target={5} out="none" exile={false} />, t('提名 5号'))}
+      {item(<NomPill target={5} out="executed" exile={false} />, t('提名的人被处决'))}
+      {item(<DeathDot how="night" size={10} />, t('死亡'))}
+      {item(<DeathDot how="executed" size={10} />, t('被处决'))}
+      {item(<Diamond color="var(--traveler)" size={8} />, t('换角色'))}
+      {item(<span style={{ width: 9, height: 9, borderRadius: 9, background: 'var(--townsfolk)' }} />, t('旅行者入场'))}
+      {item(<span style={{ display: 'inline-flex', gap: 2 }}><VoteDot /><VoteDot dead /></span>, t('投票、死人票'))}
+      {item(<span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>{line(true)}{line(false)}</span>, t('活着、死后'))}
+    </div>
+  )
+}
 
 /**
- * 全场表现：最上面几条“本局之最”，下面按阵营分两组（赢的一边写“获胜”），每人一行：
- * 名字、角色（中途换过写“开局的 → 现在的”）、结局，下面一行是提名、投票的数和这局发生了的事
+ * 全场表现：一张表：每人一行（按阵营分两组，赢的一边写“获胜”），每个阶段一格；
+ * 点一行在表下面看这个人的时间线。still：存图用（不能滑、不能点），表格挤进宽度里
  */
-export function EveryoneTable({ final, me, names }: { final: FinalInfo; me: number; names?: string[] }) {
+export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; me: number; names?: string[]; still?: boolean }) {
   const cards = (final.game as { playersAssignedCharacters?: { name?: string; team?: string }[] } | null)?.playersAssignedCharacters ?? []
   const seats = Math.max(cards.length, final.roles?.length ?? 0)
   const perfs = useMemo(() => Array.from({ length: seats }, (_, i) => seatPerf(final.game, i, final.roles)), [final, seats])
+  const timeline = useMemo(() => timelineOf(final.game), [final])
+  const tl = timeline.phases
+  const [open, setOpen] = useState<number>(me)
   if (!seats) return null
   const who = (i: number) => {
     const nick = names?.[i]?.trim()
     return nick ? t('{n}号 {name}', { n: i + 1, name: nick }) : t('{n}号', { n: i + 1 })
   }
+  const deaths = perfs.map((p, i) => deathOf(p, tl, i))
   const evilOf = (i: number) => final.roles?.[i]?.evil ?? isEvilTeam(cards[i]?.team ?? '')
   const mvps = new Set(final.mvp?.winners ?? [])
+  const refOf = whoOf(final)
 
-  // 本局之最：最多的那个人（并列的最多写两个）
-  const best: { label: string; text: string }[] = []
-  const most = (label: string, val: (p: SeatPerf) => number, min: number, unit: (n: number) => string) => {
-    const top = Math.max(0, ...perfs.map(val))
-    if (top < min) return
-    const ids = perfs.flatMap((p, i) => (val(p) === top ? [i] : []))
-    if (ids.length > 2) return
-    best.push({ label, text: `${ids.map(who).join('、')} · ${unit(top)}` })
+  /** 每个人每个阶段开始时活没活着、是哪边：开局按开局的牌和阵营标记，之后跟着换阵营、换角色变 */
+  const lanes = (i: number) => {
+    let side: 'good' | 'evil' = timeline.start[i] ?? (evilOf(i) ? 'evil' : 'good')
+    let alive = true
+    return tl.map((ph) => {
+      const at = { alive, side }
+      for (const e of ph.seats[i] ?? []) {
+        if (e.k === 'death') alive = false
+        if (e.k === 'revived') alive = true
+        side = sideAfter(e, side)
+      }
+      return at
+    })
   }
-  const caught = perfs.flatMap((p, i) => (p.calledDemon ? [i] : []))
-  if (caught.length && caught.length <= 2) best.push({ label: t('揪出恶魔'), text: caught.map(who).join('、') })
-  most(t('提名最多'), (p) => p.nominations, 2, (n) => t('{n} 次', { n }))
-  most(t('投票最多'), (p) => p.votes, 2, (n) => t('{n} 次', { n }))
-  most(t('被提名最多'), (p) => p.nominated, 2, (n) => t('{n} 次', { n }))
-  const firstAt = Math.min(...perfs.map(deathOrder))
-  const firsts = perfs.flatMap((p, i) => (deathOrder(p) === firstAt ? [i] : []))
-  if (firstAt !== Infinity && firsts.length === 1) best.push({ label: t('第一个死'), text: `${who(firsts[0])} · ${shortFate(perfs[firsts[0]])}` })
+  const cols = tl.length + 1
 
   const row = (i: number) => {
-    const p = perfs[i]
     const role = final.roles?.[i]
     const roleName = role?.name ?? cards[i]?.name ?? ''
     const team = role?.team ?? cards[i]?.team ?? ''
     const nick = names?.[i]?.trim()
-    const tags = highlights(p, mvps.has(i))
+    const on = !still && open === i
     return (
-      <div key={i} style={{
-        display: 'flex', flexDirection: 'column', gap: 4, padding: '7px 6px', margin: '0 -6px', borderRadius: 10,
-        borderTop: `1.5px solid ${dim(12)}`, background: i === me ? dim(9) : 'transparent',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <span style={{ ...rounded(15, 900), width: 20, textAlign: 'center', flexShrink: 0 }}>{i + 1}</span>
-          <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, lineHeight: 1.2 }}>
-            <span style={{ ...rounded(14, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {nick || roleName}{i === me ? ` · ${t('我')}` : ''}
-            </span>
-            {nick && roleName ? (
-              <span style={{ ...rounded(12, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {p.startRole ? <span style={{ color: dim(55) }}>{p.startRole} → </span> : null}
-                <span style={{ color: team ? inkOf(team) : dim(60) }}>{roleName}</span>
+      <tr key={i} onClick={still ? undefined : () => setOpen(open === i ? -1 : i)} style={{ cursor: still ? undefined : 'pointer', background: on ? dim(9) : 'transparent' }}>
+        <td style={{ padding: '0 8px 0 2px', position: still ? undefined : 'sticky', left: 0, background: 'var(--paper)', zIndex: 2, maxWidth: 100, boxShadow: on ? `inset 0 0 0 999px ${dim(9)}` : undefined }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <span style={{
+              ...rounded(11, 900), letterSpacing: 0, width: 20, height: 20, borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              background: i === me ? 'var(--ink)' : 'transparent', color: i === me ? 'var(--paper)' : 'var(--ink)', border: `1.8px solid ${i === me ? 'var(--ink)' : dim(25)}`,
+            }}>{i + 1}</span>
+            <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.15 }}>
+              <span style={{ ...rounded(12.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: !nick && team ? inkOf(team) : undefined }}>
+                {nick || roleName}
               </span>
-            ) : null}
-          </span>
-          <span style={{ ...rounded(12, 800), flexShrink: 0, color: p.death ? dim(60) : 'var(--ink)', whiteSpace: 'nowrap' }}>{shortFate(p)}</span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingLeft: 28 }}>
-          <span style={{ ...rounded(11.5, 700), color: dim(55), marginRight: 2 }}>
-            {t('提名 {a} · 被提名 {b} · 投票 {c}', { a: p.nominations, b: p.nominated, c: p.votes })}
-          </span>
-          {tags.map((x) => (
-            <span key={x} style={{ ...rounded(11.5, 800), padding: '1px 7px', borderRadius: 999, border: `1.5px solid ${x === 'MVP' ? 'var(--ink)' : dim(30)}`, ...(x === 'MVP' ? { background: 'var(--ink)', color: 'var(--paper)' } : {}) }}>{x}</span>
-          ))}
-        </div>
-      </div>
+              {nick && roleName ? <span style={{ ...rounded(11, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: team ? inkOf(team) : dim(60) }}>{roleName}</span> : null}
+            </span>
+          </div>
+        </td>
+        {(() => {
+          const at = lanes(i), from = timeline.enter[i] ?? 0
+          return tl.map((ph, k) => <Lane key={k} evs={ph.seats[i] ?? []} alive={at[k].alive} side={at[k].side} night={ph.night} last={k === tl.length - 1} absent={k < from} entering={from > 0 && k === from} />)
+        })()}
+      </tr>
     )
   }
 
@@ -193,30 +364,53 @@ export function EveryoneTable({ final, me, names }: { final: FinalInfo; me: numb
     if (!ids.length) return null
     const won = final.winner === (evil ? 'evil' : 'good')
     return (
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 4 }}>
-          <span style={{ ...rounded(13, 900), color: inkOf(evil ? 'demon' : 'townsfolk') }}>{evil ? t('邪恶阵营') : t('善良阵营')}</span>
-          <span style={{ ...rounded(12, 700), color: dim(55) }}>{t('{n} 人', { n: ids.length })}</span>
-          {won ? <span style={{ ...rounded(11.5, 900), padding: '1px 8px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('获胜')}</span> : null}
-        </div>
+      <Fragment key={String(evil)}>
+        <tr>
+          <td colSpan={cols} style={{ padding: '10px 2px 2px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, position: still ? undefined : 'sticky', left: 2 }}>
+              <span style={{ ...rounded(13, 900), color: inkOf(evil ? 'demon' : 'townsfolk') }}>{evil ? t('邪恶阵营') : t('善良阵营')}</span>
+              <span style={{ ...rounded(12, 700), color: dim(55) }}>{t('{n} 人', { n: ids.length })}</span>
+              {won ? <span style={{ ...rounded(11.5, 900), padding: '1px 8px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('获胜')}</span> : null}
+            </span>
+          </td>
+        </tr>
         {ids.map(row)}
-      </div>
+      </Fragment>
     )
   }
 
+  const openRole = open >= 0 ? refOf(open + 1) : null
   return (
     <>
-      {best.length ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 10, rowGap: 3, padding: '8px 10px', borderRadius: 12, background: dim(7) }}>
-          {best.slice(0, 4).map((b) => (
-            <Fragment key={b.label}>
-              <span style={{ ...rounded(12.5, 800), color: dim(60), whiteSpace: 'nowrap' }}>{b.label}</span>
-              <span style={{ ...rounded(12.5, 900), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.text}</span>
-            </Fragment>
-          ))}
+      <div style={{ overflowX: still ? 'visible' : 'auto', margin: '0 -4px', padding: '0 4px', WebkitOverflowScrolling: 'touch' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: still ? undefined : 100 + tl.reduce((w, ph) => w + (ph.night ? 26 : 40), 0) }}>
+          <thead>
+            <tr>
+              <th style={{ position: still ? undefined : 'sticky', left: 0, background: 'var(--paper)', zIndex: 1 }} />
+              {tl.map((ph, k) => (
+                <th key={k} style={{ ...rounded(11, 900), letterSpacing: 0, color: ph.night ? dim(45) : dim(75), padding: '4px 0', whiteSpace: 'nowrap', minWidth: still ? 0 : ph.night ? 26 : 40, background: ph.night ? dim(4) : undefined, borderRadius: '8px 8px 0 0' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{ph.night ? <Moon size={10} strokeWidth={3} /> : <Sun size={11} strokeWidth={3} />}{ph.n}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {final.winner === 'evil' ? <>{group(true)}{group(false)}</> : <>{group(false)}{group(true)}</>}
+          </tbody>
+        </table>
+      </div>
+      <Legend />
+      {!still && open >= 0 && open < seats ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 10px 12px', borderRadius: 12, background: dim(6) }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+            <span style={{ ...rounded(14, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{who(open)}</span>
+            {openRole?.name ? <span style={{ ...rounded(13, 800), color: openRole.team ? inkOf(openRole.team) : dim(60), whiteSpace: 'nowrap' }}>{perfs[open].startRole ? `${perfs[open].startRole} → ` : ''}{openRole.name}</span> : null}
+            <span style={{ ...rounded(12, 800), color: dim(60), marginLeft: 'auto', whiteSpace: 'nowrap' }}>{shortFateText(deaths[open].how, deaths[open].n)}</span>
+          </div>
+          <Chips tags={highlights(perfs[open], mvps.has(open))} />
+          <SeatStory tl={tl} seat={open} who={refOf} />
         </div>
-      ) : null}
-      {final.winner === 'evil' ? <>{group(true)}{group(false)}</> : <>{group(false)}{group(true)}</>}
+      ) : !still ? <div style={{ ...rounded(12.5, 700), color: dim(55) }}>{t('点一行，看这个人每一天做了什么')}</div> : null}
       {perfs[0] ? <div style={{ ...rounded(13, 700), color: dim(60) }}>{length(perfs[0])}</div> : null}
     </>
   )
@@ -256,7 +450,7 @@ export function PerfCard({ mine, role, final, seat, names }: {
       ) : (
         <div style={rounded(18, 900)}>{shown === 'mine' ? t('我的表现') : t('全场表现')}</div>
       )}
-      {shown === 'mine' && mine ? <Mine perf={mine} role={role} /> : final ? <EveryoneTable final={final} me={seat} names={names} /> : null}
+      {shown === 'mine' && mine ? <Mine perf={mine} role={role} final={final} seat={seat} /> : final ? <EveryoneTable final={final} me={seat} names={names} /> : null}
     </div>
   )
 }
