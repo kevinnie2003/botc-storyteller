@@ -373,4 +373,5 @@ export default {
   '进房间 {code}？': 'Join room {code}?',
   '会离开现在的房间。': 'You will leave the room you are in.',
   '换头像': 'Change avatar',
+  '全部好友（还有 {n} 位）': 'All friends ({n} more)',
 } satisfies Record<string, string>

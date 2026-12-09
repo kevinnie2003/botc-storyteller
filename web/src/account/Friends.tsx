@@ -57,6 +57,11 @@ export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => 
   }, [])
   // 在房间里的排前面，再按名字
   const sorted = list ? [...list].sort((a, b) => Number(!!b.room) - Number(!!a.room) || a.name.localeCompare(b.name)) : []
+  // 默认只列前几个（在房间里的排在前面），免得好友多了把下面的战绩挤到很远；点“全部好友”展开
+  const [all, setAll] = useState(false)
+  const FEW = 3
+  const shown = all ? sorted : sorted.slice(0, FEW)
+  const more = sorted.length - FEW
   const add = <button style={pill} onClick={() => shareLink(user.id)}><UserPlus size={14} strokeWidth={2.4} />{t('加好友')}</button>
   return (
     <Section title={list?.length ? t('好友 {n}', { n: list.length }) : t('好友')} action={add}>
@@ -67,7 +72,7 @@ export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => 
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
                 {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
               </div>
-            ) : sorted.map((f, i) => (
+            ) : shown.map((f, i) => (
               <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none' }}>
                 <button onClick={() => onOpen(f)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--ink)', textAlign: 'left' }}>
                   <Avatar avatar={f.avatar} name={f.name} />
@@ -81,6 +86,15 @@ export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => 
                 {f.room ? <button style={joinPill} onClick={() => onJoin(f.room!.code)}>{t('进房间')}</button> : <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(45), flexShrink: 0 }} />}
               </div>
             ))}
+        {more > 0 ? (
+          <button onClick={() => setAll(!all)} style={{
+            ...rounded(14, 800), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '10px 0',
+            borderTop: `1.5px solid ${dim(14)}`, color: dim(70),
+          }}>
+            {all ? t('收起') : t('全部好友（还有 {n} 位）', { n: more })}
+            <SFIcon name={all ? 'chevron.up' : 'chevron.down'} size={13} weight="bold" />
+          </button>
+        ) : null}
       </div>
       <PrivacyRow />
     </Section>
