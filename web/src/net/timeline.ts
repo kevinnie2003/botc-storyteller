@@ -182,7 +182,10 @@ export function timelineOf(game: unknown): Timeline {
       case 3: {
         if (!started || isDay) break
         const picked = picksOf(e), roles = rolePicksOf(e)
-        if (picked.length || roles.length) add(e.messager, { k: 'pick', seats: picked, roles })
+        if (!picked.length && !roles.length) break
+        // 同一晚选了一样的（说书人重发了一次又选一遍）只写一条
+        const same = (x: SeatEvent) => x.k === 'pick' && x.seats.join() === picked.join() && x.roles.join() === roles.join()
+        if (!(phases.at(-1)?.seats[e.messager - 1] ?? []).some(same)) add(e.messager, { k: 'pick', seats: picked, roles })
         break
       }
       case 4: {

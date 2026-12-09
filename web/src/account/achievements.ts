@@ -12,6 +12,23 @@ import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import type { BadgeIconName } from './badgeIconNames'
 import { BIG_TABLE, EPIC_MINUTES, FINAL, hostedStats, LONG, playStats, type HostedStats, type PlayStats, TEAMS } from './stats'
 
+/**
+ * “几点结束”“哪一天玩的”按玩家那边的时间算（早鸟、夜猫子、一天里玩几局、连续几天）。网页里就是这台设备的本地时间；
+ * 中转（服务器是 UTC）没有，说书人结算页取成就时带上设备的时差，中转用 withTimezone 包起来算
+ */
+let tzOffset: number | null = null
+export function withTimezone<T>(offset: number | null, fn: () => T): T {
+  const old = tzOffset
+  tzOffset = offset
+  try { return fn() } finally { tzOffset = old }
+}
+/** 本地的几点（0–23）和第几天（从 1970 年起，按本地日期） */
+export function localTime(ms: number): { h: number; day: number } {
+  const d = tzOffset === null ? new Date(ms) : new Date(ms - tzOffset * 60_000)
+  const [y, m, dd, h] = tzOffset === null ? [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()] : [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours()]
+  return { h, day: Math.round(Date.UTC(y, m, dd) / 86_400_000) }
+}
+
 export interface Achievement {
   id: string
   /** 分级的成就（比如局数：初次登场、常客、老玩家、老戏骨）一共几级、到了第几级（0 是还没达成）；不分级的 levels 是 1 */
@@ -371,8 +388,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   },
   { id: 'marathonDay', cat: 'length', badge: B('GiClockwork', () => t('连轴转'), () => t('一天里玩 5 局')), calc: (c) => c.once(c.maxOf([...c.byDay.values()].map((ps) => ps.length)), 5) },
   { id: 'dayStreak', cat: 'length', badge: B('GiCalendar', () => t('钟楼打卡'), () => t('连续 7 天每天都玩了')), calc: (c) => c.once(c.dayStreak, 7) },
-  { id: 'earlyBird', cat: 'length', badge: B('GiRooster', () => t('早鸟'), () => t('一局在上午 6 点到 12 点之间结束')), calc: (c) => c.many(c.count((p) => { const h = p.endedAt > 0 ? new Date(p.endedAt).getHours() : -1; return h >= 6 && h < 12 })) },
-  { id: 'nightOwl', cat: 'length', badge: B('GiBat', () => t('夜猫子'), () => t('一局在凌晨 0 点到 5 点之间结束')), calc: (c) => c.many(c.count((p) => p.endedAt > 0 && new Date(p.endedAt).getHours() < 5)) },
+  { id: 'earlyBird', cat: 'length', badge: B('GiRooster', () => t('早鸟'), () => t('一局在上午 6 点到 12 点之间结束')), calc: (c) => c.many(c.count((p) => { const h = p.endedAt > 0 ? localTime(p.endedAt).h : -1; return h >= 6 && h < 12 })) },
+  { id: 'nightOwl', cat: 'length', badge: B('GiBat', () => t('夜猫子'), () => t('一局在凌晨 0 点到 5 点之间结束')), calc: (c) => c.many(c.count((p) => p.endedAt > 0 && localTime(p.endedAt).h < 5)) },
 
   // ——— MVP ———
   {
@@ -468,7 +485,7 @@ export function isRare(id: string, level: number): boolean {
 function makeData(s: PlayStats, h: HostedStats | null, plays: PlayRecord[]): Data {
   const count = (f: (p: PlayRecord) => boolean) => plays.filter(f).length
   const byDay = new Map<string, PlayRecord[]>()
-  for (const p of plays) if (p.endedAt > 0) { const d = new Date(p.endedAt).toDateString(); byDay.set(d, [...(byDay.get(d) ?? []), p]) }
+  for (const p of plays) if (p.endedAt > 0) { const d = localTime(p.endedAt).day; byDay.set(String(d), [...(byDay.get(String(d)) ?? []), p]) }
   // 从旧到新数连败、连败后翻身、连着当恶魔
   let losing = 0, worstStreak = 0, comebacks = 0, demonPairs = 0
   let lastDemon = false
@@ -479,7 +496,7 @@ function makeData(s: PlayStats, h: HostedStats | null, plays: PlayRecord[]): Dat
     lastDemon = demon
   }
   // 连着几天：按本地日期算第几天
-  const days = [...new Set(plays.filter((p) => p.endedAt > 0).map((p) => { const d = new Date(p.endedAt); return Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() / 86400000) }))].sort((a, b) => a - b)
+  const days = [...new Set(plays.filter((p) => p.endedAt > 0).map((p) => localTime(p.endedAt).day))].sort((a, b) => a - b)
   let dayStreak = days.length ? 1 : 0
   for (let i = 1, run = 1; i < days.length; i++) { run = days[i] === days[i - 1] + 1 ? run + 1 : 1; dayStreak = Math.max(dayStreak, run) }
   // 和同一个人连着几局（只看一起玩的局）

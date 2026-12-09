@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
-import { gameAchievements, toNotes } from '../../web/src/account/achievements'
+import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -432,11 +432,13 @@ export class UserData extends DurableObject<object> {
   }
 
   /** 这一局我按现在的规则新达成的成就和座位（说书人结算页的成就统计用）；战绩里没有这一局是 null */
-  async endNotes(gameId: string): Promise<{ seat: number; notes: AchievementNote[] } | null> {
+  async endNotes(gameId: string, tz: number | null = null): Promise<{ seat: number; notes: AchievementNote[] } | null> {
     const seat = await this.playSeat(gameId)
     if (seat === null) return null
     const hosted = (await this.hosted()).filter((g) => !g.hidden)
-    return { seat, notes: toNotes(gameAchievements(await this.plays(), hosted, gameId)) }
+    const plays = await this.plays()
+    // 早鸟、夜猫子这类按那桌的本地时间算（tz：说书人设备的时差，分钟）
+    return { seat, notes: withTimezone(tz, () => toNotes(gameAchievements(plays, hosted, gameId))) }
   }
 
   /** 存着的战绩原样拿出来（不重算，管理接口用） */

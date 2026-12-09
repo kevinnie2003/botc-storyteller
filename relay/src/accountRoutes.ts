@@ -14,7 +14,7 @@
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
-//   GET  /plays/<gameId>/achievements               一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）
+//   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
@@ -43,8 +43,11 @@ const bearer = (request: Request) => (request.headers.get('Authorization') ?? ''
 const validID = (id: string | undefined): id is string => !!id && id.length <= 80 && /^[\w.-]+$/.test(id)
 
 /** GET /plays/<gameId>/achievements：说书人结算页取各座位重算过的成就 */
-export async function handleEndNotes(env: Env, gameId: string): Promise<Response> {
+export async function handleEndNotes(env: Env, gameId: string, tzParam?: string | null): Promise<Response> {
   if (!gameId || gameId.length > 80) return json({ error: '格式不对' }, 400)
+  // 说书人设备的时差（分钟，getTimezoneOffset 的值）：早鸟、夜猫子按那桌的本地时间算；没带就按 UTC
+  const tzNum = Number(tzParam)
+  const tz = tzParam && Number.isFinite(tzNum) && Math.abs(tzNum) <= 14 * 60 ? tzNum : null
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   // 加对照表以前记的战绩：第一次用时把所有账号的战绩扫一遍补进去（只补一次）
   if (!(await accounts.playUsersFilled())) {
@@ -57,7 +60,7 @@ export async function handleEndNotes(env: Env, gameId: string): Promise<Response
   // 每个账号按他现在的全部战绩算这一局新达成的（改了算法以前的局也跟着变）
   const seats: Record<number, AchievementNote[]> = {}
   await Promise.all((await accounts.playUsers(gameId)).map(async (id) => {
-    const r = await env.USERDATA.get(env.USERDATA.idFromName(id)).endNotes(gameId)
+    const r = await env.USERDATA.get(env.USERDATA.idFromName(id)).endNotes(gameId, tz)
     if (r) seats[r.seat] = r.notes
   }))
   return json({ seats })

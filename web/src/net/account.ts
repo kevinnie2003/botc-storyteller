@@ -121,7 +121,8 @@ export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.
 export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
 /** 一局里登录了的各座位按现在的规则新达成的成就（中转按他们的战绩现算，不用登录）：座位从 0 开始 */
-export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements`)
+// 带上这台设备的时差：早鸟、夜猫子这类按本地时间算（中转在 UTC）
+export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements?tz=${new Date().getTimezoneOffset()}`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */
 export async function refreshAccount() {
