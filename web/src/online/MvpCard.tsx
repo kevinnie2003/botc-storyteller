@@ -70,7 +70,7 @@ function SeatChip({ i, s, selected, onClick }: { i: number; s: MvpSeat; selected
       {s.role?.icon ? <CachedImage url={s.role.icon} size={28} /> : null}
       <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
         <span style={{ ...rounded(15, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.nick || t('{n}号', { n: i + 1 })}</span>
-        {s.role?.name ? <span style={{ ...rounded(12, 700), opacity: 0.65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.role.name}</span> : null}
+        {s.role?.name ? <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 65%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.role.name}</span> : null}
       </span>
     </button>
   )

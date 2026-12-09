@@ -76,7 +76,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', height: 49, flexShrink: 0, color: 'var(--ink)', width: '100%', textAlign: 'left' }}
       >
         <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>{title}</span>
-        <span style={{ ...rounded(14, 600), opacity: 0.65, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{hint}</span>
+        <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{hint}</span>
         <span style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .28s', display: 'flex' }}>
           <SFIcon name="chevron.up" size={22} weight="bold" />
         </span>
@@ -182,7 +182,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
           ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={22} /></button>
         </div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1 }}>
-          <span style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('存活')}</span>
+          <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('存活')}</span>
           <span style={mono(16, 800)}>{aliveCount}/{playerCount}</span>
         </div>
         <div data-tour="timer"><TimerView compact /></div>

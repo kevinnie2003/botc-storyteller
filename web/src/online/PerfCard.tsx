@@ -106,6 +106,9 @@ function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[]
     else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放') : t('提名')} <Ref n={e.target} who={who} />{t('，{n} 票', { n: e.votes })}{outcome(e.out, false)}</>)
     else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} /> {e.exile ? t('要求流放') : t('提名##被')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
     else if (e.k === 'revived') out.push(<b>{t('被救活了')}</b>)
+    else if (e.k === 'info') out.push(<><span style={{ color: dim(55) }}>{t('收到')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
+    else if (e.k === 'said') out.push(<><span style={{ color: dim(55) }}>{e.ask ? t('申请发动能力') : t('私信')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
+    else if (e.k === 'answer') out.push(<><span style={{ color: dim(55) }}>{t('回答')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
     else if (e.k === 'death' && (e.how === 'night' || e.how === 'day' || !nominatedMe)) out.push(<b style={{ color: 'var(--demonInk)' }}>{t('死亡')}</b>)
   }
   const votes = evs.filter((e): e is Extract<SeatEvent, { k: 'vote' }> => e.k === 'vote')

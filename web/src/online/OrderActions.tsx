@@ -78,7 +78,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     return (
       <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
         <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>{t('发到手机…')}</button>
-        {!ready ? <span style={{ ...rounded(13, 600), opacity: 0.6 }}>{items.length ? t('有人还没入座') : poppy && info.playerID === -2 ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
+        {!ready ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : poppy && info.playerID === -2 ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
         {draft ? <DraftSheet draft={draft} onClose={() => setDraft(null)} /> : null}
       </div>
     )
@@ -103,7 +103,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       {isGrimoireViewer(info.characterName) ? (
         <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => confirmGrimoire(seat, info.characterName)}>{t('发魔典')}</button>
       ) : null}
-      {status ?<span style={{ ...rounded(13, 700), opacity: 0.7 }}>{status}</span> : null}
+      {status ?<span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
       {last?.kind === 'choose' && last.picks?.length ? <MarkButtons seat={seat} info={info} picks={last.picks} /> : null}
       {choosing ? (
         <ChooseSheet
@@ -329,7 +329,7 @@ function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: str
     <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '11px 0', color: 'var(--ink)', ...style }}>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={rounded(16, 700)}>{title}</span>
-        {hint ? <span style={{ ...rounded(13, 600), opacity: 0.6, lineHeight: 1.3 }}>{hint}</span> : null}
+        {hint ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', lineHeight: 1.3 }}>{hint}</span> : null}
       </span>
       <span style={{
         width: 26, height: 26, borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0,

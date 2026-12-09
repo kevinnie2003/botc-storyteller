@@ -127,7 +127,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                     <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 6, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
                     {status === 'online' ? t('已连接 · {joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
                   </span>
-                  <span style={{ ...rounded(15), opacity: 0.7, wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: playerURL() })}</span>
+                  <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: playerURL() })}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -169,7 +169,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                           {s.taken ? <SFIcon name="chevron.right" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
                         </span>
                         <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <span style={{ opacity: 0.6 }}>{c?.name || t('还没分角色')}</span>
+                          <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{c?.name || t('还没分角色')}</span>
                           {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · {t('角色变了')}</span> : null}
                         </span>
                       </button>
@@ -311,9 +311,9 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
                 <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {g.name || t('群聊')}<span style={{ opacity: 0.55, fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
+                  {g.name || t('群聊')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
                 </span>
-                <span style={{ ...rounded(13, 600), opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
                 </span>
               </span>
@@ -325,7 +325,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
           <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px dashed var(--ink)', opacity: 0.7 }}>
             <SFIcon name="plus" size={16} weight="bold" />
           </span>
-          <span style={{ ...rounded(16, 800), flex: 1, opacity: 0.75 }}>{groups.length ? t('再拉一个群…') : t('拉群…')}</span>
+          <span style={{ ...rounded(16, 800), flex: 1, color: 'color-mix(in srgb, currentColor 75%, transparent)' }}>{groups.length ? t('再拉一个群…') : t('拉群…')}</span>
         </button>
         {players.map((c, i) => {
           const s = roomSeats?.[i]
@@ -343,7 +343,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
               }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
                 <span style={{ ...rounded(16, unread ? 900 : 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {taken ? s?.name || t('已入座') : t('空座位')}<span style={{ opacity: 0.55, fontWeight: 700 }}>{c?.name ? ` · ${c.name}` : ''}</span>
+                  {taken ? s?.name || t('已入座') : t('空座位')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}>{c?.name ? ` · ${c.name}` : ''}</span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {last ? (last.fromPlayer ? last.text : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
@@ -429,7 +429,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
       </div>
       {/* 词块那一栏的顶上：收起、展开 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '2.5px solid var(--ink)', paddingTop: 8, flexShrink: 0 }}>
-        <span style={{ ...rounded(13, 800), opacity: 0.55, flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>
+        <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>
         <button onClick={() => setShowWords((v) => !v)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
           {showWords ? t('收起词块') : t('展开词块')}
           <SFIcon name={showWords ? 'chevron.down' : 'chevron.up'} size={12} weight="bold" />
@@ -441,7 +441,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
         }}>
           {words.map(([title, g]) => (
             <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ ...rounded(12.5, 800), opacity: 0.55 }}>{title}</span>
+              <span style={{ ...rounded(12.5, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{title}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {g.map((w, i) => (
                   <button key={i} onClick={() => setText((v) => `${v}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)', color: 'var(--ink)' }}>{w}</button>
@@ -514,7 +514,7 @@ function PickRole({ seat, current, onPick, onClose }: { seat: number; current?: 
       }}>
         {c.imageURL ? <CachedImage url={c.imageURL} size={30} /> : <span style={{ width: 30, flexShrink: 0 }} />}
         <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
-        {mine ? <span style={{ ...rounded(11, 800), opacity: 0.6, flexShrink: 0 }}>{t('魔典上')}</span> : null}
+        {mine ? <span style={{ ...rounded(11, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('魔典上')}</span> : null}
       </button>
     )
   }
@@ -606,7 +606,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
                   style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6, width: '100%', minWidth: 0, padding: '6px 10px', borderRadius: 10, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: other ? 'var(--warningRed)' : 'var(--ink)', textAlign: 'left' }}
                 >
                   <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
-                  <span style={{ ...rounded(12, 800), opacity: 0.55, flexShrink: 0 }}>{t('换')}</span>
+                  <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flexShrink: 0 }}>{t('换')}</span>
                 </button>
                 {sub ? (
                   <span style={{ ...rounded(12, 700), opacity: other ? 1 : 0.6, color: other ? 'var(--warningRed)' : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
@@ -703,7 +703,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
                 <span style={{ ...rounded(17, 900), width: 22, textAlign: 'center', flexShrink: 0 }}>{i + 1}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.2 }}>
                   <span style={{ ...rounded(15, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nick || t('没入座')}</span>
-                  <span style={{ ...rounded(12, 700), opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                  <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                 </span>
               </button>
             )
@@ -757,7 +757,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
           const me = m.from < 0
           return (
             <div key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
-              {me ? null : <span style={{ ...rounded(12, 800), opacity: 0.6 }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span>}
+              {me ? null : <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span>}
               <span style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',

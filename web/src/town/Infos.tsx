@@ -29,7 +29,7 @@ export function PlayInfo() {
   return (
     <div style={{ ...rounded(20, 700), lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'right', width: '100%' }}>
       {playName}
-      <span style={{ fontWeight: 600, opacity: 0.8 }}> by </span>
+      <span style={{ fontWeight: 600, color: 'color-mix(in srgb, currentColor 80%, transparent)' }}> by </span>
       {playAuthor}
     </div>
   )

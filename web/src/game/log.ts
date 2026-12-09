@@ -1,5 +1,5 @@
 // 整局记录：和 iPad 版 GameLogEntry.toString 一样的文字。logText 按写记录时的界面语言生成，存进存档
-import type { GameLogEntry } from './types'
+import type { GameLogEntry, SentKind } from './types'
 import { uuid } from './uuid'
 import { t } from '../i18n'
 
@@ -15,9 +15,11 @@ export interface LogParams {
   playerTeams?: number[]
   /** 提名时被提名的是旅行者（见 GameLogEntry.exile） */
   exile?: boolean
+  sentTo?: number
+  sentKind?: SentKind
 }
 
-function toText(p: Required<Omit<LogParams, 'audioURL'>>): string {
+function toText(p: Required<Omit<LogParams, 'audioURL' | 'sentTo' | 'sentKind'>>): string {
   const { message, messager, type, characterName, playerNumbers: n, playerCharacters: c } = p
   // 标签来源前面的座位号（全局标签、开局标签有）
   const from = (k: number) => `${n[k] >= 0 ? `${n[k] + 1} ` : ''}`
@@ -70,6 +72,7 @@ export function makeLog(p: LogParams): GameLogEntry {
   return {
     ...full,
     ...(p.exile ? { exile: true } : null),
+    ...(p.sentTo ? { sentTo: p.sentTo, sentKind: p.sentKind } : null),
     id: uuid(),
     timestamp: Date.now(),
     audioURL: p.audioURL ?? '',

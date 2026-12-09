@@ -56,7 +56,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
         background: play.win ? color : 'transparent', color: play.win ? 'var(--goodTextBg)' : 'var(--ink)', border: play.win ? 'none' : '3px solid var(--ink)',
       }}>
         <span style={rounded(30, 900)}>{play.win ? t('胜利') : t('失败')}</span>
-        <span style={{ ...rounded(14, 800), opacity: 0.85, textAlign: 'center' }}>
+        <span style={{ ...rounded(14, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)', textAlign: 'center' }}>
           {play.winner === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利')} · {t('{n}号', { n: play.seat + 1 })} {play.role || t('未知角色')} · {date}
         </span>
       </div>
@@ -98,7 +98,7 @@ function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null })
     }}>
       <Crown size={22} strokeWidth={2.4} style={{ flexShrink: 0 }} />
       <span style={{ ...rounded(17, 900), flex: 1, minWidth: 0 }}>{play.peerMvp ? t('你是本局 MVP！') : t('本局 MVP 评选')}</span>
-      <span style={{ ...rounded(15, 800), flexShrink: 0, opacity: 0.8 }}>{t('你得了 {n} 票', { n: play.peerVotes ?? 0 })}</span>
+      <span style={{ ...rounded(15, 800), flexShrink: 0, color: 'color-mix(in srgb, currentColor 80%, transparent)' }}>{t('你得了 {n} 票', { n: play.peerVotes ?? 0 })}</span>
     </div>
   )
 }

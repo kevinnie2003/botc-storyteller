@@ -67,7 +67,12 @@ export interface GameLogEntry {
   playerTeams: number[]
   /** 提名（type 4）：被提名的是旅行者，这是流放。拿着镇民、爪牙牌但挂着“是学徒”这类标记的也算，所以不能只看 playerTeams */
   exile?: boolean
+  /** 说书人从联机发给玩家手机的（type 3，messager 21）：发给了几号（从 1 开始）、发的是什么（信息、让他选、魔典、角色） */
+  sentTo?: number
+  sentKind?: SentKind
 }
+
+export type SentKind = 'text' | 'choose' | 'grimoire' | 'role'
 
 /** 联机时结束游戏后的结算（说书人复盘页的“结算”用；房间一天后就删了，所以存进存档）：座位昵称、玩家评选 MVP 的结果、这局玩家达成的成就 */
 export interface EndSummary {

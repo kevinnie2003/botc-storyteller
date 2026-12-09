@@ -36,9 +36,9 @@ export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: ()
       <SFIcon name="person.crop.circle" size={30} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
         <span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ? user.username : t('登录')}</span>
-        <span style={{ ...rounded(13, 600), opacity: 0.65, minHeight: '1.25em' }}>{line}</span>
+        <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', minHeight: '1.25em' }}>{line}</span>
       </span>
-      <span style={{ ...rounded(14, 800), flexShrink: 0, opacity: 0.8 }}>{showStats ? t('我的战绩') : ''}</span>
+      <span style={{ ...rounded(14, 800), flexShrink: 0, color: 'color-mix(in srgb, currentColor 80%, transparent)' }}>{showStats ? t('我的战绩') : ''}</span>
       <SFIcon name="chevron.right" size={15} />
     </button>
   )

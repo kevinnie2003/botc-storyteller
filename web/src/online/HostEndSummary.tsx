@@ -119,16 +119,16 @@ function TimeCard({ start, end }: { start: number; end: number }) {
   // 每格至少和内容一样宽，多的地方平分（iPhone 的字体比别的宽，按比例分会截掉“钟”）；实在放不下时长换到下一行
   const item = (name: string, value: React.ReactNode, sub?: string, fit = false) => (
     <div style={{ flex: '1 0 auto', minWidth: 'max-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: fit ? '8px 12px' : '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
-      <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{name}</span>
+      <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{name}</span>
       <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{value}</span>
-      {sub ? <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{sub}</span> : null}
+      {sub ? <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap' }}>{sub}</span> : null}
     </div>
   )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ ...rounded(18, 900), flex: 1 }}>{t('游戏时间')}</span>
-        <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{dayText(start)}</span>
+        <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{dayText(start)}</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {item(t('开始'), clockText(start))}
@@ -162,13 +162,13 @@ function RatingCard({ rating, closed }: { rating: { up: number; down: number }; 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ ...rounded(18, 900), flex: 1 }}>{t('玩家评价')}</span>
-        <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{t('匿名')}</span>
+        <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('匿名')}</span>
       </div>
       <div style={{ display: 'flex', gap: 10 }}>{item(true, rating.up)}{item(false, rating.down)}</div>
       {/* 公布前玩家可以一直改；公布后定下来 */}
       {closed ? null : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...rounded(13, 700), opacity: 0.6, flex: 1 }}>{t('公布前玩家还能改')}</span>
+          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('公布前玩家还能改')}</span>
           <STChoice selected onClick={revealRating}><span style={rounded(15, 800)}>{t('公布')}</span></STChoice>
         </div>
       )}

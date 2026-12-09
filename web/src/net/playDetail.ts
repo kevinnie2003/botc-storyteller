@@ -23,6 +23,8 @@ function slimLog(v: unknown) {
     ...(e.exile ? { exile: true } : {}),
     // 标记是哪个角色放的（僧侣、占卜师这些角色专属成就认它）
     ...(e.type === 1 && e.source ? { source: e.source } : {}),
+    // 说书人发给了谁、发的是什么（时间线列出每个人收到的信息）
+    ...(e.type === 3 && typeof e.sentTo === 'number' ? { sentTo: e.sentTo, sentKind: e.sentKind } : {}),
   }
 }
 

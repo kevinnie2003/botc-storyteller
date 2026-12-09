@@ -156,7 +156,7 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
         {systemImage ? <span style={{ width: 28, display: 'flex', justifyContent: 'center', flexShrink: 0 }}><SFIcon name={systemImage} size={22} weight="bold" /></span> : null}
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
           <span style={rounded(19, 900)}>{title}</span>
-          {subtitle ? <span style={{ ...rounded(14), opacity: 0.65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</span> : null}
+          {subtitle ? <span style={{ ...rounded(14), color: 'color-mix(in srgb, currentColor 65%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</span> : null}
         </span>
       </button>
     )
@@ -176,7 +176,7 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
       {systemImage ? <span style={{ width: 32, display: 'flex', justifyContent: 'center' }}><SFIcon name={systemImage} size={24} weight="bold" /></span> : null}
       <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
         <span style={rounded(21, 900)}>{title}</span>
-        {subtitle ? <span style={{ ...rounded(15), opacity: 0.65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</span> : null}
+        {subtitle ? <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 65%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</span> : null}
       </span>
     </button>
   )
