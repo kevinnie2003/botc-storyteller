@@ -49,7 +49,7 @@ export const PERF_VERSION = 10
 export const HOSTED_VERSION = 3
 
 /** 挂上的标记是不是“善良”“邪恶”（英文 Good / Evil） */
-const alignment = (text: unknown): 'good' | 'evil' | null => {
+export const alignment = (text: unknown): 'good' | 'evil' | null => {
   const s = typeof text === 'string' ? text.trim().toLowerCase() : ''
   return s === '善良' || s === 'good' ? 'good' : s === '邪恶' || s === 'evil' ? 'evil' : null // i18n-ignore
 }
@@ -392,7 +392,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
 /**
  * 玩家用手机选了的座位（从 1 开始）：记录里的 playerNumbers；以前的记录没有，从“选了 3号、5号”“Chose #3, #5”里认（附言不算）
  */
-function picksOf(e: { message?: unknown; playerNumbers?: unknown }): number[] {
+export function picksOf(e: { message?: unknown; playerNumbers?: unknown }): number[] {
   const n = nums(e.playerNumbers).filter((x) => x > 0 && x < STORYTELLER_SEAT)
   if (n.length) return n
   const text = typeof e.message === 'string' ? e.message : ''
@@ -402,7 +402,7 @@ function picksOf(e: { message?: unknown; playerNumbers?: unknown }): number[] {
 }
 
 /** 玩家用手机选了的角色：只记在文字里，“选了 3号、洗衣妇”去掉座位号就是（附言不算） */
-function rolePicksOf(e: { message?: unknown }): string[] {
+export function rolePicksOf(e: { message?: unknown }): string[] {
   const text = typeof e.message === 'string' ? e.message : ''
   const m = /^(?:选了|Chose) (.*)$/s.exec(text) // i18n-ignore 记录里的文字
   if (!m) return []

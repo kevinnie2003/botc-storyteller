@@ -101,7 +101,7 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
         <div style={card}>
           <span style={rounded(24, 900)}>{t('全场表现')}</span>
           <div style={{ zoom: 1.4 }}>
-            <EveryoneTable final={d.final} me={-1} names={d.names} />
+            <EveryoneTable final={d.final} me={-1} names={d.names} still />
           </div>
         </div>
       ) : null}
