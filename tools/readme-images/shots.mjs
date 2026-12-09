@@ -211,7 +211,7 @@ await pA.waitForTimeout(3000)
 for (const p of [pA, pB]) await p.getByText(T('记住了')).click().catch(() => {})
 // ——— 夜里 ———
 await step('night role', async () => {
-  const btn = pA.getByText(T('长按查看我的角色')).first(); const box = await btn.boundingBox()
+  const btn = pA.getByText(T('长按查看我的角色')).first(); await btn.waitFor({ state: 'visible' }); const box = await btn.boundingBox()
   await pA.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pA.mouse.down(); await pA.waitForTimeout(2500)
   await snap(pA, { path: D + 'p-role.png' }); await pA.mouse.up()
 })
@@ -237,11 +237,13 @@ const rowButton = async (role, label) => {
   }, [role, label])
   return st.locator('[data-readme="1"]')
 }
+// “让他选”面板底下的按钮：“发给 2号”
+const sendTo = (seat) => T('发给 {n}号').replace('{n}', String(seat + 1))
 // 让他选：占卜师那一行点“让他选”，面板按能力预先选好 2 名玩家，发到 2号 手机上
 await step('choose sheet', async () => {
   await (await rowButton(L.board[1], T('让他选'))).click(); await st.waitForTimeout(800)
   await snap(st, { path: D + 'ipad-choose.png' })
-  await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(800)
+  await st.getByText(sendTo(seatA), { exact: true }).last().click(); await st.waitForTimeout(800)
 })
 await step('player choose', async () => {
   await pA.waitForTimeout(800)
@@ -257,7 +259,7 @@ await step('fortune teller info', async () => {
 // 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 放上‘中毒’”
 await step('poisoner pick', async () => {
   await (await rowButton(L.board[3], T('让他选'))).click(); await st.waitForTimeout(800)
-  await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(1500)
+  await st.getByText(sendTo(seatPoisoner), { exact: true }).last().click(); await st.waitForTimeout(1500)
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
   const mark = T('给 {seats} 放上“{effect}”').replace('{seats}', T('{n}号').replace('{n}', String(seatB + 1))).replace('{effect}', L.marks[2][2])
   await st.getByText(mark, { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -393,7 +395,10 @@ await step('end game', async () => {
   await pB.evaluate(() => document.querySelectorAll('.scroll-hidden').forEach((el) => { el.scrollTop = 0 }))
   await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-lose.png' })
   // 说书人的结算页：玩家评选 MVP 的进度、玩家评价、全场表现
-  await st.waitForTimeout(1200); await snap(st, { path: D + 'ipad-review.png' })
+  // 往下滑到“全场表现”的生命线图
+  await st.waitForTimeout(1200)
+  await st.getByText(T('全场表现'), { exact: true }).last().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 24 })
+  await st.waitForTimeout(500); await snap(st, { path: D + 'ipad-review.png' })
 })
 // ——— 看表现：6号 手机上的全场表现（每人一条生命线），玩家页默认展开自己那一行，下面是他每一天做了什么 ———
 await step('perf everyone', async () => {
