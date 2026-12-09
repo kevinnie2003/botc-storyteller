@@ -52,7 +52,7 @@ function InviteButton({ friend, code }: { friend: FriendInfo; code: string }) {
     inviteFriend(friend.id)
       .then(({ sent }) => {
         setState('sent')
-        if (!sent) showAlert({ title: t('{name} 没开通知', { name: friend.name }), message: t('他收不到提醒。可以把房间号 {code} 直接发给他，他也能在好友列表里看到你在这个房间。', { code }), buttons: [{ label: t('好') }] })
+        if (!sent) showAlert({ title: t('{name} 收不到邀请通知', { name: friend.name }), message: t('他要在玩家页登录、开了通知才收得到邀请。可以把房间号 {code} 直接发给他，他在好友列表里也能看到你在这个房间。', { code }), buttons: [{ label: t('好') }] })
       })
       .catch((e: Error) => { setState('idle'); showAlert({ title: t('没邀请成'), message: e.message, buttons: [{ label: t('好') }] }) })
   }
