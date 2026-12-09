@@ -238,10 +238,19 @@ function Track({ alive, side, from, to }: { alive: boolean; side: 'good' | 'evil
 }
 
 /** 全场表里一格：这个人这个阶段的生命线和线上的记号（提名、死亡、换角色），投票是线下的小点 */
-function Lane({ evs, alive, side, night, last, absent, entering }: {
+/** 点开一个人时，他和这一格的人的关系：夜里选了、白天提名了、投票给了，各一种底色 */
+type Rel = 'pick' | 'nominate' | 'vote'
+const REL_COLOR: Record<Rel, string> = { pick: 'var(--fabled)', nominate: '#2e9e5b', vote: '#d9488f' }
+const relBg = (r: Rel) => `color-mix(in srgb, ${REL_COLOR[r]} 32%, transparent)`
+/** 同一格几种关系都有时（提名了又投了票）按这个顺序挑一种 */
+const REL_ORDER: Rel[] = ['nominate', 'pick', 'vote']
+
+function Lane({ evs, alive, side, night, last, absent, entering, rel }: {
   evs: SeatEvent[]; alive: boolean; side: 'good' | 'evil'; night: boolean; last: boolean
   /** 还没入场（旅行者）：这格空着；entering：这一格入场，线从中间开始 */
   absent?: boolean; entering?: boolean
+  /** 点开的那个人这个阶段对这一行的人做了什么 */
+  rel?: Rel
 }) {
   if (absent) return <td style={{ padding: 0, height: 40, background: night ? dim(4) : undefined }} />
   const death = evs.find((e): e is Extract<SeatEvent, { k: 'death' }> => e.k === 'death')
@@ -258,7 +267,7 @@ function Lane({ evs, alive, side, night, last, absent, entering }: {
   }
   if (death) marks.push(<DeathDot how={death.how} />)
   return (
-    <td style={{ position: 'relative', padding: 0, height: 40, background: night ? dim(4) : undefined }}>
+    <td style={{ position: 'relative', padding: 0, height: 40, background: rel ? relBg(rel) : night ? dim(4) : undefined }}>
       {entering ? null : <Track alive={alive} side={side} from="0" to="50%" />}
       <Track alive={after.alive} side={after.side} from="50%" to={last ? '6px' : '0'} />
       {marks.length ? (
@@ -331,6 +340,24 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
     })
   }
   const cols = tl.length + 1
+  // 点开的那个人和谁有关：夜里选了谁，白天提名了谁、投给了谁（“座位下标:第几个阶段” → 关系，一格几种都有时按 REL_ORDER 挑）
+  const rel = new Map<string, Rel>(), relRows = new Map<number, Rel>()
+  const better = (a: Rel | undefined, b: Rel) => (a && REL_ORDER.indexOf(a) <= REL_ORDER.indexOf(b) ? a : b)
+  if (!still && open >= 0) {
+    tl.forEach((ph, k) => {
+      for (const e of ph.seats[open] ?? []) {
+        const kind: Rel | null = e.k === 'pick' || e.k === 'nominate' || e.k === 'vote' ? e.k : null
+        if (!kind) continue
+        const to = e.k === 'pick' ? e.seats : e.k === 'nominate' || e.k === 'vote' ? [e.target] : []
+        for (const n of to) {
+          if (n < 1 || n > seats || n - 1 === open) continue
+          rel.set(`${n - 1}:${k}`, better(rel.get(`${n - 1}:${k}`), kind))
+          relRows.set(n - 1, better(relRows.get(n - 1), kind))
+        }
+      }
+    })
+  }
+  const relKinds = REL_ORDER.filter((r) => [...rel.values()].includes(r))
 
   const row = (i: number) => {
     const role = final.roles?.[i]
@@ -344,7 +371,7 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={{
               ...rounded(11, 900), letterSpacing: 0, width: 20, height: 20, borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              background: i === me ? 'var(--ink)' : 'transparent', color: i === me ? 'var(--paper)' : 'var(--ink)', border: `1.8px solid ${i === me ? 'var(--ink)' : dim(25)}`,
+              background: i === me ? 'var(--ink)' : relRows.has(i) ? relBg(relRows.get(i)!) : 'transparent', color: i === me ? 'var(--paper)' : 'var(--ink)', border: `1.8px solid ${i === me ? 'var(--ink)' : relRows.has(i) ? REL_COLOR[relRows.get(i)!] : dim(25)}`,
             }}>{i + 1}</span>
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.15 }}>
               <span style={{ ...rounded(12.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: !nick && team ? inkOf(team) : undefined }}>
@@ -356,7 +383,7 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
         </td>
         {(() => {
           const at = lanes(i), from = timeline.enter[i] ?? 0
-          return tl.map((ph, k) => <Lane key={k} evs={ph.seats[i] ?? []} alive={at[k].alive} side={at[k].side} night={ph.night} last={k === tl.length - 1} absent={k < from} entering={from > 0 && k === from} />)
+          return tl.map((ph, k) => <Lane key={k} evs={ph.seats[i] ?? []} alive={at[k].alive} side={at[k].side} night={ph.night} last={k === tl.length - 1} absent={k < from} entering={from > 0 && k === from} rel={rel.get(`${i}:${k}`)} />)
         })()}
       </tr>
     )
@@ -403,6 +430,17 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
         </table>
       </div>
       <Legend />
+      {relKinds.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, ...rounded(12, 800), color: dim(60) }}>
+          <span>{t('{n}号', { n: open + 1 })}</span>
+          {relKinds.map((r) => (
+            <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 14, height: 10, borderRadius: 3, background: relBg(r), flexShrink: 0 }} />
+              {r === 'pick' ? t('夜里选了') : r === 'nominate' ? t('提名了') : t('投票给')}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {!still && open >= 0 && open < seats ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 10px 12px', borderRadius: 12, background: dim(6) }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
