@@ -34,15 +34,15 @@ const openPlayerRoom = (code: string) => {
  * top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在这里；
  * onJoin：好友列表里点“进房间”（玩家页直接进，说书人页默认新开一个玩家页）
  */
-export function AccountView({ open, onClose, storyteller = false, top, settings, onJoin = openPlayerRoom }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin?: (code: string) => void }) {
+export function AccountView({ open, onClose, storyteller = false, top, settings, onJoin = openPlayerRoom, inviteCode }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin?: (code: string) => void; inviteCode?: string }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
-      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} onJoin={onJoin} /> : null}
+      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} onJoin={onJoin} inviteCode={inviteCode} /> : null}
     </Sheet>
   )
 }
 
-function AccountContent({ onClose, storyteller, top, settings, onJoin }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin: (code: string) => void }) {
+function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCode }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin: (code: string) => void; inviteCode?: string }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
@@ -68,7 +68,7 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin }: { onClo
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
         ) : user ? (
-          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} />
+          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} inviteCode={inviteCode} />
         ) : (
           <STSection title={t('登录')}>
             <GoogleButton />
@@ -88,17 +88,18 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin }: { onClo
   )
 }
 
-function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin }: {
+function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, inviteCode }: {
   storyteller: boolean
   onOpen: (o: OpenPlay) => void
   onAchievements: (list: Achievement[]) => void
   onFriend: (f: FriendInfo) => void
   onJoin: (code: string) => void
+  inviteCode?: string
 }) {
   return (
     <>
       <Profile storyteller={storyteller} />
-      <FriendsSection onOpen={onFriend} onJoin={onJoin} />
+      <FriendsSection onOpen={onFriend} onJoin={onJoin} inviteCode={inviteCode} />
       <StatsView onOpen={onOpen} onAchievements={onAchievements} />
     </>
   )

@@ -4,7 +4,7 @@
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
@@ -103,6 +103,12 @@ const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
 /** 好友在哪个房间：入座、开房间时记下，离开座位、关房间时删掉；超过这么久没更新的当他已经不在了（房间一天没人动就删了） */
 export const PRESENCE_TTL = 12 * 60 * 60 * 1000
+/** 账号上的推送订阅：半年没再存过（没再打开玩家页）就删 */
+const PUSH_TTL = 180 * 24 * 60 * 60 * 1000
+/** 一个人最多记几台设备的推送订阅 */
+const PUSH_PER_USER = 5
+/** 同一个人隔多久才能再邀请一次 */
+const INVITE_GAP = 60 * 1000
 
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -131,7 +137,12 @@ export class Accounts extends DurableObject<object> {
     if (!cols.includes('avatar')) sql.exec('ALTER TABLE users ADD COLUMN avatar TEXT')
     // 现在在哪个房间（好友列表里写、能直接进），不备份
     sql.exec('CREATE TABLE IF NOT EXISTS presence (user_id TEXT PRIMARY KEY, room TEXT NOT NULL, role TEXT NOT NULL, at INTEGER NOT NULL)')
+    // 账号上的推送订阅（玩家页开了通知、登录着时存）：好友邀请进房间时推给他。一个人最多记几台设备，不备份
+    sql.exec('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, sub TEXT NOT NULL, at INTEGER NOT NULL)')
   }
+
+  /** 邀请过谁、什么时候：同一个人一分钟内只能邀请一次（只记在内存里，够防连点） */
+  private invited = new Map<string, number>()
 
   private get sql() { return this.ctx.storage.sql }
 
@@ -181,6 +192,7 @@ export class Accounts extends DurableObject<object> {
   /** 清掉过期的口令（每天的定时任务），返回删了几个 */
   async cleanSessions(now = Date.now()): Promise<number> {
     this.sql.exec('DELETE FROM presence WHERE at < ?', now - PRESENCE_TTL)
+    this.sql.exec('DELETE FROM push_subs WHERE at < ?', now - PUSH_TTL)
     return this.sql.exec('DELETE FROM sessions WHERE used_at < ?', now - SESSION_TTL).rowsWritten
   }
 
@@ -283,6 +295,39 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM presence WHERE room = ?', room)
   }
 
+  /** 存下这台设备的推送订阅（玩家页开着通知、登录着）；一个人只留最近的几台 */
+  async savePush(userId: string, sub: PushSub): Promise<void> {
+    this.sql.exec('INSERT OR REPLACE INTO push_subs (endpoint, user_id, sub, at) VALUES (?, ?, ?, ?)', sub.endpoint, userId, JSON.stringify(sub), Date.now())
+    this.sql.exec('DELETE FROM push_subs WHERE user_id = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE user_id = ? ORDER BY at DESC LIMIT ?)', userId, userId, PUSH_PER_USER)
+  }
+
+  /** 推送服务说这个订阅没了（换了手机、关了通知） */
+  async dropPush(endpoint: string): Promise<void> {
+    this.sql.exec('DELETE FROM push_subs WHERE endpoint = ?', endpoint)
+  }
+
+  /**
+   * 邀请好友进我现在在的房间：要是好友、我现在在一个房间里、他不在这个房间里，同一个人一分钟内只邀请一次。
+   * 返回房间号、我的名字、他的推送订阅（由调用的人去推）
+   */
+  async invite(userId: string, friendId: string, now = Date.now()): Promise<Result<{ code: string; name: string; subs: PushSub[] }>> {
+    const me = this.sql.exec<{ name: string; room: string | null; at: number | null }>('SELECT users.name AS name, presence.room AS room, presence.at AS at FROM users LEFT JOIN presence ON presence.user_id = users.id WHERE users.id = ?', userId).toArray()[0]
+    if (!me) return { error: '请重新登录' }
+    if (!me.room || !me.at || now - me.at > PRESENCE_TTL) return { error: '你现在不在房间里' }
+    const friend = this.sql.exec<{ removed: number }>('SELECT removed FROM friends WHERE user_id = ? AND friend_id = ?', userId, friendId).toArray()[0]
+    if (!friend || friend.removed) return { error: '你们还不是好友' }
+    const there = this.sql.exec<{ room: string; at: number }>('SELECT room, at FROM presence WHERE user_id = ?', friendId).toArray()[0]
+    if (there && there.room === me.room && now - there.at < PRESENCE_TTL) return { error: '他已经在这个房间里了' }
+    const key = `${userId}>${friendId}`
+    if (now - (this.invited.get(key) ?? 0) < INVITE_GAP) return { error: '刚邀请过，等一会儿再邀请' }
+    this.invited.set(key, now)
+    if (this.invited.size > 2000) this.invited.clear()
+    const subs = this.sql.exec<{ sub: string }>('SELECT sub FROM push_subs WHERE user_id = ?', friendId).toArray().flatMap((r) => {
+      try { return [JSON.parse(r.sub) as PushSub] } catch { return [] }
+    })
+    return { code: me.room, name: me.name, subs }
+  }
+
   /** 按账号编号查现在的用户名（战绩里“常一起玩的人”显示用）；删了账号的查不到 */
   async usernames(ids: string[]): Promise<Record<string, string>> {
     const out: Record<string, string> = {}
@@ -338,6 +383,7 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM play_users WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', user.id, user.id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
     return { id: user.id }
   }

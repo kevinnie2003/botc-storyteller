@@ -121,6 +121,8 @@ export async function setAvatar(avatar: string | null) {
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')
 export const addFriend = (id: string) => accountAPI<FriendInfo>('/me/friends', { body: { id } })
+/** 邀请好友进我现在在的房间：推送到他开着通知的手机上，sent 是推到了几台（0 是他没开通知） */
+export const inviteFriend = (id: string) => accountAPI<{ sent: number }>(`/me/friends/${encodeURIComponent(id)}/invite`, { method: 'POST' })
 export const removeFriend = (id: string) => accountAPI<{ ok: true }>(`/me/friends/${encodeURIComponent(id)}/remove`, { method: 'POST' })
 export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/friends/${encodeURIComponent(id)}/plays`)
 /** 好友链接打开时显示是谁 */

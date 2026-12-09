@@ -813,12 +813,29 @@ describe('好友', () => {
     // 头像：好友列表里带着；格式不对的不收；null 是不用头像
     expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: 'owl' } })).body.avatar).toBe('owl')
     expect((await friends(bob.token)).find((f) => f.id === alice.user.id)).toMatchObject({ avatar: 'owl' })
+    // 换了头像再发一次 account：房间里她的座位带上头像，大家的玩家列表里显示
+    players[0].send({ type: 'account', token: alice.token })
+    await h.waitFor('room', (m) => m.room.seats[0].avatar === 'owl')
+    expect((await players[1].waitFor('room', (m) => m.room.seats[0].avatar === 'owl')).room.seats[1].avatar).toBeUndefined()
     expect((await call('/me/prefs', { token: alice.token, body: { avatar: '<script>' } })).status).toBe(400)
     expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: null } })).body.avatar).toBeUndefined()
 
     // 离开座位：好友那边不再写他在这个房间
     players[1].send({ type: 'leave' })
     await until(async () => !(await friends(alice.token)).find((f) => f.id === bob.user.id)?.room)
+
+    // 邀请好友进房间：在同一个房间里的不用邀请；离开了的能邀请，同一个人一分钟内只能一次；不是好友的不行
+    expect((await call<{ error: string }>(`/me/friends/${host.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('他已经在这个房间里了')
+    // 存推送订阅：只收几家浏览器的推送服务
+    expect((await call('/me/push', { token: bob.token, body: { sub: { endpoint: 'https://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } } })).status).toBe(400)
+    expect((await call('/me/push', { token: bob.token, body: { sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'a', auth: 'b' } } } })).status).toBe(200)
+    const inv = await call<{ sent: number }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })
+    expect(inv.status).toBe(200)
+    expect((await call<{ error: string }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('刚邀请过，等一会儿再邀请')
+    const passer = await register(uniq('路人'))
+    expect((await call<{ error: string }>(`/me/friends/${passer.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('你们还不是好友')
+    // 不在房间里的人邀请不了
+    expect((await call<{ error: string }>(`/me/friends/${alice.user.id}/invite`, { method: 'POST', token: bob.token })).body.error).toBe('你现在不在房间里')
 
     // 删好友：两边都没了；再结束一次也不自动加回来
     expect((await call(`/me/friends/${bob.user.id}/remove`, { method: 'POST', token: alice.token })).status).toBe(200)

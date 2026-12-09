@@ -151,6 +151,8 @@ export interface SeatInfo {
   taken: boolean
   name: string
   online: boolean
+  /** 坐在这里的人登录了账号、挑了默认头像（account/avatars.tsx 的编号） */
+  avatar?: string
 }
 
 export type Winner = 'good' | 'evil'

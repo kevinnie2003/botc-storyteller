@@ -11,6 +11,8 @@
 //   POST /me/friends/<id>/remove                    删好友，两边都删
 //   GET  /me/friends/<id>/plays                     好友的战绩 {name, plays, hosted}（对方没公开的不给）
 //   GET  /me/friends/<id>/plays/<gameId>            好友战绩里一局的复盘
+//   POST /me/friends/<id>/invite                    邀请好友进我现在在的房间：推送到他账号上存着的设备 {sent: 推到了几台}
+//   POST /me/push       {sub}                       存下这台设备的推送订阅（玩家页开了通知、登录着时），好友邀请时推给它
 //   GET  /me/users/<id>                             好友链接打开时显示是谁 {name}
 //   POST /me/delete                                 删除账号和全部数据
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
@@ -24,7 +26,8 @@
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
-import type { AccountUser, AchievementNote, PlayRecord, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
+import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
 
 const headers = {
@@ -145,6 +148,13 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const avatar = b.avatar === null ? null : typeof b.avatar === 'string' ? b.avatar : undefined
     return reply(await accounts.setPrefs(token, { hideStats: bool(b.hideStats), privateStats: bool(b.privateStats), avatar }))
   }
+  if (parts[1] === 'push' && parts.length === 2 && method === 'POST') {
+    const b = (await body<{ sub?: PushSub }>(request)) ?? {}
+    const sub = b.sub
+    if (!sub || typeof sub !== 'object' || !pushAllowed(sub)) return json({ error: '格式不对' }, 400)
+    await accounts.savePush(user.id, { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
+    return json({ ok: true })
+  }
   if (parts[1] === 'users' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])
     const name = id.length <= 80 ? await accounts.userName(id) : null
@@ -159,6 +169,22 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     }
     const fid = decodeURIComponent(parts[2] ?? '')
     if (!fid || fid.length > 80) return json({ error: '格式不对' }, 400)
+    if (parts.length === 4 && parts[3] === 'invite' && method === 'POST') {
+      const r = await accounts.invite(user.id, fid)
+      if ('error' in r) return json(r, 400)
+      // 点通知打开玩家页进这个房间；推送的字按他那台设备的语言
+      const { VAPID_PUBLIC: pub, VAPID_PRIVATE_JWK: priv } = env
+      const sent = await Promise.all(r.subs.map(async (sub) => {
+        if (!pub || !priv) return false
+        const title = sub.lang === 'en' ? `${r.name} invited you to room ${r.code}` : `${r.name} 邀请你进房间 ${r.code}` // i18n-ignore
+        try {
+          const gone = await sendPush(sub, { title, body: '', url: `?room=${r.code}`, tag: 'invite' }, pub, priv)
+          if (gone) await accounts.dropPush(sub.endpoint)
+          return !gone
+        } catch { return false }
+      }))
+      return json({ sent: sent.filter(Boolean).length })
+    }
     if (parts.length === 4 && parts[3] === 'remove' && method === 'POST') {
       await accounts.removeFriend(user.id, fid)
       return json({ ok: true })
