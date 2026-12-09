@@ -508,7 +508,7 @@ export default {
   '提名##被': '',
   '提名##时间线': 'Nominated',
   '夜里选了': 'Chose at night',
-  '提名了': 'Nominated',
+  '提名了##图例': 'Nominated',
   '要流放##时间线': 'Called for the exile of',
   '被##流放': 'Exile called by',
   '要求流放': '',
@@ -519,4 +519,6 @@ export default {
   '（被流放）': ' (exiled)',
   '这局没有提名、投票，也没有别的事': 'No nominations, votes or anything else this game',
   '点一行，看这个人每一天做了什么': 'Tap a row to see what that player did each day',
+  '转一格': 'Rotate',
+  '我在最下面': 'Me at the bottom',
 } satisfies Record<string, string>

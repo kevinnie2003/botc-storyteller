@@ -1,0 +1,180 @@
+// 好友：账号页里的“好友”一节（谁在哪个房间、能直接进去）和点开好友看他的战绩。
+// 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（online/?friend=<账号编号>，见 friendLink.ts）
+import { useEffect, useState } from 'react'
+import { DoorOpen, EyeOff, UserPlus } from 'lucide-react'
+import type { FriendInfo, FriendStats } from '../net/protocol'
+import { fetchFriends, fetchFriendStats, friendLink, removeFriend, setPrivateStats, useAccount } from '../net/account'
+import { showAlert } from '../ui/Alert'
+import { useCompact } from '../ui/compact'
+import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
+import { Section, StatsBody } from './StatsView'
+import { Avatar } from './avatars'
+import type { Achievement } from './achievements'
+import { t } from '../i18n'
+
+const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
+const card: React.CSSProperties = {
+  display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
+  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+}
+const pill: React.CSSProperties = {
+  ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999,
+  border: `2px solid ${dim(35)}`, color: dim(65), flexShrink: 0,
+}
+const joinPill: React.CSSProperties = {
+  ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
+}
+
+const roomLine = (f: FriendInfo) => (f.room ? (f.room.role === 'host' ? t('在房间 {code} 当说书人', { code: f.room.code }) : t('在房间 {code} 里', { code: f.room.code })) : '')
+
+/** 发好友链接：能分享就分享，不能就复制 */
+function shareLink(id: string) {
+  const url = friendLink(id)
+  const text = t('加我为说书人好友：{url}', { url })
+  if (navigator.share) {
+    void navigator.share({ text }).catch(() => { /* 取消了 */ })
+    return
+  }
+  void navigator.clipboard?.writeText(url)
+    .then(() => showAlert({ title: t('好友链接已复制'), message: t('发给对方，对方打开就能加你。'), buttons: [{ label: t('好') }] }))
+    .catch(() => showAlert({ title: t('你的好友链接'), message: url, buttons: [{ label: t('好') }] }))
+}
+
+/** 账号页里的好友一节。onOpen：点开一个好友；onJoin：进他在的房间 */
+export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void }) {
+  const user = useAccount((s) => s.user)!
+  const [list, setList] = useState<FriendInfo[] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    const load = () => fetchFriends().then((l) => { if (alive) { setList(l); setError('') } }).catch((e: Error) => { if (alive) setError(e.message) })
+    void load()
+    window.addEventListener('friends-changed', load)
+    // 好友进出房间：开着账号页时过一会儿再看一次
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
+    return () => { alive = false; window.removeEventListener('friends-changed', load); window.clearInterval(timer) }
+  }, [])
+  // 在房间里的排前面，再按名字
+  const sorted = list ? [...list].sort((a, b) => Number(!!b.room) - Number(!!a.room) || a.name.localeCompare(b.name)) : []
+  const add = <button style={pill} onClick={() => shareLink(user.id)}><UserPlus size={14} strokeWidth={2.4} />{t('加好友')}</button>
+  return (
+    <Section title={list?.length ? t('好友 {n}', { n: list.length }) : t('好友')} action={add}>
+      <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
+        {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
+          : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
+            : !sorted.length ? (
+              <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
+                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
+              </div>
+            ) : sorted.map((f, i) => (
+              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none' }}>
+                <button onClick={() => onOpen(f)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--ink)', textAlign: 'left' }}>
+                  <Avatar avatar={f.avatar} name={f.name} />
+                  <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+                    <span style={{ ...rounded(16, 900), display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
+                    <span style={{ ...rounded(12, 600), display: 'block', color: f.room ? 'var(--ink)' : dim(55), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {f.room ? roomLine(f) : f.privateStats ? t('没有公开战绩') : t('看战绩')}
+                    </span>
+                  </span>
+                </button>
+                {f.room ? <button style={joinPill} onClick={() => onJoin(f.room!.code)}>{t('进房间')}</button> : <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(45), flexShrink: 0 }} />}
+              </div>
+            ))}
+      </div>
+      <PrivacyRow />
+    </Section>
+  )
+}
+
+/** 不给好友看我的战绩 */
+function PrivacyRow() {
+  const priv = useAccount((s) => !!s.user?.privateStats)
+  const [busy, setBusy] = useState(false)
+  const toggle = () => {
+    setBusy(true)
+    setPrivateStats(!priv)
+      .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <button disabled={busy} onClick={toggle} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 4px', color: 'var(--ink)', textAlign: 'left' }}>
+      <span style={{
+        width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        border: '2.5px solid var(--ink)', background: priv ? 'var(--ink)' : 'transparent', color: 'var(--paper)',
+      }}>{priv ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}</span>
+      <span style={{ ...rounded(14, 700), color: dim(75) }}>{t('不给好友看我的战绩')}</span>
+    </button>
+  )
+}
+
+/** 点开一个好友：在哪个房间、他的战绩（他没公开就不显示）、删除好友。盖在账号页上，左上角返回 */
+export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
+  friend: FriendInfo
+  onBack: () => void
+  onJoin: (code: string) => void
+  onAchievements: (list: Achievement[]) => void
+}) {
+  const compact = useCompact()
+  const [stats, setStats] = useState<FriendStats | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (friend.privateStats) return
+    let alive = true
+    fetchFriendStats(friend.id).then((s) => { if (alive) setStats(s) }).catch((e: Error) => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [friend.id, friend.privateStats])
+  const remove = () => showAlert({
+    title: t('删除好友 {name}？', { name: friend.name }),
+    message: t('双方都会从好友里删掉，之后一起玩也不会再自动加回来。想再加可以发好友链接。'),
+    buttons: [
+      { label: t('取消'), role: 'cancel' },
+      {
+        label: t('删除'), role: 'destructive', action: () => {
+          removeFriend(friend.id)
+            .then(() => { window.dispatchEvent(new Event('friends-changed')); onBack() })
+            .catch((e: Error) => showAlert({ title: t('没有删掉'), message: e.message, buttons: [{ label: t('好') }] }))
+        },
+      },
+    ],
+  })
+  const note = (icon: React.ReactNode, text: string) => (
+    <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      {icon}
+      <div style={{ ...rounded(15, 700), color: dim(65), lineHeight: 1.4 }}>{text}</div>
+    </div>
+  )
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
+        <button
+          onClick={onBack}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+        >
+          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
+        </button>
+        <Avatar avatar={friend.avatar} name={friend.name} size={34} />
+        <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{friend.name}</div>
+        <button style={pill} onClick={remove}>{t('删除好友')}</button>
+      </div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
+        {friend.room ? (
+          <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <DoorOpen size={26} strokeWidth={2.2} style={{ flexShrink: 0 }} />
+            <div style={{ ...rounded(16, 900), flex: 1, minWidth: 0 }}>{roomLine(friend)}</div>
+            <button style={joinPill} onClick={() => onJoin(friend.room!.code)}>{t('进房间')}</button>
+          </div>
+        ) : null}
+        {friend.privateStats ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, t('对方没有公开战绩'))
+          : error ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, error)
+            : !stats ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
+              : (
+                <StatsBody
+                  friend plays={stats.plays} hosted={stats.hosted} title={t('战绩')} onAchievements={onAchievements}
+                  empty={<Section title={t('战绩')}><div style={card}><div style={{ ...rounded(15), color: dim(60) }}>{t('还没有战绩')}</div></div></Section>}
+                />
+              )}
+      </div>
+    </>
+  )
+}

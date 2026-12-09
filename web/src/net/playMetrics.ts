@@ -1,7 +1,7 @@
 // 战绩里的“个人表现”、AI 复盘里的 MVP、说书人带的局的摘要（纯函数，不用翻译）。
 // 中转记战绩、同步存档时用它算好存下（relay/src/index.ts、accounts.ts），网页只负责显示。测试在 relay/test/account.test.ts 和 playMetrics.test.ts
 import type { GameLogEntry } from '../game/types'
-import { STORYTELLER_SEAT, executionOf, isExile, voteCount } from '../game/deathRules'
+import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
 import type { HostedGame, SeatPerf, SeatRole } from './protocol'
 import { isRoleName } from '../game/roleNames'
 import { DEMON, MINION, OUTSIDER, TRAVELER, featsOf, isF4, type Feat, type Nomination, type PerfCtx } from './roleFeats'
@@ -44,7 +44,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 10
+export const PERF_VERSION = 11
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -157,13 +157,13 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     if (c.isDay) give(mine()?.dayEnd?.(c))
     if (c.isDay) lastDayClean = executedToday.size === 0
     c.outsiderDiedLastDay = c.isDay && outsiderDiedToday
-    // 我上了处决台（票数过半、比之前的都多；平票时谁都不在台上）却没被处决
-    if (c.isDay && !executedToday.has(me) && onBlock(c.today).has(me)) bump('blockSaved')
-    // 得票最多的只有一个人、票数过半，当天却没人被处决
+    // 我上了处决台（票数过半、比之前的都多；平票时谁都不在台上）却没被处决。已经死了的人上台是处决死人（涡流在场时交差），不算
+    if (c.isDay && !executedToday.has(me) && !c.dead.has(me) && onBlock(c.today).has(me)) bump('blockSaved')
+    // 得票最多的只有一个人、票数过半，当天却没人被处决（他已经死了的是处决了死人，不算）
     if (c.isDay && c.today.length && !executedToday.size) {
       const top = Math.max(...c.today.map((x) => x.votes))
       const tops = c.today.filter((x) => x.votes === top)
-      if (tops.length === 1 && tops[0].need > 0 && top >= tops[0].need) give(mine()?.block?.(c, tops[0].nominee))
+      if (tops.length === 1 && tops[0].need > 0 && top >= tops[0].need && !c.dead.has(tops[0].nominee)) give(mine()?.block?.(c, tops[0].nominee))
     }
     c.execsToday = 0
     c.myNomsToday = 0
@@ -295,7 +295,10 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         // 白天被流放：今天有一次流放他、有人投了票（流放的票不和提名比）
         const exiled = c.isDay ? c.exiles.find((x) => x.nominee === who && x.votes > 0) : undefined
         const hit = c.isDay && !exiled ? executionOf(c.today, execFrom, who) : undefined
-        const looked = c.isDay && !hit && !exiled && !c.pending ? nomAfter(i, who) : null
+        // 提名贞洁者当场被处决：记录里没有这次提名，按贞洁者紧接着给自己挂的标记认（deathRules 的 virginAfter），提名、被提名也补上
+        const virgin = c.isDay && !hit && !exiled && !c.pending ? virginAfter(logs, i, who) : null
+        if (virgin) { if (who === me) p.nominations += 1; if (virgin === me) p.nominated += 1 }
+        const looked = virgin ? { by: who, nominee: virgin } : c.isDay && !hit && !exiled && !c.pending ? nomAfter(i, who) : null
         if (looked) c.pending = looked
         const onNom = !!c.pending
         if (hit) {
@@ -341,7 +344,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         if (looked) c.pending = null
         if (who === me) {
           c.myDeath = { night: c.night, isDay: c.isDay }
-          p.death = hit ? 'executed' : exiled ? 'exiled' : c.isDay ? 'day' : 'night'
+          p.death = hit || virgin ? 'executed' : exiled ? 'exiled' : c.isDay ? 'day' : 'night'
           p.deathDay = c.isDay ? c.day : c.night
         }
         c.dead.add(who)

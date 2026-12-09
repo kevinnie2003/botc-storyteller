@@ -656,6 +656,21 @@ describe('提名当场死（记录里死亡排在提名前面）', () => {
     expect(seatPerf(g(card(2, '魔像', 1), log(8), log(9), log(10), log(6, 5, [5]), log(4, 2, [2, 5]), vote(2, [2])), 1).golemKill).toBe(true)
     expect(seatPerf(g(card(2, '魔像', 1), log(8), log(9), log(10), log(6, 5, [5]), log(4, 3, [3, 4]), vote(3, [3])), 1).golemKill).toBeUndefined()
   })
+
+  it('提名贞洁者当场处决、没投票就不进记录：按贞洁者紧接着给自己挂的标记认，算处决、补上提名', () => {
+    const l = [card(2, '贞洁者'), log(8), log(9), log(10), log(6, 3, [3]), mark(2, '失去能力', '贞洁者')] // i18n-ignore 测试用的标记
+    expect(seatPerf(g(...l), 1)).toMatchObject({ virginKill: true, nominated: 1 })
+    expect(seatPerf(g(...l), 2)).toMatchObject({ death: 'executed', nominations: 1 })
+    // 第二天才挂的不算
+    const late = [card(2, '贞洁者'), log(8), log(9), log(10), log(6, 3, [3]), log(11), mark(2, '失去能力', '贞洁者')] // i18n-ignore
+    expect(seatPerf(g(...late), 1).virginKill).toBeUndefined()
+  })
+
+  it('处决已经死了的人（涡流在场时交差）：他不算“上台没死”', () => {
+    // 8 人，1号夜里死了；第二天提名 1号，7 人活着要 4 票
+    const l = [log(8), log(9), log(11), log(6, 1, [1]), log(10), log(4, 2, [2, 1]), vote(2, [2, 3, 4, 5]), log(11)]
+    expect(seatPerf(g(...l), 0).blockSaved).toBeUndefined()
+  })
 })
 
 describe('鹰身女妖、洗脑师：白天死的得是她昨晚选的人', () => {

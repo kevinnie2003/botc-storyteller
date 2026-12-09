@@ -30,4 +30,7 @@ export default {
   '已经有 AI 复盘了': 'There is already an AI recap',
   '没传上去': "Couldn't upload it",
   '网络连接失败': 'Network connection failed',
+  '不能加自己为好友': "You can't add yourself as a friend",
+  '找不到这个账号': 'Account not found',
+  '你们还不是好友': "You aren't friends yet",
 } satisfies Record<string, string>

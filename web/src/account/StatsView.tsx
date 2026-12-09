@@ -99,6 +99,29 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
   )
   if (error) return box(<div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>)
   if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
+  return (
+    <StatsBody
+      plays={plays} hosted={hosted} title={t('我的战绩')} onOpen={onOpen} onAchievements={onAchievements}
+      action={(s, list) => <div style={{ display: 'flex', gap: 8 }}><ShareStatsButton s={s} list={list} style={smallPill} />{hide}</div>}
+      empty={box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>)}
+    />
+  )
+}
+
+/**
+ * 战绩的各节：自己的（账号页）和好友的（好友页，friend）共用。
+ * 好友的不列“常一起玩的人”、说书人的对局列表（能设不计入），对局也点不开
+ */
+export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchievements, friend = false }: {
+  plays: PlayRecord[]
+  hosted: HostedGame[]
+  title: string
+  action?: (s: PlayStats, list: Achievement[]) => React.ReactNode
+  empty: React.ReactNode
+  onOpen?: (o: OpenPlay) => void
+  onAchievements: (list: Achievement[]) => void
+  friend?: boolean
+}) {
   // 说书人战绩不算设了不计入的局
   const mine = plays, ran = counted(hosted)
   const s = mine.length ? playStats(mine) : null
@@ -107,24 +130,24 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
   return (
     <>
       {s ? (
-        <Section title={t('我的战绩')} action={<div style={{ display: 'flex', gap: 8 }}><ShareStatsButton s={s} list={list} style={smallPill} />{hide}</div>}>
+        <Section title={title} action={action?.(s, list)}>
           <Overview s={s} />
           <Sides s={s} />
         </Section>
-      ) : box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>)}
+      ) : empty}
       {list.length ? <Badges list={list} onAll={() => onAchievements(list)} /> : null}
       {s?.perf.games ? <Perf s={s} /> : null}
       {s ? <Roles roles={s.roles} /> : null}
-      {s?.mates.length ? <Mates mates={s.mates} /> : null}
+      {!friend && s?.mates.length ? <Mates mates={s.mates} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
-      {hosted.length ? <HostedGames list={hosted} /> : null}
-      {plays.length ? <Games plays={plays} onOpen={(play) => onOpen({ play, plays: mine, hosted: ran })} /> : null}
+      {!friend && hosted.length ? <HostedGames list={hosted} /> : null}
+      {plays.length ? <Games plays={plays} onOpen={onOpen ? (play) => onOpen({ play, plays: mine, hosted: ran }) : undefined} /> : null}
     </>
   )
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       {action ? (
@@ -136,16 +159,24 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 }
 
 /** 胜率圈 */
-function Ring({ pct, size = 104 }: { pct: number; size?: number }) {
-  const stroke = 11
+/** 胜率圈：善良赢的一段用镇民蓝、邪恶赢的一段用恶魔红，接着画 */
+function Ring({ s, size = 104 }: { s: PlayStats; size?: number }) {
+  const pct = winRate(s)
+  const stroke = 17
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
+  const parts = [{ n: s.good.wins, color: 'var(--townsfolk)' }, { n: s.evil.wins, color: 'var(--demon)' }]
+  let at = 0
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', display: 'block' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={dim(14)} strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--ink)" strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={`${(c * pct) / 100} ${c}`} style={{ opacity: pct ? 1 : 0 }} />
+        {parts.map((p, i) => {
+          const len = s.games ? (c * p.n) / s.games : 0
+          const el = len ? <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.color} strokeWidth={stroke} strokeDasharray={`${len} ${c}`} strokeDashoffset={-at} /> : null
+          at += len
+          return el
+        })}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.05 }}>
         <span style={rounded(26, 900)}>{pct}%</span>
@@ -166,7 +197,7 @@ function Overview({ s }: { s: PlayStats }) {
   return (
     <div style={card}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <Ring pct={winRate(s)} />
+        <Ring s={s} />
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 12px' }}>
           {fact(String(s.games), t('总场次'))}
           {fact(`${s.wins} / ${s.games - s.wins}`, t('胜 / 负'))}
@@ -290,7 +321,7 @@ function Scripts({ s }: { s: PlayStats }) {
   )
 }
 
-function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord) => void }) {
+function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord) => void }) {
   const [all, setAll] = useState(false)
   const shown = all ? plays : plays.slice(0, 10)
   return (
@@ -315,14 +346,14 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen: (p: PlayRecord)
                 background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
               }}>{p.win ? t('胜') : t('负')}</span>
               {/* 存了复盘的才能点开（以前记的没有），没有的留出同样的位置对齐 */}
-              <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span>
+              {onOpen ? <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span> : null}
             </>
           )
           const line: React.CSSProperties = {
             display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', width: '100%', color: 'var(--ink)',
             borderTop: i ? `1.5px solid ${dim(14)}` : 'none',
           }
-          return p.detail
+          return p.detail && onOpen
             ? <button key={p.gameId} onClick={() => onOpen(p)} style={line}>{row}</button>
             : <div key={p.gameId} style={line}>{row}</div>
         })}

@@ -102,3 +102,27 @@ describe('结算页时间线', () => {
     expect(t5.phases[2].seats[2]).toEqual([{ k: 'role', card: '乞丐', team: 4, side: 'good', enter: true }])
   })
 })
+
+describe('处决死人、提名贞洁者当场处决（逆流而下那局）', () => {
+  const game = {
+    playersAssignedCharacters: [1, 2, 3, 4, 5].map(() => ({ name: '' })),
+    allLogs: [
+      role(1, '贞洁者', 0), role(2, '涡流', 3), role(3, '洗衣妇', 0), role(4, '厨师', 0), role(5, '共情者', 0),
+      L(8), L(9), L(10),
+      // 3号提名贞洁者，当场死了：说书人没投票，直接点死，贞洁者给自己挂“失去能力”
+      L(6, 3), L(1, 1, { message: '失去能力', source: '贞洁者' }),
+      L(11), L(6, 5), L(10),
+      // 提名已经死了的 5号，过半（活着 3 人，要 2 票）：处决了死人，没有死亡记录
+      nom(4, 5), vote(1, 2, 4),
+    ],
+  }
+  const tl = gameTimeline(game)
+  it('贞洁者：补上提名，算处决', () => {
+    expect(lastDeath(tl, 2)).toMatchObject({ how: 'executed', phase: { night: false, n: 1 } })
+    expect(tl[1].seats[2].filter((e) => e.k === 'nominate')).toEqual([{ k: 'nominate', target: 1, votes: 0, out: 'executed', exile: false }])
+    expect(tl[1].seats[0].filter((e) => e.k === 'nominated')).toEqual([{ k: 'nominated', by: 3, votes: 0, out: 'executed', exile: false }])
+  })
+  it('处决死人：算处决，不是“没处决”', () => {
+    expect(tl[3].seats[3].filter((e) => e.k === 'nominate')).toEqual([{ k: 'nominate', target: 5, votes: 3, out: 'executed', exile: false }])
+  })
+})

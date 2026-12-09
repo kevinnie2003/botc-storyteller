@@ -90,6 +90,9 @@ function Ref({ n, who }: { n: number; who: Who }) {
   )
 }
 
+/** “，8 票”：没投票就处决了的（提名贞洁者当场处决）不写票数 */
+const votesText = (votes: number, out: string) => (votes === 0 && out === 'executed' ? '' : t('，{n} 票', { n: votes }))
+
 /** 一个阶段里一个座位的事，一件一行；投票合成一行 */
 function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -102,9 +105,9 @@ function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[]
     else if (e.k === 'turned') out.push(<b>{e.side === 'evil' ? t('转为邪恶') : t('转为善良')}</b>)
     else if (e.k === 'mark') out.push(<>{t('被放上“{tag}”', { tag: e.tag })}<span style={{ color: dim(55) }}>{t('（{from}）', { from: e.from })}</span></>)
     else if (e.k === 'pick') out.push(<>{t('选了')} {e.seats.map((n, k) => <Fragment key={k}>{k ? t('、') : ''}<Ref n={n} who={who} /></Fragment>)}{e.seats.length && e.roles.length ? t('、') : ''}{e.roles.join(t('、'))}</>)
-    else if (e.k === 'nominate' && self(e)) out.push(<>{t('提名了自己')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
-    else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放##时间线') : t('提名##时间线')} <Ref n={e.target} who={who} />{t('，{n} 票', { n: e.votes })}{outcome(e.out, false)}</>)
-    else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} />{(e.exile ? t('要求流放') : t('提名##被')) ? ` ${e.exile ? t('要求流放') : t('提名##被')}` : ''}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
+    else if (e.k === 'nominate' && self(e)) out.push(<>{t('提名了自己')}{votesText(e.votes, e.out)}{outcome(e.out, true)}</>)
+    else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放##时间线') : t('提名##时间线')} <Ref n={e.target} who={who} />{votesText(e.votes, e.out)}{outcome(e.out, false)}</>)
+    else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} />{(e.exile ? t('要求流放') : t('提名##被')) ? ` ${e.exile ? t('要求流放') : t('提名##被')}` : ''}{votesText(e.votes, e.out)}{outcome(e.out, true)}</>)
     else if (e.k === 'revived') out.push(<b>{t('被救活了')}</b>)
     else if (e.k === 'info') out.push(<><span style={{ color: dim(55) }}>{t('收到')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
     else if (e.k === 'said') out.push(<><span style={{ color: dim(55) }}>{e.ask ? t('申请发动能力') : t('私信')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
@@ -436,7 +439,7 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
           {relKinds.map((r) => (
             <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <span style={{ width: 14, height: 10, borderRadius: 3, background: relBg(r), flexShrink: 0 }} />
-              {r === 'pick' ? t('夜里选了') : r === 'nominate' ? t('提名了') : t('投票给')}
+              {r === 'pick' ? t('夜里选了') : r === 'nominate' ? t('提名了##图例') : t('投票给')}
             </span>
           ))}
         </div>
