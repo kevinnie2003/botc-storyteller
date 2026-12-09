@@ -101,10 +101,10 @@ function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[]
     if (e.k === 'role') out.push(<>{e.enter ? t('作为旅行者入场') : t('变成了')} <b style={{ color: e.team !== undefined ? teamIdColor(e.team) : undefined }}>{e.card}</b></>)
     else if (e.k === 'turned') out.push(<b>{e.side === 'evil' ? t('转为邪恶') : t('转为善良')}</b>)
     else if (e.k === 'mark') out.push(<>{t('被放上“{tag}”', { tag: e.tag })}<span style={{ color: dim(55) }}>{t('（{from}）', { from: e.from })}</span></>)
-    else if (e.k === 'pick') out.push(<>{t('选了')} {e.seats.map((n, k) => <Fragment key={k}>{k ? '、' : ''}<Ref n={n} who={who} /></Fragment>)}{e.seats.length && e.roles.length ? '、' : ''}{e.roles.join('、')}</>)
+    else if (e.k === 'pick') out.push(<>{t('选了')} {e.seats.map((n, k) => <Fragment key={k}>{k ? t('、') : ''}<Ref n={n} who={who} /></Fragment>)}{e.seats.length && e.roles.length ? t('、') : ''}{e.roles.join(t('、'))}</>)
     else if (e.k === 'nominate' && self(e)) out.push(<>{t('提名了自己')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
-    else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放') : t('提名')} <Ref n={e.target} who={who} />{t('，{n} 票', { n: e.votes })}{outcome(e.out, false)}</>)
-    else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} /> {e.exile ? t('要求流放') : t('提名##被')}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
+    else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放##时间线') : t('提名##时间线')} <Ref n={e.target} who={who} />{t('，{n} 票', { n: e.votes })}{outcome(e.out, false)}</>)
+    else if (e.k === 'nominated') out.push(<>{e.exile ? t('被##流放') : t('被')} <Ref n={e.by} who={who} />{(e.exile ? t('要求流放') : t('提名##被')) ? ` ${e.exile ? t('要求流放') : t('提名##被')}` : ''}{t('，{n} 票', { n: e.votes })}{outcome(e.out, true)}</>)
     else if (e.k === 'revived') out.push(<b>{t('被救活了')}</b>)
     else if (e.k === 'info') out.push(<><span style={{ color: dim(55) }}>{t('收到')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
     else if (e.k === 'said') out.push(<><span style={{ color: dim(55) }}>{e.ask ? t('申请发动能力') : t('私信')}</span> <span style={{ fontWeight: 600 }}>{e.text}</span></>)
@@ -113,7 +113,7 @@ function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[]
   }
   const votes = evs.filter((e): e is Extract<SeatEvent, { k: 'vote' }> => e.k === 'vote')
   if (votes.length) {
-    out.push(<>{t('投票给')} {votes.map((v, k) => <Fragment key={k}>{k ? '、' : ''}<Ref n={v.target} who={who} />{v.out !== 'none' ? <span style={{ color: 'var(--demonInk)' }}>{v.out === 'exiled' ? t('（被流放）') : t('（被处决）')}</span> : null}</Fragment>)}
+    out.push(<>{t('投票给')} {votes.map((v, k) => <Fragment key={k}>{k ? t('、') : ''}<Ref n={v.target} who={who} />{v.out !== 'none' ? <span style={{ color: 'var(--demonInk)' }}>{v.out === 'exiled' ? t('（被流放）') : t('（被处决）')}</span> : null}</Fragment>)}
       {votes.some((v) => v.dead) ? <span style={{ color: dim(55) }}>{t('（死人票）')}</span> : null}</>)
   }
   return out
@@ -161,7 +161,7 @@ function Mine({ perf: p, role, final, seat }: { perf: SeatPerf; role?: SeatRole;
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
         {role?.icon ? <CachedImage url={role.icon} size={40} /> : null}
-        <div style={{ ...rounded(16, 900), flex: 1, minWidth: 0, color: role?.team ? inkOf(role.team) : dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ ...rounded(16, 900), flex: 1, minWidth: 0, color: role?.team ? inkOf(role.team) : dim(60), lineHeight: 1.25 }}>
           {p.startRole ? <span style={{ color: dim(55) }}>{p.startRole} → </span> : null}
           {role?.name ? `${role.name} · ${role.evil ? t('邪恶') : t('善良')}` : ''}
         </div>
