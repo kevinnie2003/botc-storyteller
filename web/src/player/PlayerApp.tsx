@@ -9,6 +9,7 @@ import { relayURL } from '../net/relay'
 import { accountAvailable, useAccount } from '../net/account'
 import { AppLogo } from '../ui/AppLogo'
 import { AccountCard } from '../account/AccountCard'
+import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -127,7 +128,22 @@ function AccountView(props: React.ComponentProps<typeof AccountViewLazy>) {
   const [used, setUsed] = useState(props.open)
   useEffect(() => { if (props.open) setUsed(true) }, [props.open])
   if (!used && !props.open) return null
-  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} /></Suspense>
+  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} onJoin={(code) => { props.onClose(); joinFriendRoom(code) }} /></Suspense>
+}
+
+/** 好友列表里点“进房间”：坐在别的房间里的先问一下 */
+function joinFriendRoom(code: string) {
+  const s = usePlayer.getState()
+  if (s.code === code) return
+  if (s.code && (s.seat >= 0 || s.watching)) {
+    showAlert({
+      title: t('进房间 {code}？', { code }),
+      message: t('会离开现在的房间。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('进房间'), action: () => joinRoom(code) }],
+    })
+    return
+  }
+  joinRoom(code)
 }
 
 /**
@@ -198,6 +214,8 @@ export function PlayerApp() {
     const fromURL = normalizeCode(new URLSearchParams(location.search).get('room') ?? '')
     const target = fromURL.length === CODE_LENGTH ? fromURL : savedPlayerRoom()
     if (target) joinRoom(target)
+    // 打开的是别人的好友链接：问要不要加
+    takeFriendLink()
   }, [])
 
   return (
@@ -1165,13 +1183,19 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
               display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', borderRadius: 14,
               border: i === mySeat ? '3px solid var(--ink)' : '2px solid color-mix(in srgb, var(--ink) 35%, transparent)', opacity: dead ? 0.6 : 1,
             }}>
+              {/* 没人坐的座位（没人用手机）：号码空心虚线圈，名字处淡淡写“空座位”，和真的昵称分开 */}
               <span style={{
-                width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--ink)', color: 'var(--mainbg)', ...rounded(19, 900),
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+                ...(s.taken ? { background: 'var(--ink)', color: 'var(--mainbg)' } : { border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
+                ...rounded(19, 900),
               }}>{i + 1}</span>
-              <span style={{ ...rounded(18, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {s.taken ? s.name || t('（没填昵称）') : t('没人用手机')}{i === mySeat ? t('（我）') : ''}
-              </span>
+              {s.taken ? (
+                <span style={{ ...rounded(18, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {s.name || t('（没填昵称）')}{i === mySeat ? t('（我）') : ''}
+                </span>
+              ) : (
+                <span style={{ ...rounded(15, 600), flex: 1, minWidth: 0, color: 'color-mix(in srgb, var(--ink) 50%, transparent)', whiteSpace: 'nowrap' }}>{t('空座位')}</span>
+              )}
               {dead ? <span style={{ ...rounded(14, 800), flexShrink: 0 }}>{vote ? t('{cause} · 有死人票', { cause }) : t('{cause} · 票已用', { cause })}</span> : null}
             </div>
           )

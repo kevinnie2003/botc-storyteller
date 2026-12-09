@@ -4,7 +4,7 @@
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AchievementNote, AuthResult, FinalInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, HostedGame, PlayRecord, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
@@ -95,8 +95,14 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
 }
 
 // pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
-type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null }
-const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}) })
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null }
+const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}) })
+const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar'
+/** 头像是网页里那批默认头像的编号（account/avatars.tsx），这里只看格式 */
+const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
+
+/** 好友在哪个房间：入座、开房间时记下，离开座位、关房间时删掉；超过这么久没更新的当他已经不在了（房间一天没人动就删了） */
+export const PRESENCE_TTL = 12 * 60 * 60 * 1000
 
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -114,6 +120,17 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS play_users (game_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (game_id, user_id))')
     // 以前试过让玩家手机重算后传上来存着，改成中转自己算了
     sql.exec('DROP TABLE IF EXISTS end_notes')
+    // 好友：两个方向各一行。一起玩过一局（说书人和登录了的玩家）自动互相加上；removed 是删掉了的，之后一起玩也不再自动加回来，手动加才恢复
+    const hadFriends = sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'friends'").toArray().length > 0
+    sql.exec('CREATE TABLE IF NOT EXISTS friends (user_id TEXT NOT NULL, friend_id TEXT NOT NULL, created_at INTEGER NOT NULL, removed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, friend_id))')
+    // 第一次建表：以前一起玩过的（按 play_users）都加上
+    if (!hadFriends) sql.exec('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) SELECT DISTINCT a.user_id, b.user_id, ? FROM play_users a JOIN play_users b ON a.game_id = b.game_id AND a.user_id != b.user_id', Date.now())
+    // 不给好友看战绩
+    if (!cols.includes('private_stats')) sql.exec('ALTER TABLE users ADD COLUMN private_stats INTEGER')
+    // 头像：从一批默认头像里挑的编号，没挑是名字第一个字
+    if (!cols.includes('avatar')) sql.exec('ALTER TABLE users ADD COLUMN avatar TEXT')
+    // 现在在哪个房间（好友列表里写、能直接进），不备份
+    sql.exec('CREATE TABLE IF NOT EXISTS presence (user_id TEXT PRIMARY KEY, room TEXT NOT NULL, role TEXT NOT NULL, at INTEGER NOT NULL)')
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -127,7 +144,7 @@ export class Accounts extends DurableObject<object> {
 
   /** 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true */
   async googleLogin(sub: string, googleName: string): Promise<AuthResult & { newUser: boolean }> {
-    let row = this.sql.exec<UserRow>('SELECT id, name, name_key, google_sub, created_at, hide_stats FROM users WHERE google_sub = ?', sub).toArray()[0] as UserRow | undefined
+    let row = this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE google_sub = ?`, sub).toArray()[0] as UserRow | undefined
     const newUser = !row
     if (!row) {
       const id = crypto.randomUUID()
@@ -141,7 +158,7 @@ export class Accounts extends DurableObject<object> {
   async verify(token: string): Promise<AccountUser | null> {
     if (!token) return null
     const hash = await sha256(token)
-    const row = this.sql.exec<UserRow & { used_at: number }>('SELECT users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, sessions.used_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?', hash).toArray()[0] as (UserRow & { used_at: number }) | undefined
+    const row = this.sql.exec<UserRow & { used_at: number }>(`SELECT ${USER_COLS}, sessions.used_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.hash = ?`, hash).toArray()[0] as (UserRow & { used_at: number }) | undefined
     if (!row) return null
     const now = Date.now()
     if (now - row.used_at > SESSION_TTL) { this.sql.exec('DELETE FROM sessions WHERE hash = ?', hash); return null }
@@ -163,6 +180,7 @@ export class Accounts extends DurableObject<object> {
 
   /** 清掉过期的口令（每天的定时任务），返回删了几个 */
   async cleanSessions(now = Date.now()): Promise<number> {
+    this.sql.exec('DELETE FROM presence WHERE at < ?', now - PRESENCE_TTL)
     return this.sql.exec('DELETE FROM sessions WHERE used_at < ?', now - SESSION_TTL).rowsWritten
   }
 
@@ -172,7 +190,7 @@ export class Accounts extends DurableObject<object> {
 
   /** 备份：用户和“哪局记在了谁身上”（登录口令不备份，恢复后大家重新登录） */
   async exportGz(): Promise<ArrayBuffer> {
-    return gzip(JSON.stringify(dumpTables(this.sql, ['users', 'play_users'])))
+    return gzip(JSON.stringify(dumpTables(this.sql, ['users', 'play_users', 'friends'])))
   }
 
   /** 改用户名（可以和别人重复） */
@@ -186,13 +204,83 @@ export class Accounts extends DurableObject<object> {
     return { ...user, username: name }
   }
 
-  /** 隐藏或显示自己的战绩 */
-  async setHideStats(token: string, hide: boolean): Promise<Result<AccountUser>> {
+  /** 隐藏或显示自己的战绩（hideStats）、给不给好友看（privateStats）；没传的不改 */
+  async setPrefs(token: string, prefs: { hideStats?: boolean; privateStats?: boolean; avatar?: string | null }): Promise<Result<AccountUser>> {
     const user = await this.verify(token)
     if (!user) return { error: '请重新登录' }
-    this.sql.exec('UPDATE users SET hide_stats = ? WHERE id = ?', hide ? 1 : null, user.id)
-    const { hideStats: _, ...rest } = user
-    return hide ? { ...rest, hideStats: true } : rest
+    if (prefs.avatar !== undefined) {
+      if (prefs.avatar !== null && !validAvatar(prefs.avatar)) return { error: '格式不对' }
+      this.sql.exec('UPDATE users SET avatar = ? WHERE id = ?', prefs.avatar, user.id)
+    }
+    if (typeof prefs.hideStats === 'boolean') this.sql.exec('UPDATE users SET hide_stats = ? WHERE id = ?', prefs.hideStats ? 1 : null, user.id)
+    if (typeof prefs.privateStats === 'boolean') this.sql.exec('UPDATE users SET private_stats = ? WHERE id = ?', prefs.privateStats ? 1 : null, user.id)
+    const row = this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE id = ?`, user.id).toArray()[0] as UserRow | undefined
+    return row ? toUser(row) : { error: '请重新登录' }
+  }
+
+  /** 一起玩了一局的人（说书人和登录了的玩家）互相加好友；删过的不再加回来 */
+  async addFriendsAmong(ids: string[]): Promise<void> {
+    const list = [...new Set(ids.filter((id) => typeof id === 'string' && id))].slice(0, 40)
+    const now = Date.now()
+    for (const a of list) for (const b of list) if (a !== b) this.sql.exec('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)', a, b, now)
+  }
+
+  /** 手动加好友（打开别人的好友链接）：两边都加上，删过的也恢复 */
+  async addFriend(userId: string, friendId: string): Promise<Result<FriendInfo>> {
+    if (userId === friendId) return { error: '不能加自己为好友' }
+    const row = this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?', friendId).toArray()[0]
+    if (!row) return { error: '找不到这个账号' }
+    const now = Date.now()
+    for (const [a, b] of [[userId, friendId], [friendId, userId]]) {
+      this.sql.exec('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, friend_id) DO UPDATE SET removed = 0', a, b, now)
+    }
+    return this.friends(userId).find((f) => f.id === friendId) ?? { id: row.id, name: row.name, since: now }
+  }
+
+  /** 删好友：两边都删，之后一起玩也不再自动加回来 */
+  async removeFriend(userId: string, friendId: string): Promise<void> {
+    this.sql.exec('UPDATE friends SET removed = 1 WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)', userId, friendId, friendId, userId)
+  }
+
+  /** 好友列表：名字、什么时候成的好友、现在在哪个房间（12 小时内记下的）、给不给看战绩 */
+  friends(userId: string, now = Date.now()): FriendInfo[] {
+    type Row = { id: string; name: string; avatar: string | null; since: number; private_stats: number | null; room: string | null; role: string | null; at: number | null }
+    return this.sql.exec<Row>(`SELECT users.id AS id, users.name AS name, users.avatar AS avatar, friends.created_at AS since, users.private_stats AS private_stats, presence.room AS room, presence.role AS role, presence.at AS at
+      FROM friends JOIN users ON users.id = friends.friend_id LEFT JOIN presence ON presence.user_id = friends.friend_id
+      WHERE friends.user_id = ? AND friends.removed = 0`, userId).toArray().map((r) => ({
+      id: r.id, name: r.name, since: r.since,
+      ...(r.avatar ? { avatar: r.avatar } : {}),
+      ...(r.private_stats ? { privateStats: true } : {}),
+      ...(r.room && r.at && now - r.at < PRESENCE_TTL ? { room: { code: r.room, role: r.role === 'host' ? 'host' as const : 'player' as const, at: r.at } } : {}),
+    }))
+  }
+
+  /** 看好友的战绩之前：是不是好友、对方给不给看。返回对方的名字 */
+  async friendAccess(userId: string, friendId: string): Promise<Result<{ name: string }>> {
+    const r = this.sql.exec<{ name: string; private_stats: number | null }>('SELECT users.name AS name, users.private_stats AS private_stats FROM friends JOIN users ON users.id = friends.friend_id WHERE friends.user_id = ? AND friends.friend_id = ? AND friends.removed = 0', userId, friendId).toArray()[0]
+    if (!r) return { error: '你们还不是好友' }
+    if (r.private_stats) return { error: '对方没有公开战绩' }
+    return { name: r.name }
+  }
+
+  /** 好友链接打开时显示是谁 */
+  async userName(id: string): Promise<string | null> {
+    return this.sql.exec<{ name: string }>('SELECT name FROM users WHERE id = ?', id).toArray()[0]?.name ?? null
+  }
+
+  /** 记下这个人现在在哪个房间（入座、说书人开房间时） */
+  async setPresence(userId: string, room: string, role: 'host' | 'player'): Promise<void> {
+    this.sql.exec('INSERT OR REPLACE INTO presence (user_id, room, role, at) VALUES (?, ?, ?, ?)', userId, room, role, Date.now())
+  }
+
+  /** 离开了这个房间（离开座位、被请出去）；已经去了别的房间的不动 */
+  async clearPresence(userId: string, room: string): Promise<void> {
+    this.sql.exec('DELETE FROM presence WHERE user_id = ? AND room = ?', userId, room)
+  }
+
+  /** 房间关了 */
+  async clearRoomPresence(room: string): Promise<void> {
+    this.sql.exec('DELETE FROM presence WHERE room = ?', room)
   }
 
   /** 按账号编号查现在的用户名（战绩里“常一起玩的人”显示用）；删了账号的查不到 */
@@ -248,6 +336,8 @@ export class Accounts extends DurableObject<object> {
     if (!user) return { error: '请重新登录' }
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM play_users WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', user.id, user.id)
+    this.sql.exec('DELETE FROM presence WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
     return { id: user.id }
   }

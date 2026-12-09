@@ -5,7 +5,13 @@
 // 登录口令 90 天没用过就失效（accounts.ts 的 SESSION_TTL）
 //   GET  /me                                        我是谁
 //   POST /me/username   {username}                  改用户名（登录也用新的）
-//   POST /me/prefs      {hideStats}                 隐藏或显示自己的战绩（战绩照样记）
+//   POST /me/prefs      {hideStats?, privateStats?, avatar?}  隐藏或显示自己的战绩（战绩照样记）、给不给好友看、头像（null 是不用头像）
+//   GET  /me/friends                                好友列表（在哪个房间也在里面）
+//   POST /me/friends    {id}                        加好友（打开别人的好友链接），两边都加上
+//   POST /me/friends/<id>/remove                    删好友，两边都删
+//   GET  /me/friends/<id>/plays                     好友的战绩 {name, plays, hosted}（对方没公开的不给）
+//   GET  /me/friends/<id>/plays/<gameId>            好友战绩里一局的复盘
+//   GET  /me/users/<id>                             好友链接打开时显示是谁 {name}
 //   POST /me/delete                                 删除账号和全部数据
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
@@ -18,7 +24,7 @@
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
-import type { AccountUser, AchievementNote, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, PlayRecord, SyncRequest } from '../../web/src/net/protocol'
 import type { Accounts } from './accounts'
 
 const headers = {
@@ -84,6 +90,12 @@ async function verifyFor(accounts: DurableObjectStub<Accounts>, token: string, c
 }
 const forgetUser = (id: string) => { for (const [k, v] of verified) if (v.user.id === id) verified.delete(k) }
 
+/** 同桌的人显示现在的用户名（改过名的显示新名字，删了账号的不显示） */
+async function withMateNames(accounts: DurableObjectStub<Accounts>, plays: PlayRecord[]): Promise<PlayRecord[]> {
+  const names = await accounts.usernames(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
+  return plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...(names[m.id] ? { name: names[m.id] } : {}) })) } : p))
+}
+
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const method = request.method
@@ -128,8 +140,43 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return reply(await accounts.changeUsername(token, b.username))
   }
   if (parts[1] === 'prefs' && method === 'POST') {
-    const b = (await body<{ hideStats?: unknown }>(request)) ?? {}
-    return reply(await accounts.setHideStats(token, b.hideStats === true))
+    const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown }>(request)) ?? {}
+    const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
+    const avatar = b.avatar === null ? null : typeof b.avatar === 'string' ? b.avatar : undefined
+    return reply(await accounts.setPrefs(token, { hideStats: bool(b.hideStats), privateStats: bool(b.privateStats), avatar }))
+  }
+  if (parts[1] === 'users' && parts.length === 3 && method === 'GET') {
+    const id = decodeURIComponent(parts[2])
+    const name = id.length <= 80 ? await accounts.userName(id) : null
+    return name ? json({ id, name }) : json({ error: '找不到这个账号' }, 404)
+  }
+  if (parts[1] === 'friends') {
+    if (parts.length === 2 && method === 'GET') return json(await accounts.friends(user.id))
+    if (parts.length === 2 && method === 'POST') {
+      const b = (await body<{ id?: unknown }>(request)) ?? {}
+      const id = typeof b.id === 'string' && b.id.length <= 80 ? b.id : ''
+      return reply(id ? await accounts.addFriend(user.id, id) : { error: '格式不对' })
+    }
+    const fid = decodeURIComponent(parts[2] ?? '')
+    if (!fid || fid.length > 80) return json({ error: '格式不对' }, 400)
+    if (parts.length === 4 && parts[3] === 'remove' && method === 'POST') {
+      await accounts.removeFriend(user.id, fid)
+      return json({ ok: true })
+    }
+    if (parts[3] === 'plays' && method === 'GET') {
+      const access = await accounts.friendAccess(user.id, fid)
+      if ('error' in access) return json(access, 403)
+      const theirs = env.USERDATA.get(env.USERDATA.idFromName(fid))
+      if (parts.length === 5) {
+        const gid = decodeURIComponent(parts[4])
+        const d = gid.length <= 80 ? await theirs.playDetail(gid) : null
+        return d !== null ? new Response(d, { headers }) : json({ error: '这一局没有存复盘' }, 404)
+      }
+      if (parts.length !== 4) return json({ error: 'not found' }, 404)
+      const [plays, hosted] = await Promise.all([withMateNames(accounts, await theirs.plays()), theirs.hosted()])
+      return json({ name: access.name, plays, hosted })
+    }
+    return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'delete' && method === 'POST') {
     forgetUser(user.id)
@@ -143,12 +190,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (!b) return json({ error: '格式不对' }, 400)
     return json(await data.plan(b))
   }
-  if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') {
-    const plays = await data.plays()
-    // 同桌的人显示现在的用户名（改过名的显示新名字，删了账号的不显示）
-    const names = await accounts.usernames(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
-    return json(plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...(names[m.id] ? { name: names[m.id] } : {}) })) } : p)))
-  }
+  if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') return json(await withMateNames(accounts, await data.plays()))
   if (parts[1] === 'hosted' && parts.length === 2 && method === 'GET') return json(await data.hosted())
   if (parts[1] === 'hosted' && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
     const id = decodeURIComponent(parts[2])

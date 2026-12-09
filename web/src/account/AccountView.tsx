@@ -6,13 +6,16 @@ import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
-import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, useAccount } from '../net/account'
+import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, setAvatar, useAccount } from '../net/account'
+import { Avatar, AvatarPicker } from './avatars'
 import { syncNow, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
 import type { Achievement } from './achievements'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
 import { LanguagePicker } from './LanguagePicker'
+import { FriendPage, FriendsSection } from './Friends'
+import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
 
 const field: React.CSSProperties = {
@@ -22,27 +25,42 @@ const field: React.CSSProperties = {
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ? '#en' : ''}`, location.href).href
 
-/** top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在这里 */
-export function AccountView({ open, onClose, storyteller = false, top, settings }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode }) {
+/** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响） */
+const openPlayerRoom = (code: string) => {
+  window.open(new URL(`${import.meta.env.BASE_URL}online/?room=${encodeURIComponent(code)}`, location.href).href, '_blank')
+}
+
+/**
+ * top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在这里；
+ * onJoin：好友列表里点“进房间”（玩家页直接进，说书人页默认新开一个玩家页）
+ */
+export function AccountView({ open, onClose, storyteller = false, top, settings, onJoin = openPlayerRoom }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin?: (code: string) => void }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
-      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} /> : null}
+      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} onJoin={onJoin} /> : null}
     </Sheet>
   )
 }
 
-function AccountContent({ onClose, storyteller, top, settings }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode }) {
+function AccountContent({ onClose, storyteller, top, settings, onJoin }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin: (code: string) => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
   const [openPlay, setOpenPlay] = useState<OpenPlay | null>(null)
   // 全部成就：也盖在账号页上
   const [achList, setAchList] = useState<Achievement[] | null>(null)
-  const covered = !!openPlay || !!achList
+  // 点开的好友：也盖在账号页上；好友的全部成就再盖在它上面
+  const [friend, setFriend] = useState<FriendInfo | null>(null)
+  const covered = !!openPlay || !!achList || !!friend
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
       {openPlay ? <PlayDetail open={openPlay} onBack={() => setOpenPlay(null)} /> : null}
       {achList && !openPlay ? <AchievementsPage list={achList} onBack={() => setAchList(null)} /> : null}
+      {friend ? (
+        <div style={{ display: achList ? 'none' : 'contents' }}>
+          <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={onJoin} onAchievements={setAchList} />
+        </div>
+      ) : null}
       <div style={{ display: covered ? 'none' : 'contents' }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
@@ -50,7 +68,7 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
         ) : user ? (
-          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} />
+          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} />
         ) : (
           <STSection title={t('登录')}>
             <GoogleButton />
@@ -70,34 +88,50 @@ function AccountContent({ onClose, storyteller, top, settings }: { onClose: () =
   )
 }
 
-function SignedIn({ storyteller, onOpen, onAchievements }: { storyteller: boolean; onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
+function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin }: {
+  storyteller: boolean
+  onOpen: (o: OpenPlay) => void
+  onAchievements: (list: Achievement[]) => void
+  onFriend: (f: FriendInfo) => void
+  onJoin: (code: string) => void
+}) {
   return (
     <>
       <Profile storyteller={storyteller} />
+      <FriendsSection onOpen={onFriend} onJoin={onJoin} />
       <StatsView onOpen={onOpen} onAchievements={onAchievements} />
     </>
   )
 }
 
-/** 头像（用户名第一个字）、用户名、加入时间；改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
+/** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换头像、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
 function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+  const pickAvatar = (id: string | null) => {
+    setSavingAvatar(true)
+    setAvatar(id)
+      .then(() => setPicking(false))
+      .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .finally(() => setSavingAvatar(false))
+  }
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
   const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-        <span style={{
-          width: 58, height: 58, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'var(--ink)', color: 'var(--paper)', ...rounded(27, 900),
-        }}>{[...user.username][0]?.toUpperCase() ?? '?'}</span>
+        <button aria-label={t('换头像')} onClick={() => setPicking(!picking)} style={{ borderRadius: '50%', flexShrink: 0, padding: 0 }}>
+          <Avatar avatar={user.avatar} name={user.username} size={58} filled />
+        </button>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
           <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
           <div style={{ ...rounded(13, 700), color: dim(60) }}>{joined ? t('{date} 加入 · Google 账号', { date: joined }) : t('Google 账号')}</div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button style={pill} onClick={() => setPicking(!picking)}>{t('换头像')}</button>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
@@ -110,6 +144,7 @@ function Profile({ storyteller }: { storyteller: boolean }) {
           ],
         })}>{t('退出登录')}</button>
       </div>
+      {picking ? <AvatarPicker value={user.avatar} name={user.username} onPick={pickAvatar} busy={savingAvatar} /> : null}
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
       {storyteller ? <SyncRow /> : null}
     </div>

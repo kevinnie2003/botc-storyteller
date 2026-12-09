@@ -34,15 +34,24 @@ function topBadges(list: Achievement[]): Achievement[] {
     .map((x) => x.a)
 }
 
-function Ring({ pct, size = 180 }: { pct: number; size?: number }) {
-  const stroke = 18
+/** 胜率圈：善良赢的一段用镇民蓝、邪恶赢的一段用恶魔红，接着画 */
+function Ring({ s, size = 180 }: { s: PlayStats; size?: number }) {
+  const pct = winRate(s)
+  const stroke = 26
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
+  const parts = [{ n: s.good.wins, color: 'var(--townsfolk)' }, { n: s.evil.wins, color: 'var(--demon)' }]
+  let at = 0
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', display: 'block' }}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(0,0,0,0.14)" strokeWidth={stroke} />
-        {pct ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#000" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} /> : null}
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={"rgba(0,0,0,0.14)"} strokeWidth={stroke} />
+        {parts.map((p, i) => {
+          const len = s.games ? (c * p.n) / s.games : 0
+          const el = len ? <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.color} strokeWidth={stroke} strokeDasharray={`${len} ${c}`} strokeDashoffset={-at} /> : null
+          at += len
+          return el
+        })}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.05 }}>
         <span style={rounded(46, 900)}>{pct}%</span>
@@ -139,7 +148,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
       {/* 总览 */}
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 30 }}>
-          <Ring pct={winRate(s)} />
+          <Ring s={s} />
           <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px 20px' }}>
             {fact(String(s.games), t('总场次'))}
             {fact(`${s.wins} / ${s.games - s.wins}`, t('胜 / 负'))}

@@ -279,7 +279,27 @@ export interface AccountUser {
   createdAt: number
   /** 不想看战绩：账号页和结算页不显示（战绩照样记） */
   hideStats?: boolean
+  /** 不给好友看我的战绩 */
+  privateStats?: boolean
+  /** 头像：一批默认头像里挑的编号（account/avatars.tsx），没挑的显示名字第一个字 */
+  avatar?: string
 }
+
+/** 好友（GET /me/friends）。一起玩过一局的自动互相加上，也能打开好友链接加 */
+export interface FriendInfo {
+  id: string
+  name: string
+  avatar?: string
+  /** 什么时候成的好友 */
+  since: number
+  /** 不给好友看战绩 */
+  privateStats?: boolean
+  /** 现在在哪个房间（入座、开房间时记下，12 小时内的），能直接进 */
+  room?: { code: string; role: 'host' | 'player'; at: number }
+}
+
+/** 好友的战绩（GET /me/friends/<id>/plays） */
+export interface FriendStats { name: string; plays: PlayRecord[]; hosted: HostedGame[] }
 
 /** 登录后拿到的：token 放在请求头 Authorization: Bearer 里 */
 export interface AuthResult {

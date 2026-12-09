@@ -1,5 +1,6 @@
 // 整局记录里提名、投票的规则（纯函数，不用翻译），网页和中转（算战绩）都用。显示用的文字在 deaths.ts
 import type { GameLogEntry } from './types'
+import { isRoleName } from './roleNames'
 
 /** 记录里说书人用的座位号（座位最多 20 个，所以用 21） */
 export const STORYTELLER_SEAT = 21
@@ -30,4 +31,18 @@ export function executionOf<T extends DayNomination>(today: readonly T[], from: 
   if (!round.length) return undefined
   const top = Math.max(...round.map((x) => x.votes))
   return top > 0 ? round.find((x) => x.nominee === who && x.votes === top) : undefined
+}
+
+/**
+ * 白天死的人是不是提名了贞洁者、当场被处决：提名和投票要投完票才记下来，贞洁者触发了不用投票，说书人往往直接把提名的人点死，记录里就没有这次提名。
+ * 往后看：下一次死亡、提名、换阶段之前，有一条来源是贞洁者、放在别人座位上的标记（贞洁者给自己挂“失去能力”），就当 who 提名了那个座位。
+ * 返回贞洁者的座位号，认不出是 null
+ */
+export function virginAfter(logs: readonly GameLogEntry[], i: number, who: number): number | null {
+  for (let k = i + 1; k < logs.length && k <= i + 6; k++) {
+    const x = logs[k]
+    if (x.type === 4 || x.type === 6 || x.type === 9 || x.type === 10 || x.type === 11 || x.type === 12) break
+    if (x.type === 1 && x.messager > 0 && x.messager !== who && isRoleName(String(x.source ?? ''), '贞洁者')) return x.messager // i18n-ignore
+  }
+  return null
 }

@@ -226,6 +226,8 @@ interface SeatData { token: string | null; name: string; push?: PushSub; userId?
 interface RoomData {
   code: string
   hostToken: string
+  /** 说书人登录了账号：结束一局时和登录了的玩家互相加好友，好友列表里写他在这个房间 */
+  hostUserId?: string
   seats: SeatData[]
   phase: string
   night: boolean
@@ -504,7 +506,12 @@ export class Room extends DurableObject<Env> {
     // 对照表：这一局记在了哪些账号上（说书人结算页取重算的成就用）
     const users = seats.flatMap((s, seat) => (s.userId && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
     if (users.length) {
-      try { await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')).addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
+      try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
+    }
+    // 一起玩了一局：说书人和登录了的玩家互相加好友（删过的不再加回来）。结束后才登录的人也加上
+    const together = [...seats.flatMap((s) => (s.userId ? [s.userId] : [])), ...(data.hostUserId ? [data.hostUserId] : [])]
+    if (together.length > 1 && (only === undefined || seats[only]?.userId)) {
+      try { await this.accounts.addFriendsAmong(together) } catch (e) { console.log('friends failed', String(e)) }
     }
   }
 
@@ -532,6 +539,7 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.deleteAll()
     this.data = null
     this.liveData = null
+    await this.roomGone(data?.code)
   }
 
   async fetch(): Promise<Response> {
@@ -763,6 +771,22 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 把坐在某个座位上的人请下去（变回没入座） */
+  private get accounts() { return this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')) }
+
+  /** 好友列表里的“在哪个房间”：入座、开房间时记下，离开、被请出去、房间关了删掉。出错不影响房间 */
+  private async presence(userId: string | undefined, code: string, role: 'host' | 'player' | null) {
+    if (!userId) return
+    try {
+      if (role) await this.accounts.setPresence(userId, code, role)
+      else await this.accounts.clearPresence(userId, code)
+    } catch (e) { console.log('presence failed', String(e)) }
+  }
+
+  private async roomGone(code: string | undefined) {
+    if (!code) return
+    try { await this.accounts.clearRoomPresence(code) } catch (e) { console.log('presence failed', String(e)) }
+  }
+
   private unseat(seat: number, reason?: 'reset') {
     for (const ws of this.sockets()) {
       const w = this.who(ws)
@@ -1023,14 +1047,28 @@ export class Room extends DurableObject<Env> {
       }
 
       case 'account': {
+        // 说书人登录了账号：一局结束时和玩家互相加好友，好友能看到他开着这个房间
+        if (who.role === 'host') {
+          const user = msg.token ? await this.accounts.verify(String(msg.token)) : null
+          const prev = data.hostUserId
+          if (user) data.hostUserId = user.id
+          else delete data.hostUserId
+          await this.save()
+          if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
+          await this.presence(user?.id, data.code, 'host')
+          return
+        }
         if (who.role !== 'player') return
         const seat = who.seat
-        const user = msg.token ? await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')).verify(String(msg.token)) : null
+        const user = msg.token ? await this.accounts.verify(String(msg.token)) : null
         // 等账号查完，座位可能已经换人了
         if (this.who(ws).role !== 'player' || !data.seats[seat]?.token) return
+        const prev = data.seats[seat].userId
         if (user) data.seats[seat].userId = user.id
         else delete data.seats[seat].userId
         await this.save()
+        if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
+        await this.presence(user?.id, data.code, 'player')
         this.send(ws, { type: 'account', username: user?.username ?? null })
         // 游戏结束以后才登录：这一局也记进去。只记结束时就坐在这个座位上的人（同一个座位口令），结束后才坐下的人没打这局
         const atEnd = data.endSeats?.seats[seat]
@@ -1225,6 +1263,7 @@ export class Room extends DurableObject<Env> {
 
       case 'leave': {
         if (who.role !== 'player') return
+        await this.presence(data.seats[who.seat]?.userId, data.code, null)
         data.seats[who.seat] = { token: null, name: '' }
         this.dropAsks(data, who.seat)
         await this.save()
@@ -1238,7 +1277,7 @@ export class Room extends DurableObject<Env> {
       case 'seats': {
         if (who.role !== 'host') return
         const count = Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count)))
-        for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) this.unseat(i)
+        for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) { this.unseat(i); await this.presence(data.seats[i].userId, data.code, null) }
         data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
         await this.save()
         this.broadcastRoom(data)
@@ -1411,6 +1450,7 @@ export class Room extends DurableObject<Env> {
         const seat = Math.floor(msg.seat)
         if (!(seat >= 0 && seat < data.seats.length)) return
         this.unseat(seat)
+        await this.presence(data.seats[seat].userId, data.code, null)
         data.seats[seat] = { token: null, name: '' }
         this.dropAsks(data, seat)
         await this.save()
@@ -1425,6 +1465,7 @@ export class Room extends DurableObject<Env> {
         await this.ctx.storage.deleteAll()
         this.data = null
         this.liveData = null
+        await this.roomGone(data.code)
         return
       }
     }

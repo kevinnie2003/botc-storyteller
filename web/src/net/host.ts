@@ -20,6 +20,7 @@ import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
 import { getSubscription } from './push'
+import { accountToken, useAccount } from './account'
 import { DEMO_CODE, startDemoSocket } from './demoRoom'
 
 interface HostState {
@@ -78,6 +79,15 @@ function writeSaved(v: Saved | null) {
 
 /** 连中转的 RoomSocket，或者新手教程里本机模拟的 DemoSocket */
 let socket: Pick<RoomSocket, 'send' | 'stop'> | null = null
+
+/** 说书人登录了账号就告诉房间：一局结束时和登录了的玩家互相加好友，好友列表里能看到他开着这个房间、直接进来 */
+let sentHostToken = ''
+function sendHostAccount() {
+  const token = accountToken()
+  if (!token && !sentHostToken) return
+  if (socket?.send({ type: 'account', token: token || null })) sentHostToken = token
+}
+useAccount.subscribe((s) => { if (s.token !== sentHostToken) sendHostAccount() })
 let unsubGame: (() => void) | null = null
 /** 第一次收到消息列表时不记日志（那些是以前的） */
 let primed = false
@@ -326,6 +336,7 @@ function onMessage(msg: ServerMessage) {
         socket?.send({ type: 'reset' })
         pendingReset = false
       }
+      sendHostAccount()
       const whispers = msg.whispers ?? []
       if (primed) logResponses(useHost.getState().messages, msg.messages)
       // 私信：说书人掉线时发来的，重新连上也要弹出来、记进记录（记过的不重复记）

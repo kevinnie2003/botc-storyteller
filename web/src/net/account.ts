@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { relayURL } from './relay'
 import { t } from '../i18n'
-import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, HostedGame } from './protocol'
+import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendStats, HostedGame } from './protocol'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -105,6 +105,28 @@ export async function setHideStats(hide: boolean) {
   const user = await accountAPI<AccountUser>('/me/prefs', { body: { hideStats: hide } })
   saveSession(accountToken(), user)
 }
+
+/** 不给好友看我的战绩 */
+export async function setPrivateStats(hide: boolean) {
+  const user = await accountAPI<AccountUser>('/me/prefs', { body: { privateStats: hide } })
+  saveSession(accountToken(), user)
+}
+
+/** 换头像（null：不用头像，显示名字第一个字） */
+export async function setAvatar(avatar: string | null) {
+  const user = await accountAPI<AccountUser>('/me/prefs', { body: { avatar } })
+  saveSession(accountToken(), user)
+}
+
+/** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
+export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')
+export const addFriend = (id: string) => accountAPI<FriendInfo>('/me/friends', { body: { id } })
+export const removeFriend = (id: string) => accountAPI<{ ok: true }>(`/me/friends/${encodeURIComponent(id)}/remove`, { method: 'POST' })
+export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/friends/${encodeURIComponent(id)}/plays`)
+/** 好友链接打开时显示是谁 */
+export const lookupUser = (id: string) => accountAPI<{ id: string; name: string }>(`/me/users/${encodeURIComponent(id)}`)
+/** 我的好友链接：别人打开（登录了）就能加我为好友 */
+export const friendLink = (id: string) => new URL(`${import.meta.env.BASE_URL}online/?friend=${encodeURIComponent(id)}`, location.href).href
 
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })

@@ -1,7 +1,7 @@
 // 结算页“我的表现 / 全场表现”的时间线：把整局记录按第几夜、第几天摆开，每个座位每个阶段发生了什么。
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
 import type { GameLogEntry } from '../game/types'
-import { STORYTELLER_SEAT, executionOf, isExile, voteCount } from '../game/deathRules'
+import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
 import { alignment, picksOf, rolePicksOf } from './playMetrics'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
 
@@ -46,7 +46,8 @@ export interface Phase {
   seats: SeatEvent[][]
 }
 
-interface Nom { by: number; nominee: number; votes: number; voters: number[]; dead: number[]; exile: boolean; out: NomOutcome }
+/** need：过半要几票（提名时活着的人数的一半）；deadNominee：被提名时已经死了 */
+interface Nom { by: number; nominee: number; votes: number; voters: number[]; dead: number[]; exile: boolean; out: NomOutcome; need: number; deadNominee: boolean }
 
 type Side = 'good' | 'evil'
 
@@ -134,6 +135,13 @@ export function timelineOf(game: unknown): Timeline {
   /** 天黑、记录完：把今天每次提名、投票写进时间线 */
   const closeDay = () => {
     if (!isDay) return
+    // 处决已经死了的人（比如涡流在场时“交差”）：不会有死亡记录。上一次处决之后，得票最多的只有他一个、票数过半，就算处决了
+    const round = today.slice(execFrom).filter((x) => !x.exile)
+    if (round.length) {
+      const top = Math.max(...round.map((x) => x.votes))
+      const tops = round.filter((x) => x.votes === top)
+      if (tops.length === 1 && tops[0].deadNominee && tops[0].out === 'none' && tops[0].need > 0 && top >= tops[0].need) tops[0].out = 'executed'
+    }
     const phase = phases.at(-1)
     for (const x of today) {
       add(x.by, { k: 'nominate', target: x.nominee, votes: x.votes, out: x.out, exile: x.exile }, phase)
@@ -146,7 +154,7 @@ export function timelineOf(game: unknown): Timeline {
     pending = null
   }
 
-  for (const e of logs) {
+  for (const [i, e] of logs.entries()) {
     switch (e.type) {
       case 8: begin(); break
       case 7:
@@ -234,7 +242,10 @@ export function timelineOf(game: unknown): Timeline {
       case 4: {
         if (!isDay) break
         const [by, nominee] = nums(e.playerNumbers)
-        pending = { by: by ?? -1, nominee: nominee ?? STORYTELLER_SEAT, votes: 0, voters: [], dead: [], exile: isExile(e), out: 'none' }
+        pending = {
+          by: by ?? -1, nominee: nominee ?? STORYTELLER_SEAT, votes: 0, voters: [], dead: [], exile: isExile(e), out: 'none',
+          need: Math.ceil(Math.max(0, seats - dead.size) / 2), deadNominee: nominee !== undefined && dead.has(nominee),
+        }
         today.push(pending)
         break
       }
@@ -254,8 +265,15 @@ export function timelineOf(game: unknown): Timeline {
         if (isDay) {
           const exiled = today.find((x) => x.exile && x.nominee === who && x.votes > 0 && x.out === 'none')
           const hit = exiled ? undefined : executionOf(today.filter((x) => !x.exile), execFrom, who)
+          // 提名贞洁者当场被处决：记录里没有这次提名，按贞洁者紧接着给自己挂的标记认，补一条提名（没有投票）
+          const virgin = !exiled && !hit && !pending ? virginAfter(logs, i, who) : null
           if (exiled) { exiled.out = 'exiled'; how = 'exiled' }
           else if (hit) { hit.out = 'executed'; how = 'executed'; execFrom = today.filter((x) => !x.exile).length }
+          else if (virgin) {
+            today.push({ by: who, nominee: virgin, votes: 0, voters: [], dead: [], exile: false, out: 'executed', need: 0, deadNominee: false })
+            how = 'executed'
+            execFrom = today.filter((x) => !x.exile).length
+          }
         }
         add(who, { k: 'death', how })
         dead.add(who)

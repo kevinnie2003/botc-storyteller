@@ -749,3 +749,115 @@ describe('备份不会超出 R2 免费额度', () => {
     expect(stats.body.backupUsage.blocked).toContain('上限')
   })
 })
+
+describe('好友', () => {
+  type Friend = { id: string; name: string; privateStats?: boolean; room?: { code: string; role: string } }
+  const friends = async (token: string) => (await call<Friend[]>('/me/friends', { token })).body
+  /** 房间那边查账号是异步的，等到条件成立 */
+  async function until(fn: () => Promise<boolean>) {
+    for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 20)) }
+    throw new Error('等不到')
+  }
+
+  it('一起玩完一局，说书人和登录了的玩家互相加好友；好友能看到谁在哪个房间、看战绩；删了不再自动加回来，好友链接能加回来', async () => {
+    const host = await register(uniq('说书人'))
+    const alice = await register(uniq('爱丽丝'))
+    const bob = await register(uniq('鲍勃'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const h = await connect(code)
+    h.send({ type: 'hello', hostToken })
+    await h.waitFor('host')
+    h.send({ type: 'account', token: host.token })
+    const players: Client[] = []
+    for (const [seat, who] of [[0, alice], [1, bob], [2, null]] as const) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+      await p.waitFor('seated')
+      if (who) { p.send({ type: 'account', token: who.token }); await p.waitFor('account') }
+      players.push(p)
+    }
+    // 还没一起玩完一局：不是好友
+    expect(await friends(alice.token)).toEqual([])
+
+    const final = {
+      winner: 'good', results: [true, true, false], recap: null,
+      game: { gameID: 'friends-1', playName: '暗流涌动' },
+      roles: [{ name: '洗衣妇', evil: false }, { name: '厨师', evil: false }, { name: '小恶魔', evil: true }],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    await until(async () => (await friends(alice.token)).length === 2)
+    const fa = await friends(alice.token)
+    expect(fa.find((f) => f.id === host.user.id)).toMatchObject({ name: host.username, room: { code, role: 'host' } })
+    expect(fa.find((f) => f.id === bob.user.id)).toMatchObject({ name: bob.username, room: { code, role: 'player' } })
+    expect((await friends(host.token)).map((f) => f.id).sort()).toEqual([alice.user.id, bob.user.id].sort())
+
+    // 好友的战绩
+    const s = await call<{ name: string; plays: PlayRecord[]; hosted: unknown[] }>(`/me/friends/${alice.user.id}/plays`, { token: bob.token })
+    expect(s.status).toBe(200)
+    expect(s.body.name).toBe(alice.username)
+    expect(s.body.plays).toHaveLength(1)
+    expect(s.body.plays[0]).toMatchObject({ gameId: 'friends-1', win: true })
+    // 不是好友的看不到
+    const stranger = await register()
+    expect((await call(`/me/friends/${alice.user.id}/plays`, { token: stranger.token })).status).toBe(403)
+    // 不给好友看
+    const priv = await call<{ privateStats?: boolean }>('/me/prefs', { token: alice.token, body: { privateStats: true } })
+    expect(priv.body.privateStats).toBe(true)
+    expect((await friends(bob.token)).find((f) => f.id === alice.user.id)?.privateStats).toBe(true)
+    expect((await call(`/me/friends/${alice.user.id}/plays`, { token: bob.token })).status).toBe(403)
+    // 改 privateStats 不动 hideStats
+    const both = await call<{ privateStats?: boolean; hideStats?: boolean }>('/me/prefs', { token: alice.token, body: { hideStats: true } })
+    expect(both.body).toMatchObject({ privateStats: true, hideStats: true })
+    // 头像：好友列表里带着；格式不对的不收；null 是不用头像
+    expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: 'owl' } })).body.avatar).toBe('owl')
+    expect((await friends(bob.token)).find((f) => f.id === alice.user.id)).toMatchObject({ avatar: 'owl' })
+    expect((await call('/me/prefs', { token: alice.token, body: { avatar: '<script>' } })).status).toBe(400)
+    expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: null } })).body.avatar).toBeUndefined()
+
+    // 离开座位：好友那边不再写他在这个房间
+    players[1].send({ type: 'leave' })
+    await until(async () => !(await friends(alice.token)).find((f) => f.id === bob.user.id)?.room)
+
+    // 删好友：两边都没了；再结束一次也不自动加回来
+    expect((await call(`/me/friends/${bob.user.id}/remove`, { method: 'POST', token: alice.token })).status).toBe(200)
+    expect((await friends(bob.token)).map((f) => f.id)).toEqual([host.user.id])
+    // 好友链接：手动加回来
+    expect((await call<{ name: string }>(`/me/users/${alice.user.id}`, { token: bob.token })).body.name).toBe(alice.username)
+    expect((await call('/me/friends', { token: bob.token, body: { id: alice.user.id } })).status).toBe(200)
+    expect((await friends(alice.token)).map((f) => f.id).sort()).toEqual([host.user.id, bob.user.id].sort())
+    expect((await call('/me/friends', { token: bob.token, body: { id: bob.user.id } })).status).toBe(400)
+    expect((await call('/me/friends', { token: bob.token, body: { id: 'nope' } })).status).toBe(400)
+
+    // 关掉房间：都不在房间里了
+    h.send({ type: 'close' })
+    await until(async () => (await friends(alice.token)).every((f) => !f.room))
+  })
+
+  it('删了好友以后又一起玩了一局：不自动加回来', async () => {
+    const alice = await register()
+    const bob = await register()
+    const play = async (gameID: string) => {
+      const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+      const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+      for (const [seat, who] of [[0, alice], [1, bob]] as const) {
+        const p = await connect(code)
+        p.send({ type: 'hello' })
+        p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+        await p.waitFor('seated')
+        p.send({ type: 'account', token: who.token })
+        await p.waitFor('account')
+      }
+      const final = { winner: 'good', results: [true, false], recap: null, game: { gameID }, roles: [{ name: '厨师', evil: false }, { name: '小恶魔', evil: true }] }
+      await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    }
+    await play('again-1')
+    await until(async () => (await friends(alice.token)).length === 1)
+    await call(`/me/friends/${alice.user.id}/remove`, { method: 'POST', token: bob.token })
+    expect(await friends(alice.token)).toEqual([])
+    await play('again-2')
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body).toHaveLength(2)
+    expect(await friends(alice.token)).toEqual([])
+  })
+})

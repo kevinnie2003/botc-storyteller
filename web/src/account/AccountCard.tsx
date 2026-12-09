@@ -1,9 +1,12 @@
 // 首页底下的账号卡片（玩家页、说书人开始页都有）：没登录是登录入口，登录了写战绩概况，点开是账号页
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { accountAvailable, counted, fetchHosted, fetchPlays, useAccount } from '../net/account'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
+
+// 头像的图标不放进首屏，用到时才下载，没下载好先画人形图标
+const AvatarLazy = lazy(() => import('./avatars').then((m) => ({ default: m.Avatar })))
 
 /** storyteller：说书人开始页，写带过几局；玩家页写打了几局、胜率 */
 export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: () => void; storyteller?: boolean; style?: React.CSSProperties }) {
@@ -33,7 +36,9 @@ export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: ()
       display: 'flex', alignItems: 'center', gap: 12, width: '100%', maxWidth: 420, padding: '12px 14px', textAlign: 'left', flexShrink: 0,
       background: 'var(--paper)', color: 'var(--ink)', borderRadius: 18, border: '3px solid var(--ink)', ...style,
     }}>
-      <SFIcon name="person.crop.circle" size={30} />
+      {user?.avatar ? (
+        <Suspense fallback={<SFIcon name="person.crop.circle" size={30} />}><AvatarLazy avatar={user.avatar} name={user.username} size={34} /></Suspense>
+      ) : <SFIcon name="person.crop.circle" size={30} />}
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
         <span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ? user.username : t('登录')}</span>
         <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', minHeight: '1.25em' }}>{line}</span>
