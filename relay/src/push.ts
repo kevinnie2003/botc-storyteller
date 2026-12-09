@@ -77,7 +77,7 @@ async function vapid(endpoint: string, publicKey: string, privateJwk: string): P
 }
 
 /** 发一条推送。返回 true 表示这个订阅已经失效（该删了） */
-export async function sendPush(sub: PushSub, message: { title: string; body: string }, publicKey: string, privateJwk: string): Promise<boolean> {
+export async function sendPush(sub: PushSub, message: { title: string; body: string; url?: string; tag?: string }, publicKey: string, privateJwk: string): Promise<boolean> {
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(message)))
   const res = await fetch(sub.endpoint, {
     method: 'POST',

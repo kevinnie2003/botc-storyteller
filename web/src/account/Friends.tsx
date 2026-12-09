@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { DoorOpen, EyeOff, UserPlus } from 'lucide-react'
 import type { FriendInfo, FriendStats } from '../net/protocol'
-import { fetchFriends, fetchFriendStats, friendLink, removeFriend, setPrivateStats, useAccount } from '../net/account'
+import { fetchFriends, fetchFriendStats, friendLink, inviteFriend, removeFriend, setPrivateStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
@@ -41,8 +41,78 @@ function shareLink(id: string) {
     .catch(() => showAlert({ title: t('你的好友链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
-/** 账号页里的好友一节。onOpen：点开一个好友；onJoin：进他在的房间 */
-export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void }) {
+/**
+ * “邀请”按钮：推送到好友开着通知的手机上，点开就进我现在在的房间。推到了写“已邀请”；
+ * 他没开通知（或者没在玩家页登录过）就提示把房间号直接发给他
+ */
+function InviteButton({ friend, code }: { friend: FriendInfo; code: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle')
+  const go = () => {
+    setState('busy')
+    inviteFriend(friend.id)
+      .then(({ sent }) => {
+        setState('sent')
+        if (!sent) showAlert({ title: t('{name} 没开通知', { name: friend.name }), message: t('他收不到提醒。可以把房间号 {code} 直接发给他，他也能在好友列表里看到你在这个房间。', { code }), buttons: [{ label: t('好') }] })
+      })
+      .catch((e: Error) => { setState('idle'); showAlert({ title: t('没邀请成'), message: e.message, buttons: [{ label: t('好') }] }) })
+  }
+  return state === 'sent'
+    ? <span style={{ ...rounded(13, 800), color: dim(55), flexShrink: 0 }}>{t('已邀请')}</span>
+    : <button disabled={state === 'busy'} style={{ ...joinPill, opacity: state === 'busy' ? 0.5 : 1 }} onClick={go}>{t('邀请')}</button>
+}
+
+/** 一个好友一行：头像、名字、下面一行小字；右边放按钮 */
+function FriendRow({ f, first, sub, onOpen, right }: { f: FriendInfo; first: boolean; sub: React.ReactNode; onOpen?: () => void; right: React.ReactNode }) {
+  const body = (
+    <>
+      <Avatar avatar={f.avatar} name={f.name} />
+      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+        <span style={{ ...rounded(16, 900), display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
+        <span style={{ ...rounded(12, 600), display: 'block', color: f.room ? 'var(--ink)' : dim(55), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
+      </span>
+    </>
+  )
+  const inner: React.CSSProperties = { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--ink)', textAlign: 'left' }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: first ? 'none' : `1.5px solid ${dim(14)}` }}>
+      {onOpen ? <button onClick={onOpen} style={inner}>{body}</button> : <span style={inner}>{body}</span>}
+      {right}
+    </div>
+  )
+}
+
+/**
+ * 说书人联机面板里的“邀请好友”：列出好友，不在房间里的能邀请进这个房间（code）。
+ * 已经在这个房间里的写着，在别的房间里的写他在哪
+ */
+export function InviteFriends({ code }: { code: string }) {
+  const [list, setList] = useState<FriendInfo[] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    fetchFriends().then((l) => { if (alive) setList(l) }).catch((e: Error) => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [])
+  const here = (f: FriendInfo) => f.room?.code === code
+  // 能邀请的（不在任何房间里）排前面，再按名字
+  const rank = (f: FriendInfo) => (here(f) ? 2 : f.room ? 1 : 0)
+  const sorted = list ? [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) : []
+  return (
+    <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
+      {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
+        : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
+          : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。')}</div>
+            : sorted.map((f, i) => (
+              <FriendRow key={f.id} f={f} first={!i}
+                sub={here(f) ? t('已经在这个房间里') : f.room ? roomLine(f) : t('开了通知的话，手机上会收到邀请')}
+                right={here(f) || f.room ? null : <InviteButton friend={f} code={code} />} />
+            ))}
+    </div>
+  )
+}
+
+/** 账号页里的好友一节。onOpen：点开一个好友；onJoin：进他在的房间；inviteCode：我现在在的房间（玩家页），不在房间里的好友能邀请进来 */
+export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void; inviteCode?: string }) {
   const user = useAccount((s) => s.user)!
   const [list, setList] = useState<FriendInfo[] | null>(null)
   const [error, setError] = useState('')
@@ -73,18 +143,12 @@ export function FriendsSection({ onOpen, onJoin }: { onOpen: (f: FriendInfo) => 
                 {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
               </div>
             ) : shown.map((f, i) => (
-              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none' }}>
-                <button onClick={() => onOpen(f)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--ink)', textAlign: 'left' }}>
-                  <Avatar avatar={f.avatar} name={f.name} />
-                  <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-                    <span style={{ ...rounded(16, 900), display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
-                    <span style={{ ...rounded(12, 600), display: 'block', color: f.room ? 'var(--ink)' : dim(55), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {f.room ? roomLine(f) : f.privateStats ? t('没有公开战绩') : t('看战绩')}
-                    </span>
-                  </span>
-                </button>
-                {f.room ? <button style={joinPill} onClick={() => onJoin(f.room!.code)}>{t('进房间')}</button> : <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(45), flexShrink: 0 }} />}
-              </div>
+              <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}
+                sub={f.room ? roomLine(f) : f.privateStats ? t('没有公开战绩') : t('看战绩')}
+                right={f.room?.code === inviteCode ? null
+                  : f.room ? <button style={joinPill} onClick={() => onJoin(f.room!.code)}>{t('进房间')}</button>
+                    : inviteCode ? <InviteButton friend={f} code={inviteCode} />
+                      : <SFIcon name="chevron.right" size={16} weight="bold" style={{ color: dim(45), flexShrink: 0 }} />} />
             ))}
         {more > 0 ? (
           <button onClick={() => setAll(!all)} style={{

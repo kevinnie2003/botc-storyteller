@@ -221,8 +221,8 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
-/** userId：这个座位的玩家登录了账号，战绩记到这个账号 */
-interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string }
+/** userId：这个座位的玩家登录了账号，战绩记到这个账号；avatar：他挑的默认头像，玩家列表、说书人联机面板里显示 */
+interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string }
 interface RoomData {
   code: string
   hostToken: string
@@ -592,7 +592,7 @@ export class Room extends DurableObject<Env> {
       timer: data.timer ?? null,
       serverTime: Date.now(),
       hostOnline,
-      seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i) })),
+      seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i), ...(s.avatar ? { avatar: s.avatar } : {}) })),
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
       watchGrimoire: !!data.watchGrimoire,
     }
@@ -1064,9 +1064,13 @@ export class Room extends DurableObject<Env> {
         // 等账号查完，座位可能已经换人了
         if (this.who(ws).role !== 'player' || !data.seats[seat]?.token) return
         const prev = data.seats[seat].userId
+        const prevAvatar = data.seats[seat].avatar
         if (user) data.seats[seat].userId = user.id
         else delete data.seats[seat].userId
+        if (user?.avatar) data.seats[seat].avatar = user.avatar
+        else delete data.seats[seat].avatar
         await this.save()
+        if (prevAvatar !== data.seats[seat].avatar) this.broadcastRoom(data)
         if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
         await this.presence(user?.id, data.code, 'player')
         this.send(ws, { type: 'account', username: user?.username ?? null })

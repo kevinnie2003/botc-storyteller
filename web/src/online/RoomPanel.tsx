@@ -1,5 +1,5 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
@@ -9,6 +9,10 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { CachedImage } from '../ui/CachedImage'
+import { LazyAvatar } from '../account/LazyAvatar'
+import { useAccount } from '../net/account'
+// 邀请好友：点开才下载
+const InviteFriends = lazy(() => import('../account/Friends').then((m) => ({ default: m.InviteFriends })))
 import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
@@ -62,6 +66,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const openGroup = useHost((s) => s.openGroup)
   const changed = new Set(changedRoleSeats(dealt, players, room))
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
+  // 登录了账号的说书人能邀请好友进这个房间（推送到好友手机上）
+  const signedIn = useAccount((s) => !!s.token)
+  const [inviting, setInviting] = useState(false)
   // 上一局的房间还在的话，这一局可以接着用
   const [prev, setPrev] = useState('')
   useEffect(() => {
@@ -137,7 +144,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <STChoice selected={false} onClick={() => copy('link')}>
                   <span style={rounded(16, 800)}>{copied === 'link' ? t('已复制') : t('复制带房间号的链接')}</span>
                 </STChoice>
+                {signedIn ? (
+                  <STChoice selected={inviting} onClick={() => setInviting(!inviting)}>
+                    <span style={rounded(16, 800)}>{t('邀请好友')}</span>
+                  </STChoice>
+                ) : null}
               </div>
+              {inviting && code ? <Suspense fallback={null}><InviteFriends code={code} /></Suspense> : null}
             </STSection>
 
             <HostPush />
@@ -165,6 +178,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                       >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', ...rounded(16, 800) }}>
                           {s.taken ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} /> : null}
+                          {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={20} /> : null}
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || t('已入座') : t('空座位')}</span>
                           {s.taken ? <SFIcon name="chevron.right" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
                         </span>
@@ -342,8 +356,11 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                 background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
               }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
-                <span style={{ ...rounded(16, unread ? 900 : 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ ...rounded(16, unread ? 900 : 800), display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  {taken && s?.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={20} /> : null}
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {taken ? s?.name || t('已入座') : t('空座位')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}>{c?.name ? ` · ${c.name}` : ''}</span>
+                  </span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {last ? (last.fromPlayer ? last.text : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}

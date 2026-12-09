@@ -153,20 +153,28 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }
   // 标题就是“说书人拍了拍你”，没有正文（iOS 会自己加一行“from 说书人联机”）
   // 中转按玩家页的语言写好了标题；没有标题时写中文（界面默认中文）
+  // 好友邀请进房间：带着 url（?room=房间号），点开就进那个房间
   event.waitUntil(self.registration.showNotification(data.title || '说书人拍了拍你', {
     body: data.body ?? '',
-    tag: 'storyteller',
+    tag: data.tag || 'storyteller',
     renotify: true,
     icon: new URL('icon-192.png', self.registration.scope).href,
+    data: data.url ? { url: new URL(data.url, self.registration.scope).href } : undefined,
   }))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil((async () => {
+    const url = event.notification.data?.url
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const page = list.find((c) => c.url.startsWith(self.registration.scope))
+    if (page && url) {
+      // 开着玩家页：换到邀请的房间
+      const moved = await page.navigate(url).catch(() => null)
+      return (moved ?? page).focus()
+    }
     if (page) return page.focus()
-    return self.clients.openWindow(self.registration.scope)
+    return self.clients.openWindow(url || self.registration.scope)
   })())
 })

@@ -33,4 +33,7 @@ export default {
   '不能加自己为好友': "You can't add yourself as a friend",
   '找不到这个账号': 'Account not found',
   '你们还不是好友': "You aren't friends yet",
+  '你现在不在房间里': "You're not in a room right now",
+  '他已经在这个房间里了': "They're already in this room",
+  '刚邀请过，等一会儿再邀请': 'You just invited them. Wait a minute before inviting again',
 } satisfies Record<string, string>

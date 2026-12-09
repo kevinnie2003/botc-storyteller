@@ -5,6 +5,8 @@ export default {
   '好': 'OK',
   '完成': 'Done',
   '关闭': 'Close',
+  '有新版本': 'New version available',
+  '刷新': 'Reload',
   '退出': 'Exit',
   '删除': 'Delete',
   '保存': 'Save',

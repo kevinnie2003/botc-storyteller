@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
@@ -17,6 +17,8 @@ import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { AlertHost, showAlert } from '../ui/Alert'
+import { UpdateBanner } from '../ui/UpdateBanner'
+import { LazyAvatar } from '../account/LazyAvatar'
 import { makeCharacter, type Team } from '../game/types'
 import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { phaseText } from '../game/phase'
@@ -127,8 +129,10 @@ function prefetchEnd() {
 function AccountView(props: React.ComponentProps<typeof AccountViewLazy>) {
   const [used, setUsed] = useState(props.open)
   useEffect(() => { if (props.open) setUsed(true) }, [props.open])
+  // 坐在房间里（或在旁观）：好友列表里能邀请不在房间的好友进来
+  const inviteCode = usePlayer((s) => (s.code && (s.seat >= 0 || s.watching) ? s.code : undefined))
   if (!used && !props.open) return null
-  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} onJoin={(code) => { props.onClose(); joinFriendRoom(code) }} /></Suspense>
+  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} inviteCode={inviteCode} onJoin={(code) => { props.onClose(); joinFriendRoom(code) }} /></Suspense>
 }
 
 /** 好友列表里点“进房间”：坐在别的房间里的先问一下 */
@@ -216,6 +220,8 @@ export function PlayerApp() {
     if (target) joinRoom(target)
     // 打开的是别人的好友链接：问要不要加
     takeFriendLink()
+    // 开着通知、登录着：把这台手机存到账号上，好友邀请时能推过来
+    void syncAccountPush()
   }, [])
 
   return (
@@ -223,6 +229,7 @@ export function PlayerApp() {
       {!code ? <JoinScreen /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
       <AlertHost />
+      <UpdateBanner />
     </>
   )
 }
@@ -1189,6 +1196,8 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
                 ...(s.taken ? { background: 'var(--ink)', color: 'var(--mainbg)' } : { border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
                 ...rounded(19, 900),
               }}>{i + 1}</span>
+              {/* 登录了、挑了头像的人，名字前面放他的头像 */}
+              {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={30} /> : null}
               {s.taken ? (
                 <span style={{ ...rounded(18, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {s.name || t('（没填昵称）')}{i === mySeat ? t('（我）') : ''}

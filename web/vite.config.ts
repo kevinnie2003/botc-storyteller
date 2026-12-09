@@ -31,12 +31,27 @@ function preloadBoot(): Plugin {
   }
 }
 
+/** 这次打包的编号：GitHub 上是提交的 sha，本机打包用时间 */
+const BUILD_ID = process.env.GITHUB_SHA?.slice(0, 12) || String(Date.now())
+
+/** 打包时在网站根目录放一个 version.json，开着的页面拿它比对有没有发新版本（src/ui/UpdateBanner.tsx） */
+function buildVersion(): Plugin {
+  return {
+    name: 'build-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: BUILD_ID }) })
+    },
+  }
+}
+
 // https://vite.dev/config/
 // 部署到 GitHub Pages 时网站在 /botc-storyteller/ 下面，由部署流程传 BASE_PATH 进来；本机开发还是 /
 // 两个页面：index.html 是说书人用的魔典，online/index.html 是玩家用的“说书人联机”
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
-  plugins: [react(), preloadBoot()],
+  plugins: [react(), preloadBoot(), buildVersion()],
+  define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   build: {
     rolldownOptions: {
       input: {

@@ -5,7 +5,7 @@ import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
-import { accountToken, useAccount } from './account'
+import { accountAPI, accountToken, useAccount } from './account'
 
 interface PlayerState {
   code: string
@@ -289,6 +289,8 @@ export async function syncPush(): Promise<boolean> {
   try {
     const sub = await getSubscription()
     if (!sub) return false
+    // 登录着的话也存到账号上：好友邀请进房间时推到这台手机
+    if (accountToken()) void accountAPI('/me/push', { body: { sub: { ...sub, lang } } }).catch(() => {})
     return !!socket?.send({ type: 'push', sub: { ...sub, lang } })
   } catch (e) {
     console.warn('push', e)
@@ -305,13 +307,28 @@ function sendAccount() {
 }
 let lastToken = accountToken()
 let lastName = useAccount.getState().user?.username ?? ''
+let lastAvatar = useAccount.getState().user?.avatar ?? ''
+// 换了头像也再发一次：中转按账号取头像，玩家列表里跟着换
 useAccount.subscribe((s) => {
   const name = s.user?.username ?? ''
-  if (s.token === lastToken && name === lastName) return
+  const avatar = s.user?.avatar ?? ''
+  if (s.token === lastToken && name === lastName && avatar === lastAvatar) return
   lastToken = s.token
   lastName = name
+  lastAvatar = avatar
   sendAccount()
+  // 刚登录：通知开着就把这台手机的订阅存到账号上
+  if (s.token) void syncAccountPush()
 })
+
+/** 没入座也存：开着通知、登录着，就把这台手机的推送订阅存到账号上（好友邀请用）。打开玩家页时、登录时调用 */
+export async function syncAccountPush(): Promise<void> {
+  if (!accountToken()) return
+  try {
+    const sub = await getSubscription()
+    if (sub) await accountAPI('/me/push', { body: { sub: { ...sub, lang } } })
+  } catch { /* 下次再存 */ }
+}
 
 /** 发给说书人：文字（申请发动能力、申请私聊是以前的版本发的，说书人那边还认） */
 /** 游戏结束后投全场 MVP（公布前可以改） */

@@ -83,6 +83,8 @@ self.addEventListener('fetch', (event) => {
   if (DEV || !isShellPath(url)) return
   // 玩家用的“说书人联机”（online/，以前叫 pro/）由它自己的 online/sw.js 缓存，这里不管，也不能把它的页面存成魔典的首页
   if (['online', 'pro'].some((p) => url.href.startsWith(SCOPE + p + '/') || url.href === SCOPE + p)) return
+  // 版本号每次都要上网取（src/ui/UpdateBanner.tsx 拿它看有没有发新版本）
+  if (url.href.startsWith(SCOPE + 'version.json')) return
   // 隐私政策是单独的页面（Google 登录要求有），也不能存成魔典的首页
   if (url.href.startsWith(SCOPE + 'privacy')) return
   if (req.mode === 'navigate') {
