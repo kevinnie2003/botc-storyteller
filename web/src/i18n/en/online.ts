@@ -507,6 +507,8 @@ export default {
   '被': 'Nominated by',
   '提名##被': '',
   '提名##时间线': 'Nominated',
+  '夜里选了': 'Chose at night',
+  '提名了': 'Nominated',
   '要流放##时间线': 'Called for the exile of',
   '被##流放': 'Exile called by',
   '要求流放': '',
