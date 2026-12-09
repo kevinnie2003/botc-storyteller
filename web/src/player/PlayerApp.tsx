@@ -1,12 +1,12 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
+import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
-import { accountAvailable, useAccount } from '../net/account'
+import { accountAvailable, fetchFriends, useAccount } from '../net/account'
 import { AppLogo } from '../ui/AppLogo'
 import { AccountCard } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
@@ -293,9 +293,69 @@ function JoinScreen() {
             {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间')}
           </div>
         ) : null}
+        <FriendRooms />
       </div>
       </div>
       <PlayerAccountCard />
+    </div>
+  )
+}
+
+/**
+ * 进房间页：登录了的话列出好友现在在的房间（按房间合在一起，说书人写在前面），点一下就进，不用问房间号。
+ * 回到前台时重新取
+ */
+function FriendRooms() {
+  const token = useAccount((s) => s.token)
+  const [list, setList] = useState<FriendInfo[]>([])
+  useEffect(() => {
+    if (!token) { setList([]); return }
+    let alive = true
+    const load = () => { fetchFriends().then((l) => { if (alive) setList(l) }).catch(() => {}) }
+    load()
+    const onVisible = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible) }
+  }, [token])
+  const rooms = new Map<string, { host: FriendInfo[]; players: FriendInfo[]; at: number }>()
+  for (const f of list) {
+    if (!f.room) continue
+    const r = rooms.get(f.room.code) ?? { host: [], players: [], at: 0 }
+    ;(f.room.role === 'host' ? r.host : r.players).push(f)
+    r.at = Math.max(r.at, f.room.at)
+    rooms.set(f.room.code, r)
+  }
+  if (!rooms.size) return null
+  // 最近有人进出的房间放前面
+  const sorted = [...rooms.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, 5)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+      <div style={rounded(15, 800)}>{t('好友在的房间')}</div>
+      {sorted.map(([code, r]) => {
+        const people = [...r.host, ...r.players]
+        const names = people.map((f) => f.name).join(t('、'))
+        return (
+          <button key={code} onClick={() => joinRoom(code)} style={{
+            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 16, textAlign: 'left',
+            border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)',
+          }}>
+            <span style={{ display: 'flex', flexShrink: 0 }}>
+              {people.slice(0, 3).map((f, i) => (
+                <span key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: '50%', boxShadow: '0 0 0 2px var(--paper)', display: 'flex' }}>
+                  <LazyAvatar avatar={f.avatar} name={f.name} size={30} />
+                </span>
+              ))}
+            </span>
+            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+              <span style={{ ...mono(17, 900), display: 'block', letterSpacing: 2 }}>{code}</span>
+              <span style={{ ...rounded(13, 600), display: 'block', color: 'color-mix(in srgb, currentColor 65%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {r.host.length && !r.players.length ? t('{names} 当说书人', { names }) : r.host.length ? t('{host} 当说书人，{names} 在里面', { host: r.host.map((f) => f.name).join(t('、')), names: r.players.map((f) => f.name).join(t('、')) }) : t('{names} 在里面', { names })}
+              </span>
+            </span>
+            <span style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>{t('进房间')}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

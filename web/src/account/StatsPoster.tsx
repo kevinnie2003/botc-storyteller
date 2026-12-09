@@ -13,6 +13,7 @@ import { Star } from 'lucide-react'
 import { badgeOf, longWord } from './StatsView'
 import { badgeFace, rareRing } from './badgeLook'
 import { BadgeGlyph } from './badgeIcons'
+import { Avatar } from './avatars'
 
 const W = 900
 const BG = '#dedacd'
@@ -135,9 +136,12 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
     <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#000', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
       {/* 谁的战绩 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-        <span style={{ width: 96, height: 96, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#f6f1e2', ...rounded(46, 900) }}>
-          {[...user.username][0]?.toUpperCase() ?? '?'}
-        </span>
+        {/* 挑了头像画头像，没挑是名字第一个字 */}
+        {user.avatar ? <Avatar avatar={user.avatar} name={user.username} size={96} /> : (
+          <span style={{ width: 96, height: 96, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#f6f1e2', ...rounded(46, 900) }}>
+            {[...user.username][0]?.toUpperCase() ?? '?'}
+          </span>
+        )}
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
           <div style={label}>{t('我的战绩 · {date}', { date })}</div>

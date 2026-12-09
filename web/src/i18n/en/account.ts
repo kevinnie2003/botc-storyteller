@@ -385,4 +385,8 @@ export default {
   '邀请好友': 'Invite friends',
   '你还坐在房间 {code} 里，进新房间会离开那个座位。': "You're still seated in room {code}. Joining the new room gives up that seat.",
   '留在 {code}': 'Stay in {code}',
+  '好友在的房间': 'Friends in rooms',
+  '{names} 当说书人': '{names} is the Storyteller',
+  '{host} 当说书人，{names} 在里面': '{host} is the Storyteller, {names} playing',
+  '{names} 在里面': '{names} playing',
 } satisfies Record<string, string>
