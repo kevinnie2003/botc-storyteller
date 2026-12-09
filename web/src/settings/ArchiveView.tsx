@@ -123,7 +123,7 @@ function BackupBar({ count }: { count: number }) {
           if (f) void importFile(f)
         }}
       />
-      <span style={{ ...rounded(13), opacity: 0.6, flexBasis: '100%' }}>
+      <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>
         {user
           ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : t('已登录 {name}，存档自动同步', { name: user.username })
           : t('换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。')}

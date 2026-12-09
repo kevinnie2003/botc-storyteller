@@ -65,4 +65,40 @@ describe('结算页时间线', () => {
     expect(t3.enter).toEqual([0, 1])
     expect(t3.phases[1].seats[1]).toEqual([{ k: 'role', card: '窃贼', team: 4, side: 'evil', enter: true }])
   })
+  it('收到的信息和打字回答：新记录看 sentTo，以前的从文字认；让他选、角色、魔典不算', () => {
+    const t4 = timelineOf({
+      playersAssignedCharacters: [1, 2, 3].map(() => ({ name: '' })),
+      allLogs: [
+        role(1, '占卜师', 0), role(2, '小恶魔', 3), role(3, '学者', 0),
+        L(8), L(9),
+        L(3, 21, { message: '发给1号：角色：占卜师' }),
+        L(3, 21, { message: '发给1号：请选 2 名玩家', sentTo: 1, sentKind: 'choose' }),
+        L(3, 1, { message: '选了 2号、3号', playerNumbers: [2, 3] }),
+        L(3, 21, { message: '发给1号：是', sentTo: 1, sentKind: 'text' }),
+        L(3, 21, { message: 'To #3: Your info is 2' }),
+        L(3, 21, { message: '发给2号：魔典' }),
+        L(10),
+        L(3, 3, { message: '发动能力：我问 2号 是不是恶魔' }),
+        L(3, 3, { message: '私信：收到' }),
+        L(3, 2, { message: '申请发动能力' }),
+      ],
+    })
+    expect(t4.phases[0].seats[0]).toEqual([{ k: 'pick', seats: [2, 3], roles: [] }, { k: 'info', text: '是' }])
+    expect(t4.phases[0].seats[1]).toEqual([])
+    expect(t4.phases[0].seats[2]).toEqual([{ k: 'info', text: 'Your info is 2' }])
+    expect(t4.phases[1].seats[2]).toEqual([{ k: 'answer', text: '我问 2号 是不是恶魔' }, { k: 'said', text: '收到' }])
+    expect(t4.phases[1].seats[1]).toEqual([{ k: 'said', text: '', ask: true }])
+  })
+  it('开局后“加入游戏”的座位从加入那个阶段开始，头一张牌算入场', () => {
+    const t5 = timelineOf({
+      playersAssignedCharacters: [1, 2, 3].map(() => ({ name: '' })),
+      allLogs: [
+        role(1, '洗衣妇', 0), role(2, '小恶魔', 3),
+        L(8), L(9), L(10), L(11),
+        L(7, 3), role(3, '乞丐', 4), L(1, 3, { message: '善良', source: '说书人' }),
+      ],
+    })
+    expect(t5.enter).toEqual([0, 0, 2])
+    expect(t5.phases[2].seats[2]).toEqual([{ k: 'role', card: '乞丐', team: 4, side: 'good', enter: true }])
+  })
 })

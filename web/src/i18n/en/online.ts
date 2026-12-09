@@ -491,6 +491,8 @@ export default {
   '，流放': ', exiled',
   '变成了': 'Became',
   '作为旅行者入场': 'Joined as traveler',
+  '收到': 'Told',
+  '回答': 'Answered',
   '提名了自己': 'Nominated themselves',
   '提名 5号': 'Nominated #5',
   '提名的人被处决': 'Nominee executed',

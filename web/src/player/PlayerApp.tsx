@@ -173,7 +173,7 @@ function PushSettings() {
         <span style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: state === 'granted' ? '#34c759' : state === 'default' ? '#ff9f0a' : '#ff3b30' }} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={rounded(17, 800)}>{state === 'granted' ? t('通知已开启') : t('通知未开启')}</span>
-          <span style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>{hint}</span>
+          <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.4 }}>{hint}</span>
           {error ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{error}</span> : null}
         </div>
         {state === 'default' || state === 'denied' ? (
@@ -281,7 +281,7 @@ function AccountLine({ when }: { when: 'seat' | 'end' }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, padding: '12px 14px', borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={rounded(17, 900)}>{t('这局还没记进战绩')}</span>
-          <span style={{ ...rounded(14, 600), opacity: 0.7 }}>{t('现在登录，就能记下这局的角色、输赢和成就')}</span>
+          <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{t('现在登录，就能记下这局的角色、输赢和成就')}</span>
         </div>
         <button onClick={() => setOpen(true)} style={{ ...rounded(16, 900), padding: '10px 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
           {t('登录')}
@@ -296,7 +296,7 @@ function AccountLine({ when }: { when: 'seat' | 'end' }) {
     : when === 'seat' ? t('已登录 {name}，入座后会记战绩', { name: user.username }) : t('已登录 {name}', { name: user.username })
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-      <span style={{ ...rounded(14, 600), opacity: 0.7, flex: 1, minWidth: 0 }}>{text}</span>
+      <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)', flex: 1, minWidth: 0 }}>{text}</span>
       <button onClick={() => setOpen(true)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>
         {user ? t('我的战绩') : t('登录')}
       </button>
@@ -417,8 +417,8 @@ function WatchScreen() {
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name ? t('旁观中 · {name}', { name }) : t('旁观中')}</div>
           <div style={{ display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
+            {room?.phase ? <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 80%, transparent)', whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
             <StatusDot />
           </div>
         </div>
@@ -562,8 +562,8 @@ function SeatedScreen() {
           </div>
           {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
           <div style={{ display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {room?.phase ? <span style={{ ...rounded(13, 800), opacity: 0.8, whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
-            <span style={{ ...rounded(13, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
+            {room?.phase ? <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 80%, transparent)', whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
+            <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
             <StatusDot />
           </div>
         </div>
@@ -1148,7 +1148,7 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
               {[t('镇民'), t('外来者'), t('爪牙'), t('恶魔')].map((label, k) => (
                 <span key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
                   <span style={rounded(22, 900)}>{setup[k]}</span>
-                  <span style={{ ...rounded(11.5, 700), opacity: 0.7, whiteSpace: 'nowrap' }}>{label}</span>
+                  <span style={{ ...rounded(11.5, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'nowrap' }}>{label}</span>
                 </span>
               ))}
             </span>
@@ -1323,7 +1323,7 @@ function EndView() {
         }}
       >
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
-        <span style={{ ...rounded(16, 800), opacity: 0.85 }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
+        <span style={{ ...rounded(16, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)' }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
       {seat >= 0 ? <AccountLine when="end" /> : null}
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果 */}
@@ -1383,7 +1383,7 @@ function TimerBar() {
       flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '4px 0', borderRadius: 10,
       background: alert ? 'var(--demon)' : 'transparent', color: alert ? '#fff' : 'var(--ink)',
     }}>
-      <span style={{ ...rounded(12, 700), opacity: 0.65 }}>{label}</span>
+      <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>{label}</span>
       <span style={{ ...mono(16, 700), lineHeight: 1.2 }}>{text}</span>
     </div>
   )
@@ -1465,7 +1465,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
-        {tab === 'text' ? <span style={{ ...rounded(13, 700), opacity: 0.55 }}>{saved ? t('已自动保存') : t('存不下了')}</span> : null}
+        {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存不下了')}</span> : null}
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
@@ -1713,7 +1713,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
           const me = m.from === seat
           return (
             <div key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
-              {me ? null : <span style={{ ...rounded(12, 800), opacity: 0.6 }}>{who(m.from)}</span>}
+              {me ? null : <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m.from)}</span>}
               <span style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',

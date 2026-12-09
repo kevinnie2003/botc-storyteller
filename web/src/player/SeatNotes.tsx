@@ -73,7 +73,7 @@ export function SeatNotes() {
             <div style={{ position: 'absolute', inset: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 2 }}>
               <span style={rounded(13, 700)}>{t('场上活着')}</span>
               <span style={rounded(24, 900)}>{alive} / {n}</span>
-              <span style={{ ...rounded(12, 600), opacity: 0.55, lineHeight: 1.3 }}>{t('点座位做标记')}</span>
+              <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, currentColor 55%, transparent)', lineHeight: 1.3 }}>{t('点座位做标记')}</span>
             </div>
             {seats.map((s, i) => {
               const a = (i / n) * 2 * Math.PI

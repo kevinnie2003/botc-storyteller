@@ -272,7 +272,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
           borderRadius: 18, outline: '3px solid var(--ink)', outlineOffset: -1.5, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', color: 'var(--ink)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ ...rounded(14, 700), opacity: 0.5 }}>{index + 1} / {steps.length}</span>
+            <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{index + 1} / {steps.length}</span>
             <span style={{ opacity: 0.35, marginLeft: 6 }}><SFIcon name="arrow.up.and.down.and.arrow.left.and.right" size={12} weight="bold" /></span>
             <span style={{ flex: 1 }} />
             {mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>{t('退出教程')}</button>}
@@ -292,7 +292,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
             <span style={{ flex: 1 }} />
             {step.done ? (
               <>
-                <span style={{ ...rounded(13, 600), opacity: 0.5 }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
+                <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
                 <STChoice selected={false} onClick={() => go(Math.min(index + (step.skipSteps ?? 1), steps.length - 1))}>
                   <span style={rounded(16, 700)}>{step.skipLabel ?? t('帮我做')}</span>
                 </STChoice>

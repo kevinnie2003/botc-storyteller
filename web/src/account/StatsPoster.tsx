@@ -172,7 +172,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
               <>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
                   <span style={rounded(52, 900)}>{Math.round((peer.mvp * 100) / peer.games)}%</span>
-                  <span style={{ ...rounded(20, 800), opacity: 0.75 }}>{t('MVP 率')}</span>
+                  <span style={{ ...rounded(20, 800), color: 'color-mix(in srgb, currentColor 75%, transparent)' }}>{t('MVP 率')}</span>
                 </div>
                 <div style={rounded(24, 900)}>{t('MVP {n} 次', { n: peer.mvp })}</div>
                 <div style={{ ...rounded(16, 700), opacity: 0.7 }}>{t('同桌玩家评选 {games} 局，共得 {votes} 票', { games: peer.games, votes: peer.votes })}</div>

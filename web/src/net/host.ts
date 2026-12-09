@@ -12,7 +12,7 @@ import { grimoireSnapshot } from './grimoire'
 import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './choose'
 import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
-import type { Character, EndSummary, GameLogEntry } from '../game/types'
+import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
 import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
@@ -647,22 +647,23 @@ function sendStep(targets: Outgoing | Outgoing[]): boolean {
 export function sendTexts(items: { seat: number; text: string }[]): boolean {
   if (!items.length) return false
   const ok = sendStep(items.map(({ seat, text }) => ({ id: uuid(), seat, kind: 'text' as const, text })))
-  if (ok) items.forEach(({ seat, text }) => logSent(seat, text))
+  if (ok) items.forEach(({ seat, text }) => logSent(seat, text, 'text'))
   return ok
 }
 
-function logSent(seat: number, text: string) {
+/** 记下发给了谁、发的是什么（结算页时间线列出每个人收到的信息，认 sentTo / sentKind，不认翻译过的文字） */
+function logSent(seat: number, text: string, kind: SentKind) {
   setGame((s) => ({
     allLogs: [...s.allLogs, makeLog({
       message: t('发给{n}号：{text}', { n: seat + 1, text }), messager: 21, type: 3, characterName: t('说书人'),
-      playerCharacters: [t('说书人')], playerTeams: [5],
+      playerCharacters: [t('说书人')], playerTeams: [5], sentTo: seat + 1, sentKind: kind,
     })],
   }))
 }
 
 export function sendText(seat: number, text: string): boolean {
   const ok = sendStep({ id: uuid(), seat, kind: 'text', text })
-  if (ok) logSent(seat, text)
+  if (ok) logSent(seat, text, 'text')
   return ok
 }
 
@@ -696,14 +697,14 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
     && m.text === prompt && (m.count ?? 1) === (out.count ?? 1) && (m.roles ?? 0) === (out.roles ?? 0))
   if (same.length) userSend({ type: 'cancel', ids: same.map((m) => m.id) })
   const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out })
-  if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }))
+  if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }), 'choose')
   return ok
 }
 
 /** 给间谍、寡妇看魔典：发的是此刻魔典的数据。只能看一次：玩家看完、发了新的一份或者天亮，中转都会收回 */
 export function sendGrimoire(seat: number): boolean {
   const ok = sendStep({ id: uuid(), seat, kind: 'grimoire', text: '', grimoire: grimoireSnapshot(game()) })
-  if (ok) logSent(seat, t('魔典'))
+  if (ok) logSent(seat, t('魔典'), 'grimoire')
   return ok
 }
 
@@ -726,7 +727,7 @@ export function sendRoles(roles: { seat: number; role: RoleInfo; actual: string 
     // 一次发给好几个人只记一条，免得整局记录里一长串
     if (roles.length === 1) {
       const r = roles[0]
-      logSent(r.seat, r.role.name === r.actual ? t('角色：{name}', { name: r.role.name }) : t('角色：{name}（真实是{actual}）', { name: r.role.name, actual: r.actual }))
+      logSent(r.seat, r.role.name === r.actual ? t('角色：{name}', { name: r.role.name }) : t('角色：{name}（真实是{actual}）', { name: r.role.name, actual: r.actual }), 'role')
     } else {
       setGame((s) => ({
         allLogs: [...s.allLogs, makeLog({

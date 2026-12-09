@@ -69,8 +69,8 @@ function Fabled() {
       >
         <SFIcon name="plus" size={30} weight="bold" />
       </button>
-      {selected.length === 0 ? <span style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('还没有传奇角色')}</span> : null}
-      {selected.length > 0 ? <span style={{ ...rounded(12, 600), opacity: 0.5, flexShrink: 0 }}>{t('双击删除')}</span> : null}
+      {selected.length === 0 ? <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('还没有传奇角色')}</span> : null}
+      {selected.length > 0 ? <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)', flexShrink: 0 }}>{t('双击删除')}</span> : null}
     </div>
   )
 }

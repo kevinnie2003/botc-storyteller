@@ -71,7 +71,7 @@ export function SetupCheck() {
             return (
               <div key={team} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {phoneHeading(color, t('{team}，应选 {n} 张', { team: teamNames[i], n: teamCount[countIndex] }), (
-                  <span style={{ ...rounded(14, 800), opacity: 0.65, flexShrink: 0 }}>{t('已选 {n}', { n: picked })}</span>
+                  <span style={{ ...rounded(14, 800), color: 'color-mix(in srgb, currentColor 65%, transparent)', flexShrink: 0 }}>{t('已选 {n}', { n: picked })}</span>
                 ))}
                 <CardGrid target={79} style={{ padding: 2 }}>
                   {deck.map((c, index) => c.team === team ? (

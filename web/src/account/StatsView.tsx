@@ -538,7 +538,7 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
     }}>
       {color ? <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, flexShrink: 0 }} /> : null}
       {label}
-      <span style={{ ...rounded(12, 700), opacity: 0.6 }}>{count}</span>
+      <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{count}</span>
     </button>
   )
   const tally = (l: Achievement[]) => `${l.filter((a) => a.done).length}/${l.length}`
@@ -623,7 +623,7 @@ function Perf({ s }: { s: PlayStats }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.1, flexShrink: 0 }}>
               <span style={rounded(24, 900)}>{Math.round((s.peerMvp.mvp * 100) / s.peerMvp.games)}%</span>
-              <span style={{ ...rounded(12, 700), opacity: 0.75 }}>{t('MVP 率')}</span>
+              <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 75%, transparent)' }}>{t('MVP 率')}</span>
             </div>
           </div>
         ) : null}

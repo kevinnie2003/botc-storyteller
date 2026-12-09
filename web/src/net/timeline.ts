@@ -31,6 +31,12 @@ export type SeatEvent =
   | { k: 'turned'; side: 'good' | 'evil' }
   | { k: 'death'; how: DeathHow }
   | { k: 'revived' }
+  /** 说书人发到他手机上的信息（让他选、魔典、角色不算） */
+  | { k: 'info'; text: string }
+  /** 他在手机上打字回答的（“请发动能力”这类） */
+  | { k: 'answer'; text: string }
+  /** 他发给说书人的私信（ask：申请发动能力） */
+  | { k: 'said'; text: string; ask?: true }
 
 export interface Phase {
   night: boolean
@@ -49,6 +55,26 @@ type Side = 'good' | 'evil'
  * enter：每个座位从第几个阶段起在场（半路入场的旅行者是入场那个阶段，其他人是 0）
  */
 export interface Timeline { phases: Phase[]; start: (Side | undefined)[]; enter: number[] }
+
+const SENT = /^(?:发给(\d+)号：|To #(\d+): )([\s\S]*)$/ // i18n-ignore 认以前记下的文字
+const NOT_INFO = /^(?:角色：|Character: |请选 |Choose |请发动能力|Use your ability|Use ability: )/ // i18n-ignore
+const ANSWER = /^(?:发动能力：|Used ability: )([\s\S]+)$/ // i18n-ignore
+const SAID = /^(?:私信：|Message: )([\s\S]+)$/ // i18n-ignore
+const ASK = /^(?:申请发动能力|Asks to use ability)(?:：|: )?([\s\S]*)$/ // i18n-ignore
+
+/**
+ * 说书人发给某个座位的一条（记录里 messager 21 的发言）：发给几号、是不是信息、内容。
+ * 新的记录看 sentTo / sentKind；以前的从“发给3号：……”的文字认（中英文都认）
+ */
+export function sentInfo(e: { type?: unknown; messager?: unknown; message?: unknown; sentTo?: unknown; sentKind?: unknown }): { seat: number; info: boolean; text: string } | null {
+  if (e.type !== 3 || e.messager !== STORYTELLER_SEAT) return null
+  const m = SENT.exec(String(e.message ?? ''))
+  if (!m) return null
+  const seat = typeof e.sentTo === 'number' ? e.sentTo : Number(m[1] ?? m[2])
+  const text = m[3].trim()
+  const info = e.sentKind ? e.sentKind === 'text' : text !== '魔典' && text !== 'Grimoire' && !NOT_INFO.test(text) // i18n-ignore
+  return { seat, info, text }
+}
 
 export function gameTimeline(game: unknown): Phase[] {
   return timelineOf(game).phases
@@ -100,6 +126,7 @@ export function timelineOf(game: unknown): Timeline {
   const flips = new Map<number, { ev: Extract<SeatEvent, { k: 'role' }>; before: Side }>()
   const traveler = new Set<number>(), travelerSet = new Set<number>()
   const enter = Array.from({ length: seats }, () => 0)
+  const joined = new Set<number>()
   let today: Nom[] = [], execFrom = 0
   /** 刚发起、等着记票的提名 */
   let pending: Nom | null = null
@@ -122,6 +149,10 @@ export function timelineOf(game: unknown): Timeline {
   for (const e of logs) {
     switch (e.type) {
       case 8: begin(); break
+      case 7:
+        // 开局后加进来的座位（多半是旅行者）：线从这个阶段才开始画，之后头一次拿到的牌是入场
+        if (started && valid(e.messager)) { enter[e.messager - 1] = Math.max(0, phases.length - 1); joined.add(e.messager) }
+        break
       case 9: case 11: closeDay(); begin(); isDay = false; night += 1; open(true, night); break
       case 10: closeDay(); begin(); isDay = true; day += 1; open(false, day); break
       case 0: {
@@ -136,14 +167,16 @@ export function timelineOf(game: unknown): Timeline {
           break
         }
         if (curCard.get(who) === card) break
+        const first = !curCard.has(who)
         curCard.set(who, card)
         const ev: Extract<SeatEvent, { k: 'role' }> = { k: 'role', card, team }
+        if (first && joined.has(who)) ev.enter = true
         // 半路换成旅行者是入场：之后头一次挂的阵营标记是入场定阵营，线从这个阶段才开始画
         if (team === TRAVELER && !traveler.has(who)) {
           traveler.add(who)
           travelerSet.delete(who)
           ev.enter = true
-          if (valid(who) && phases.length) enter[who - 1] = phases.length - 1
+          if (valid(who) && phases.length && !joined.has(who)) enter[who - 1] = phases.length - 1
         }
         // 换成另一边的角色就跟着换阵营（旅行者不看牌）
         const before = side.get(who)
@@ -180,7 +213,17 @@ export function timelineOf(game: unknown): Timeline {
         break
       }
       case 3: {
-        if (!started || isDay) break
+        if (!started) break
+        const sent = sentInfo(e)
+        if (sent) { if (sent.info && sent.text) add(sent.seat, { k: 'info', text: sent.text }); break }
+        const answer = ANSWER.exec(String(e.message ?? ''))?.[1]?.trim()
+        if (answer && !picksOf(e).length) { add(e.messager, { k: 'answer', text: answer }); break }
+        const msg = String(e.message ?? '')
+        const said = SAID.exec(msg)?.[1]?.trim()
+        if (said) { add(e.messager, { k: 'said', text: said }); break }
+        const ask = ASK.exec(msg)
+        if (ask) { add(e.messager, { k: 'said', text: ask[1].trim(), ask: true }); break }
+        if (isDay) break
         const picked = picksOf(e), roles = rolePicksOf(e)
         if (!picked.length && !roles.length) break
         // 同一晚选了一样的（说书人重发了一次又选一遍）只写一条
