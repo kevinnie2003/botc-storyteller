@@ -16,7 +16,7 @@ npm install
    cd relay && npm run dev
    ```
 
-2. 拍截图：`node shots.mjs`，截图存在 `shots/`。它会用《暗流涌动》排一个固定的 8 人板子，开房间、让机器人和两个玩家页面入座，依次拍首夜、白天、联机面板、玩家手机、结束游戏，最后拍“查战绩”（2号 登录账号后的结算页成就和账号页；没法真的登录，脚本拦下账号接口，喂造好的 49 局战绩，见 `statsPlays`）。拍战绩时要等礼炮放完，最后一步会停 30 秒。
+2. 拍截图：`node shots.mjs`，截图存在 `shots/`。它会用《暗流涌动》排一个固定的 8 人板子，开房间、让机器人和两个玩家页面入座，依次拍首夜、白天、联机面板、玩家手机、结束游戏、看表现（2号 的我的表现、6号 的全场表现；占卜师第二、三晚选人和收到的结果直接写进记录），最后拍“查战绩”（2号 登录账号后的结算页成就和账号页；没法真的登录，脚本拦下账号接口，喂造好的 49 局战绩，见 `statsPlays`）。拍战绩时要等礼炮放完，最后一步会停 30 秒。
 3. 排成 README 用的图：`node compose.mjs`，输出到 `docs/images/`。只想重做某一张就带文件名，比如 `node compose.mjs start.jpg`。
 
 英文版：命令前加 `README_LANG=en`（`README_LANG=en node shots.mjs`、`README_LANG=en node compose.mjs`）。浏览器语言设成 en-US，剧本用 `web/public/demo-trouble-brewing-en.json`，截图存在 `shots-en/`，图输出到 `docs/images/en/`，文件名和中文版一样。

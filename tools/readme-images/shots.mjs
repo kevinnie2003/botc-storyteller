@@ -29,6 +29,8 @@ const L = EN ? {
     d1: [[0, 'I am the Washerwoman, #3 or #7 is the Empath'], [1, 'I am the Fortune Teller, checked #3 and #6 last night, no Demon'], [2, 'I am the Empath, both my neighbours are good']],
     d2: [[4, 'I am the Butler, I picked #6 as my master']],
     d3: [[6, 'I am the Undertaker, yesterday we executed the Butler'], [1, 'I am the Fortune Teller, checked #6 and #7 last night, one is the Demon']],
+    // 占卜师（2号）每晚收到的信息：第一晚是说书人从手机发的，第二、三晚直接写进记录（“看表现”那张图的时间线里有）
+    ft: ['No', 'No', 'Yes'], to: 'To #2: ',
   },
 } : {
   script: '/demo-trouble-brewing.json',
@@ -51,6 +53,7 @@ const L = EN ? {
     d1: [[0, '我是洗衣妇，3号或7号是共情者'], [1, '我是占卜师，昨晚查了 3号和6号，没有恶魔'], [2, '我是共情者，我两边都是好人']],
     d2: [[4, '我是管家，昨晚选了 6号当主人']],
     d3: [[6, '我是送葬者，昨天被处决的是管家'], [1, '我是占卜师，昨晚查了 6号和7号，有恶魔']],
+    ft: ['没有', '没有', '有'], to: '发给2号：',
   },
 }
 // 界面文字按中文写，英文版去网页的英文字典里查（拿到字典之前先原样返回）
@@ -246,6 +249,11 @@ await step('player choose', async () => {
   await snap(pA, { path: D + 'p-choose.png' })
   await pA.getByText(new RegExp('^' + T('确认'))).click(); await pA.waitForTimeout(500)
 })
+// 说书人把占卜师的结果发到 2号 手机上（2号 被下了毒，3号、6号 报“没有”）
+await step('fortune teller info', async () => {
+  await st.evaluate(async (text) => { (await import('/src/net/host.ts')).sendText(1, text) }, L.says.ft[0])
+  await pA.waitForTimeout(1500); await pA.getByText(T('知道了')).click().catch(() => {})
+})
 // 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 放上‘中毒’”
 await step('poisoner pick', async () => {
   await (await rowButton(L.board[3], T('让他选'))).click(); await st.waitForTimeout(800)
@@ -350,15 +358,20 @@ await step('play out the game', async () => {
       add({ message: '', messager: from + 1, type: 5, characterName: ch(from).name, playerNumbers: voters.map((v) => v + 1), playerCharacters: voters.map((v) => ch(v).name), playerTeams: voters.map((v) => who(v).t) })
     }
     const wait = () => new Promise((r) => setTimeout(r, 120))
+    // 占卜师（2号）夜里选了两个人、说书人发回结果
+    const check = (seats, answer) => {
+      add({ message: '', messager: 2, type: 3, characterName: ch(1).name, playerCharacters: [ch(1).name], playerTeams: [0], playerNumbers: seats })
+      add({ message: says.to + answer, messager: 21, type: 3, characterName: '', playerCharacters: [], playerTeams: [5], sentTo: 2, sentKind: 'text' })
+    }
     // 第 1 天
     for (const [seat, text] of says.d1) say(seat, text)
     nominate(2, 7, [0, 1, 2, 3, 5]); await wait(); a.toggleAlive(7); await wait()
     // 第 2 夜：恶魔杀了洗衣妇
-    a.goNight(); await wait(); a.toggleAlive(0); await wait(); a.goDay(); await wait()
+    a.goNight(); await wait(); check([5, 7], says.ft[1]); a.toggleAlive(0); await wait(); a.goDay(); await wait()
     for (const [seat, text] of says.d2) say(seat, text)
     nominate(1, 4, [1, 2, 3, 5, 6]); await wait(); a.toggleAlive(4); await wait()
     // 第 3 夜：恶魔杀了共情者
-    a.goNight(); await wait(); a.toggleAlive(2); await wait(); a.goDay(); await wait()
+    a.goNight(); await wait(); check([6, 7], says.ft[2]); a.toggleAlive(2); await wait(); a.goDay(); await wait()
     // 投毒者前一晚毒的是别人，占卜师这次拿到真信息；白天处决恶魔，善良获胜（大部分对局都是这样在白天结束）
     for (const [seat, text] of says.d3) say(seat, text)
     nominate(1, 5, [0, 1, 6]); await wait(); a.toggleAlive(5); await wait()
@@ -381,6 +394,13 @@ await step('end game', async () => {
   await pB.waitForTimeout(400); await snap(pB, { path: D + 'p-lose.png' })
   // 说书人的结算页：玩家评选 MVP 的进度、玩家评价、全场表现
   await st.waitForTimeout(1200); await snap(st, { path: D + 'ipad-review.png' })
+})
+// ——— 看表现：6号 手机上的全场表现（每人一条生命线），玩家页默认展开自己那一行，下面是他每一天做了什么 ———
+await step('perf everyone', async () => {
+  const tab = pB.getByRole('button', { name: T('全场表现'), exact: true }).first()
+  await tab.click(); await pB.waitForTimeout(600)
+  await tab.evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 16 })
+  await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-perf-all.png' })
 })
 // ——— 查战绩：2号 登录了账号，这局是第 50 局 ———
 // 拍图时没法真的用 Google 登录，账号接口（中转的 /me…）由脚本拦下来，喂一份造好的 49 局战绩加上这一局
@@ -417,6 +437,9 @@ await step('stats', async () => {
   await pA.waitForTimeout(30000)
   await pA.getByText(T('这局达成的成就'), { exact: true }).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 16 })
   await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-end-badges.png' })
+  // 看表现：2号 的“我的表现”（每晚选了谁、收到什么、白天提名投票）
+  await pA.getByRole('button', { name: T('我的表现'), exact: true }).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 16 })
+  await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-perf-mine.png' })
 })
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })
