@@ -182,11 +182,11 @@ function PushSettings() {
     setState(next)
     window.dispatchEvent(new Event('push-state'))
   }
-  const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你会弹通知。')
+  const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
     : state === 'denied' ? t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。')
     : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开才能收通知。')
     : state === 'unsupported' ? t('这个浏览器收不了通知。')
-    : t('还没开启。开启后切到别的 app 时，说书人找你也会提醒。')
+    : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会提醒。')
   return (
     <STSection title={t('通知')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -213,11 +213,28 @@ export function PlayerApp() {
   useWakeLock(seat >= 0 || watching)
   useEffect(() => { if (seat >= 0 || watching) prefetchEnd() }, [seat, watching])
 
-  // 打开时：网址里带了房间号就进那个房间，否则回到上次的房间
+  // 打开时：网址里带了房间号（带房间号的链接、好友邀请的通知）就进那个房间，否则回到上次的房间。
+  // 还坐在别的房间里的先回那个房间、问一下，免得误点通知就丢了座位
   useEffect(() => {
-    const fromURL = normalizeCode(new URLSearchParams(location.search).get('room') ?? '')
-    const target = fromURL.length === CODE_LENGTH ? fromURL : savedPlayerRoom()
-    if (target) joinRoom(target)
+    const url = new URL(location.href)
+    const fromURL = normalizeCode(url.searchParams.get('room') ?? '')
+    // 用过就从网址里去掉，免得离开那个房间后一刷新又进去了
+    if (url.searchParams.has('room')) {
+      url.searchParams.delete('room')
+      history.replaceState(history.state, '', url.href)
+    }
+    const saved = savedPlayerRoom()
+    if (fromURL.length === CODE_LENGTH && saved && saved !== fromURL) {
+      joinRoom(saved)
+      showAlert({
+        title: t('进房间 {code}？', { code: fromURL }),
+        message: t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
+        buttons: [{ label: t('留在 {code}', { code: saved }), role: 'cancel' }, { label: t('进房间'), action: () => joinRoom(fromURL) }],
+      })
+    } else {
+      const target = fromURL.length === CODE_LENGTH ? fromURL : saved
+      if (target) joinRoom(target)
+    }
     // 打开的是别人的好友链接：问要不要加
     takeFriendLink()
     // 开着通知、登录着：把这台手机存到账号上，好友邀请时能推过来

@@ -374,8 +374,8 @@ export default {
   '会离开现在的房间。': 'You will leave the room you are in.',
   '换头像': 'Change avatar',
   '全部好友（还有 {n} 位）': 'All friends ({n} more)',
-  '{name} 没开通知': "{name} hasn't turned on notifications",
-  '他收不到提醒。可以把房间号 {code} 直接发给他，他也能在好友列表里看到你在这个房间。': "They won't get a notification. Send them the room code {code}; they can also see you in this room in their friends list.",
+  '{name} 收不到邀请通知': "{name} can't get invite notifications",
+  '他要在玩家页登录、开了通知才收得到邀请。可以把房间号 {code} 直接发给他，他在好友列表里也能看到你在这个房间。': 'They only get invites after signing in on the player page with notifications on. Send them the room code {code}; they can also see you in this room in their friends list.',
   '没邀请成': "Couldn't invite",
   '已邀请': 'Invited',
   '邀请': 'Invite',
@@ -383,4 +383,6 @@ export default {
   '已经在这个房间里': 'Already in this room',
   '开了通知的话，手机上会收到邀请': 'Gets a notification if they turned them on',
   '邀请好友': 'Invite friends',
+  '你还坐在房间 {code} 里，进新房间会离开那个座位。': "You're still seated in room {code}. Joining the new room gives up that seat.",
+  '留在 {code}': 'Stay in {code}',
 } satisfies Record<string, string>
