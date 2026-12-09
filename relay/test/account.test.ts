@@ -526,6 +526,12 @@ describe('重算过的“这局新达成的成就”', () => {
     expect(ids('2')).toContain('games')
     expect(ids('2')).not.toContain('wins')
     expect(await get('no-such-game')).toEqual({})
+    // 早鸟按那桌的本地时间（说书人设备带来的时差）算，不按服务器的 UTC
+    const tzFor = (hour: number) => ((((new Date().getUTCHours() - hour) % 24) + 36) % 24 - 12) * 60
+    const at = async (hour: number) => (await call<{ seats: Record<string, { id: string }[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements?tz=${tzFor(hour)}`)).body.seats['0'].map((a) => a.id)
+    expect(await at(8)).toContain('earlyBird')
+    expect(await at(15)).not.toContain('earlyBird')
+    expect(await at(15)).not.toContain('nightOwl')
     // 隐藏了战绩：不给
     await call('/me/prefs', { token: bob.token, body: { hideStats: true } })
     expect(Object.keys(await get())).toEqual(['0'])
