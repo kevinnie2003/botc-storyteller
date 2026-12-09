@@ -16,6 +16,7 @@ import { AchievementDetail } from './AchievementDetail'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
+import { BadgeGlyph } from './badgeIcons'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
@@ -409,7 +410,7 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
   const [open, setOpen] = useState(false)
   const b = badgeOf(a)
   if (!b) return null
-  const Icon = b.now.icon
+  const icon = b.now.icon
   const sub = note ?? (a.level < a.levels ? `${a.have}/${a.need}` : '')
   const rare = isRare(a.id, a.level)
   const ring = rareRing(a.id, a.level, a.done, 2.5, 2)
@@ -420,7 +421,7 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
         ...badgeFace(a.id, a.level, a.levels, a.done, 2.5),
       }}>
         {ring ? <span style={ring} /> : null}
-        <Icon size={24} strokeWidth={2.2} />
+        <BadgeGlyph name={icon} size={24} />
         {/* 稀有的左上角一颗星（还没达成的淡一点） */}
         {rare ? (
           <span aria-label={t('稀有')} style={{

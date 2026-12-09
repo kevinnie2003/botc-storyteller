@@ -88,6 +88,12 @@ export async function logout() {
   clearSession()
 }
 
+/** 退出所有设备（丢了手机时用）：别的设备上的登录也失效 */
+export async function logoutAll() {
+  await accountAPI('/auth/logout-all', { method: 'POST' })
+  clearSession()
+}
+
 /** 改用户名 */
 export async function changeUsername(username: string) {
   const user = await accountAPI<AccountUser>('/me/username', { body: { username } })
@@ -114,9 +120,7 @@ export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.
 /** 不计入（或恢复计入）说书人战绩里的一局；改完发 plays-changed，账号页重新读 */
 export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
-/** 这局我新达成的成就（按现在的规则重算的）传给中转，说书人结算页的成就统计用（account/endNotes.ts） */
-export const postEndNotes = (gameId: string, list: AchievementNote[]) => accountAPI<{ ok: true }>(`/me/plays/${encodeURIComponent(gameId)}/achievements`, { body: { list } })
-/** 一局里各座位重算过的成就（不用登录）：座位从 0 开始 */
+/** 一局里登录了的各座位按现在的规则新达成的成就（中转按他们的战绩现算，不用登录）：座位从 0 开始 */
 export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */

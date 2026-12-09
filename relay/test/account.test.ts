@@ -500,7 +500,7 @@ describe('玩家战绩', () => {
 })
 
 describe('重算过的“这局新达成的成就”', () => {
-  it('玩家传上来按局、座位存着，说书人不用登录就能取；隐藏战绩、战绩里没有这局的不收', async () => {
+  it('中转按登录了的玩家现在的战绩算，说书人不用登录就能取；隐藏战绩的不给', async () => {
     const alice = await register(uniq('爱丽丝'))
     const bob = await register(uniq('鲍勃'))
     const gameId = `notes-${crypto.randomUUID()}`
@@ -517,24 +517,18 @@ describe('重算过的“这局新达成的成就”', () => {
     const final = { winner: 'good', results: [true, true, false], recap: null, game: { gameID: gameId, playName: '暗流涌动' }, roles: [{ name: '厨师', evil: false }, { name: '洗衣妇', evil: false }, { name: '小恶魔', evil: true }] }
     await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
 
-    const post = (token: string, id: string, list: unknown) => call(`/me/plays/${encodeURIComponent(id)}/achievements`, { token, body: { list } })
-    expect((await post(alice.token, gameId, [{ id: 'games', level: 1, change: 'up' }, { id: '', level: 1, change: 'new' }, { id: 'x', level: 1, change: 'bad' }])).status).toBe(200)
-    expect((await post(bob.token, gameId, [{ id: 'win', level: 0, change: 'new', times: 3 }])).status).toBe(200)
-    // 战绩里没有的局不收
-    expect((await post(alice.token, 'no-such-game', [{ id: 'games', level: 1, change: 'up' }])).status).toBe(404)
-    expect((await call(`/me/plays/${gameId}/achievements`, { body: { list: [] } })).status).toBe(401)
-
-    const get = async () => (await call<{ seats: Record<string, unknown> }>(`/plays/${encodeURIComponent(gameId)}/achievements`)).body.seats
-    expect(await get()).toEqual({ 0: [{ id: 'games', level: 1, change: 'up' }], 2: [{ id: 'win', level: 0, change: 'new', times: 3 }] })
-    // 再传就换掉
-    await post(alice.token, gameId, [])
-    expect((await get())[0]).toEqual([])
-    // 隐藏了战绩：取的时候不给，再传就删掉
+    const get = async (id = gameId) => (await call<{ seats: Record<string, { id: string; change: string }[]> }>(`/plays/${encodeURIComponent(id)}/achievements`)).body.seats
+    const seats = await get()
+    expect(Object.keys(seats).sort()).toEqual(['0', '2'])
+    // 两个人都是第一局：初次登场；爱丽丝赢了还有首胜，鲍勃输了没有
+    const ids = (k: string) => seats[k].map((a) => a.id)
+    expect(ids('0')).toEqual(expect.arrayContaining(['games', 'wins']))
+    expect(ids('2')).toContain('games')
+    expect(ids('2')).not.toContain('wins')
+    expect(await get('no-such-game')).toEqual({})
+    // 隐藏了战绩：不给
     await call('/me/prefs', { token: bob.token, body: { hideStats: true } })
-    expect((await get())[2]).toBeUndefined()
-    await post(bob.token, gameId, [{ id: 'win', level: 0, change: 'new' }])
-    await call('/me/prefs', { token: bob.token, body: { hideStats: false } })
-    expect((await get())[2]).toBeUndefined()
+    expect(Object.keys(await get())).toEqual(['0'])
   })
 })
 
@@ -676,5 +670,76 @@ describe('同一个存档里接着玩的第二局', () => {
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
     expect(b.find((p) => p.gameId === gameID)).toMatchObject({ seat: 1, role: '厨师', win: false, playName: '归乡邀约', detail: true, mates: [{ id: alice.user.id, evil: true }] })
     expect(b.find((p) => p.gameId === `${gameID}-2`)).toMatchObject({ role: '小恶魔' })
+  })
+})
+
+describe('登录口令过期、退出所有设备', () => {
+  it('90 天没用的口令失效，定时任务清掉；退出所有设备后几台都要重新登录', async () => {
+    const sub = `g-${crypto.randomUUID()}`
+    const a = await googleLogin({ sub, name: uniq('甲') })
+    const b = await googleLogin({ sub, name: uniq('甲') })
+    expect((await call('/me', { token: a.body.token })).status).toBe(200)
+    // 把 a 的口令改成 91 天前用过
+    await runInDurableObject(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), async (_, state) => {
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a.body.token))), (x) => x.toString(16).padStart(2, '0')).join('')
+      state.storage.sql.exec('UPDATE sessions SET used_at = ? WHERE hash = ?', Date.now() - 91 * 24 * 3600e3, hash)
+    })
+    expect((await call('/me', { token: a.body.token, method: 'POST' })).status).not.toBe(200)
+    expect((await call('/me', { token: b.body.token })).status).toBe(200)
+    const c = await googleLogin({ sub, name: uniq('甲') })
+    expect((await call('/auth/logout-all', { token: c.body.token, body: {} })).status).toBe(200)
+    expect((await call('/me', { token: b.body.token })).status).toBe(401)
+    expect((await call('/me', { token: c.body.token })).status).toBe(401)
+  })
+})
+
+describe('开房间限流', () => {
+  it('同一个 IP 一分钟最多开 10 个', async () => {
+    const open = () => exports.default.fetch(`${BASE}/rooms`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({ seats: 5 }) })
+    const codes = []
+    for (let i = 0; i < 10; i++) codes.push((await open()).status)
+    expect(codes.every((s) => s === 200)).toBe(true)
+    expect((await open()).status).toBe(429)
+    // 别的 IP 不受影响
+    expect((await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.10' }, body: '{}' })).status).toBe(200)
+  })
+})
+
+describe('定时任务：备份和恢复', () => {
+  it('备份每个账号的数据，恢复后回到备份时的样子', async () => {
+    const a = await register()
+    await call('/me/games/bk1', { token: a.token, method: 'PUT', body: { savedAt: 1000, data: JSON.stringify({ gameID: 'bk1', playName: '备份测试' }) } })
+    let report = await call<{ finished: boolean; backedUp: number; day: string }>('/admin/daily', { token: 'test-admin', body: {} })
+    while (!report.body.finished) report = await call('/admin/daily', { token: 'test-admin', body: {} })
+    const day = report.body.day
+    expect((await call<string[]>('/admin/backups', { token: 'test-admin' })).body).toContain(day)
+    // 删掉存档，再从备份恢复
+    await call('/me/games/bk1', { token: a.token, method: 'DELETE' })
+    expect((await call('/me/games/bk1', { token: a.token })).status).toBe(404)
+    expect((await call('/admin/restore', { token: 'test-admin', body: { user: a.user.id, day } })).status).toBe(200)
+    const got = await call<{ data: string }>('/me/games/bk1', { token: a.token })
+    expect(got.status).toBe(200)
+    expect(JSON.parse(got.body.data).playName).toBe('备份测试')
+    const stats = await call<{ users: number; backup: boolean }>('/admin/stats', { token: 'test-admin' })
+    expect(stats.body.users).toBeGreaterThan(0)
+    expect(stats.body.backup).toBe(true)
+  })
+})
+
+describe('备份不会超出 R2 免费额度', () => {
+  it('这个月写入到了上限就停止备份，记下原因', async () => {
+    await register()
+    const month = new Date().toISOString().slice(0, 7)
+    await runInDurableObject(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), async (_, state) => {
+      await state.storage.put('dailyProgress', { day: '', done: 0 })
+      await state.storage.put('backupUsage', { month, writes: 200_000, bytes: 0 })
+    })
+    const before = (await env.BACKUP.list()).objects.length
+    const r = await call<{ backedUp: number; blocked?: string }>('/admin/daily', { token: 'test-admin', body: {} })
+    expect(r.body.backedUp).toBe(0)
+    expect(r.body.blocked).toContain('上限')
+    expect((await env.BACKUP.list()).objects.length).toBe(before)
+    const stats = await call<{ backupUsage: { blocked?: string } }>('/admin/stats', { token: 'test-admin' })
+    expect(stats.body.backupUsage.blocked).toContain('上限')
   })
 })

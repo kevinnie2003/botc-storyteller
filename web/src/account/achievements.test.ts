@@ -32,7 +32,7 @@ function table(): string {
         const name = b.name()
         const k = kind === 'tier' ? `${KIND.tier} ${i + 1}/${tiers.length}` : KIND[kind]
         const r = d.rare || (tiers.length >= 2 && i === tiers.length - 1) ? '★' : ''
-        out.push(`| ${cell(name)} | ${cell(b.desc())} | ${k} | ${r} | ${cell(tIn('en', name))} | ${i === 0 ? `\`${d.id}\`` : ''} | ${b.icon.displayName ?? ''} |`)
+        out.push(`| ${cell(name)} | ${cell(b.desc())} | ${k} | ${r} | ${cell(tIn('en', name))} | ${i === 0 ? `\`${d.id}\`` : ''} | ${b.icon} |`)
       })
     }
   }

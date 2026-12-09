@@ -6,7 +6,7 @@ import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
-import { accountAvailable, changeUsername, deleteAccount, logout, useAccount } from '../net/account'
+import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, useAccount } from '../net/account'
 import { syncNow, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
 import type { Achievement } from './achievements'
@@ -102,7 +102,12 @@ function Profile({ storyteller }: { storyteller: boolean }) {
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
           message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
-          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出登录'), role: 'destructive', action: () => { void logout() } }],
+          buttons: [
+            { label: t('取消'), role: 'cancel' },
+            { label: t('退出登录'), role: 'destructive', action: () => { void logout() } },
+            // 丢了手机、在别人设备上登录过时用；登录 90 天没用过也会自动失效
+            { label: t('退出所有设备'), role: 'destructive', action: () => { void logoutAll().catch(() => logout()) } },
+          ],
         })}>{t('退出登录')}</button>
       </div>
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}

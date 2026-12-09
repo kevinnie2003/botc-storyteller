@@ -19,7 +19,7 @@ import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
 import { gameEndedAt, gameStartedAt, saveGame } from '../game/persistence'
-import { clockText, dayText, lengthText, sameDay } from './gameTime'
+import { clockText, dayText, lengthParts, sameDay } from './gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
 const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
@@ -36,7 +36,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
   const final = useMemo<FinalInfo>(() => ({ winner, results: [], recap: null, game, roles: seatRoles() }), [game, winner])
   const names = useMemo(() => (ended ? (seats ?? []).map((s) => (s.taken ? s.name : '')) : saved?.names ?? []), [ended, seats, saved])
   const snapshot = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
-  // 玩家手机按现在的规则重算过的（account/endNotes.ts）：有的座位换掉结束时的快照
+  // 中转按登录了的玩家现在的战绩重算的：有的座位换掉结束时的快照
   const playId = ended?.playId ?? saved?.playId ?? game.gameID
   const [fresh, setFresh] = useState<Record<string, AchievementNote[]> | null>(null)
   useEffect(() => {
@@ -116,10 +116,11 @@ function mergeNotes(snapshot: (AchievementNote[] | null)[] | undefined, fresh: R
 
 /** 这局几点开始、几点结束、玩了多久 */
 function TimeCard({ start, end }: { start: number; end: number }) {
-  const item = (name: string, value: string, sub?: string) => (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+  // 时长那格宽一点：开始、结束只是“13:29”，最窄的手机上“2小时22分钟”也放得下
+  const item = (name: string, value: React.ReactNode, sub?: string, grow = 1) => (
+    <div style={{ flex: grow, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
       <span style={{ ...rounded(12.5, 700), opacity: 0.6 }}>{name}</span>
-      <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15 }}>{value}</span>
+      <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{value}</span>
       {sub ? <span style={{ ...rounded(12, 700), opacity: 0.6, whiteSpace: 'nowrap' }}>{sub}</span> : null}
     </div>
   )
@@ -132,10 +133,17 @@ function TimeCard({ start, end }: { start: number; end: number }) {
       <div style={{ display: 'flex', gap: 8 }}>
         {item(t('开始'), clockText(start))}
         {item(t('结束'), clockText(end), sameDay(start, end) ? undefined : dayText(end))}
-        {item(t('时长'), lengthText(end - start))}
+        {item(t('时长'), <LengthValue ms={end - start} />, undefined, 1.75)}
       </div>
     </div>
   )
+}
+
+/** 时长：数字大、单位小，“2小时22分钟”，不换行 */
+function LengthValue({ ms }: { ms: number }) {
+  const { h, m } = lengthParts(ms)
+  const unit = (s: string) => <span style={{ ...rounded(11.5, 800), opacity: 0.75 }}>{s}</span>
+  return <>{h > 0 ? <>{h}{unit(t('小时##时长'))}{m}{unit(t('分钟##时长'))}</> : <>{m}{unit(t('分钟##时长'))}</>}</>
 }
 
 /** 玩家给说书人点的赞、踩（匿名，只有数量） */

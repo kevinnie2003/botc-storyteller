@@ -1,5 +1,5 @@
 // 玩家战绩的统计（纯函数，测试在 stats.test.ts）。plays 是从新到旧排的（中转按结束时间倒序给）
-import { t } from '../i18n'
+import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 
 export interface Tally { games: number; wins: number }

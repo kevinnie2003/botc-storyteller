@@ -398,6 +398,8 @@ export interface SeatPerf {
   scarletHeir?: boolean
   /** 开局是哲学家，后来获得了别的角色 */
   philosopherGained?: boolean
+  /** 中途换过角色时开局拿的牌（全场表现写“洗衣妇 → 小恶魔”，只用来显示） */
+  startRole?: string
   /** 当麻脸巫婆时，别人夜里换了几次角色 */
   hagChanges?: number
   /** 当女巫时，有人发起提名后（投票前）当场死了 */

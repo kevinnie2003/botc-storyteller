@@ -18,6 +18,14 @@
     "VAPID_PUBLIC": "BLO5_mgN3n0Hyp6V9z8J8FwwCrfg7eY5C5t0HDar3LfyvBnhC-T1-_AEnS4X7j4Qj74bTYiy_nxyZppmC_NUvdc",
     "GOOGLE_CLIENT_ID": "714189807838-ffha35a6tflfl7a9emhq8hu3hr6849i9.apps.googleusercontent.com"
   },
+  // 定时任务（src/daily.ts）：每小时一次，清过期口令、版本变了在后台重算战绩、每天备份（绑定了 R2 才备份）
+  "triggers": { "crons": ["17 * * * *"] },
+  // 开房间限流：同一个 IP 每分钟最多开 10 个（src/index.ts）。namespace_id 是这个账号里自己定的编号
+  "ratelimits": [{ "name": "ROOM_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  // Workers Logs：在 Cloudflare 后台 Workers & Pages → storyteller-relay → Logs 里看 console.log 和报错（免费版留 7 天）
+  "observability": { "enabled": true },
+  // 备份用的 R2 存储桶（私有，只有中转写；daily.ts 里限了总大小，远低于免费额度）
+  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "storyteller-backup" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] }

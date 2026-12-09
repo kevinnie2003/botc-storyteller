@@ -7,6 +7,7 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { badgeFace } from './badgeLook'
 import { isRare, type Achievement, type BadgeInfo, type TierBadge } from './achievements'
+import { BadgeGlyph } from './badgeIcons'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
@@ -37,7 +38,7 @@ function StatusPill({ done, text }: { done: boolean; text: string }) {
 function TierRow({ b, i, a, last, rare }: { b: TierBadge; i: number; a: Achievement; last: boolean; rare: boolean }) {
   const got = i < a.level
   const next = i === a.level
-  const Icon = b.icon
+  const icon = b.icon
   return (
     <div style={{ display: 'flex', gap: 12, alignItems: 'stretch' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 36, flexShrink: 0 }}>
@@ -47,7 +48,7 @@ function TierRow({ b, i, a, last, rare }: { b: TierBadge; i: number; a: Achievem
             background: 'var(--paper)', color: next ? 'var(--ink)' : dim(30), border: `2.5px dashed ${next ? 'var(--ink)' : dim(28)}`,
           }),
         }}>
-          <Icon size={17} strokeWidth={2.3} />
+          <BadgeGlyph name={icon} size={17} />
           {rare ? (
             <span style={{
               position: 'absolute', left: -5, top: -5, width: 16, height: 16, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -82,7 +83,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const Icon = now.icon
+  const icon = now.icon
   const tiered = tiers.length > 1
   const rare = isRare(a.id, a.level)
   const full = a.level >= a.levels
@@ -120,7 +121,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
             // 达成的外面再套一圈（稀有的是金圈）
             boxShadow: a.done ? `${badgeFace(a.id, a.level, a.levels, true, 3).boxShadow ?? '0 0 0 0 transparent'}, 0 0 0 5px var(--paper), 0 0 0 8.5px ${rare ? 'var(--fabled)' : 'var(--ink)'}` : 'none',
           }}>
-            <Icon size={44} strokeWidth={2} />
+            <BadgeGlyph name={icon} size={44} />
             {rare ? (
               <span style={{
                 position: 'absolute', right: -10, top: -10, width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',

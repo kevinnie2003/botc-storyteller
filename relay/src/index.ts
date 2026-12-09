@@ -9,6 +9,7 @@ import {
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes } from './accountRoutes'
+import { runDaily } from './daily'
 import { handleAdmin } from './admin'
 import { slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -29,6 +30,10 @@ export interface Env {
   GOOGLE_TEST_JWKS?: string
   /** 管理接口的口令（secret，见 admin.ts）；没设就没有管理接口 */
   ADMIN_TOKEN?: string
+  /** 每天备份账号数据的 R2 存储桶（见 daily.ts）；没绑定就不备份 */
+  BACKUP?: R2Bucket
+  /** 开房间限流：每个 IP 每分钟最多开几个（wrangler.jsonc 的 ratelimits） */
+  ROOM_LIMIT?: RateLimit
 }
 
 const MAX_SEATS = 20
@@ -146,6 +151,11 @@ function randomCode(): string {
 }
 
 export default {
+  /** 定时任务：清口令、后台重算、备份（daily.ts） */
+  async scheduled(_ctrl: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runDaily(env).then(() => {}))
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
@@ -153,6 +163,9 @@ export default {
 
     // 开房间：随机一个没人用的房间号
     if (request.method === 'POST' && parts.length === 1 && parts[0] === 'rooms') {
+      // 有人用脚本狂开房间会把额度吃光：同一个 IP 一分钟最多开几个
+      const ip = request.headers.get('CF-Connecting-IP') ?? ''
+      if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: ip })).success) return json({ error: '开房间太频繁了，请过一分钟再试' }, 429)
       const body = (await request.json().catch(() => ({}))) as { seats?: number }
       const seats = Math.max(0, Math.min(MAX_SEATS, Math.floor(body.seats ?? 0)))
       for (let i = 0; i < 30; i++) {
@@ -488,6 +501,11 @@ export class Room extends DurableObject<Env> {
         }, detail)
       } catch (e) { console.log('record play failed', String(e)) }
     }))
+    // 对照表：这一局记在了哪些账号上（说书人结算页取重算的成就用）
+    const users = seats.flatMap((s, seat) => (s.userId && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
+    if (users.length) {
+      try { await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')).addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
+    }
   }
 
   async getFinal(): Promise<string | null> {

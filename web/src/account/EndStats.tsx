@@ -5,6 +5,7 @@ import { badgeFace } from './badgeLook'
 import { BADGES, isRare, type Achievement } from './achievements'
 import { rounded } from '../ui/kit'
 import { isEnglish, t } from '../i18n'
+import { BadgeGlyph } from './badgeIcons'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
@@ -66,7 +67,7 @@ export function TallyLine({ row, names, big = false }: { row: TallyRow; names: s
         width: big ? 68 : 44, height: big ? 68 : 44, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
         ...badgeFace(row.a.id, row.a.level, row.a.levels, true, big ? 3 : 2),
       }}>
-        <info.icon size={big ? 34 : 22} strokeWidth={2.2} />
+        <BadgeGlyph name={info.icon} size={big ? 34 : 22} />
       </span>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.3 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>

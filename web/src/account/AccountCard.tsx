@@ -24,9 +24,7 @@ export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: ()
         return p.length ? t('{games} · 胜率 {rate}%', { games: t('{n} 局', { n: p.length }), rate: Math.round((wins * 100) / p.length) }) : t('还没有战绩')
       })
     load.then((s) => { if (alive) setSub(s) }).catch(() => { /* 取不到就只写用户名 */ })
-    // 空闲时把最近几局新达成的成就按现在的规则重算、传给中转（说书人结算页的成就统计用，见 endNotes.ts）
-    const idle = window.setTimeout(() => { void import('./endNotes').then((m) => m.syncEndNotes()).catch(() => {}) }, 4000)
-    return () => { alive = false; window.clearTimeout(idle) }
+    return () => { alive = false }
   }, [showStats, storyteller])
   if (!accountAvailable()) return null
   const line = !user ? (storyteller ? t('登录后存档自动同步') : t('登录账号，可以记下每局的角色和输赢')) : sub ?? ''
