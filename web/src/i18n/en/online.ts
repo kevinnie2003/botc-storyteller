@@ -310,6 +310,8 @@ export default {
   '他想发动能力': 'They want to use their ability',
   '房间已过期，请重新开一个': 'The room expired. Please open a new one.',
   '网络连接失败，消息未发出': 'Connection lost, message not sent',
+  '内容太多，发不出去': 'Too much to send at once',
+  '一次发的东西超过了联机的上限，可以分几次发。': 'This is over the online size limit. Try sending it in smaller parts.',
   '网络连接失败，{n} 条消息未发出': 'Connection lost, {n:message|messages} not sent',
   '正在重新连接，恢复后请重新发送。': 'Reconnecting. Please send again once it is back.',
   '发给{n}号：{text}': 'To #{n}: {text}',
