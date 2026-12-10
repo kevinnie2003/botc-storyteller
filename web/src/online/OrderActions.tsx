@@ -100,7 +100,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={openChat}>{t('发信息')}</button>
       <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={choose}>{t('让他选')}</button>
-      {isGrimoireViewer(info.characterName) ? (
+      {isGrimoireViewer(info.characterName, players[seat]?.ability, info.reminder) ? (
         <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => confirmGrimoire(seat, info.characterName)}>{t('发魔典')}</button>
       ) : null}
       {status ?<span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}

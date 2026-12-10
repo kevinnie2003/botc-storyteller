@@ -14,7 +14,7 @@ import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
-import { createRoom, fetchRoom, relayURL, RoomSocket, type SocketStatus } from './relay'
+import { createRoom, encodeForRelay, fetchRoom, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -613,6 +613,10 @@ export function kickSpectator(id: string) {
  */
 function userSend(msg: ClientMessage): boolean {
   if (socket?.send(msg)) return true
+  if (!fitsRelay(msg)) {
+    showToast({ id: `send-too-big-${Date.now()}`, title: t('内容太多，发不出去'), message: t('一次发的东西超过了联机的上限，可以分几次发。') })
+    return false
+  }
   showToast({
     id: `send-failed-${Date.now()}`,
     group: 'send-failed',
@@ -631,7 +635,7 @@ export async function uploadFinal(final: FinalInfo): Promise<boolean> {
     const res = await fetch(`${relayURL()}/rooms/${saved.code}/final`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${saved.hostToken}`, 'Content-Type': 'text/plain' },
-      body: JSON.stringify(final),
+      body: encodeForRelay(final),
     })
     return res.ok
   } catch {

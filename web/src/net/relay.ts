@@ -171,7 +171,7 @@ export class RoomSocket {
   }
 
   private raw(msg: ClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg))
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(encodeForRelay(msg))
   }
 
   /**
@@ -189,7 +189,10 @@ export class RoomSocket {
   /** 发出去；没连上就返回 false */
   send(msg: ClientMessage): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN) return false
-    this.ws.send(JSON.stringify(msg))
+    const text = encodeForRelay(msg)
+    // 中转收到太长的整条丢掉，发了也白发
+    if (text.length > MAX_FRAME) { console.warn('message too large', msg.type, text.length); return false }
+    this.ws.send(text)
     return true
   }
 
@@ -207,3 +210,17 @@ export class RoomSocket {
     this.onStatus('closed')
   }
 }
+
+/** 中转一条联机消息最多收这么多字（relay 的 webSocketMessage），再长整条丢掉 */
+export const MAX_FRAME = 64_000
+
+/**
+ * 发给中转的 JSON：剧本里直接嵌着的角色图片（imageURL 是 data: 开头的，一张常有十万字）不发，
+ * 不然发角色、剧本、魔典都超过中转的上限被整条丢掉。玩家手机上这些角色显示问号图标
+ */
+export function encodeForRelay(value: unknown): string {
+  return JSON.stringify(value, (key, v) => (key === 'imageURL' && typeof v === 'string' && v.startsWith('data:') ? '' : v))
+}
+
+/** 这条消息中转收不收得下 */
+export const fitsRelay = (msg: ClientMessage) => encodeForRelay(msg).length <= MAX_FRAME

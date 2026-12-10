@@ -97,3 +97,31 @@ describe('网络不好时自动重连', () => {
     expect(got).toEqual([])
   })
 })
+
+describe('发给中转的消息', () => {
+  it('剧本里直接嵌着的图片不发，网址照发；嵌了大图的角色也能一次全部发出去', async () => {
+    const { encodeForRelay, fitsRelay } = await import('./relay')
+    const big = `data:image/png;base64,${'A'.repeat(100_000)}`
+    const role = (imageURL: string) => ({ name: '亚瑟', ability: '能力', imageURL, team: 'townsfolk' })
+    const msg = {
+      type: 'send' as const,
+      messages: Array.from({ length: 15 }, (_, seat) => ({ id: `m${seat}`, seat, kind: 'role' as const, text: '', role: role(seat % 2 ? big : 'https://example.com/a.png') })),
+    }
+    const out = JSON.parse(encodeForRelay(msg)) as typeof msg
+    expect(out.messages[1].role.imageURL).toBe('')
+    expect(out.messages[0].role.imageURL).toBe('https://example.com/a.png')
+    expect(fitsRelay(msg)).toBe(true)
+    // 别的字段里的 data: 文字不动（比如私信里贴的）
+    expect(JSON.parse(encodeForRelay({ text: 'data:abc' })).text).toBe('data:abc')
+  })
+
+  it('还是太长的不发，返回 false（说书人那边提示发不出去，不会以为发了）', async () => {
+    const { RoomSocket } = await import('./relay')
+    const s = new RoomSocket('ABCD', () => ({ type: 'ping' }), () => {}, () => {})
+    FakeSocket.all[0].open()
+    const before = FakeSocket.all[0].sent.length
+    expect(s.send({ type: 'whisper', id: 'x', text: 'a'.repeat(70_000) } as never)).toBe(false)
+    expect(FakeSocket.all[0].sent.length).toBe(before)
+    s.stop()
+  })
+})
