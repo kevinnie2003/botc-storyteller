@@ -2,6 +2,7 @@
 // 接口在中转上，见 relay/src/accountRoutes.ts
 import { create } from 'zustand'
 import { relayURL } from './relay'
+import { playerPushEndpoint } from './push'
 import { t } from '../i18n'
 import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendStats, HostedGame } from './protocol'
 
@@ -84,7 +85,7 @@ export async function googleSignIn(credential: string): Promise<AuthResult & { n
 }
 
 export async function logout() {
-  try { await accountAPI('/auth/logout', { method: 'POST' }) } catch { /* 退不掉也照样清掉本机的 */ }
+  try { await accountAPI('/auth/logout', { body: { endpoint: await playerPushEndpoint() } }) } catch { /* 退不掉也照样清掉本机的 */ }
   clearSession()
 }
 

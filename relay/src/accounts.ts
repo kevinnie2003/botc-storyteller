@@ -177,15 +177,21 @@ export class Accounts extends DurableObject<object> {
     return toUser(row)
   }
 
-  async logout(token: string): Promise<void> {
-    if (token) this.sql.exec('DELETE FROM sessions WHERE hash = ?', await sha256(token))
+  /** 退出这台设备：口令删掉，这台的推送地址也从账号上摘掉（不然退出了还收得到这个账号的好友邀请） */
+  async logout(token: string, endpoint?: string): Promise<void> {
+    if (!token) return
+    const hash = await sha256(token)
+    const row = this.sql.exec<{ user_id: string }>('SELECT user_id FROM sessions WHERE hash = ?', hash).toArray()[0]
+    if (row && endpoint) this.sql.exec('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?', endpoint, row.user_id)
+    this.sql.exec('DELETE FROM sessions WHERE hash = ?', hash)
   }
 
-  /** 退出所有设备（丢了手机时用）：这个用户的口令全删掉，包括这台的 */
+  /** 退出所有设备（丢了手机时用）：这个用户的口令、推送地址全删掉，包括这台的 */
   async logoutAll(token: string): Promise<boolean> {
     const user = await this.verify(token)
     if (!user) return false
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', user.id)
     return true
   }
 

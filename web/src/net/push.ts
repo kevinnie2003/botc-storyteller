@@ -64,6 +64,15 @@ export async function getSubscription(): Promise<PushSub | null> {
   return sub.toJSON() as PushSub
 }
 
+/** 玩家页这台设备现在的推送地址（不新订、不问权限），退出登录时让中转从账号上摘掉 */
+export async function playerPushEndpoint(): Promise<string | undefined> {
+  try {
+    if (!supported()) return undefined
+    const reg = await navigator.serviceWorker.getRegistration(`${import.meta.env.BASE_URL}online/`)
+    return (await reg?.pushManager.getSubscription())?.endpoint
+  } catch { return undefined }
+}
+
 /** 玩家点“开启通知”：先问权限（必须在点击里直接问），再订阅 */
 export async function askPermission(): Promise<PushState> {
   if (!supported()) return pushState()

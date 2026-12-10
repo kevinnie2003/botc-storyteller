@@ -90,8 +90,15 @@ export function InviteFriends({ code }: { code: string }) {
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
-    fetchFriends().then((l) => { if (alive) setList(l) }).catch((e: Error) => { if (alive) setError(e.message) })
-    return () => { alive = false }
+    let loaded = false
+    // 后来再取失败了就留着上次的列表，不换成错误
+    const load = () => fetchFriends().then((l) => { if (alive) { loaded = true; setList(l); setError('') } }).catch((e: Error) => { if (alive && !loaded) setError(e.message) })
+    void load()
+    // 邀请的好友进来了要变成“已经在这个房间里”：前台时每 20 秒再看一次，切回来也看一次
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 20_000)
+    const onVisible = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
   const here = (f: FriendInfo) => f.room?.code === code
   // 能邀请的（不在任何房间里）排前面，再按名字

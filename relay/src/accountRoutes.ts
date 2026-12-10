@@ -1,6 +1,6 @@
 // 账号的接口（都在中转上）：
 //   POST /auth/google   {credential}                用 Google 账号登录（credential 是 Google 给的 ID token），第一次就新建账号
-//   POST /auth/logout                               退出这台设备
+//   POST /auth/logout {endpoint?}                   退出这台设备（带上这台的推送地址一起摘掉）
 //   POST /auth/logout-all                           退出所有设备（丢了手机时用）
 // 登录口令 90 天没用过就失效（accounts.ts 的 SESSION_TTL）
 //   GET  /me                                        我是谁
@@ -116,7 +116,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       case 'logout': {
         const hit = verified.get(bearer(request))
         if (hit) forgetUser(hit.user.id)
-        await accounts.logout(bearer(request))
+        await accounts.logout(bearer(request), typeof b.endpoint === 'string' ? b.endpoint : undefined)
         return json({ ok: true })
       }
       case 'logout-all': {
