@@ -23,19 +23,21 @@ const chip: React.CSSProperties = {
 /** 每个座位上次“让他选”的设置（按这一局、座位、角色记），下一晚沿用。存 localStorage，刷新页面也还在 */
 const LAST_KEY = 'ChooseLast'
 const lastKey = (seat: number, name: string) => `${seat}|${name}`
-function rememberedChoose(seat: number, name: string): ChooseOptions | undefined {
+/** guess 是按能力猜的默认：和上次发的时候猜的不一样了（更新后认得更准了）就不沿用，免得一直用着以前猜错的 */
+function rememberedChoose(seat: number, name: string, guess: ChooseOptions): ChooseOptions | undefined {
   if (!game().gameID) return undefined
   try {
-    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { game?: string; map?: Record<string, ChooseOptions> } | null
-    return v?.game === game().gameID ? v.map?.[lastKey(seat, name)] : undefined
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { game?: string; map?: Record<string, ChooseOptions & { guess?: string }> } | null
+    const last = v?.game === game().gameID ? v.map?.[lastKey(seat, name)] : undefined
+    return last?.guess === JSON.stringify(guess) ? last : undefined
   } catch { return undefined }
 }
-function rememberChoose(seat: number, name: string, opts: ChooseOptions) {
+function rememberChoose(seat: number, name: string, opts: ChooseOptions, guess: ChooseOptions) {
   if (!game().gameID) return
   try {
     const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { game?: string; map?: Record<string, ChooseOptions> } | null
     const map = v?.game === game().gameID ? v.map ?? {} : {}
-    localStorage.setItem(LAST_KEY, JSON.stringify({ game: game().gameID, map: { ...map, [lastKey(seat, name)]: opts } }))
+    localStorage.setItem(LAST_KEY, JSON.stringify({ game: game().gameID, map: { ...map, [lastKey(seat, name)]: { ...opts, guess: JSON.stringify(guess) } } }))
   } catch { /* 存不了就不沿用 */ }
 }
 
@@ -95,6 +97,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 
   const openChat = () => openWhisper(seat)
   const choose = () => setChoosing(true)
+  const guess = guessChoose(players[seat]?.ability ?? '', info.reminder)
 
   return (
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
@@ -108,7 +111,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       {choosing ? (
         <ChooseSheet
           seat={seat} name={info.characterName}
-          guess={guessChoose(players[seat]?.ability ?? '', info.reminder)} remembered={rememberedChoose(seat, info.characterName)}
+          guess={guess} remembered={rememberedChoose(seat, info.characterName, guess)}
           onClose={() => setChoosing(false)}
         />
       ) : null}
@@ -183,7 +186,7 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
     notLast: count > 0 && opts.notLast, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
   }
   const send = () => {
-    if (sendChoose(seat, final, prompt.trim())) { rememberChoose(seat, name, final); onClose() }
+    if (sendChoose(seat, final, prompt.trim())) { rememberChoose(seat, name, final, guess); onClose() }
   }
   // 手机上会看到的规矩，预览里列出来
   const rules = [

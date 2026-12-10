@@ -12,6 +12,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 import { teamColor } from '../game/teams'
+import { ringPoint, seatRing } from './seatRing'
 
 type Side = 'good' | 'evil' | 'unsure'
 interface SeatNote { role?: string; icon?: string; team?: string; side?: Side; note?: string }
@@ -80,11 +81,11 @@ export function SeatNotes() {
   const [notes, setNotes] = useState(() => read(code))
   const [editing, setEditing] = useState(-1)
   const box = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState(0)
+  const [size, setSize] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    const measure = () => setSize(Math.min(el.clientWidth, el.clientHeight))
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight })
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -105,30 +106,31 @@ export function SeatNotes() {
     setNotes(next)
     write(code, next)
   }
-  // 座位从正上方开始顺时针排（转过的从转到的位置开始）；座位多就小一点
-  const r = size * 0.39
+  // 座位从正上方开始顺时针排（转过的从转到的位置开始），排成椭圆，名字不被旁边的座位盖住（seatRing.ts）
+  const ring = useMemo(() => seatRing(size.w, size.h, n), [size.w, size.h, n])
+  const pointAt = useMemo(() => ringPoint(ring), [ring])
+  const token = ring.token
   const spin = n ? ((turn % n) + n) % n : 0
   // 我在最下面：我的座位转到正下方（半圈的位置）
   const meBottom = n > 0 && mySeat >= 0 ? ((n / 2 - mySeat) % n + n) % n : null
   const atBottom = meBottom !== null && Math.abs(spin - meBottom) < 1e-6
   const shown = useSpin(spin, n)
-  const token = n ? Math.min(size * 0.2, (2 * Math.PI * r / n) * 0.78) : 0
   const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
   const marked = Object.keys(notes).length
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div ref={box} style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-        {size > 0 && n > 0 ? (
-          <div style={{ position: 'absolute', left: '50%', top: '50%', width: size, height: size, transform: 'translate(-50%, -50%)' }}>
-            <div style={{ position: 'absolute', inset: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 2 }}>
+        {size.w > 0 && size.h > 0 && n > 0 ? (
+          <div style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}>
+            <div style={{ position: 'absolute', left: ring.cx, top: ring.cy, transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 2 }}>
               <span style={rounded(13, 700)}>{t('场上活着')}</span>
               <span style={rounded(24, 900)}>{alive} / {n}</span>
               <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, currentColor 55%, transparent)', lineHeight: 1.3 }}>{t('点座位做标记')}</span>
             </div>
             {seats.map((s, i) => {
-              const a = ((i + shown) / n) * 2 * Math.PI
-              const x = size / 2 + r * Math.sin(a), y = size / 2 - r * Math.cos(a)
+              const p = pointAt((i + shown) / n)
+              const x = ring.cx + p.x, y = ring.cy + p.y
               const note = notes[i]
               const dead = room?.alive?.[i] === false
               const side = note?.side
@@ -161,7 +163,7 @@ export function SeatNotes() {
                   ) : null}
                   {note?.note ? <span style={{ position: 'absolute', right: 0, top: 0, width: 10, height: 10, borderRadius: '50%', background: 'var(--ink)', border: '2px solid var(--paper)' }} /> : null}
                   <span style={{
-                    position: 'absolute', left: '50%', top: token - 2, transform: 'translateX(-50%)', width: token * 1.5,
+                    position: 'absolute', left: '50%', top: token - 2, transform: 'translateX(-50%)', width: ring.label, zIndex: 1,
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, opacity: dead ? 0.6 : 1,
                   }}>
                     {s.name ? (

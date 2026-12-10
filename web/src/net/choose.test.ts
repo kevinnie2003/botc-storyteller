@@ -6,6 +6,8 @@ describe('让他选：按能力预先选好', () => {
   it('麻脸巫婆、洗脑师：一名玩家和一个角色；洗脑师只能选善良角色', () => {
     expect(guessChoose('每个夜晚*，你要选择一名玩家和一个角色，如果该角色不在场，他变成该角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: undefined, canSkip: false })
     expect(guessChoose('每个夜晚，你要选择一名玩家和一个善良角色，他明天白天和夜晚需要“疯狂”地证明自己是这个角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
+    expect(guessChoose('每个夜晚*，你要选择一名玩家和一个外来者角色：如果该角色不在场，他变成该角色。如果他是该角色，他死亡。[-1或+1外来者]', '凯选择一名玩家和一个外来者角色：如果该角色不在场，该玩家变成该角色；如果他正是该角色，他死亡。')).toMatchObject({ count: 1, roles: 1, roleTeams: ['outsider'] })
+    expect(guessChoose('Each night*, choose a player & an outsider character: if not in play, they become it.', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['outsider'] })
     expect(guessChoose('Each night, choose a player & a good character: they are "mad" they are this character tomorrow, or might be executed.', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
   })
 
@@ -16,6 +18,7 @@ describe('让他选：按能力预先选好', () => {
 
   it('赌徒猜角色算选角色；守鸦人“得知他的角色”不算', () => {
     expect(guessChoose('每个夜晚*，你要选择一名玩家并猜测他的角色：如果你猜错了，你会死亡。', '')).toMatchObject({ count: 1, roles: 1 })
+    expect(guessChoose('每个夜晚*，你要选择一名玩家并猜测该玩家的角色：如果你猜错了，你会死亡。', '')).toMatchObject({ count: 1, roles: 1 })
     expect(guessChoose('如果你在夜晚死亡，你会被唤醒并选择一名玩家：你会得知他的角色。', '')).toMatchObject({ count: 1, roles: 0 })
   })
 
