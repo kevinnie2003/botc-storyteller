@@ -315,7 +315,9 @@ function FriendRooms() {
     load()
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible) }
+    // 停在这页等朋友开房间：前台时每 20 秒再看一次
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 20_000)
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [token])
   const rooms = new Map<string, { host: FriendInfo[]; players: FriendInfo[]; at: number }>()
   for (const f of list) {

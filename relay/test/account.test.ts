@@ -90,6 +90,28 @@ describe('Google 登录', () => {
     expect((await call('/me/plays', { token: 'nope' })).status).toBe(401)
   })
 
+  it('退出登录：这台的推送地址从账号上摘掉，别人的不动；退出所有设备全摘掉', async () => {
+    const a = await register()
+    const phone2 = (await googleLogin({ sub: a.sub, name: a.username })).body.token
+    const tablet = (await googleLogin({ sub: a.sub, name: a.username })).body.token
+    const b = await register()
+    const sub = (id: string) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: 'a', auth: 'b' } })
+    const mine = `${a.user.id}-1`, mine2 = `${a.user.id}-2`, theirs = `${b.user.id}-1`
+    await call('/me/push', { token: a.token, body: { sub: sub(mine) } })
+    await call('/me/push', { token: phone2, body: { sub: sub(mine2) } })
+    await call('/me/push', { token: b.token, body: { sub: sub(theirs) } })
+    const endpoints = () => runInDurableObject(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), (_, state) =>
+      state.storage.sql.exec<{ endpoint: string }>('SELECT endpoint FROM push_subs WHERE user_id IN (?, ?)', a.user.id, b.user.id).toArray().map((r) => r.endpoint.split('/').pop()).sort())
+    expect(await endpoints()).toEqual([mine, mine2, theirs].sort())
+    // 带着别人的推送地址退出：不动别人的
+    await call('/auth/logout', { token: a.token, body: { endpoint: sub(theirs).endpoint } })
+    expect(await endpoints()).toEqual([mine, mine2, theirs].sort())
+    await call('/auth/logout', { token: phone2, body: { endpoint: sub(mine2).endpoint } })
+    expect(await endpoints()).toEqual([mine, theirs].sort())
+    expect((await call('/auth/logout-all', { token: tablet, body: {} })).status).toBe(200)
+    expect(await endpoints()).toEqual([theirs])
+  })
+
   it('改用户名：可以和别人重名；太短、有不能用的字符不行', async () => {
     const a = await register()
     const b = await register()
