@@ -515,7 +515,7 @@ describe('个人表现', () => {
     const turn = log(1, 3); turn.message = '邪恶' // i18n-ignore 测试用的标记
     const swap = log(0, 3, [], ['猎手']); swap.playerTeams = [0]
     const swap2 = log(0, 3, [], ['僧侣']); swap2.playerTeams = [0]
-    const g = { playersAssignedCharacters: [{}, {}, {}], allLogs: [...start, log(8), log(9), log(10), log(6, 1, [1]), log(11), become, turn, swap, log(10), swap2, log(6, 3, [3]), log(12, 3, [3])] }
+    const g = { playersAssignedCharacters: [{}, {}, {}], allLogs: [...start, log(8), log(9), log(10), log(6, 1, [1]), log(11), become, turn, swap, log(10), swap2, log(6, 3, [3]), log(11), log(12, 3, [3])] }
     expect(seatPerf(g, 0)).toMatchObject({ passedDemon: true })
     // 恶魔被舞蛇人换成了善良：不算把恶魔传给了别人
     expect(seatPerf(g, 0, [{ name: '舞蛇人', evil: false }]).passedDemon).toBeUndefined()
