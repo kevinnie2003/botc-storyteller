@@ -61,6 +61,8 @@ export interface PerfCtx {
   /** 已经算好的个人表现（整局结束时 death、deathDay 都有了） */
   perf: SeatPerf
   teamOf(n: number): unknown
+  /** 我现在这张牌的角色类型编号 */
+  myTeam(): number | undefined
   isDemon(n: number): boolean
   isMinion(n: number): boolean
   /** 游戏结束时是不是邪恶（不知道就是 undefined） */
@@ -191,7 +193,8 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 我活着，死了的人里至少有 2 个邪恶
   神谕者: { death: (c, who) => who !== c.me && !c.dead.has(c.me) && [...c.dead, who].filter((n) => c.evilOf(n) === true).length >= 2 && 'oracleDead' },
   造谣者: { death: (c) => !c.isDay && c.nightDeaths >= 2 && 'gossipDouble' },
-  刺客: { death: (c) => !c.isDay && c.nightDeaths >= 2 && 'assassinDouble' },
+  // 这一晚之前已经死了的不算；有的自制剧本有同名的镇民，也不算
+  刺客: { death: (c, who) => !c.isDay && c.nightDeaths >= 2 && [undefined, MINION].includes(c.myTeam()) && (!c.dead.has(c.me) || !!c.nightDead.get(c.night)?.includes(c.me) || who === c.me) && 'assassinDouble' },
   赏金猎人: { death: (c, who, hit) => !!hit && who !== c.me && c.teamOf(who) === 'townsfolk' && c.evilOf(who) === true && 'bountyEvil' },
   投毒者: { death: (c, who, hit) => !!hit && who !== c.me && c.evilOf(who) === false && marksFrom(c, '投毒者').some((m) => m.who === who) && 'poisonerExec' },
   // 占卜师的标记只有红鲱鱼（多半开局就放好）

@@ -1,7 +1,7 @@
 // 结算页“我的表现 / 全场表现”的时间线：把整局记录按第几夜、第几天摆开，每个座位每个阶段发生了什么。
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
-import type { GameLogEntry } from '../game/types'
 import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
+import { tidyGame } from '../game/tidyLogs'
 import { alignment, picksOf, rolePicksOf } from './playMetrics'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
 
@@ -83,11 +83,11 @@ export function gameTimeline(game: unknown): Phase[] {
 
 /**
  * 整局时间线。死亡按记录里的位置算：白天点的就是白天死的（说书人天亮后才点的昨晚死的人也是，
- * 分不出来，精神病患者这类白天杀人的也是还没提名就死），和 seatPerf 一样
+ * 分不出来，精神病患者这类白天杀人的也是还没提名就死），和 seatPerf 一样。记录先用 tidyLogs.ts 整理，也和它一样
  */
 export function timelineOf(game: unknown): Timeline {
   const g = obj(game)
-  const logs = (Array.isArray(g.allLogs) ? g.allLogs : []).filter((e): e is GameLogEntry => !!e && typeof e === 'object' && typeof (e as Obj).type === 'number')
+  const { logs } = tidyGame(game)
   const cards = Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters : []
   const seats = Math.max(cards.length, ...logs.map((e) => (e.messager > 0 && e.messager < STORYTELLER_SEAT ? e.messager : 0)))
   const phases: Phase[] = []

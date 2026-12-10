@@ -4,6 +4,7 @@ import type { GameLogEntry } from '../game/types'
 import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
 import type { HostedGame, SeatPerf, SeatRole } from './protocol'
 import { isRoleName } from '../game/roleNames'
+import { tidyGame } from '../game/tidyLogs'
 import { DEMON, MINION, OUTSIDER, TRAVELER, featsOf, isF4, type Feat, type Nomination, type PerfCtx } from './roleFeats'
 
 type Obj = Record<string, unknown>
@@ -44,7 +45,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 11
+export const PERF_VERSION = 12
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 3
 
@@ -65,10 +66,11 @@ function aliveAtEnd(game: unknown): number | undefined {
  * 处决的判断和 deaths.ts 的 deathKinds 共用 deathRules 的 executionOf：白天死的人是当天（上一次处决之后）得票最多的被提名者就是被处决（流放也算）。
  * 阵营按游戏结束时算（roles 的 evil）；角色变化看开局以后的“获得角色”记录，阵营变化看开局以后挂上的“善良”“邪恶”标记。
  * 我换角色按阶段算：一个夜晚或白天结束时手上的牌和这个阶段开始时不一样才算换了一次（说书人点错再改、改回原样都不算，以前会算成换了两次）。
+ * 记录先用 game/tidyLogs.ts 整理：点错的死亡、没发给玩家的换角色去掉，最后一天漏点的处决补上。
  * 这里只算谁都有的项，角色专属的在 roleFeats.ts 的表里
  */
 export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatPerf {
-  const logs = logsOf(game)
+  const { logs, alive } = tidyGame(game)
   const me = seat + 1
   const cards = obj(game).playersAssignedCharacters
   const seats = Math.max(Array.isArray(cards) ? cards.length : 0, roles?.length ?? 0)
@@ -92,6 +94,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
     peaceful: (n) => !c.nightDead.get(n)?.length && !dawnDead.has(n),
     killedAt: (n) => [...(c.nightDead.get(n) ?? []), ...(dawnDead.get(n) ?? [])],
     teamOf,
+    myTeam: () => myTeam,
     isDemon: (n) => teamOf(n) === 'demon',
     isMinion: (n) => teamOf(n) === 'minion',
     evilOf: (n) => roles?.[n - 1]?.evil,
@@ -376,16 +379,14 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   if (roles?.[seat]?.name && isRoleName(roles[seat].name, '酒鬼') && isF4(myStart)) p.f4Drunk = true // i18n-ignore
   give(mine()?.end?.(c))
   if (lastDayClean && c.day > 0) p.noExecEnd = true
-  const end = aliveAtEnd(game)
-  if (end !== undefined) p.aliveEnd = end
-  const alive = obj(game).playersIsAlive
+  if (alive) p.aliveEnd = alive.filter(Boolean).length
   // 我和左右两边邻座都活着（茶艺师）
-  if (Array.isArray(alive) && alive.length >= 3) {
+  if (alive && alive.length >= 3) {
     const n = alive.length
     if (alive[seat] === true && alive[(seat + n - 1) % n] === true && alive[(seat + 1) % n] === true) p.neighborsAlive = true
   }
   // 善良阵营只剩我一个活着
-  if (Array.isArray(alive) && alive[seat] === true && c.evilOf(me) === false
+  if (alive && alive[seat] === true && c.evilOf(me) === false
     && alive.every((a, i) => i === seat || a !== true || c.evilOf(i + 1) === true)) p.soleGood = true
   const minutes = gameMinutes(game)
   if (minutes) p.minutes = minutes
