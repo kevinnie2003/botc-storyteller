@@ -629,6 +629,18 @@ describe('管理接口：修正记错的战绩', () => {
     expect(a.mates).toEqual([{ id: bob.user.id, evil: false, name: bob.username }])
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body.find((p) => p.gameId === gameId)!
     expect(b).toMatchObject({ seat: 0, role: '洗衣妇', evil: false, win: false, team: 'townsfolk', nickname: bob.username })
+    // 换角色图标：战绩和复盘里都换，别的不动；太大的、不是图片的不收
+    const small = `data:image/png;base64,${'A'.repeat(5000)}`
+    expect((await call(`/admin/plays/${gameId}/icons`, { token: 'wrong', body: { icons: { 小恶魔: small } } })).status).toBe(404)
+    for (const bad of [`data:image/png;base64,${'A'.repeat(20_000)}`, 'data:text/html;base64,AAAA', 'javascript:1']) {
+      expect((await call(`/admin/plays/${gameId}/icons`, { token: admin, body: { icons: { 小恶魔: bad } } })).status).toBe(400)
+    }
+    expect((await call(`/admin/plays/${gameId}/icons`, { token: admin, body: { icons: { 小恶魔: small } } })).status).toBe(200)
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.find((p) => p.gameId === gameId)).toEqual({ ...a, icon: small })
+    expect((await call<PlayRecord[]>('/me/plays', { token: bob.token })).body.find((p) => p.gameId === gameId)).toEqual(b)
+    const withIcon = (await call<FinalInfo>(`/me/plays/${gameId}`, { token: bob.token })).body
+    expect(withIcon.roles!.map((r) => r.icon)).toEqual([undefined, undefined, small])
+    expect(withIcon).toMatchObject({ winner: 'evil', results: [false, false, true] })
     // 复盘里的座位昵称也换过来
     const d = await call<FinalInfo>(`/me/plays/${gameId}`, { token: alice.token })
     expect(d.body.names).toEqual([bob.username, '', alice.username])

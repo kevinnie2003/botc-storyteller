@@ -4,6 +4,13 @@
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo } from './protocol'
 
+/** 战绩里记的角色图标：网址，或者剧本里直接嵌着的小图（1 万字以内；再大的不记，战绩列表一次全下载会很慢） */
+export function playIcon(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined
+  if (/^https?:\/\//.test(v)) return v.length <= 500 ? v : undefined
+  return v.length <= 10_000 && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v) ? v : undefined
+}
+
 type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
