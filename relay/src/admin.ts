@@ -9,6 +9,7 @@
 //   GET    /admin/backups                            R2 里有哪些天的备份
 //   POST   /admin/restore {user, day}                把一个账号的数据换成那天备份里的（会覆盖现在的，先确认）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
+//   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
 //   POST   /admin/plays/<gameId>/rebuild {from, seats}  按 from 账号里存的复盘，给 seats（{ 账号: 座位 }）里的账号重新记这一局
 //                                                    （他们自己的那条被别的局盖掉了时用；已经有这一局的账号不动）
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
@@ -16,6 +17,7 @@
 import type { Env } from './index'
 import { backupDays, runDaily } from './daily'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
+import { playIcon } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 const headers = { 'Content-Type': 'application/json' }
@@ -60,7 +62,7 @@ async function findPlaysOf(env: Env, gameId: string): Promise<Found[]> {
 /** 按座位从复盘里算的那些项：角色、阵营、输赢、死活、个人表现、AI 复盘的 MVP */
 function seatFields(final: FinalInfo, seat: number, oldMinutes?: number) {
   const role = final.roles?.[seat]
-  const icon = typeof role?.icon === 'string' && /^https?:\/\//.test(role.icon) && role.icon.length <= 500 ? role.icon : undefined
+  const icon = playIcon(role?.icon)
   const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
   const perf = seatPerf(final.game, seat, final.roles)
   if (!perf.minutes && oldMinutes) perf.minutes = oldMinutes
@@ -161,6 +163,34 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       roles: (d.roles ?? []).map((r) => `${r.name}${r.evil ? '（邪恶）' : ''}`),
       cards: (g.playersAssignedCharacters ?? []).map((c) => c?.name ?? ''), alive: g.playersIsAlive, logs: g.allLogs?.length ?? 0,
     })
+  }
+
+  if (parts[3] === 'icons' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { icons?: Record<string, unknown> } | null
+    const icons = new Map<string, string>()
+    for (const [name, v] of Object.entries(b?.icons ?? {})) {
+      const icon = playIcon(v)
+      if (!icon) return json({ error: `${name} 的图标不对（要网址，或者 1 万字以内的嵌图）` }, 400)
+      icons.set(name, icon)
+    }
+    if (!icons.size) return json({ error: '要 icons' }, 400)
+    const out: { username: string; role: string; before: number; after: number }[] = []
+    for (const f of found) {
+      const data = env.USERDATA.get(env.USERDATA.idFromName(f.userId))
+      const raw = await data.playDetail(gameId)
+      if (!raw) continue
+      const final = JSON.parse(raw) as FinalInfo
+      const game = (final.game ?? {}) as { playersAssignedCharacters?: { name?: string; imageURL?: string }[] }
+      const next = JSON.stringify({
+        ...final,
+        roles: final.roles?.map((r) => (icons.has(r.name) ? { ...r, icon: icons.get(r.name) } : r)),
+        game: { ...game, playersAssignedCharacters: game.playersAssignedCharacters?.map((c) => (icons.has(c.name ?? '') ? { ...c, imageURL: icons.get(c.name ?? '') } : c)) },
+      })
+      const icon = icons.get(f.play.role)
+      await data.replacePlay({ ...f.play, ...(icon ? { icon } : {}) }, next)
+      out.push({ username: f.username, role: f.play.role, before: raw.length, after: next.length })
+    }
+    return json({ changed: out })
   }
 
   if (parts[3] === 'move' && method === 'POST') {

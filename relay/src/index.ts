@@ -11,7 +11,7 @@ import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes } from './accountRoutes'
 import { runDaily } from './daily'
 import { handleAdmin } from './admin'
-import { slimFinal } from '../../web/src/net/playDetail'
+import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 export { Accounts, UserData }
@@ -482,7 +482,7 @@ export class Room extends DurableObject<Env> {
     await Promise.all(seats.map(async (s, seat) => {
       if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
-      const icon = typeof role?.icon === 'string' && /^https?:\/\//.test(role.icon) && role.icon.length <= 500 ? role.icon : undefined
+      const icon = playIcon(role?.icon)
       try {
         await this.env.USERDATA.get(this.env.USERDATA.idFromName(s.userId)).recordPlay({
           gameId, roomCode: data.code, playName, seat, playerCount: seats.length, nickname: s.name,
