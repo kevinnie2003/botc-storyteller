@@ -1,7 +1,7 @@
 // 中转的联机规则：开一个房间，说书人和几个玩家用 WebSocket 连上，按协议发消息，看中转发出来的东西对不对。
 // 规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
 import { env, exports } from 'cloudflare:workers'
-import { runInDurableObject } from 'cloudflare:test'
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
 
@@ -656,5 +656,82 @@ describe('玩家代替说书人生成 AI 复盘', () => {
     for (const p of players) p.send({ type: 'leave' })
     await host.waitFor('room', (m) => m.room.seats.every((x) => !x.taken))
     expect(await getFinal(code)).toMatchObject({ names: ['玩家1', '玩家2'] })
+  })
+})
+
+describe('剧本里嵌着的角色小图', () => {
+  const img = (n: number) => `data:image/png;base64,${'A'.repeat(n)}`
+  const post = (code: string, token: string, body: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/icons`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+  const get = async (code: string) => (await (await exports.default.fetch(`${BASE}/rooms/${code}/icons`)).json()) as Record<string, string>
+
+  it('说书人传上来，房间信息里带编号，玩家取得到；太大的、不是图片的不收；别人传不了', async () => {
+    const { code, hostToken, players } = await openRoom(2)
+    expect(await get(code)).toEqual({})
+    expect((await post(code, 'nope', { key: 'k', icons: { 亚瑟: img(100) } })).status).toBe(403)
+    expect((await post(code, hostToken, { icons: {} })).status).toBe(400)
+    const since = players[0].log.length
+    expect((await post(code, hostToken, { key: 'k1', icons: { 亚瑟: img(7000), 刺客: img(90_000), 坏的: 'data:text/html;base64,AA' } })).status).toBe(200)
+    expect((await players[0].waitFor('room', (m) => !!m.room.icons, since)).room.icons).toBe('k1')
+    expect(await get(code)).toEqual({ 亚瑟: img(7000) })
+    // 后来的人进房间时也看得到编号
+    const late = await connect(code)
+    late.send({ type: 'hello' })
+    expect((await late.waitFor('room')).room.icons).toBe('k1')
+  })
+})
+
+describe('房间过期', () => {
+  const HOUR = 3_600_000
+  const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
+  /** 把房间最后一次有人用的时间往前拨几小时 */
+  const age = (code: string, hours: number) => runInDurableObject(stub(code), async (o) => {
+    const data = (o as unknown as { data: { updatedAt: number } }).data
+    data.updatedAt = Date.now() - hours * HOUR
+    await (o as unknown as { save(active: boolean): Promise<void> }).save(false)
+  })
+  const idleHours = (code: string) => runInDurableObject(stub(code), async (_o, state) => Math.round((Date.now() - (await state.storage.get<{ updatedAt: number }>('room'))!.updatedAt) / HOUR))
+  const info = async (code: string) => (await exports.default.fetch(`${BASE}/rooms/${code}`)).status
+
+  it('打开页面自动重连（登记账号、通知，说书人重发剧本、计时这些）不续时间；真的有人用才续', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    host.send({ type: 'phase', phase: '第一夜', night: true })
+    host.send({ type: 'status', alive: [true, true], deadVote: [true, true] })
+    await host.settle()
+    await age(code, 20)
+    const seatToken = (await players[0].waitFor('seated')).seatToken
+    const again = await connect(code)
+    again.send({ type: 'hello', seatToken })
+    again.send({ type: 'account', token: null })
+    again.send({ type: 'push', sub: null })
+    again.send({ type: 'visible', visible: true })
+    const h2 = await connect(code)
+    h2.send({ type: 'hello', hostToken })
+    h2.send({ type: 'account', token: null })
+    h2.send({ type: 'script', script: { name: '暗流涌动', characters: [] } })
+    h2.send({ type: 'seats', count: 2 })
+    h2.send({ type: 'phase', phase: '第一夜', night: true })
+    h2.send({ type: 'status', alive: [true, true], deadVote: [true, true] })
+    h2.send({ type: 'timer', timer: null })
+    await h2.settle()
+    expect(await idleHours(code)).toBe(20)
+    // 换了阶段、玩家发了私信：在用
+    h2.send({ type: 'phase', phase: '第一天', night: false })
+    await h2.settle()
+    expect(await idleHours(code)).toBe(0)
+    await age(code, 20)
+    again.send({ type: 'whisper', id: 'w1', kind: 'text', text: '在吗' })
+    await h2.settle()
+    expect(await idleHours(code)).toBe(0)
+  })
+
+  it('24 小时没人用就删掉，再问这个房间就说没有（说书人开房间时不再问要不要接着用）', async () => {
+    const { code } = await openRoom(1)
+    expect(await info(code)).toBe(200)
+    await age(code, 23)
+    await runDurableObjectAlarm(stub(code))
+    expect(await info(code)).toBe(200)
+    await age(code, 25)
+    await runDurableObjectAlarm(stub(code))
+    expect(await info(code)).toBe(404)
   })
 })

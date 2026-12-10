@@ -1,6 +1,7 @@
 // 连联机中转（relay/）：开房间的 HTTP 请求，加上一条会自动重连的 WebSocket
 import type { ClientMessage, RoomInfo, ServerMessage } from './protocol'
 import { t } from '../i18n'
+import { playIcon } from './playDetail'
 
 /**
  * 中转服务的地址：构建时用 VITE_RELAY_URL；本机开发时用同一台电脑的 8787 端口（relay 的 npm run dev）
@@ -216,10 +217,11 @@ export const MAX_FRAME = 64_000
 
 /**
  * 发给中转的 JSON：剧本里直接嵌着的角色图片（imageURL 是 data: 开头的，一张常有十万字）不发，
- * 不然发角色、剧本、魔典都超过中转的上限被整条丢掉。玩家手机上这些角色显示问号图标
+ * 不然发角色、剧本、魔典都超过中转的上限被整条丢掉。小图单独传（net/icons.ts），玩家手机按角色名补上；太大的显示问号图标。
+ * keepSmall：留着小图（复盘走 HTTP，上限大得多）
  */
-export function encodeForRelay(value: unknown): string {
-  return JSON.stringify(value, (key, v) => (key === 'imageURL' && typeof v === 'string' && v.startsWith('data:') ? '' : v))
+export function encodeForRelay(value: unknown, keepSmall = false): string {
+  return JSON.stringify(value, (key, v) => (key === 'imageURL' && typeof v === 'string' && v.startsWith('data:') && !(keepSmall && playIcon(v)) ? '' : v))
 }
 
 /** 这条消息中转收不收得下 */

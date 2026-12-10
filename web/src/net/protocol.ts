@@ -720,6 +720,8 @@ export interface PublicDeath {
 export interface RoomInfo {
   code: string
   seats: SeatInfo[]
+  /** 剧本里嵌着的角色小图的编号（net/icons.ts）：变了玩家手机就取一次 GET /rooms/<房间号>/icons */
+  icons?: string
   /** 说书人那边现在是第几夜、第几天 */
   phase: string
   night: boolean
