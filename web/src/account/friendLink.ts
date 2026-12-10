@@ -4,11 +4,18 @@ import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
 const PENDING_KEY = 'PendingFriend'
+/** 微信自带的浏览器：Google 不让在里面登录 */
+const inWeChat = () => /MicroMessenger/i.test(navigator.userAgent)
 
 /** 页面打开时调一次：网址里的 friend 拿出来记着（网址里去掉，刷新不再问），登录了就问 */
 export function takeFriendLink() {
   const url = new URL(location.href)
   const id = url.searchParams.get('friend')
+  // 微信里没登录：登录不了，让他换浏览器打开。网址里的 friend 留着，换过去接着加
+  if (id && inWeChat() && !useAccount.getState().token) {
+    showAlert({ title: t('请在浏览器里打开'), message: t('微信里登录不了 Google 账号。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。'), buttons: [{ label: t('好') }] })
+    return
+  }
   if (id) {
     try { sessionStorage.setItem(PENDING_KEY, id) } catch { /* 存不了就只问这一次 */ }
     url.searchParams.delete('friend')

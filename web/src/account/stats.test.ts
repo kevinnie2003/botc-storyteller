@@ -68,7 +68,7 @@ describe('战绩统计', () => {
       { id: '2', savedAt: 2, playName: '暗流涌动', players: 10, winner: 'evil', days: 4, nights: 4 },
       { id: '3', savedAt: 3, playName: '黯月初升', players: 12, days: 1, nights: 1 },
     ])
-    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0, likes: 0, dislikes: 0, praised: 0, mixed: 0, fiasco: 0, maxDays: 4, longGames: 0, allLikes: 0, epicGames: 0 })
+    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0, likes: 0, dislikes: 0, praised: 0, mixed: 0, fiasco: 0, maxDays: 4, longGames: 0, allLikes: 0, epicGames: 0, calmGames: 0, swapGames: 0 })
   })
   it('成就：达成的、没达成的进度', () => {
     const s = playStats([{ ...play('小恶魔', true, true), team: 'demon' }, play('厨师', false, false)])

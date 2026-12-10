@@ -19,8 +19,8 @@ export const isF4 = (name: string) => F4_ROLES.some((r) => isRoleName(name, r))
 /** 说书人在魔典上放的标记：放在谁身上（座位号）、哪个角色的（记录里的 source）、写的什么、第几晚（白天算前一晚）、放的时候一共有过几次提名 */
 export interface Mark { who: number; from: string; effect: string; night: number; isDay: boolean; noms: number }
 
-/** 一天里的一次提名：谁提名谁、得了几票、谁投的（其中哪些是死人）、处决要几票（活人的一半，向上取整） */
-export interface Nomination { by: number; nominee: number; votes: number; voters: number[]; dead: number[]; need: number }
+/** 一天里的一次提名：谁提名谁、得了几票、谁投的（其中哪些是死人）、处决要几票（活人的一半，向上取整）、投完票没有（counted，当场有人死了就不投了） */
+export interface Nomination { by: number; nominee: number; votes: number; voters: number[]; dead: number[]; need: number; counted?: boolean }
 
 /** seatPerf 走到当前这条记录时的情况（座位号都从 1 开始） */
 /** 我夜里用手机选的：座位从 1 开始，按点的顺序；roles 是选的角色名（照剧本写） */

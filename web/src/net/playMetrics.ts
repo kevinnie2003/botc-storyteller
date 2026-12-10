@@ -45,9 +45,9 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 12
+export const PERF_VERSION = 13
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 3
+export const HOSTED_VERSION = 4
 
 /** 挂上的标记是不是“善良”“邪恶”（英文 Good / Evil） */
 export const alignment = (text: unknown): 'good' | 'evil' | null => {
@@ -76,7 +76,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const seats = Math.max(Array.isArray(cards) ? cards.length : 0, roles?.length ?? 0)
   const teamOf = (n: number) => roles?.[n - 1]?.team ?? (Array.isArray(cards) ? obj(cards[n - 1]).team : undefined)
   const p: SeatPerf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, ...dayNight(logs), v: PERF_VERSION }
-  const bump = (k: 'revived' | 'deadVotes' | 'deadVoteDemon' | 'selfVote' | 'keyVote' | 'votedTeammate' | 'roleChanges' | 'selfNomExecuted' | 'blockSaved' | 'calledDemon' | 'nomExecuted' | 'nomsTotal' | 'nomDays' | 'firstNoms' | 'clutchDemon' | 'hagChanges') => { p[k] = (p[k] ?? 0) + 1 }
+  const bump = (k: 'revived' | 'deadVotes' | 'deadVoteDemon' | 'selfVote' | 'keyVote' | 'votedTeammate' | 'roleChanges' | 'selfNomExecuted' | 'blockSaved' | 'calledDemon' | 'nomExecuted' | 'nomsTotal' | 'nomDays' | 'firstNoms' | 'clutchDemon' | 'hagChanges' | 'soloNoms' | 'zeroNoms' | 'oneShort' | 'enemyNomExecuted') => { p[k] = (p[k] ?? 0) + 1 }
   /** 记下角色表里返回的项 */
   const give = (k: Feat | false | null | undefined | 0 | '') => {
     if (!k) return
@@ -136,6 +136,19 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   /** 我现在是哪边（开局时按牌和开局前的标记定，之后跟着阵营标记变）：挂上和现在一样的标记不算换阵营，比如被麻脸巫婆变成爪牙、挂“善良”保持阵营 */
   let mySide: 'good' | 'evil' | null = null
 
+  /** 这一晚谁用手机选了谁（座位 → 选的人），整局最多的一晚有几个别人选了我 */
+  let nightPicks = new Map<number, Set<number>>(), chosenMost = 0
+  /** 一晚结束：几个别人选了我、有没有互相选 */
+  const closeNight = () => {
+    const by = [...nightPicks].filter(([who, seats]) => who !== me && seats.has(me)).map(([who]) => who)
+    chosenMost = Math.max(chosenMost, by.length)
+    if (by.some((who) => nightPicks.get(me)?.has(who))) p.mutualPick = true
+    nightPicks = new Map()
+  }
+  /** 我投过票的提名里，被提名的人；我死后又有几次提名 */
+  const votedFor: number[] = []
+  let nomsSinceDeath = 0
+
   /** 开始游戏那一刻定下我是哪边 */
   const startSide = () => {
     if (started || mySide) return
@@ -159,6 +172,12 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const closeDay = () => {
     if (c.isDay) give(mine()?.dayEnd?.(c))
     if (c.isDay) lastDayClean = executedToday.size === 0
+    for (const x of c.today) {
+      if (x.by === me && x.nominee !== me && x.votes === 1 && x.voters.length === 1 && x.voters[0] === me) bump('soloNoms')
+      if (x.by === me && x.nominee !== me && c.today.some((y) => y.by === x.nominee && y.nominee === me)) p.faceOff = true
+      if (x.nominee === me && x.by !== me && x.counted && x.votes === 0 && !x.voters.length) bump('zeroNoms')
+      if (x.nominee === me && x.votes > 0 && x.votes === x.need - 1 && !executedToday.has(me) && !c.dead.has(me)) bump('oneShort')
+    }
     c.outsiderDiedLastDay = c.isDay && outsiderDiedToday
     // 我上了处决台（票数过半、比之前的都多；平票时谁都不在台上）却没被处决。已经死了的人上台是处决死人（涡流在场时交差），不算
     if (c.isDay && !executedToday.has(me) && !c.dead.has(me) && onBlock(c.today).has(me)) bump('blockSaved')
@@ -200,8 +219,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   for (const [i, e] of logs.entries()) {
     switch (e.type) {
       case 8: startSide(); started = true; break
-      case 9: case 11: startSide(); closePhase(); closeDay(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
-      case 10: closePhase(); closeDay(); started = true; c.isDay = true; c.day += 1; lastDayClean = false; break
+      case 9: case 11: startSide(); closePhase(); closeDay(); closeNight(); started = true; c.isDay = false; c.night += 1; c.nightDeaths = 0; break
+      case 10: closePhase(); closeDay(); closeNight(); started = true; c.isDay = true; c.day += 1; lastDayClean = false; break
       case 0: {
         const who = e.messager
         const team = nums(e.playerTeams)[0]
@@ -240,8 +259,12 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         break
       }
       case 3: {
-        if (!started || c.isDay || e.messager !== me) break
-        const seats = picksOf(e), roles = rolePicksOf(e)
+        if (!started || c.isDay || e.messager < 1 || e.messager >= STORYTELLER_SEAT) break
+        const seats = picksOf(e)
+        // 同一晚重选了（说书人重发了一次）以最后一次为准
+        if (seats.length) nightPicks.set(e.messager, new Set(seats))
+        if (e.messager !== me) break
+        const roles = rolePicksOf(e)
         if (!seats.length && !roles.length) break
         const pick = { night: c.night, seats, roles }
         c.picks.push(pick)
@@ -260,6 +283,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         if (by === me) { p.nominations += 1; c.myNomsToday += 1 }
         if (nominee === me) p.nominated += 1
         bump('nomsTotal')
+        if (c.dead.has(me)) nomsSinceDeath += 1
         // 今天第一个提名
         if (c.isDay && !c.today.length) { bump('nomDays'); if (by === me) bump('firstNoms') }
         c.pending = by && nominee ? { by, nominee } : null
@@ -283,12 +307,14 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         }
         const last = c.today.at(-1)
         if (!last) break
+        last.counted = true
         last.votes = voteCount(e)
         last.voters = nums(e.playerNumbers).filter((n) => n < STORYTELLER_SEAT)
         last.dead = last.voters.filter((n) => c.dead.has(n))
         give(mine()?.vote?.(c, last))
         if (last.voters.includes(me)) {
           p.votes += 1
+          votedFor.push(last.nominee)
           if (c.dead.has(me)) bump('deadVotes')
         }
         break
@@ -313,6 +339,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
           if (c.isDemon(who) && c.day === 1) p.demonDay1 = true
           if (who === me && hit.by === me) bump('selfNomExecuted')
           if (who !== me && hit.by === me) bump('nomExecuted')
+          if (who !== me && hit.by === me && c.evilOf(me) !== undefined && c.evilOf(who) === !c.evilOf(me)) bump('enemyNomExecuted')
           if (who !== me && hit.by === me && c.isDemon(who)) bump('calledDemon')
           if (who !== me && hit.by === me && c.isDemon(who) && seats - c.dead.size <= 4) bump('clutchDemon')
           if (who === me && c.evilOf(me) === false && hit.voters.filter((v) => c.evilOf(v) === false).length * 2 > hit.voters.length) p.executedByTeam = true
@@ -349,6 +376,7 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
           c.myDeath = { night: c.night, isDay: c.isDay }
           p.death = hit || virgin ? 'executed' : exiled ? 'exiled' : c.isDay ? 'day' : 'night'
           p.deathDay = c.isDay ? c.day : c.night
+          nomsSinceDeath = 0
         }
         c.dead.add(who)
         break
@@ -362,6 +390,11 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   }
   closePhase()
   closeDay()
+  closeNight()
+  if (chosenMost >= 3) p.chosenBy = chosenMost
+  if (c.evilOf(me) === false && votedFor.length && votedFor.every((n) => c.evilOf(n) === true)) p.evilOnlyVotes = true
+  // 旅行者被流放没有死人票
+  if (p.death && p.death !== 'exiled' && nomsSinceDeath >= 3 && !p.deadVotes) p.ticketKept = true
   // 换了角色，跟着换了阵营（舞蛇人和恶魔对换、方古跳到外来者身上）：牌从善良那边换到邪恶那边（或反过来），最后的阵营也跟着变了
   if (!p.turned && p.roleChanges && myTeam !== undefined && startTeams.get(me) !== undefined && c.evilOf(me) !== undefined) {
     const isEvilTeam = (t: number) => t === MINION || t === DEMON
@@ -439,6 +472,39 @@ const isFiasco = (c: unknown) => {
   return name === '失败的上帝' || /^deuss*exs*fiasco$/i.test(name) || id === 'deusexfiasco' // i18n-ignore
 }
 
+/** 几个平安夜、几个人中途换过角色（说书人的成就用） */
+function nightsAndSwaps(game: unknown): { calmNights?: number; swapped?: number } {
+  const { logs } = tidyGame(game)
+  let started = false, night = 0, quiet = false, dawn = false, calm = 0
+  const cards = new Map<number, string>(), swapped = new Set<number>()
+  // 天亮到第一次提名之间也没人死才算；这一晚之后没有白天（游戏结束在夜里）不算
+  const close = () => { if (dawn && quiet && night >= 2) calm += 1; dawn = false }
+  for (const [i, e] of logs.entries()) {
+    if (e.type === 8) started = true
+    else if (e.type === 9 || e.type === 11) { close(); started = true; night += 1; quiet = true }
+    else if (e.type === 10) { started = true; dawn = true }
+    else if (e.type === 4) close()
+    else if (e.type === 6 && quiet && (!dawn || !nominatedDeath(logs, i))) quiet = false
+    else if (e.type === 0) {
+      const card = Array.isArray(e.playerCharacters) ? String(e.playerCharacters[0] ?? '') : ''
+      if (!card) continue
+      const before = cards.get(e.messager)
+      cards.set(e.messager, card)
+      if (started && before !== undefined && before !== card && nums(e.playerTeams)[0] !== TRAVELER) swapped.add(e.messager)
+    }
+  }
+  close()
+  return { ...(calm ? { calmNights: calm } : {}), ...(swapped.size ? { swapped: swapped.size } : {}) }
+}
+
+/** 白天第一次提名前记下的死亡，其实是提名当场死的（贞洁者、女巫、魔像）：死亡记在那次提名前面 */
+function nominatedDeath(logs: GameLogEntry[], i: number): boolean {
+  const who = logs[i].messager
+  if (virginAfter(logs, i, who)) return true
+  const next = logs.slice(i + 1).find((x) => x.type === 4 || x.type === 6 || x.type === 10 || x.type === 11 || x.type === 12)
+  return next?.type === 4 && !isExile(next) && nums(next.playerNumbers).slice(0, 2).includes(who)
+}
+
 /** 说书人带的一局的摘要：存档同步上来时算好存下，账号页的“说书人战绩”用 */
 export function hostedSummary(id: string, savedAt: number, game: unknown): HostedGame | null {
   const g = obj(game)
@@ -451,6 +517,7 @@ export function hostedSummary(id: string, savedAt: number, game: unknown): Hoste
     ...(winner ? { winner } : {}), ...dayNight(logs), ...(gameMinutes(g) ? { minutes: gameMinutes(g) } : {}),
     ...(aliveAtEnd(g) !== undefined ? { aliveEnd: aliveAtEnd(g) } : {}),
     ...rating(g), ...(Array.isArray(g.selectedFabledCharacters) && g.selectedFabledCharacters.some(isFiasco) ? { fiasco: true } : {}),
+    ...nightsAndSwaps(g),
     v: HOSTED_VERSION,
   }
 }

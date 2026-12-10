@@ -1,6 +1,6 @@
 // 战绩里的个人表现、MVP、说书人带局摘要：npm test
 import { describe, expect, it } from 'vitest'
-import { PERF_VERSION, hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
+import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
 import { slimFinal } from './playDetail'
 import type { FinalInfo } from './protocol'
 import { ROLE_FEATS } from './roleFeats'
@@ -557,7 +557,7 @@ describe('AI 复盘的 MVP', () => {
 
 describe('说书人带的局', () => {
   it('人数、胜方、几天几夜、多少分钟', () => {
-    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, v: 3 })
+    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, v: HOSTED_VERSION })
     expect(hostedSummary('g4', 5, { ...game, playersIsAlive: [false, true, false, true, false, false, true, false] })?.aliveEnd).toBe(3)
     expect(hostedSummary('g2', 5, { ...game, winner: '' })?.winner).toBeUndefined()
     expect(hostedSummary('g3', 5, { playersAssignedCharacters: [] })).toBeNull()

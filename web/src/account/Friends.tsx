@@ -28,12 +28,11 @@ const joinPill: React.CSSProperties = {
 
 const roomLine = (f: FriendInfo) => (f.room ? (f.room.role === 'host' ? t('在房间 {code} 当说书人', { code: f.room.code }) : t('在房间 {code} 里', { code: f.room.code })) : '')
 
-/** 发好友链接：能分享就分享，不能就复制 */
+/** 发好友链接：能分享就分享，不能就复制。只给链接，不带文字：带了文字就成了一段文字，iPhone 的分享面板里微信不收 */
 function shareLink(id: string) {
   const url = friendLink(id)
-  const text = t('加我为说书人好友：{url}', { url })
   if (navigator.share) {
-    void navigator.share({ text }).catch(() => { /* 取消了 */ })
+    void navigator.share({ url }).catch(() => { /* 取消了 */ })
     return
   }
   void navigator.clipboard?.writeText(url)
