@@ -636,8 +636,11 @@ function SeatedScreen() {
   const ended = !!room?.ended
   usePrefetchIcons()
 
-  // 还没回复的，最早的那条先处理
-  const pending = useMemo(() => inbox.find((m) => !m.readAt && !m.cancelled && shownKind(m)), [inbox])
+  // 还没回复的，最早的那条先处理；点了“退出”的先放一边（parked），顶上留一条能点回去
+  const [parked, setParked] = useState<string[]>([])
+  const waiting = useMemo(() => inbox.filter((m) => !m.readAt && !m.cancelled && shownKind(m)), [inbox])
+  const pending = waiting.find((m) => !parked.includes(m.id))
+  const parkedMessages = waiting.filter((m) => parked.includes(m.id))
   const role = useMemo(() => [...inbox].reverse().find((m) => m.kind === 'role' && !m.cancelled)?.role, [inbox])
   // 说书人发来新东西、游戏结束：关掉私信页、记录页这些，免得挡住
   const pendingId = pending?.id ?? (ended ? 'ended' : '')
@@ -690,10 +693,11 @@ function SeatedScreen() {
       </div>
 
       {!ended ? <TimerBar /> : null}
+      {!pending && !ended ? parkedMessages.map((m) => <ParkedBar key={m.id} m={m} onOpen={() => setParked((v) => v.filter((x) => x !== m.id))} />) : null}
       {!pending && !ended ? <FirstHint /> : null}
       {!pending && !ended ? <PushPrompt /> : null}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
+        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
@@ -764,7 +768,7 @@ function togglePick<T>(list: T[], x: T, max: number): T[] {
 }
 
 /** 说书人让你选：几个座位、几个角色（从剧本里选），可能不能选自己、死人，可能能不发动、附带一句话 */
-function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage; seats: number; seatNames: string[]; alive: boolean[]; mySeat: number | null }) {
+function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: RoomMessage; seats: number; seatNames: string[]; alive: boolean[]; mySeat: number | null; onLeave: () => void }) {
   const script = usePlayer((s) => s.script)
   const count = m.count ?? 1
   const roleCount = m.roles ?? 0
@@ -779,13 +783,33 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
   // 没收到剧本：只能打字写角色
   const typeRole = roleCount > 0 && roleList.length === 0
   const showNote = !!m.withNote || typeRole
-  const ready = (count === 0 || picks.length > 0) && (roleCount === 0 || rolePicks.length > 0 || (typeRole && !!note.trim()))
+  // 还差哪一样：要选玩家和角色时只选了一样，按钮上写清楚差什么，点了滑到那里（以前写着“确认 圣杯”却是灰的，像卡住了）
+  const missing = count > 0 && !picks.length ? 'players' : roleCount > 0 && !rolePicks.length && !(typeRole && note.trim()) ? 'roles' : null
+  const ready = !missing
+  const [nudged, setNudged] = useState<'players' | 'roles' | null>(null)
+  const playersRef = useRef<HTMLDivElement>(null)
+  const rolesRef = useRef<HTMLDivElement>(null)
+  const nudge = () => {
+    if (!missing) return
+    setNudged(missing)
+    ;(missing === 'players' ? playersRef : rolesRef).current?.scrollIntoView({ block: 'start' })
+  }
   const chosen = [...picks.map((p) => `${t('{n}号', { n: p + 1 })}${seatNames[p] ? ` ${seatNames[p]}` : ''}`), ...rolePicks]
+  // 点座位：人选满了、角色还没选，就滑到选角色那一段（人多时那一段在屏幕外面，不滑过去以为没有）
+  const pickSeat = (i: number) => {
+    const next = togglePick(picks, i, count)
+    setPicks(next)
+    if (next.length >= count && roleCount && !rolePicks.length) window.setTimeout(() => rolesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+  }
+  // 一个能选的座位都没有（比如只能选死了的、还没人死）：说清楚，免得以为坏了
+  const noSeat = count > 0 && Array.from({ length: seats }, (_, i) => i).every(blocked)
   const badge: React.CSSProperties = {
     position: 'absolute', top: 4, left: 6, ...rounded(13, 900), lineHeight: 1, padding: '2px 5px', borderRadius: 999,
     background: 'var(--mainbg)', color: 'var(--ink)',
   }
-  const label = (text: string) => <div style={{ ...rounded(16, 900), marginTop: 4 }}>{text}</div>
+  const label = (part: 'players' | 'roles', text: string) => (
+    <div ref={part === 'players' ? playersRef : rolesRef} style={{ ...rounded(16, 900), marginTop: 4, color: nudged === part && missing === part ? 'var(--minion)' : undefined }}>{text}</div>
+  )
   // 人和角色都不选：只打字回答（以前的“要他发动”）
   if (isTextChoose(m)) {
     return (
@@ -801,7 +825,10 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
           style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
-        <button style={bigButton(true, !note.trim())} disabled={!note.trim()} onClick={() => respondMessage(m.id, [], { note: note.trim() })}>{t('发给说书人')}</button>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <LeaveButton onClick={onLeave} />
+          <button style={bigButton(true, !note.trim())} disabled={!note.trim()} onClick={() => respondMessage(m.id, [], { note: note.trim() })}>{t('发给说书人')}</button>
+        </div>
         {m.canSkip ? <button style={bigButton(false)} onClick={() => respondMessage(m.id, [], { skip: true })}>{t('这次不发动')}</button> : null}
       </div>
     )
@@ -811,7 +838,8 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
       <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>{t('请选 {what}', { what: chooseWhat(m) })}</div>
       {m.text ? <div style={{ ...rounded(16, 600), opacity: 0.75, textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {count && roleCount ? label(t('选玩家')) : null}
+        {count && roleCount ? label('players', t('选玩家')) : null}
+        {noSeat ? <div style={{ ...rounded(15, 700), textAlign: 'center', lineHeight: 1.4 }}>{t('现在没有能选的座位，可以先退出，和说书人说一声')}</div> : null}
         {count ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 10 }}>
             {Array.from({ length: seats }, (_, i) => {
@@ -821,7 +849,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
                 <button
                   key={i}
                   disabled={off}
-                  onClick={() => setPicks((p) => togglePick(p, i, count))}
+                  onClick={() => pickSeat(i)}
                   style={{
                     position: 'relative',
                     height: 70, borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
@@ -841,7 +869,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
             })}
           </div>
         ) : null}
-        {count && roleCount ? label(t('选角色')) : null}
+        {count && roleCount ? label('roles', t('选角色')) : null}
         {/* 和“全部角色”页一样按镇民、外来者、爪牙、恶魔分组，标题用阵营颜色 */}
         {teams.map((team) => {
           const list = roleList.filter((c) => c.team === team)
@@ -881,21 +909,45 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat }: { m: RoomMessage;
           />
         ) : null}
       </div>
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+      <LeaveButton onClick={onLeave} />
       <button
-        style={bigButton(true, !ready)}
-        disabled={!ready}
+        style={{ ...bigButton(true, !ready), flex: 1, minWidth: 0, ...(missing && chosen.length ? { opacity: 0.75 } : {}) }}
+        aria-disabled={!ready}
         // 按玩家点的顺序发（很多能力里顺序有用），不排序
-        onClick={() => respondMessage(m.id, picks, { roles: rolePicks, note: note.trim() })}
+        onClick={() => (ready ? respondMessage(m.id, picks, { roles: rolePicks, note: note.trim() }) : nudge())}
       >
-        {chosen.length ? t('确认 {picks}', { picks: chosen.join(t('、')) }) : ready ? t('确认') : count ? t('先点座位号') : t('先点角色')}
+        {ready ? (chosen.length ? t('确认 {picks}', { picks: chosen.join(t('、')) }) : t('确认'))
+          : chosen.length ? (missing === 'players' ? t('还要选玩家') : typeRole ? t('还要写下角色') : t('还要选角色'))
+          : count ? t('先点座位号') : t('先点角色')}
       </button>
+      </div>
       {m.canSkip ? <button style={bigButton(false)} onClick={() => respondMessage(m.id, [], { skip: true })}>{t('这次不发动')}</button> : null}
     </div>
   )
 }
 
+/** 先退出：不回答，回到平时的页面（能私信、记笔记），顶上留一条，点了接着选 */
+function LeaveButton({ onClick }: { onClick: () => void }) {
+  return <button style={{ ...bigButton(false), width: 'auto', padding: '15px 18px' }} onClick={onClick}>{t('退出')}</button>
+}
+
+/** 退出来还没选的：写着要选什么，点了回去接着选 */
+function ParkedBar({ m, onOpen }: { m: RoomMessage; onOpen: () => void }) {
+  const what = m.kind === 'choose' && !isTextChoose(m) ? t('说书人在等你选 {what}', { what: chooseWhat(m) }) : t('说书人在等你回答')
+  return (
+    <button onClick={onOpen} style={{
+      display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', borderRadius: 14, flexShrink: 0, textAlign: 'left',
+      background: 'var(--ink)', color: 'var(--mainbg)',
+    }}>
+      <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0, lineHeight: 1.3 }}>{what}</span>
+      <span style={{ ...rounded(15, 900), flexShrink: 0 }}>{t('接着选')}</span>
+    </button>
+  )
+}
+
 /** 一条要处理的：信息、选人、角色、发动能力 */
-function PendingMessage({ message: m }: { message: RoomMessage }) {
+function PendingMessage({ message: m, onLeave }: { message: RoomMessage; onLeave: () => void }) {
   const room = usePlayer((s) => s.room)
   // 之前已经发过角色：这是换了的新角色（比如舞蛇人换了恶魔）
   const renewed = usePlayer((s) => s.inbox.some((x) => x.kind === 'role' && x.id !== m.id && !x.cancelled && x.sentAt <= m.sentAt))
@@ -913,7 +965,7 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
     return () => document.removeEventListener('visibilitychange', mark)
   }, [m.id, m.seenAt, m.readAt])
 
-  if (m.kind === 'choose') return <ChooseMessage m={m} seats={seats} seatNames={seatNames} alive={alive} mySeat={mySeat} />
+  if (m.kind === 'choose') return <ChooseMessage m={m} seats={seats} seatNames={seatNames} alive={alive} mySeat={mySeat} onLeave={onLeave} />
 
   if (m.kind === 'role' && m.role) {
     return (
@@ -953,7 +1005,10 @@ function PendingMessage({ message: m }: { message: RoomMessage }) {
           style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
-        <button style={bigButton(true, !reply.trim())} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <LeaveButton onClick={onLeave} />
+          <button style={bigButton(true, !reply.trim())} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
+        </div>
         <button style={bigButton(false)} onClick={() => replyMessage(m.id, '')}>{t('这次不发动')}</button>
       </div>
     )

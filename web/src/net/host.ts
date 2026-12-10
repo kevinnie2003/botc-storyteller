@@ -705,12 +705,11 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
   const { notLast, ...opts } = settings
   const notSeats = notLast && opts.count ? lastPicks(seat) : []
   const out = { ...opts, ...(notSeats.length ? { notSeats } : {}) }
-  // 这个阶段已经让他选过同样的（几人几个角色、说明都一样）、他还没回：多半是没看到发出去又点了一次，或者改了设置重发。
-  // 先收回旧的那条，免得他手机上两条都要回
+  // 这个阶段已经让他选过、他还没回：多半是没看到发出去又点了一次，或者设置错了改好重发（比如漏了选角色）。
+  // 先收回旧的，不管设置一不一样：他手机上先显示最早的那条，不收回就一直停在错的那页
   const { messages, room } = useHost.getState()
-  const same = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === (room?.phase ?? '')
-    && m.text === prompt && (m.count ?? 1) === (out.count ?? 1) && (m.roles ?? 0) === (out.roles ?? 0))
-  if (same.length) userSend({ type: 'cancel', ids: same.map((m) => m.id) })
+  const old = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === (room?.phase ?? ''))
+  if (old.length) userSend({ type: 'cancel', ids: old.map((m) => m.id) })
   const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out })
   if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }), 'choose')
   return ok

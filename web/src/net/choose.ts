@@ -51,8 +51,8 @@ function guessCount(text: string): number | undefined {
  */
 export function guessChoose(ability: string, reminder: string): ChooseSettings {
   const clause = ability.split(/[。：:；;.]/).find((x) => /选|choose/i.test(x)) ?? '' // i18n-ignore 匹配能力文字
-  // “一个角色”“猜测他的角色”才算选角色；理发师“交换角色”不算
-  const roles = /个\S{0,2}角色|猜测?他的角色|\b(a|one) (good |evil )?character\b|guess (their|a) character/i.test(clause) ? 1 : 0 // i18n-ignore 匹配能力文字
+  // “一个角色”“一个外来者角色”“猜测他的角色”才算选角色；理发师“交换角色”不算
+  const roles = /个(?:\S{0,2}|(?:善良|邪恶|镇民|外来者|爪牙|恶魔)\S{0,2})角色|猜测?(?:他的?|其|[该这那]名?玩家的?)角色|\b(an?|one) (good |evil |townsfolk |outsider |minion |demon )?character\b|guess (their|a) character/i.test(clause) ? 1 : 0 // i18n-ignore 匹配能力文字
   const players = /玩家|player/i.test(clause) // i18n-ignore 匹配能力文字
   // 能力里写了几名就按能力（珀平时选一名，提示里的“三名”是上次没选时），没写才看提示
   const count = roles && !players ? 0 : guessCount(clause) ?? guessCount(reminder) ?? 1
