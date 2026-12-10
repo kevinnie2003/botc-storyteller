@@ -11,6 +11,7 @@ import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes } from './accountRoutes'
 import { runDaily } from './daily'
 import { handleAdmin } from './admin'
+import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
@@ -192,6 +193,15 @@ export default {
         const final = await stub.getFinal()
         return final ? new Response(final, { headers: { 'Content-Type': 'application/json', ...cors } }) : json({ error: '还没有复盘' }, 404)
       }
+      // 剧本里嵌着的角色小图（web/src/net/icons.ts）：说书人上传（带说书人口令），玩家读取
+      if (parts[2] === 'icons') {
+        if (request.method === 'POST') {
+          const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+          const res = await stub.setIcons(token, await request.text())
+          return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '不是这个房间的说书人' ? 403 : 400)
+        }
+        return json((await stub.getIcons()) ?? {})
+      }
       // 说书人没生成 AI 复盘：结束时坐在桌上的玩家用自己的 AI 生成了传上来（带座位口令）
       // GET 先问能不能传（生成之前问，免得白花钱），POST 传上来
       if (parts[2] === 'recap') {
@@ -229,6 +239,8 @@ interface RoomData {
   /** 说书人登录了账号：结束一局时和登录了的玩家互相加好友，好友列表里写他在这个房间 */
   hostUserId?: string
   seats: SeatData[]
+  /** 剧本里嵌着的角色小图的编号（图另存在 icons 键下） */
+  icons?: string
   phase: string
   night: boolean
   script?: ScriptInfo
@@ -305,11 +317,16 @@ export class Room extends DurableObject<Env> {
     return this.data
   }
 
-  private async save() {
+  /**
+   * 存下房间。active 是真的有人在用（入座、发消息、换阶段这些），过期时间从现在重新算；
+   * 打开页面自动重连时发的（登记账号、通知，说书人重发剧本、计时）传 false，不续，
+   * 不然有人隔天点开一下页面，房间就又多留一天，说书人下次开房间还会问要不要接着用
+   */
+  private async save(active = true) {
     if (!this.data) return
-    this.data.updatedAt = Date.now()
+    if (active) this.data.updatedAt = Date.now()
     await this.ctx.storage.put('room', this.data)
-    await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS)
+    await this.ctx.storage.setAlarm(this.data.updatedAt + EXPIRE_MS)
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -327,6 +344,32 @@ export class Room extends DurableObject<Env> {
   async info(): Promise<RoomInfo | null> {
     const data = await this.load()
     return data ? this.publicRoom(data, false) : null
+  }
+
+  /** 剧本里嵌着的角色小图：存下，房间信息里带上编号，玩家手机看到就来取 */
+  async setIcons(token: string, body: string): Promise<string> {
+    const data = await this.load()
+    if (!data) return '没有这个房间'
+    if (!token || token !== data.hostToken) return '不是这个房间的说书人'
+    if (body.length > MAX_ICONS_TEXT + 10_000) return '图片太大了'
+    let b: { key?: unknown; icons?: unknown } | null
+    try { b = JSON.parse(body) as typeof b } catch { return '格式不对' }
+    const key = String(b?.key ?? '').slice(0, 40)
+    if (!key || !b?.icons || typeof b.icons !== 'object') return '格式不对'
+    const icons: IconMap = {}
+    for (const [name, v] of Object.entries(b.icons).slice(0, MAX_ICONS)) {
+      const icon = playIcon(v)
+      if (icon && name) icons[name.slice(0, 30)] = icon
+    }
+    await this.ctx.storage.put('icons', icons)
+    data.icons = key
+    await this.save(false)
+    this.broadcastRoom(data)
+    return 'ok'
+  }
+
+  async getIcons(): Promise<IconMap | null> {
+    return (await this.ctx.storage.get<IconMap>('icons')) ?? null
   }
 
   /** 说书人结束游戏、或者 AI 复盘好了：存下复盘，告诉所有人。第一次结束时给每个人推送提醒 */
@@ -468,7 +511,7 @@ export class Room extends DurableObject<Env> {
     const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
     const known = { ...(data.endIds ?? {}) }
     const gameId = this.playIdOf(data, final)
-    if (JSON.stringify(known) !== JSON.stringify(data.endIds ?? {})) await this.save()
+    if (JSON.stringify(known) !== JSON.stringify(data.endIds ?? {})) await this.save(false)
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
@@ -578,6 +621,7 @@ export class Room extends DurableObject<Env> {
     const rated = data.seats.flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
     return {
       code: data.code,
+      ...(data.icons ? { icons: data.icons } : {}),
       phase: data.phase,
       night: data.night,
       alive: data.alive ?? [],
@@ -639,7 +683,7 @@ export class Room extends DurableObject<Env> {
   private async backfillMvp(data: RoomData) {
     if (!data.ended || !data.mvp?.result || data.mvpDetail) return
     data.mvpDetail = true
-    await this.save()
+    await this.save(false)
     const raw = await this.ctx.storage.get<string>('final')
     if (!raw) return
     try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
@@ -968,7 +1012,7 @@ export class Room extends DurableObject<Env> {
         const m = data.messages.find((x) => x.id === msg.id && x.seat === who.seat)
         if (!m || m.cancelled || m.seenAt || m.readAt) return
         m.seenAt = Date.now()
-        await this.save()
+        await this.save(false)
         this.pushHost(data)
         return
       }
@@ -1027,7 +1071,7 @@ export class Room extends DurableObject<Env> {
         if (who.role === 'host') {
           if (sub && pushAllowed(sub)) data.hostPush = keepSub(sub)
           else delete data.hostPush
-          await this.save()
+          await this.save(false)
           return
         }
         if (who.role !== 'player') return
@@ -1036,7 +1080,7 @@ export class Room extends DurableObject<Env> {
         } else {
           delete data.seats[who.seat].push
         }
-        await this.save()
+        await this.save(false)
         return
       }
 
@@ -1053,7 +1097,7 @@ export class Room extends DurableObject<Env> {
           const prev = data.hostUserId
           if (user) data.hostUserId = user.id
           else delete data.hostUserId
-          await this.save()
+          await this.save(false)
           if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
           await this.presence(user?.id, data.code, 'host')
           return
@@ -1069,7 +1113,7 @@ export class Room extends DurableObject<Env> {
         else delete data.seats[seat].userId
         if (user?.avatar) data.seats[seat].avatar = user.avatar
         else delete data.seats[seat].avatar
-        await this.save()
+        await this.save(false)
         if (prevAvatar !== data.seats[seat].avatar) this.broadcastRoom(data)
         if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
         await this.presence(user?.id, data.code, 'player')
@@ -1077,7 +1121,7 @@ export class Room extends DurableObject<Env> {
         // 游戏结束以后才登录：这一局也记进去。只记结束时就坐在这个座位上的人（同一个座位口令），结束后才坐下的人没打这局
         const atEnd = data.endSeats?.seats[seat]
         if (user && data.ended && (!data.endSeats || atEnd?.token === data.seats[seat].token)) {
-          if (atEnd) { atEnd.userId = user.id; await this.save() }
+          if (atEnd) { atEnd.userId = user.id; await this.save(false) }
           const raw = await this.ctx.storage.get<string>('final')
           if (raw) {
             try {
@@ -1143,7 +1187,7 @@ export class Room extends DurableObject<Env> {
         if (!token || !Array.isArray(msg.list)) return
         const list = cleanNotes(msg.list)
         data.achievements = { ...(data.achievements ?? {}), [token]: list }
-        await this.save()
+        await this.save(false)
         this.broadcastRoom(data)
         return
       }
@@ -1281,9 +1325,10 @@ export class Room extends DurableObject<Env> {
       case 'seats': {
         if (who.role !== 'host') return
         const count = Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count)))
+        const changed = count !== data.seats.length
         for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) { this.unseat(i); await this.presence(data.seats[i].userId, data.code, null) }
         data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
-        await this.save()
+        await this.save(changed)
         this.broadcastRoom(data)
         return
       }
@@ -1304,7 +1349,7 @@ export class Room extends DurableObject<Env> {
             revoked.add(m.seat)
           }
         }
-        await this.save()
+        await this.save(changed)
         this.broadcastRoom(data)
         for (const seat of revoked) this.pushInbox(data, seat)
         if (revoked.size) this.pushHost(data)
@@ -1357,7 +1402,7 @@ export class Room extends DurableObject<Env> {
             imageURL: String(j.imageURL ?? '').slice(0, 300), type: Number(j.type) === 0 ? 0 : 1,
           })),
         }
-        await this.save()
+        await this.save(false)
         for (const ws of this.sockets()) {
           const role = this.who(ws).role
           if (role === 'player' || role === 'spectator') this.send(ws, { type: 'script', script: data.script })
@@ -1394,10 +1439,11 @@ export class Room extends DurableObject<Env> {
       case 'status': {
         if (who.role !== 'host') return
         const n = data.seats.length
+        const before = JSON.stringify([data.alive, data.deadVote])
         data.alive = Array.from({ length: n }, (_, i) => msg.alive?.[i] !== false)
         data.deadVote = Array.from({ length: n }, (_, i) => msg.deadVote?.[i] !== false)
         data.deaths = deaths(msg.deaths, data.alive)
-        await this.save()
+        await this.save(before !== JSON.stringify([data.alive, data.deadVote]))
         this.broadcastRoom(data)
         return
       }
@@ -1411,7 +1457,7 @@ export class Room extends DurableObject<Env> {
           gameStart: now - num(t.gameElapsed), phaseStart: now - num(t.phaseElapsed), night: !!t.night,
           timerAt: now, timerElapsed: num(t.timerElapsed), running: !!t.running, countdown: num(t.countdown),
         } : null
-        await this.save()
+        await this.save(false)
         this.broadcastRoom(data)
         return
       }

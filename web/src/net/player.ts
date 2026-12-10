@@ -2,6 +2,7 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
+import { fillIcons, type IconMap } from './icons'
 import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
@@ -88,6 +89,27 @@ let watchToken = ''
 /** 上次加入的房间（开始页上显示“回到房间”） */
 export const savedPlayerRoom = () => readSaved()?.code ?? ''
 
+/** 剧本里嵌着的小图（net/icons.ts）：编号变了取一次，取到后把已经收到的也补上 */
+let icons: IconMap = {}
+let iconsLoaded = ''
+async function loadIcons(code: string, key: string) {
+  if (key === iconsLoaded) return
+  iconsLoaded = key
+  try {
+    const res = await fetch(`${relayURL()}/rooms/${code}/icons`)
+    if (!res.ok) throw new Error()
+    const map = await res.json() as IconMap
+    if (usePlayer.getState().code !== code || iconsLoaded !== key) return
+    icons = map
+    const s = usePlayer.getState()
+    set({ script: fillIcons(s.script, map), inbox: fillIcons(s.inbox, map), live: fillIcons(s.live, map), story: fillIcons(s.story, map) })
+  } catch {
+    // 下次房间信息更新时再取
+    if (iconsLoaded === key) iconsLoaded = ''
+  }
+}
+function forgetIcons() { icons = {}; iconsLoaded = '' }
+
 /** 游戏结束了：取复盘。AI 复盘好了说书人会再传一次（version 变了），再取一次 */
 let finalVersion = 0
 async function loadFinal(code: string, version: number) {
@@ -127,6 +149,7 @@ function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'room':
       set({ room: msg.room, ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null) })
+      if (msg.room.icons) void loadIcons(msg.room.code, msg.room.icons)
       if (msg.room.ended) void loadFinal(msg.room.code, msg.room.ended.version)
       else if (usePlayer.getState().final) {
         // 说书人开了新的一局（沿用这个房间）
@@ -169,14 +192,14 @@ function onMessage(msg: ServerMessage) {
       set({ watching: true, name: msg.name, error: '' })
       return
     case 'live':
-      set({ live: msg.grimoire, story: msg.grimoire ? msg.story ?? null : null })
+      set({ live: fillIcons(msg.grimoire, icons), story: msg.grimoire ? fillIcons(msg.story ?? null, icons) : null })
       return
     case 'script':
-      set({ script: msg.script })
+      set({ script: fillIcons(msg.script, icons) })
       return
     case 'inbox':
       confirmInbox(msg.messages, msg.sent ?? [])
-      set({ inbox: msg.messages, sent: msg.sent ?? [] })
+      set({ inbox: fillIcons(msg.messages, icons), sent: msg.sent ?? [] })
       return
     case 'kicked': {
       if (msg.reason === 'unwatch') {
@@ -219,6 +242,7 @@ export function joinRoom(code: string) {
   seatToken = saved && saved.code === code ? saved.seatToken : ''
   watchToken = seatToken ? '' : readWatch(code)
   finalVersion = 0
+  forgetIcons()
   clearOutbox()
   set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, live: null, story: null, error: '' })
   socket = new RoomSocket(

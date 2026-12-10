@@ -14,6 +14,7 @@ import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
+import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { createRoom, encodeForRelay, fetchRoom, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
 import { settings } from '../settings/store'
@@ -319,6 +320,7 @@ function onMessage(msg: ServerMessage) {
     case 'room': {
       const before = useHost.getState().room?.watchGrimoire
       set({ room: msg.room, error: '' })
+      syncIcons()
       if (msg.room.watchGrimoire && !before) { lastLive = ''; scheduleLive(true) }
       return
     }
@@ -367,6 +369,31 @@ function scriptInfo(): ScriptInfo {
   return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats, jinxes }
 }
 
+/** 剧本里嵌着的小图传给中转（net/icons.ts）：房间里的编号和这个剧本的对不上就传，没传成过一会儿再试 */
+let iconRoles: unknown[] = []
+let icons: { map: IconMap; key: string } = { map: {}, key: '' }
+let iconsTriedAt = 0
+let iconsTried = ''
+function syncIcons() {
+  const { room, code } = useHost.getState()
+  const s = game()
+  const roles = [s.playableCharacters, s.travelers, s.fabled]
+  if (roles.some((r, i) => r !== iconRoles[i])) {
+    iconRoles = roles
+    const map = embeddedIcons(roles.flat())
+    icons = { map, key: iconsKey(map) }
+  }
+  const saved = readSaved()
+  if (!icons.key || !room || room.icons === icons.key || !saved || saved.code !== code || s.gameID === 'demo') return
+  const want = `${code}|${icons.key}`
+  if (iconsTried === want && Date.now() - iconsTriedAt < 10_000) return
+  iconsTried = want
+  iconsTriedAt = Date.now()
+  void fetch(`${relayURL()}/rooms/${code}/icons`, {
+    method: 'POST', headers: { Authorization: `Bearer ${saved.hostToken}`, 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: icons.key, icons: icons.map }),
+  }).catch(() => { /* 下次房间信息更新时再试 */ })
+}
+
 /** 计时：本局、白天/夜晚各走了多久，计时器的状态。还没开始游戏是 null */
 function timerReport(): TimerReport | null {
   const s = game()
@@ -394,6 +421,7 @@ function watchGame() {
     const key = JSON.stringify(script)
     if (!force && key === lastScript) return
     if (socket?.send({ type: 'script', script })) lastScript = key
+    syncIcons()
   }
   const push = () => {
     const s = game()
@@ -631,11 +659,13 @@ function userSend(msg: ClientMessage): boolean {
 export async function uploadFinal(final: FinalInfo): Promise<boolean> {
   const saved = readSaved()
   if (!saved || saved.gameID !== game().gameID) return false
+  // 嵌着的小图也带上（战绩里点开、复盘长图要画）；加起来太长就都不带
+  const text = encodeForRelay(final, true)
   try {
     const res = await fetch(`${relayURL()}/rooms/${saved.code}/final`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${saved.hostToken}`, 'Content-Type': 'text/plain' },
-      body: encodeForRelay(final),
+      body: text.length <= 1_700_000 ? text : encodeForRelay(final),
     })
     return res.ok
   } catch {

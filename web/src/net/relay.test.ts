@@ -111,6 +111,9 @@ describe('发给中转的消息', () => {
     expect(out.messages[1].role.imageURL).toBe('')
     expect(out.messages[0].role.imageURL).toBe('https://example.com/a.png')
     expect(fitsRelay(msg)).toBe(true)
+    // 复盘（HTTP）留着小图，大的还是不带
+    const small = `data:image/png;base64,${'A'.repeat(7000)}`
+    expect(JSON.parse(encodeForRelay([role(small), role(big)], true)).map((r: { imageURL: string }) => r.imageURL)).toEqual([small, ''])
     // 别的字段里的 data: 文字不动（比如私信里贴的）
     expect(JSON.parse(encodeForRelay({ text: 'data:abc' })).text).toBe('data:abc')
   })
