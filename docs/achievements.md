@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 238 个成就（分级的算一个），手挑的稀有成就 76 个。
+一共 252 个成就（分级的算一个），手挑的稀有成就 80 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -38,6 +38,7 @@
 | 百变 | 镇民、外来者、爪牙、恶魔都当过 | 一次 | ★ | Chameleon | `allTeams` | GiCardRandom |
 | 千面人 | 当过 20 个不同的角色 | 一次 | ★ | Many faces | `roles20` | GiCarnivalMask |
 | 本命角色 | 同一个角色玩 10 次 | 一次 | ★ | Signature role | `mainRole` | GiHeartKey |
+| 再续前缘 | 连着两局拿到同一个角色 | 多次 | ★ | Déjà vu | `sameRole` | GiRecycle |
 | 换换口味 | 玩过 3 个剧本 | 分级 1/4 |  | Change of pace | `scripts` | GiOpenBook |
 | 剧本通 | 玩过 10 个剧本 | 分级 2/4 |  | Well read |  | GiBookPile |
 | 剧本收藏家 | 玩过 20 个剧本 | 分级 3/4 |  | Collector |  | GiBookshelf |
@@ -152,6 +153,7 @@
 | 魔王 | 当恶魔赢 5 局 | 分级 3/4 |  | Archfiend |  | GiImpLaugh |
 | 万魔之主 | 当恶魔赢 10 局 | 分级 4/4 | ★ | Lord of all demons |  | GiBatwingEmblem |
 | 天选之魔 | 连着两局拿到恶魔 | 多次 | ★ | Born Demon | `demonTwice` | GiDiceFire |
+| 邪恶体质 | 连着 3 局都在邪恶阵营 | 多次 | ★ | Born evil | `evilRun` | GiBullHorns |
 | 反被蛇咬 | 当恶魔被舞蛇人选中，换成了舞蛇人 | 多次 | ★ | Bitten back | `charmedAway` | GiSnakeBite |
 | 被附身 | 开局是外来者，后来变成了恶魔（比如方古跳到你身上） | 多次 | ★ | Possessed | `possessed` | GiBrainTentacle |
 | 深海巨兽 | 当利维坦撑到第 5 天，邪恶赢了 | 多次 |  | From the deep | `leviathan` | GiGiantSquid |
@@ -211,15 +213,20 @@
 | 降妖除魔 | 投票处决恶魔 10 次 | 分级 3/4 |  | Exorcist of the town |  | GiWingedSword |
 | 屠魔英雄 | 投票处决恶魔 25 次 | 分级 4/4 | ★ | Demonslayer |  | GiHolyGrail |
 | 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 多次 | ★ | Betrayal | `betrayal` | GiBackstab |
-| 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 | ★ | Ghost vote | `ghostVote` | GiGhostAlly |
+| 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 |  | Ghost vote | `ghostVote` | GiGhostAlly |
 | 关键一票 | 你这一票刚好够处决 | 多次 |  | Deciding vote | `keyVote` | GiKey |
 | 弹无虚发 | 一局里投了至少 3 次票，每一票都处决了人 | 多次 | ★ | Sharpshooter | `sharpshooter` | GiBullseye |
+| 明察秋毫 | 你是善良，一局里投了至少 3 次票，投的全是邪恶 | 多次 | ★ | Clear-sighted | `evilOnlyVotes` | GiBinoculars |
 | 自投罗网 | 投票处决了自己 | 多次 | ★ | Own goal | `selfVote` | GiWolfTrap |
 | 引颈就戮 | 提名了自己，并被处决 | 多次 | ★ | Offered up | `selfSacrifice` | GiGuillotine |
 | 一呼百应 | 你提名的人一共被处决了 10 次 | 一次 |  | Rallying cry | `nomExecuted` | GiPointing |
 | 不鸣则已 | 整局只提名了一次，就处决了恶魔 | 多次 | ★ | One and done | `oneShot` | GiTargetArrows |
 | 绝杀 | 只剩 4 人以内时，你提名的恶魔被处决了 | 多次 | ★ | Buzzer beater | `clutch` | GiAlarmClock |
 | 一针见血 | 你提名的恶魔被处决了 | 多次 |  | Called it | `calledDemon` | GiSyringe |
+| 慧眼识人 | 你是善良，一局里你提名的人有至少 2 个邪恶被处决 | 多次 | ★ | Good judge of character | `insight` | GiEyeTarget |
+| 颠倒黑白 | 你是邪恶，一局里你提名的人有至少 2 个善良被处决 | 多次 | ★ | Black is white | `framer` | GiDualityMask |
+| 孤掌难鸣 | 你提名了人，结果只有你自己投了票 | 多次 |  | One hand clapping | `soloNom` | GiOpenPalm |
+| 针锋相对 | 同一天里你提名了他，他也提名了你 | 多次 |  | Tit for tat | `faceOff` | GiCrossedPistols |
 | 首日斩首 | 你在善良阵营，第一天就处决了恶魔 | 多次 | ★ | Day one takedown | `swiftJustice` | GiExecutionerHood |
 | 误伤友军 | 自己是善良，投票处决了善良的人 | 多次 |  | Friendly fire | `friendlyFire` | GiUnfriendlyFire |
 | 积极分子 | 一共发起 30 次提名 | 一次 |  | Outspoken | `nominator` | GiMegaphone |
@@ -233,7 +240,12 @@
 | 铜墙铁壁 | 一局里被提名至少 3 次，还活到了最后 | 多次 | ★ | Iron wall | `ironWall` | GiStoneWall |
 | 九死一生 | 一局里两次上了处决台都没死 | 多次 | ★ | Narrow escape | `closeCall` | GiCrackedShield |
 | 刀下留人 | 票数过半上了处决台，当天却没被处决 | 多次 |  | Stay of execution | `blockSaved` | GiHealingShield |
-| 吃瓜群众 | 一整局没提名、没被提名，活到了最后 | 多次 | ★ | Popcorn eater | `bystander` | GiPopcorn |
+| 一票之差 | 差一票就够处决你，你没被处决 | 多次 |  | One vote short | `oneShort` | GiRazorBlade |
+| 人畜无害 | 被人提名，结果一票都没有 | 多次 |  | Harmless | `zeroNom` | GiSheep |
+| 万众瞩目 | 同一晚被至少 3 个人用手机选中 | 多次 | ★ | Centre of attention | `spotlight` | GiSurroundedEye |
+| 心有灵犀 | 同一晚你用手机选了他，他也选了你 | 多次 | ★ | Telepathy | `mutualPick` | GiTelepathy |
+| 带进棺材 | 死后又有至少 3 次提名，你的死人票却一直没用 | 多次 |  | Took it to the grave | `ticketKept` | GiHastyGrave |
+| 吃瓜群众 | 一整局没提名、没被提名，活到了最后 | 多次 |  | Popcorn eater | `bystander` | GiPopcorn |
 | 队友祭天 | 你是善良，被处决时投你的大多是善良的人 | 多次 |  | Thrown under the bus | `teamSacrifice` | GiCampfire |
 | 全票打飞 | 被全票处决：所有人都投了票，包括你自己，死了的也交了死人票 | 多次 | ★ | Landslide | `unanimousOut` | GiBootKick |
 | 第一刀 | 第一天就被处决 | 多次 |  | First blood | `firstBlood` | GiBattleAxe |
@@ -296,7 +308,7 @@
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 广交朋友 | 和 10 个不同的人一起玩过（要对方也登录） | 一次 |  | Social butterfly | `mates10` | GiThreeFriends |
-| 老搭档 | 和同一个人一起玩 10 局 | 一次 | ★ | Old friends | `partner` | GiShakingHands |
+| 老搭档 | 和同一个人一起玩 10 局 | 一次 |  | Old friends | `partner` | GiShakingHands |
 | 宿敌 | 和同一个人对立 10 局 | 一次 | ★ | Nemesis | `nemesis` | GiCrossedSwords |
 | 相爱相杀 | 和同一个人连着 3 局在对立阵营（要对方也登录） | 一次 |  | Frenemies | `rivals` | GiAngryEyes |
 | 生死之交 | 和同一个人连着 3 局同阵营，都赢了（要对方也登录） | 一次 |  | Ride or die | `allies` | GiChainedHeart |
@@ -315,6 +327,8 @@
 | 势均力敌 | 带的一局打到只剩 3 人才分胜负 | 多次 |  | Down to the wire | `hostClose` | GiScales |
 | 平衡大师 | 带的局里善良、邪恶各赢 5 局 | 一次 |  | Balanced | `hostBalance` | GiLifeInTheBalance |
 | 熬鹰 | 带的一局打了至少 3 小时 | 多次 |  | Marathon session | `hostEpic` | GiEagleHead |
+| 平安无事 | 带的一局有至少两个平安夜 | 多次 |  | All is well | `hostCalm` | GiDove |
+| 百变魔典 | 带的一局至少有 5 个人中途换了角色 | 多次 |  | Ever-changing Grimoire | `hostSwaps` | GiChameleonGlyph |
 | 本命剧本 | 同一个剧本带 20 次 | 一次 |  | Signature script | `hostMainScript` | GiBlackBook |
 | 百宝箱 | 带完 5 个不同的剧本 | 一次 |  | Treasure chest | `hostScripts` | GiOpenTreasureChest |
 | 小有口碑 | 带的局一共收到玩家 10 个赞 | 分级 1/4 |  | Well liked | `hostLikes` | GiCheerful |

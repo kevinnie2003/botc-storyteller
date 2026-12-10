@@ -404,6 +404,24 @@ export interface SeatPerf {
   executedByTeam?: boolean
   /** 被全票处决：所有人都投了票，包括你自己，死了的也交了死人票 */
   unanimousOut?: boolean
+  /** 你提名了别人，结果只有你自己投了票，几次 */
+  soloNoms?: number
+  /** 同一天里你提名了他，他也提名了你 */
+  faceOff?: boolean
+  /** 被别人提名，投完票一票都没有，几次 */
+  zeroNoms?: number
+  /** 差一票就够处决你，那天你没被处决，几次 */
+  oneShort?: number
+  /** 你是善良，投过票的提名，被提名的全是邪恶（按游戏结束时的阵营） */
+  evilOnlyVotes?: boolean
+  /** 你提名的对面阵营的人被处决几个 */
+  enemyNomExecuted?: number
+  /** 同一晚最多被几个别人用手机选中（至少 3 个才记） */
+  chosenBy?: number
+  /** 同一晚你用手机选了他，他也选了你 */
+  mutualPick?: boolean
+  /** 死后又有至少 3 次提名，死人票一直没用 */
+  ticketKept?: boolean
   /** 只剩 4 人以内时你提名的恶魔被处决几次 */
   clutchDemon?: number
   /** 当猎手时恶魔白天死了、不是被处决的（开枪打中） */
@@ -640,6 +658,10 @@ export interface HostedGame {
   down?: number
   /** 挂过传奇角色“失败的上帝” */
   fiasco?: boolean
+  /** 有几个平安夜（第二晚起，没人死，天亮后第一次提名前也没点死人） */
+  calmNights?: number
+  /** 几个人中途换过角色（旅行者入场不算） */
+  swapped?: number
   /** 算法的版本（HOSTED_VERSION）：旧的读的时候重算 */
   v?: number
 }

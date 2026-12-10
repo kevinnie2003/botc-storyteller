@@ -170,6 +170,9 @@ export interface HostedStats {
   /** 全桌都点了赞（至少 5 人、没有踩）的局数；打了 3 小时以上的局数 */
   allLikes: number
   epicGames: number
+  /** 至少两个平安夜的局数；至少 5 个人中途换过角色的局数 */
+  calmGames: number
+  swapGames: number
 }
 
 export function hostedStats(list: HostedGame[]): HostedStats {
@@ -194,6 +197,7 @@ export function hostedStats(list: HostedGame[]): HostedStats {
     maxDays: Math.max(0, ...done.map((g) => g.days)), longGames: done.filter((g) => g.days >= LONG).length,
     allLikes: list.filter((g) => g.players >= 5 && (g.up ?? 0) >= g.players && !g.down).length,
     epicGames: done.filter((g) => (g.minutes ?? 0) >= EPIC_MINUTES).length,
+    calmGames: done.filter((g) => (g.calmNights ?? 0) >= 2).length, swapGames: done.filter((g) => (g.swapped ?? 0) >= 5).length,
   }
 }
 

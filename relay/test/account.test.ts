@@ -4,7 +4,7 @@ import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
-import { PERF_VERSION } from '../../web/src/net/playMetrics'
+import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
 import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
 
 const BASE = 'https://relay.test'
@@ -570,8 +570,8 @@ describe('说书人战绩', () => {
     await call('/me/games/h3', { method: 'DELETE', token: alice.token })
     const hosted = (await call<{ id: string }[]>('/me/hosted', { token: alice.token })).body
     expect(hosted).toEqual([
-      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, v: 3 },
-      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, v: 3 },
+      { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, calmNights: 1, v: HOSTED_VERSION },
+      { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, calmNights: 1, v: HOSTED_VERSION },
     ])
     // 别人发来查问题的存档：设成不计入说书人战绩
     expect((await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(200)
@@ -588,7 +588,7 @@ describe('说书人战绩', () => {
       state.storage.sql.exec('UPDATE game_summaries SET json = ?', JSON.stringify({ id: 'h1', savedAt: 10, playName: '暗流涌动', players: 3, winner: 'good', days: 0, nights: 0 }))
     })
     const hosted = (await call<{ aliveEnd?: number; v?: number }[]>('/me/hosted', { token: alice.token })).body
-    expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: 3 })
+    expect(hosted[0]).toMatchObject({ aliveEnd: 2, v: HOSTED_VERSION })
   })
 })
 
