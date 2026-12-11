@@ -178,4 +178,6 @@ export default {
   '{n} 张负票': '{n} minus votes',
   '不需要唤醒的 {n} 个角色': '{n:character|characters} that do not wake',
   '收起不需要唤醒的角色': 'Hide characters that do not wake',
+  '只看 {n}号': 'Only seat {n}',
+  '还没有和这个座位有关的记录': 'Nothing about this seat yet',
 } satisfies Record<string, string>

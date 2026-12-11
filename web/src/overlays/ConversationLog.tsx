@@ -216,8 +216,10 @@ function Together({ entries, title }: { entries: GameLogEntry[]; title: string }
   )
 }
 
-export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixed = false, compact = false }: {
+export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixed = false, compact = false, only }: {
   allLogs: GameLogEntry[]
+  /** 只显示这些下标的记录（只看一个座位时，game/logSeat.ts 的 logsOfSeat） */
+  only?: Set<number>
   playerCount: number
   start?: number
   end?: number
@@ -232,6 +234,7 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
   const opening = allLogs.findIndex((l) => l.type === 8)
   for (let i = start; i <= last && i < allLogs.length; i++) {
     if (fixed && allLogs[i].type >= 16) continue
+    if (only && !only.has(i)) continue
     // 开局一人一条的“获得角色”、恶魔的几个伪装，连着的合成一段
     const type = allLogs[i].type
     if (merged.has(i)) continue
@@ -239,7 +242,7 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
       const same = [i]
       // 开局时有人带着标签（比如“是酒鬼”），标签记在他的角色后面，也跨过去找
       for (let k = i + 1; k <= last && k < allLogs.length && (allLogs[k].type === type || (type === 0 && i < opening && allLogs[k].type === 1)); k++) {
-        if (allLogs[k].type === type) same.push(k)
+        if (allLogs[k].type === type && (!only || only.has(k))) same.push(k)
       }
       if (same.length > 1) {
         same.forEach((k) => merged.add(k))
