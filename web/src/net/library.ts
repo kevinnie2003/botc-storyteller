@@ -47,6 +47,6 @@ export async function reportPlay(characters: unknown[]) {
 /** 我上传的编号 */
 export const fetchMyScripts = () => accountAPI<{ ids: string[] }>('/me/library').then((r) => r.ids)
 /** 上传一份。exists：库里已经有一模一样的，id 是那一份的 */
-export const uploadScript = (script: { name: string; author: string; items: unknown[]; tag: string; logo: string }) =>
+export const uploadScript = (script: { name: string; author: string; items: unknown[]; tags: string[]; logo: string }) =>
   accountAPI<{ id: string; exists?: boolean }>('/me/library', { body: script })
 export const deleteMyScript = (id: string) => accountAPI<{ ok: true }>(`/me/library/${encodeURIComponent(id)}`, { method: 'DELETE' })

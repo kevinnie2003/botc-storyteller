@@ -13,8 +13,8 @@ export interface LibraryEntry {
   /** 恶魔的图标网址，和 roles 最后几个恶魔一一对应，最多 4 个；没有的是空字符串（封面上写字代替）。
    * 直接嵌在剧本里的图，中转给的目录里写 EMBEDDED，要用时从 /library/<id>/icon/<第几个> 取 */
   demonIcons: string[]
-  /** 哪一类（LIBRARY_TAGS）；上传时没选分类的是 user */
-  tag: string
+  /** 有什么特点（LIBRARY_TAGS），可以有几个，也可以没有。用了哪一套角色不存，从角色名单现算（librarySets.ts） */
+  tags: string[]
   /** 是大家上传的（不写是谁），剧本大全导入的没有这一项 */
   uploaded?: true
   /** 剧本的 logo：网址，或者 EMBEDDED（从 /library/<id>/logo 取）；没有就不写 */
@@ -25,13 +25,24 @@ export interface LibraryEntry {
   plays?: number
 }
 
-/** 分类，按显示顺序。导入剧本大全时按文件夹分 */
-export const LIBRARY_TAGS = ['official', 'starter', 'prize', 'folk', 'partial', 'custom', 'fresh', 'small', 'fun', 'brawl', 'overseas', 'other', 'user'] as const
+/** 特点，按显示顺序：官方剧本、新手、比赛优选、小型局、节日主题、特别玩法、剧本大乱斗。导入剧本大全时按文件夹分 */
+export const LIBRARY_TAGS: readonly string[] = ['official', 'starter', 'prize', 'small', 'festival', 'fun', 'brawl']
+/** 上传时能选的（官方、比赛优选这些不给选，免得乱标；小型局按角色数量自动认） */
+export const UPLOAD_TAGS: readonly string[] = ['starter', 'festival', 'fun']
+/** 只留认得的，去掉重复。中转存成逗号隔开的一串 */
+export const cleanTags = (raw: unknown, allowed = LIBRARY_TAGS): string[] => {
+  const given = Array.isArray(raw) ? raw : String(raw ?? '').split(',')
+  return allowed.filter((t) => given.includes(t))
+}
+/** 有没有这个特点。大家上传（user）看是不是上传的；小型局除了标了的，五六人本那样角色少的也算 */
+export function hasTag(e: Pick<LibraryEntry, 'tags' | 'uploaded' | 'counts'>, tag: string): boolean {
+  if (tag === 'user') return !!e.uploaded
+  if (e.tags.includes(tag)) return true
+  const [townsfolk, , , demons] = e.counts
+  return tag === 'small' && townsfolk >= 5 && townsfolk <= 10 && demons > 0 && e.counts.reduce((a, b) => a + b, 0) <= 18
+}
 
 export const EMBEDDED = '@'
-
-/** 上传时能选的分类（官方、比赛优选这些不给选，免得乱标） */
-export const UPLOAD_TAGS = ['folk', 'partial', 'custom', 'small', 'starter', 'fun', 'overseas']
 
 const PLAYER_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 /** 一份剧本整理后最大多少字（嵌着的小图一张最多 1 万字） */
@@ -107,19 +118,6 @@ export function scriptSummary(items: unknown[]): Pick<LibraryEntry, 'roles' | 'c
   return { roles: teams.flat(), counts: teams.map((t) => t.length) as [number, number, number, number], demonIcons }
 }
 
-/**
- * 上传时先替他选一个分类：和库里的剧本比，角色大多没在别的剧本里见过的是全原创，人少的是小型局，
- * 有没见过的是部分原创，其余算民间创意。拿剧本大全试过，全原创几乎都对，其余七八成对，所以只当默认，上传的人能改
- */
-export function guessTag(roles: string[], list: LibraryEntry[]): string {
-  const seen = new Map<string, number>()
-  for (const e of list) for (const r of new Set(e.roles)) seen.set(r, (seen.get(r) ?? 0) + 1)
-  const rare = (n: number) => roles.filter((r) => (seen.get(r) ?? 0) < n).length
-  if (rare(3) > roles.length * 0.6) return 'custom'
-  if (roles.length <= 16) return 'small'
-  return rare(2) ? 'partial' : 'folk'
-}
-
 /** 角色、能力一模一样就是同一个剧本（不管剧本名、图标、顺序）：比这段文字 */
 export function scriptKey(items: unknown[]): string {
   return items.flatMap((x) => (isObj(x) && PLAYER_TEAMS.includes(String(x.team)) ? [`${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}`] : [])).sort().join('\n')
@@ -149,19 +147,4 @@ export function searchLibrary(list: LibraryEntry[], query: string): LibraryEntry
 export function matchedRoles(e: LibraryEntry, query: string): string[] {
   const words = norm(query).split(/\s+/).filter(Boolean).filter((w) => !norm(e.name).includes(w) && !norm(e.author).includes(w))
   return [...new Set(words.flatMap((w) => e.roles.filter((r) => norm(r) === w).concat(e.roles.filter((r) => norm(r).includes(w))).slice(0, 1)))]
-}
-
-/** 没在搜时的顺序：官方的在最前，再是大家新上传的，其余按类别、名字 */
-export function libraryOrder(a: LibraryEntry, b: LibraryEntry): number {
-  const rank = (e: LibraryEntry) => (e.tag === 'official' ? -2 : e.uploaded ? -1 : LIBRARY_TAGS.indexOf(e.tag as never))
-  return rank(a) - rank(b) || (a.uploaded && b.uploaded ? b.at - a.at : a.name.localeCompare(b.name, 'zh'))
-}
-
-/** 列表怎么排：默认（libraryOrder）、最新、最热 */
-export type LibrarySort = 'default' | 'new' | 'hot'
-/** 一批导入的（剧本大全那八百多份，前后差一分钟）算同时加的，不按导入的先后排 */
-const SAME_TIME = 10 * 60 * 1000
-export function sortLibrary(list: LibraryEntry[], by: LibrarySort): LibraryEntry[] {
-  const batch = (e: LibraryEntry) => Math.floor(e.at / SAME_TIME)
-  return [...list].sort((a, b) => (by === 'new' ? batch(b) - batch(a) : by === 'hot' ? (b.plays ?? 0) - (a.plays ?? 0) : 0) || libraryOrder(a, b))
 }

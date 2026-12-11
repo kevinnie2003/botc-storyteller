@@ -11,7 +11,7 @@
 //                      {library: true, day}        剧本库换成那天备份里的
 //   POST   /admin/library {scripts}                  往剧本库导入一批（library.ts，tools/library/import.mjs 用）
 //   DELETE /admin/library/<id>                       从剧本库删掉一份
-//   PATCH  /admin/library/<id> {name?, author?, tag?}  改剧本名、署名、分类
+//   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
 //   GET    /admin/feedback                           大家对剧本库的反馈；DELETE /admin/feedback/<n> 删掉处理完的（tools/library/feedback.mjs）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
 //   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
@@ -133,7 +133,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     if (parts.length === 3 && method === 'DELETE') return json({ removed: await lib.remove(parts[2]) })
     if (parts.length === 3 && method === 'PATCH') return json(await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>))
     if (parts.length === 2 && method === 'POST') {
-      const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tag?: unknown; items?: unknown; logo?: unknown }[] } | null
+      const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown }[] } | null
       const out = []
       for (const s of (b?.scripts ?? []).slice(0, 50)) out.push(await lib.add(s, null))
       return json(out)

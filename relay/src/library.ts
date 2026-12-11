@@ -6,16 +6,16 @@
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
 //   POST   /library/played {key}    有人用这个剧本开了一局，次数加一（最热排序用）。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
 //   GET    /me/library              我上传的编号 {ids}
-//   POST   /me/library {name, author, items, tag, logo}  上传。tag 是分类（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
+//   POST   /me/library {name, author, items, tags, logo}  上传。tags 是特点（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
 //   DELETE /me/library/<id>         删掉我上传的
-//   POST   /admin/library {scripts: [{name, author, tag, items, logo}]}  导入一批（tools/library/import.mjs），已经有的跳过
+//   POST   /admin/library {scripts: [{name, author, tags, items, logo}]}  导入一批（tools/library/import.mjs），已经有的只更新特点
 //   DELETE /admin/library/<id>      删掉一份（作者不同意、乱传的）
-//   PATCH  /admin/library/<id> {name?, author?, tag?}  改剧本名、署名、分类
+//   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
 //   GET    /admin/feedback、DELETE /admin/feedback/<n>   看反馈、处理完的删掉（tools/library/feedback.mjs）
 // 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
-import { cleanScript, EMBEDDED, FEEDBACK_KINDS, LIBRARY_TAGS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
+import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
 import { dumpTables, gunzip, gzip, loadTables, type Result } from './accounts'
 
 /** 一个人一天最多传几份、一共最多几份；全库最多几份 */
@@ -58,7 +58,7 @@ export class Library extends DurableObject<object> {
   async index(): Promise<{ text: string; tag: string }> {
     if (!this.indexCache) {
       const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up, p.n AS plays FROM scripts s LEFT JOIN plays p ON p.id = s.id').toArray()
-        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tag: r.tag, at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}) }))
+        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tags: cleanTags(r.tag), at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}) }))
       const text = JSON.stringify({ list })
       this.indexCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
     }
@@ -79,7 +79,7 @@ export class Library extends DurableObject<object> {
   }
 
   /** 放进一份。userId 是上传的人，null 是管理接口导入的（不限数量、不限角色数） */
-  async add(raw: { name?: unknown; author?: unknown; tag?: unknown; items?: unknown; logo?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
+  async add(raw: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
     const name = typeof raw.name === 'string' ? raw.name.trim() : '', author = typeof raw.author === 'string' ? raw.author.trim() : ''
     if (!name) return { error: '请写上剧本名' }
     const items = cleanScript(raw.items, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR))
@@ -94,7 +94,12 @@ export class Library extends DurableObject<object> {
     const same = this.sql.exec<{ id: string; user_id: string | null }>('SELECT id, user_id FROM scripts WHERE key = ?', key).toArray()[0]
     // 自己传过的，再传同名同作者的是改版：换成新的，编号不变
     const old = userId ? this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0] : undefined
-    if (same && !(old && same.id === old.id)) return { id: same.id, exists: true }
+    const tag = cleanTags(raw.tags, userId ? UPLOAD_TAGS : undefined).join(',')
+    if (same && !(old && same.id === old.id)) {
+      // 重新导入剧本大全：已经有的只更新特点（大家上传的不动）
+      if (!userId && !same.user_id) { this.sql.exec('UPDATE scripts SET tag = ? WHERE id = ?', tag, same.id); this.indexCache = null }
+      return { id: same.id, exists: true }
+    }
     const now = Date.now()
     if (userId && !old) {
       const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM scripts ${where}`, ...args).one().n
@@ -102,9 +107,6 @@ export class Library extends DurableObject<object> {
       if (count('WHERE user_id = ?', userId) >= UPLOADS_PER_USER || count('') >= MAX_SCRIPTS) return { error: '剧本库放不下了' }
     }
     const id = old?.id ?? newId()
-    const tag = userId
-      ? (UPLOAD_TAGS.includes(String(raw.tag)) ? String(raw.tag) : 'user')
-      : (LIBRARY_TAGS as readonly string[]).includes(String(raw.tag)) ? String(raw.tag) : 'other'
     const given = typeof raw.logo === 'string' ? raw.logo.trim() : ''
     const image = given.length <= MAX_LOGO && DATA_IMAGE.test(given) ? given : ''
     const logo = image ? EMBEDDED : /^https?:\/\//i.test(given) && given.length <= 600 ? given : ''
@@ -133,13 +135,13 @@ export class Library extends DurableObject<object> {
     this.indexCache = null
   }
 
-  /** 改剧本名、署名、分类（作者反馈署名不对时用） */
-  async edit(id: string, to: { name?: unknown; author?: unknown; tag?: unknown }): Promise<Result<{ id: string }>> {
+  /** 改剧本名、署名、特点（作者反馈署名不对时用） */
+  async edit(id: string, to: { name?: unknown; author?: unknown; tags?: unknown }): Promise<Result<{ id: string }>> {
     const row = this.sql.exec<{ name: string; author: string; tag: string; data: ArrayBuffer }>('SELECT name, author, tag, data FROM scripts WHERE id = ?', id).toArray()[0]
     if (!row) return { error: '剧本库里没有这个剧本了' }
     const name = (typeof to.name === 'string' && to.name.trim() || row.name).slice(0, MAX_NAME)
     const author = (typeof to.author === 'string' ? to.author.trim() : row.author).slice(0, MAX_AUTHOR)
-    const tag = (LIBRARY_TAGS as readonly string[]).includes(String(to.tag)) ? String(to.tag) : row.tag
+    const tag = to.tags === undefined ? row.tag : cleanTags(to.tags).join(',')
     const data = await gzip(JSON.stringify(cleanScript(JSON.parse(await gunzip(row.data)), name, author)))
     this.sql.exec('UPDATE scripts SET name = ?, author = ?, tag = ?, data = ? WHERE id = ?', name, author, tag, data, id)
     this.indexCache = null
