@@ -1,11 +1,20 @@
 // 被处决、被流放的判断：npm test
 import { describe, expect, it } from 'vitest'
-import { deathKinds, executionOf, publicDeaths } from './deaths'
+import { deathKinds, executionOf, publicDeaths, voteText } from './deaths'
 import type { GameLogEntry } from './types'
 
 let n = 0
 const log = (type: number, messager = 0, playerNumbers: number[] = [], playerCharacters: string[] = []) =>
   ({ id: `d${n++}`, timestamp: n, type, messager, playerNumbers, playerCharacters, message: '', source: '', characterName: '', logText: '', audioURL: '', playerTeams: [] as number[] }) as GameLogEntry
+
+describe('投票写成文字', () => {
+  it('加票、减票（一票一条）合成一项，票数是加减后的', () => {
+    const marks = ['甲', '说', ...Array(12).fill('正'), '负']
+    const text = voteText(log(5, 1, [2, 21, ...Array(13).fill(21)], marks))
+    expect(text).toBe('投票：2号 甲、说书人、额外的 12 票、负票（共 13 票）')
+    expect(voteText(log(5, 1, [2, 21], ['甲', '正']))).toBe('投票：2号 甲、额外的一票（共 2 票）')
+  })
+})
 
 describe('被处决', () => {
   it('当天得票最多的被提名者白天死了才算；别的人白天死、夜里死都不算', () => {

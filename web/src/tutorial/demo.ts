@@ -310,9 +310,9 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('看完点右上角的 ✕ 关闭，会自动进入下一步。'),
     ], prepare: () => { closePanels(); setGame({ showConversation: true }) }, interactive: true, freeTaps: true,
     done: () => !game().showConversation, skipLabel: t('下一步') },
-    { targets: ['menu.moon'], title: t('入夜'), lines: [
-      t('一天结束，点月亮入夜。右边会换成“其他晚”的唤醒顺序。'),
-    ], prepare: () => { goDay(); closePanels() }, interactive: true, done: () => game().gameState === 3 },
+    { targets: ['vote.night'], title: t('入夜'), lines: [
+      t('一天结束，点提名投票面板最下面的“入夜”（左上角的月亮也可以）。右边会换成“其他晚”的唤醒顺序。'),
+    ], prepare: () => { goDay(); closePanels(); setMobileUI({ sheetExpanded: true }) }, interactive: true, done: () => game().gameState === 3 },
     { targets: ['card.number'], title: t('夜里有人死了'), lines: [
       t('从第二夜开始恶魔每晚杀一个人。'),
       settings().confirmDeath
@@ -621,7 +621,7 @@ function applyPhone(steps: TourStep[]) {
       t('右上角的“长图”会把整局记录画成一张长图。'),
       t('看完点右上角的 ✕ 关闭，会自动进入下一步。'),
     ] },
-    [t('入夜')]: { lines: [t('一天结束，点上面的月亮入夜。')] },
+    [t('入夜')]: { lines: [t('一天结束，点提名投票面板最下面的“入夜”（上面的月亮也可以）。')] },
     [t('存档、复盘和离开')]: { lines: [
       t('齿轮面板里的“说书人联机”可以开房间：玩家用手机输入房间号入座，夜里在夜晚顺序里点“发信息”“让他选”，信息直接发到他手机上。一局打完，在齿轮面板里点“结束游戏”选胜利方，结果和复盘会发到每个人手机上。'),
       t('齿轮面板里的“存档”能看到所有局，可以载入继续，也能看复盘、让 AI 生成复盘长图。'),

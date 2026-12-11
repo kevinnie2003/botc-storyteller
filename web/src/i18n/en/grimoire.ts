@@ -93,11 +93,6 @@ export default {
   '下一个': 'Next',
   '第一个': 'Start with',
   '唤醒完毕，天亮': 'Done, start the day',
-  '没有相克': 'No jinxes',
-  '没有和提名有关的能力': 'No abilities about nominating',
-  '没有和被提名有关的能力': 'No abilities about being nominated',
-  '没有和投票有关的能力': 'No abilities about voting',
-  '没有和处决有关的能力': 'No abilities about execution',
   '归零': 'Reset',
   '正计时': 'Count up',
   '倒计时多久？': 'Countdown length?',
@@ -120,7 +115,6 @@ export default {
 
   // 提名投票
   '存活': 'Alive',
-  '票': '+1',
 
   // 手机布局
   '信息': 'Info',
@@ -132,7 +126,6 @@ export default {
   '提名投票': 'Nominations',
   '当前：{n}号 {name}': 'Now: #{n} {name}',
   '会改配版的角色': 'Characters that change setup',
-  '小镇': 'Town',
   '离开小镇': 'Leave town',
   '齿轮面板': 'Gear menu',
 
@@ -168,10 +161,19 @@ export default {
   '死了，还有一票': 'Dead, vote left',
   '死了，票用掉了': 'Dead, vote spent',
   '从 {n}号 开始，点举手的人': 'Start at #{n}, tap everyone with a hand up',
-  '说书人的票，加票，减票': 'Storyteller\'s vote, extra and minus votes',
+  '加减票': 'Adjust votes',
   '记下 {n} 票': 'Record {n:vote|votes}',
   '{who} 提名谁？': 'Who does {who} nominate?',
   '谁提名？': 'Who is nominating?',
   '今天被提名过': 'Already nominated today',
   '今天提名过': 'Has nominated today',
+  '说书人投票': 'Storyteller votes',
+  '加票': 'Extra votes',
+  '减票': 'Minus votes',
+  '投了': 'Voted',
+  '没投': 'No vote',
+  '少一张': 'One less',
+  '多一张': 'One more',
+  '额外的 {n} 票': '{n} extra votes',
+  '{n} 张负票': '{n} minus votes',
 } satisfies Record<string, string>

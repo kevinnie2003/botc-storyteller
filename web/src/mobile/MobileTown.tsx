@@ -87,11 +87,10 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   )
 }
 
-function TabBar({ onTown, onInfo }: { onTown: () => void; onInfo: () => void }) {
+function TabBar({ onInfo }: { onInfo: () => void }) {
   const online = useHost((s) => !!s.code)
   const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
   const items: { icon: string; label: string; tour: string; onClick: () => void; badge?: number }[] = [
-    { icon: 'person.2', label: t('小镇'), tour: 'mobile.town', onClick: onTown },
     { icon: 'info.circle', label: t('信息'), tour: 'mobile.info', onClick: onInfo },
     // 开着联机房间时“记事本”换成“私信”（带未读数）：私信里也能拼字、能全屏展示，不用记事本了
     online
@@ -141,7 +140,6 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
   const setInfo = (v: boolean) => setMobileUI({ info: v })
   // 进小镇时：开局后流程面板拉起来，信息页关着
   useEffect(() => { setMobileUI({ sheetExpanded: useGame.getState().gameState !== 0, info: false }) }, [])
-  const scroller = useRef<HTMLDivElement>(null)
 
   // 入夜、天亮时把流程面板拉起来
   const prevState = useRef(gameState)
@@ -186,7 +184,6 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
 
       {/* 卡片 */}
       <div
-        ref={scroller}
         className="scroll-hidden"
         style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '4px 10px 16px' }}
       >
@@ -203,10 +200,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       </div>
 
       <PhaseSheet expanded={expanded} setExpanded={setExpanded} />
-      <TabBar
-        onTown={() => { setInfo(false); setExpanded(false); scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }) }}
-        onInfo={() => setInfo(true)}
-      />
+      <TabBar onInfo={() => setInfo(true)} />
       {info ? <InfoPage onClose={() => setInfo(false)} /> : null}
     </div>
   )

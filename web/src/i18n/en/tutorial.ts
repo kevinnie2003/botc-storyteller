@@ -88,7 +88,6 @@ export default {
   '下面选一个玩家，输入他说的话点“记下”，就会记进去，比如他声称的身份。': 'Pick a player below, type what they said and tap "Note" to log it, for example the character they claim.',
   '右上角“存成长图”：确认后把整局记录画成一张长图存进相册。': '"Save as image" at the top right draws the whole log as one long image and saves it to your photos.',
   '入夜': 'Night falls',
-  '一天结束，点月亮入夜。右边会换成“其他晚”的唤醒顺序。': 'The day is over, tap the moon for night. The right side switches to the "Other nights" order.',
   '夜里有人死了': 'A death at night',
   '从第二夜开始恶魔每晚杀一个人。': 'From the second night on, the Demon kills one player each night.',
   '点一下被杀那人的座位号，在弹出的确认框里点“确定”，他就死了，卡片会变暗。复活也是一样。': 'Tap the killed player\'s seat number and tap "OK" in the confirmation. They die and their card dims. Reviving works the same way.',
@@ -172,7 +171,6 @@ export default {
   '下面选一个玩家，输入他说的话点“记下”，就会记进去。': 'Pick a player below, type what they said and tap "Note" to log it.',
   '右上角的“长图”会把整局记录画成一张长图。': '"Image" at the top right draws the whole log as one long image.',
   '看完点右上角的 ✕ 关闭，会自动进入下一步。': 'When done, tap the ✕ at the top right to close it and move on.',
-  '一天结束，点上面的月亮入夜。': 'The day is over, tap the moon at the top for night.',
   '下面是词块：座位号、恶魔伪装、其他角色、常用词，点一下就加到上面的大字区。': 'Below are word blocks: seat numbers, Demon bluffs, other characters and common words. Tap one to add it to the big text above.',
   '拼好后点“收起”，词块收起来只剩大字，再举给玩家看，他就看不到下面的词块。': 'When it\'s ready, tap "Hide". The word blocks fold away leaving only the big text, then hold it up so the player can\'t see the blocks.',
   '用完点右上角的 ✕ 关闭，会自动进入下一步。': 'When done, tap the ✕ at the top right to close it and move on.',
@@ -205,4 +203,6 @@ export default {
   '从提示的座位开始，逐个点举手的人，再点一下取消。': 'Start from the seat shown and tap each player with a hand up, tap again to undo.',
   '“处决”页最上面写着现在处决台上是谁，下面是今天的提名和票数。收起面板，标题栏上也看得到。': 'The "Execution" tab shows who is on the block, then today\'s nominations and votes. With the panel collapsed, its title bar shows it too.',
   '用完点一下记事本外面关闭，会自动进入下一步。': 'When done, tap outside the notepad to close it and move on.',
+  '一天结束，点提名投票面板最下面的“入夜”（左上角的月亮也可以）。右边会换成“其他晚”的唤醒顺序。': 'The day is over. Tap "Night falls" at the bottom of the nominations panel (or the moon at the top left). The right side switches to the other nights\' wake order.',
+  '一天结束，点提名投票面板最下面的“入夜”（上面的月亮也可以）。': 'The day is over. Tap "Night falls" at the bottom of the nominations panel (or the moon at the top).',
 } satisfies Record<string, string>

@@ -2,7 +2,7 @@
 // 以及 SaveConversation.swift 里存长图用的 ConversationLogViewFixed（fixed = true）
 import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
-import { deathKinds, isExile, type DeathKind } from '../game/deaths'
+import { deathKinds, isExile, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
 import { teamIdColor } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { stroke, systemGreen, systemRed } from './common'
@@ -21,13 +21,13 @@ const useSize = () => useContext(SizeCtx)
 const ink = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
 /** 座位号圆圈；说书人（21）写“说” */
-function Num({ n, team }: { n: number; team: number }) {
+function Num({ n, team, label }: { n: number; team: number; label?: string }) {
   const z = useSize()
   return (
     <span style={{
       ...rounded(z.font - 1, 800), color: 'var(--goodTextBg)', minWidth: z.chip, height: z.chip, borderRadius: z.chip / 2, flexShrink: 0,
-      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    }}>{n < 21 ? n : t('说')}</span>
+      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: label && label.length > 2 ? '0 5px' : 0,
+    }}>{label ?? (n < 21 ? n : t('说'))}</span>
   )
 }
 
@@ -135,14 +135,24 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
           <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
         </Line>
       )
-    case 5:
-      // 谁投了票只写座位号，角色在上面都有
+    case 5: {
+      // 谁投了票只写座位号，角色在上面都有；加票、减票（一票一条）合成“+3”“−1”，票数是加减后的
+      const extra = (mark: string) => nums.filter((n, i) => n >= STORYTELLER_SEAT && chars[i] === mark).length
+      const plus = extra('正'), minus = extra('负') // i18n-ignore 票的标记是数据
+      const own = nums.flatMap((n, i) => (n >= STORYTELLER_SEAT && (chars[i] === '正' || chars[i] === '负') ? [] : [i])) // i18n-ignore 同上
       return (
         <Line>
-          {strong(t('{n}票', { n: nums.length }))}
-          {nums.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{nums.map((n, i) => <Num key={i} n={n} team={teams[i] ?? 5} />)}</span> : null}
+          {strong(t('{n}票', { n: voteCount(entry) }))}
+          {nums.length ? (
+            <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {own.map((i) => <Num key={i} n={nums[i]} team={teams[i] ?? 5} />)}
+              {plus ? <Num n={STORYTELLER_SEAT} team={5} label={`+${plus}`} /> : null}
+              {minus ? <Num n={STORYTELLER_SEAT} team={5} label={`−${minus}`} /> : null}
+            </span>
+          ) : null}
         </Line>
       )
+    }
     case 6:
     case 12:
       return (

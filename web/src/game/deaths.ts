@@ -24,7 +24,14 @@ function voterText(num: number, character: string): string {
 export function voteText(e: GameLogEntry): string {
   const n = e.playerNumbers ?? []
   const c = e.playerCharacters ?? []
-  const list = n.map((num, i) => voterText(num, c[i] ?? '')).join(t('、'))
+  // 加票、减票一票一条（海猫王一次十几票），合成一项
+  const extra = (mark: string) => n.filter((num, i) => num >= STORYTELLER_SEAT && c[i] === mark).length
+  const plus = extra('正'), minus = extra('负') // i18n-ignore 票的标记是数据
+  const list = [
+    ...n.flatMap((num, i) => (num >= STORYTELLER_SEAT && (c[i] === '正' || c[i] === '负') ? [] : [voterText(num, c[i] ?? '')])), // i18n-ignore 同上
+    ...(plus === 1 ? [voterText(STORYTELLER_SEAT, '正')] : plus ? [t('额外的 {n} 票', { n: plus })] : []), // i18n-ignore 同上
+    ...(minus === 1 ? [voterText(STORYTELLER_SEAT, '负')] : minus ? [t('{n} 张负票', { n: minus })] : []), // i18n-ignore 同上
+  ].join(t('、'))
   return t('投票：{list}（共 {n} 票）', { list: list || t('没有人投'), n: voteCount(e) })
 }
 

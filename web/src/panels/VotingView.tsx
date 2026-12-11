@@ -1,9 +1,9 @@
 // 白天的提名、投票、处决记录，对应 iPad 版 SubViews/voting/VotingView.swift
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { deathVotesAfterVote, isTravelerSeat } from '../game/traveler'
-import { dayState, draftCount, noDraft, type DayState, type DayVote } from '../game/voting'
+import { dayState, draftCount, draftExtra, noDraft, type DayState, type DayVote } from '../game/voting'
 import { useGame } from '../game/store'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
@@ -11,10 +11,11 @@ import { isPlayerTeam } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
 import { barButton } from '../setup/mobileStyles'
+import { askGoNight } from '../town/phaseSwitch'
 import { needsCareForBeingNominated, needsCareForNomination } from './care'
 import { ScrollColumn, TabCell } from './common'
 import { circleStroke, edgeBorder } from './style'
-import { isEnglish, t } from '../i18n'
+import { t } from '../i18n'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 
@@ -22,7 +23,6 @@ import { SFIcon } from '../ui/SFIcon'
 const STORYTELLER = 21
 
 /** 特殊票的圆圈：21 说书人票，22～24 加一票，25～27 负票。“负”不用 t()：同一个键在战绩里是“负（输了）” */
-const specialVoteLabel = (v: number) => (v === 21 ? t('说') : v < 25 ? t('票') : isEnglish ? '-1' : '负') // i18n-ignore 见上
 const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
 
 function bgColor(team: string, hideTeamColors: boolean) {
@@ -125,6 +125,45 @@ const title: React.CSSProperties = { ...rounded(22, 900), paddingTop: 8, textAli
 const hint: React.CSSProperties = { ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', textAlign: 'center' }
 const groupTitle: React.CSSProperties = { ...rounded(14, 800), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', alignSelf: 'flex-start', padding: '4px 10px 0' }
 
+/** 投票记录里的票：座位号、说书人票“说”，加票、减票合成一个“+3”“−1” */
+function voterChips(voters: { seat: number; mark: string }[]) {
+  const plus = voters.filter((x) => x.seat === STORYTELLER && x.mark === '正').length // i18n-ignore 记录里票的标记是数据
+  const minus = voters.filter((x) => x.seat === STORYTELLER && x.mark === '负').length // i18n-ignore 同上
+  return [
+    ...voters.filter((x) => x.seat !== STORYTELLER || x.mark === '说').map((x) => (x.seat === STORYTELLER ? t('说') : `${x.seat + 1}`)), // i18n-ignore 同上
+    ...(plus ? [`+${plus}`] : []), ...(minus ? [`−${minus}`] : []),
+  ]
+}
+
+const pill = (on: boolean): React.CSSProperties => ({
+  ...rounded(16, 800), minWidth: 64, height: 38, padding: '0 14px', borderRadius: 19, border: '2px solid var(--ink)',
+  background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+})
+
+function ExtraRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0 }}>{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/** 加票、减票的张数：− 数字 +，可以一直加（海猫王一次能加十几票） */
+function Stepper({ value, sign, onChange }: { value: number; sign: string; onChange: (n: number) => void }) {
+  const btn = (disabled: boolean): React.CSSProperties => ({
+    width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+    border: '2px solid var(--ink)', color: 'var(--ink)', opacity: disabled ? 0.3 : 1,
+  })
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <button aria-label={t('少一张')} disabled={value <= 0} onClick={() => onChange(value - 1)} style={btn(value <= 0)}><SFIcon name="minus" size={16} weight="bold" /></button>
+      <span style={{ ...mono(18, 700), minWidth: 44, textAlign: 'center', color: value ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 45%, transparent)' }}>{value ? `${sign}${value}` : '0'}</span>
+      <button aria-label={t('多一张')} disabled={value >= 99} onClick={() => onChange(value + 1)} style={btn(value >= 99)}><SFIcon name="plus" size={16} weight="bold" /></button>
+    </div>
+  )
+}
+
 /** 底下固定的一栏：一句现在的情况，和这一步要点的大按钮 */
 function Footer({ status, children }: { status?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -146,6 +185,9 @@ export function VotingView() {
   const set = useGame((s) => s.set)
   const hideTeamColors = useSettings((s) => s.hideTeamColors)
   const day = useDayState()
+  const ended = useGame((s) => !!s.gameWinner)
+  // 加减票平时收着，大多数局用不到；这次投票已经加减过就展开
+  const [extraOpen, setExtraOpen] = useState(false)
   // 被提名的是旅行者（牌是旅行者，或者挂着“是某某（旅行者）”标记的）就是流放
   const exile = useGame((s) => s.voteDraft.to >= 0 && s.voteDraft.to < s.playerCount && isTravelerSeat(s, s.voteDraft.to))
 
@@ -155,10 +197,16 @@ export function VotingView() {
   // 换到哪一步。votingPhase、nominationPhase 照旧跟着变：旁边“相克和提示”的页签、教程看它们
   const pickNominator = () => set({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 })
   const pickNominee = (from: number) => set({ voteDraft: { from, to: -1, votes: [] }, nominationPhase: 1, votingPhase: 0 })
-  const startVote = (to: number) => set({ voteDraft: { from: draft.from, to, votes: [] }, nominationPhase: 0, votingPhase: 1 })
+  const startVote = (to: number) => { setExtraOpen(false); set({ voteDraft: { from: draft.from, to, votes: [] }, nominationPhase: 0, votingPhase: 1 }) }
   const toggleVote = (v: number) => set((s) => ({
     voteDraft: { ...s.voteDraft, votes: s.voteDraft.votes.includes(v) ? s.voteDraft.votes.filter((x) => x !== v) : [...s.voteDraft.votes, v] },
   }))
+  /** 加票、减票改成多少张（以前草稿里写成 22～27 的一起换成数字） */
+  const setExtra = (key: 'plus' | 'minus', n: number) => set((s) => {
+    const d = s.voteDraft
+    const now = draftExtra(d)
+    return { voteDraft: { ...d, votes: d.votes.filter((v) => v <= STORYTELLER), ...now, [key]: Math.max(0, Math.min(99, n)) } }
+  })
 
   // ——— 提名：第一步点提名者，第二步点被提名者，点了就到下一步 ———
   const second = draft.from >= 0
@@ -196,7 +244,10 @@ export function VotingView() {
 
   const submitVote = () => {
     const s = useGame.getState()
-    const { from, to, votes } = s.voteDraft
+    const { from, to } = s.voteDraft
+    const { plus, minus } = draftExtra(s.voteDraft)
+    // 加票、减票照旧一票记一个（21 号，标记“正”“负”），deathRules、战绩都按标记数
+    const votes = [...s.voteDraft.votes.filter((v) => v <= STORYTELLER), ...Array<number>(plus).fill(22), ...Array<number>(minus).fill(25)]
     const pc = s.playerCount
     const chars = s.playersAssignedCharacters
     const num = (i: number) => (i < pc ? i + 1 : 21)
@@ -233,6 +284,13 @@ export function VotingView() {
     }],
   })
 
+  // 白天结束：和夜里底部的“唤醒完毕，天亮”对应。左上角的月亮照样能用
+  const nightButton = ended ? null : (
+    <button data-tour="vote.night" style={{ ...barButton(), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }} onClick={askGoNight}>
+      <SFIcon name="moon" size={18} />{t('入夜')}
+    </button>
+  )
+
   let body: React.ReactNode
   if (votingPhase === 2) {
     body = (
@@ -261,11 +319,11 @@ export function VotingView() {
                 </div>
                 {v.voters.length ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                    {v.voters.map((x, k) => (
+                    {voterChips(v.voters).map((label, k) => (
                       <div key={k} style={{
-                        width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        minWidth: 28, height: 28, padding: label.length > 2 ? '0 7px' : 0, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         ...mono(14, 700), lineHeight: 1, boxShadow: circleStroke(1.5, 'currentColor'),
-                      }}>{x.seat === STORYTELLER ? specialVoteLabel(x.mark === '说' ? 21 : x.mark === '负' ? 25 : 22) : x.seat + 1}</div> // i18n-ignore 记录里票的标记是数据
+                      }}>{label}</div>
                     ))}
                   </div>
                 ) : null}
@@ -275,12 +333,14 @@ export function VotingView() {
         </ScrollColumn>
         <Footer>
           <button style={barButton(true)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>
+          {nightButton}
         </Footer>
       </>
     )
   } else if (second && draft.to >= 0) {
     const need = Math.ceil((exile ? playersAssignedCharacters.length : aliveCount) / 2)
-    const count = draftCount(draft.votes)
+    const count = draftCount(draft)
+    const extra = draftExtra(draft)
     const groups: [string, number[]][] = exile ? [['', seats]] : [
       ['', seats.filter((i) => playersIsAlive[i])],
       [t('死了，还有一票'), seats.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i])],
@@ -300,21 +360,27 @@ export function VotingView() {
               <div style={gridStyle}>{list.map(voteSeat)}</div>
             </div>
           ) : null))}
-          {exile ? null : (
-            <>
-              <div style={groupTitle}>{t('说书人的票，加票，减票')}</div>
-              <div style={{ ...gridStyle, paddingBottom: 14 }}>
-                {Array.from({ length: 7 }, (_, i) => 21 + i).map((v) => {
-                  const selected = draft.votes.includes(v)
-                  return (
-                    <Seat
-                      key={v} label={specialVoteLabel(v)} outlined
-                      scale={selected ? 1.2 : 1} opacity={selected ? 1 : 0.5} onTap={() => toggleVote(v)}
-                    />
-                  )
-                })}
-              </div>
-            </>
+          {exile ? null : !extraOpen && !draft.votes.includes(STORYTELLER) && !extra.plus && !extra.minus ? (
+            <button
+              onClick={(e) => {
+                setExtraOpen(true)
+                // 展开的那排在面板最下面，滚过去
+                const box = e.currentTarget.parentElement?.parentElement // ScrollColumn 里那层能滚的
+                requestAnimationFrame(() => box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }))
+              }}
+              style={{ ...rounded(15, 800), alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 14px', margin: '4px 0 14px', borderRadius: 18, color: 'var(--ink)', border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)' }}
+            >{t('加减票')}<SFIcon name="chevron.down" size={13} weight="bold" /></button>
+          ) : (
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 10px 16px' }}>
+              <div style={groupTitle}>{t('加减票')}</div>
+              <ExtraRow label={t('说书人投票')}>
+                <button aria-pressed={draft.votes.includes(STORYTELLER)} onClick={() => toggleVote(STORYTELLER)} style={pill(draft.votes.includes(STORYTELLER))}>
+                  {draft.votes.includes(STORYTELLER) ? t('投了') : t('没投')}
+                </button>
+              </ExtraRow>
+              <ExtraRow label={t('加票')}><Stepper value={extra.plus} sign="+" onChange={(n) => setExtra('plus', n)} /></ExtraRow>
+              <ExtraRow label={t('减票')}><Stepper value={extra.minus} sign="−" onChange={(n) => setExtra('minus', n)} /></ExtraRow>
+            </div>
           )}
         </ScrollColumn>
         <Footer status={verdict(count, need, exile, day)}>
@@ -339,7 +405,7 @@ export function VotingView() {
           ) : null}
           <div style={{ height: 8, flexShrink: 0 }} />
         </ScrollColumn>
-        {second ? <Footer><button style={barButton()} onClick={pickNominator}>{t('返回')}</button></Footer> : null}
+        {second ? <Footer><button style={barButton()} onClick={pickNominator}>{t('返回')}</button></Footer> : nightButton ? <Footer>{nightButton}</Footer> : null}
       </>
     )
   }
