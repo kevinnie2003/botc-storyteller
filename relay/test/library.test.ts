@@ -37,7 +37,7 @@ describe('剧本库', () => {
     const up = await call<{ id: string }>('/me/library', { token: me.token, body })
     expect(up.status).toBe(200)
     const entry = (await list()).find((e) => e.id === up.body.id)!
-    expect(entry).toMatchObject({ name: `${mark}剧本`, author: '某作者', counts: [3, 1, 1, 1], demonIcons: ['https://x.test/5.png'], tag: 'user' })
+    expect(entry).toMatchObject({ name: `${mark}剧本`, author: '某作者', counts: [3, 1, 1, 1], demonIcons: ['https://x.test/5.png'], tags: [] })
     expect(entry.roles).toContain(`${mark}角色5`)
     // 谁传的不写在目录里
     expect(JSON.stringify(entry)).not.toContain(me.user.id)
@@ -71,11 +71,11 @@ describe('剧本库', () => {
       return (await list()).find((e) => e.id === id)!
     }
     const logo = (id: string) => exports.default.fetch(`${BASE}/library/${id}/logo`)
-    const a = await put(1, { tag: 'custom', logo: 'data:image/webp;base64,UklGRg==' })
-    expect(a).toMatchObject({ tag: 'custom', uploaded: true, logo: '@' })
+    const a = await put(1, { tags: ['starter', 'fun'], logo: 'data:image/webp;base64,UklGRg==' })
+    expect(a).toMatchObject({ tags: ['starter', 'fun'], uploaded: true, logo: '@' })
     expect((await logo(a.id)).headers.get('Content-Type')).toBe('image/webp')
-    const b = await put(2, { tag: 'official', logo: 'https://x.test/logo.png' })
-    expect(b).toMatchObject({ tag: 'user', uploaded: true, logo: 'https://x.test/logo.png' })
+    const b = await put(2, { tags: ['official'], logo: 'https://x.test/logo.png' })
+    expect(b).toMatchObject({ tags: [], uploaded: true, logo: 'https://x.test/logo.png' })
     expect((await logo(b.id)).status).toBe(404)
     expect(await put(3, { logo: 'javascript:alert(1)' })).not.toHaveProperty('logo')
     expect(await put(4, { logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).not.toHaveProperty('logo')
@@ -151,14 +151,21 @@ describe('剧本库', () => {
 
   it('管理接口导入一批，再导一次跳过；英文官方剧本只写 id 的也认；备份、恢复', async () => {
     const mark = uniq()
-    const scripts = [{ name: mark, author: '甲', tag: 'official', items: roles(mark, 2) }, { name: `${mark} TB`, author: 'TPI', tag: 'x', items: ['washerwoman', 'imp', 'poisoner', 'drunk', { id: 'fortune_teller' }] }]
+    const scripts = [{ name: mark, author: '甲', tags: ['prize', 'small'], items: roles(mark, 2) }, { name: `${mark} TB`, author: 'TPI', tags: ['x'], items: ['washerwoman', 'imp', 'poisoner', 'drunk', { id: 'fortune_teller' }] }]
     expect((await call('/admin/library', { body: { scripts } })).status).toBe(404)
     const r = await call<{ id: string; exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts } })
     expect(r.body.map((x) => !!x.exists)).toEqual([false, false])
     const entries = await list()
-    expect(entries.find((e) => e.id === r.body[0].id)).toMatchObject({ tag: 'official' })
-    expect(entries.find((e) => e.id === r.body[1].id)).toMatchObject({ tag: 'other', counts: [2, 1, 1, 1] })
+    expect(entries.find((e) => e.id === r.body[0].id)).toMatchObject({ tags: ['prize', 'small'] })
+    expect(entries.find((e) => e.id === r.body[1].id)).toMatchObject({ tags: [], counts: [2, 1, 1, 1] })
     expect((await call<{ exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts } })).body.every((x) => x.exists)).toBe(true)
+    // 再导一次换了特点的：更新；大家上传的不动
+    const me = await login(), up = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: `${mark} 上传`, author: '乙', items: roles(`${mark}u`), tags: ['fun'] } })).body
+    const again = [{ ...scripts[0], tags: ['fun', 'prize'] }, { name: `${mark} 上传`, author: '乙', items: roles(`${mark}u`), tags: ['brawl'] }]
+    expect((await call<{ exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts: again } })).body.every((x) => x.exists)).toBe(true)
+    const now = await list()
+    expect(now.find((e) => e.id === r.body[0].id)).toMatchObject({ tags: ['prize', 'fun'] })
+    expect(now.find((e) => e.id === up.id)).toMatchObject({ tags: ['fun'] })
 
     const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
     const gz = await lib.exportGz()
@@ -167,7 +174,7 @@ describe('剧本库', () => {
     await env.BACKUP!.put(`${day}/library.json.gz`, gz)
     expect((await call('/admin/restore', { token: 'test-admin', body: { library: true, day } })).status).toBe(200)
     expect((await call<unknown[]>(`/library/${r.body[0].id}`)).body).toHaveLength(3)
-    await runInDurableObject(lib, async (_o, state) => { expect(state.storage.sql.exec('SELECT COUNT(*) AS n FROM scripts').one().n).toBe(entries.length) })
+    await runInDurableObject(lib, async (_o, state) => { expect(state.storage.sql.exec('SELECT COUNT(*) AS n FROM scripts').one().n).toBe(now.length) })
   })
 
   it('反馈：不用登录就能发，只有管理接口看得到，处理完删掉；能改署名', async () => {

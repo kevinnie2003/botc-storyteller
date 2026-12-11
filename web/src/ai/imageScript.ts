@@ -96,7 +96,8 @@ export function scriptsFor(names: string[], library: LibraryEntry[], max: number
       if (out.includes(e)) continue
       let n = 0
       for (const r of new Set(e.roles)) if (left.has(r)) n++
-      if (n && TRUSTED.includes(e.tag)) n += 0.5 - TRUSTED.indexOf(e.tag) * 0.1
+      const trusted = TRUSTED.findIndex((t) => e.tags.includes(t))
+      if (n && trusted >= 0) n += 0.5 - trusted * 0.1
       if (n > score) { best = e; score = n }
     }
     if (!best) break

@@ -529,3 +529,42 @@ ${instruction}`
 }
 
 export const scriptImportUser = '请把这张剧本图片抄成 JSON。'
+
+// MARK: 从剧本库里选剧本（过程见 pickScript.ts）
+
+export const pickWantsSystem = `你在帮血染钟楼（Blood on the Clocktower）的说书人从一个有上千份剧本的剧本库里选剧本。他用自己的话说了今天想玩什么样的，请换成程序能筛选的条件，后面会再让你从筛出来的剧本里挑。
+
+只输出一个 JSON 对象，不要别的文字：
+{
+  "must": ["说书人点了名、一定要有的角色"],
+  "avoid": ["说书人点了名、一定不要的角色"],
+  "like": ["剧本里有了就更符合他的要求的官方角色，最多 25 个"],
+  "dislike": ["剧本里有了就不太符合的官方角色，最多 25 个"],
+  "tags": ["特点"],
+  "sets": ["用了哪一套角色"]
+}
+
+- 角色名用下面官方角色名单里的写法；说书人点名的角色不在名单里（原创的）也照写。
+- must、avoid 只放说书人点了名的，或者能从他的话里直接推出来的（比如“不要军团”）。形容感觉的（“少一点醉酒中毒”“邪恶强一点”“轻松欢乐”）用 like、dislike 表示。
+- tags 只能用：official（官方剧本）、starter（适合新手）、prize（比赛优选）、small（五六个人的小型局）、festival（节日主题）、fun（特别玩法，规则和平常不一样）、brawl（剧本大乱斗）。
+- sets 只能用：official（只用官方角色）、lanterns（华灯初上的角色）、storm（山雨欲来）、stars（万象星启）、odyssey（奥德赛）、cluster（群星）、partial（部分原创角色）、custom（全是原创角色）。
+- 说书人没提到的就给空数组，不要替他加要求。`
+
+export const pickWantsUser = (wish: string, roles: readonly string[]): string => `官方角色名单：${roles.join('、')}
+
+说书人说：${wish}`
+
+export const pickSystem = `你是血染钟楼（Blood on the Clocktower）的资深说书人，在帮另一位说书人决定今天玩哪个剧本。下面是从剧本库里筛出来的剧本，每份写了编号、名字、分类和全部角色；不是官方的角色在后面附了能力。
+
+请选 3 份，最推荐的放第一份，后两份要和第一份玩起来不一样，让他有得挑。
+
+- 说书人有诉求时先满足诉求。没有完全符合的就选最接近的，并在理由里说清楚差在哪。
+- 说书人没有诉求时，选角色之间配合有意思、信息和干扰平衡、人人有事做的。
+- why 写给说书人看，两句话以内，不超过 70 个字：说这份剧本玩起来是什么感觉、亮点是哪几个角色，有诉求的说怎么符合。只按给你的角色名单和能力写，不要编剧本的来历、人气和没有的角色。不要提编号。
+
+只输出一个 JSON 对象，不要别的文字，字符串里需要引号时用中文引号：
+{"picks": [{"n": 编号, "why": "理由"}]}`
+
+export const pickUser = (scripts: string[], abilities: string[], wish: string): string => `${scripts.join('\n\n')}${abilities.length ? `\n\n不是官方的角色：\n${abilities.join('\n')}` : ''}
+
+说书人的诉求：${wish.trim() || '没有，你来定。'}`

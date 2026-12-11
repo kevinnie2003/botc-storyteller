@@ -5,9 +5,12 @@ import { loadGameData, type LoadedScript } from '../game/loadScript'
 import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { favorites, recentScripts, toggleFavorite, usedScript } from '../game/libraryShelf'
-import { FEEDBACK_KINDS, guessTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, sortLibrary, UPLOAD_TAGS, type LibraryEntry, type LibrarySort } from '../game/scriptLibrary'
+import { SCRIPT_SETS, scriptSet, setOf, sortLibrary, type LibrarySort, type ScriptSet } from '../game/librarySets'
+import { FEEDBACK_KINDS, hasTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry } from '../game/scriptLibrary'
 import { shrinkIcons } from '../game/shrinkIcons'
 import { shrinkLogo } from '../game/shrinkLogo'
+import { LibraryPick } from '../ai/LibraryPick'
+import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
 import { clearLinkedScript, deleteMyScript, fetchLibrary, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
@@ -18,17 +21,21 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
 import { t } from '../i18n'
-import { LibraryCover } from './LibraryCover'
+import { LibraryCover, sky } from './LibraryCover'
 import { askLogin } from './askLogin'
 
 type Item = Record<string, unknown>
 const dim = (n: number) => `color-mix(in srgb, var(--ink) ${n}%, transparent)`
 
-/** 分类的名字；分不出来的（other）不单独列，在“全部”里 */
+/** 特点的名字。一份剧本可以有几个 */
 const TAGS: [string, string][] = [
-  ['official', t('官方')], ['starter', t('新手')], ['prize', t('比赛优选')], ['folk', t('民间创意')], ['partial', t('部分原创')], ['custom', t('全原创')],
-  ['fresh', t('新角色体验')], ['small', t('小型局')], ['fun', t('特别玩法')], ['brawl', t('剧本大乱斗')], ['overseas', t('海外')], ['user', t('大家上传')],
+  ['official', t('官方剧本')], ['starter', t('新手')], ['prize', t('比赛优选')], ['small', t('小型局')], ['festival', t('节日主题')],
+  ['fun', t('特别玩法')], ['brawl', t('剧本大乱斗')], ['user', t('大家上传')],
 ]
+/** 用了哪一套角色的名字。一份剧本只算一套 */
+const SETS: Record<ScriptSet, string> = {
+  official: t('官方角色'), lanterns: t('华灯初上'), storm: t('山雨欲来'), stars: t('万象星启'), odyssey: t('奥德赛'), cluster: t('群星'), partial: t('部分原创'), custom: t('全原创'),
+}
 /** 四类角色的颜色，字用 */
 const TEAM_INK = ['var(--townsfolk)', 'var(--outsider)', 'var(--minionInk)', 'var(--demonInk)']
 /** 一次先画这么多个，滑到底再接着画 */
@@ -36,10 +43,12 @@ const PAGE = 60
 
 const fail = (title: string, e: unknown) => showAlert({ title, message: (e as Error).message, buttons: [{ label: t('好') }] })
 
-export function LibraryView({ open, openId = '', upload, onClose, onUse, onLogin }: {
+export function LibraryView({ open, openId = '', picking = false, upload, onClose, onUse, onLogin }: {
   open: boolean
   /** 一打开就看这份（别人分享的链接） */
   openId?: string
+  /** 一打开就到“AI 选剧本” */
+  picking?: boolean
   /** 一打开就上传这份（图片生成剧本做好的） */
   upload?: Item[]
   onClose: () => void
@@ -49,12 +58,12 @@ export function LibraryView({ open, openId = '', upload, onClose, onUse, onLogin
 }) {
   return (
     <Sheet open={open} onClose={onClose}>
-      {open ? <LibraryContent openId={openId} upload={upload} onClose={onClose} onUse={onUse} onLogin={onLogin} /> : null}
+      {open ? <LibraryContent openId={openId} startPicking={picking} upload={upload} onClose={onClose} onUse={onUse} onLogin={onLogin} /> : null}
     </Sheet>
   )
 }
 
-interface Draft { name: string; author: string; items: Item[]; tag: string; /** 缩小好的图，或者剧本里写的网址 */ logo: string }
+interface Draft { name: string; author: string; items: Item[]; /** 缩小好的图，或者剧本里写的网址 */ logo: string }
 
 const readFile = (file: Blob) => new Promise<string>((resolve, reject) => {
   const r = new FileReader()
@@ -89,7 +98,7 @@ function shareScript(entry: LibraryEntry) {
 
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')]]
 
-function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: string; upload?: Item[]; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; upload?: Item[]; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<LibraryEntry[] | null>(null)
@@ -97,9 +106,11 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
   const [mine, setMine] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('')
+  const [set, setSet] = useState<ScriptSet | ''>('')
   const [sort, setSort] = useState<LibrarySort>('default')
   const [shown, setShown] = useState(PAGE)
   const [openEntry, setOpenEntry] = useState<LibraryEntry | null>(null)
+  const [picking, setPicking] = useState(startPicking)
   // 链接打开的：目录还没取回来，先不显示列表
   const [linking, setLinking] = useState(openId !== '' || !!upload)
   const [stars, setStars] = useState(favorites)
@@ -121,7 +132,7 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
   }
   useEffect(() => {
     void load().then(async (l) => {
-      if (upload) await startDraft(upload, '', l ?? [])
+      if (upload) await startDraft(upload, '')
       setLinking(false)
       if (!openId || !l) return
       const entry = l.find((e) => e.id === openId)
@@ -129,25 +140,35 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
       else { clearLinkedScript(); showAlert({ title: t('剧本库里没有这个剧本了'), buttons: [{ label: t('好') }] }) }
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // 选好了，点通知上的“查看”
+  useEffect(() => {
+    const on = () => { setOpenEntry(null); setPicking(true) }
+    window.addEventListener(OPEN_PICK, on)
+    return () => window.removeEventListener(OPEN_PICK, on)
+  }, [])
   useEffect(() => {
     setMine(new Set())
     if (user) void syncFavorites().then(setStars)
     if (user) fetchMyScripts().then((ids) => setMine(new Set(ids))).catch(() => { /* 取不到就不显示“我上传的” */ })
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const found = useMemo(() => {
+  /** 选了上面那排（收藏、新手、比赛优选这些）以后剩下的，下面那排角色再从里面挑 */
+  const picked = useMemo(() => {
     // 收藏按收藏的先后排；搜的时候先看对得上多少，一样的再按选的排
     const all = sortLibrary(list ?? [], sort)
-    return searchLibrary(tag === 'star' ? pick(all, stars) : tag === 'mine' ? all.filter((e) => mine.has(e.id)) : tag === 'user' ? all.filter((e) => e.uploaded) : tag ? all.filter((e) => e.tag === tag) : all, query)
-  }, [list, tag, query, mine, stars, sort])
+    return tag === 'star' ? pick(all, stars) : tag === 'mine' ? all.filter((e) => mine.has(e.id)) : tag ? all.filter((e) => hasTag(e, tag)) : all
+  }, [list, tag, mine, stars, sort])
+  const sets = useMemo(() => { const has = new Set(picked.map(setOf)); return SCRIPT_SETS.filter((s) => has.has(s)) }, [picked])
+  // 换了上面那排以后没有这套角色的剧本了，就当没选
+  const only = set && sets.includes(set) ? set : ''
+  const found = useMemo(() => searchLibrary(only ? picked.filter((e) => setOf(e) === only) : picked, query), [picked, only, query])
   const change = (fn: () => void) => { fn(); setShown(PAGE); if (scroller.current) scroller.current.scrollTop = 0 }
 
-  const startDraft = async (raw: Item[], fallback: string, all: LibraryEntry[]) => {
+  const startDraft = async (raw: Item[], fallback: string) => {
     const meta = raw.find((x) => x.id === '_meta')
     const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
     const items = await shrinkIcons(raw)
-    const tag = guessTag(scriptSummary(expandOfficialRoles(items).items).roles, all)
-    setDraft({ tag, logo: await draftLogo(meta?.logo), name: (str(meta?.name) || fallback).slice(0, MAX_NAME), author: str(meta?.author).slice(0, MAX_AUTHOR), items })
+    setDraft({ logo: await draftLogo(meta?.logo), name: (str(meta?.name) || fallback).slice(0, MAX_NAME), author: str(meta?.author).slice(0, MAX_AUTHOR), items })
   }
   const pickFile = async (file: File) => {
     const title = t('读不了这个剧本')
@@ -155,7 +176,7 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
     try { text = await file.text() } catch { fail(title, new Error(t('文件没有读出来。如果存在网盘里，先把它下载到手机上再试。'))); return }
     const parsed = parseScriptJSON(text)
     if ('error' in parsed) { fail(title, new Error(parsed.error)); return }
-    await startDraft(parsed.items, file.name.replace(/\.json$/i, ''), list ?? [])
+    await startDraft(parsed.items, file.name.replace(/\.json$/i, ''))
   }
   const startUpload = () => {
     if (!user) askLogin(onLogin)
@@ -165,7 +186,7 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
     setDraft(null)
     if (!exists) setMine((m) => new Set(m).add(id))
     const entry = (await load())?.find((e) => e.id === id) ?? null
-    if (entry) change(() => { setQuery(''); setTag(''); setOpenEntry(entry) })
+    if (entry) change(() => { setQuery(''); setTag(''); setSet(''); setOpenEntry(entry) })
     showAlert(exists
       ? { title: t('剧本库里已经有了'), message: t('角色和能力一模一样的剧本已经有一份，不用再传。'), buttons: [{ label: t('好') }] }
       : { title: t('上传好了'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
@@ -180,18 +201,18 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
       color: tag === value ? 'var(--paper)' : dim(72), background: tag === value ? 'var(--ink)' : 'transparent',
     }}>{label}</button>
   )
-  // 没搜、没选分类时，最上面放收藏的和最近用过的
-  const shelf = list && !tag && !query.trim() ? [
+  // 没搜、没选时，最上面放收藏的和最近用过的
+  const shelf = list && !tag && !only && !query.trim() ? [
     { star: true, title: t('收藏'), entries: pick(list, stars) },
     { star: false, title: t('最近用过'), entries: pick(list, recent.filter((id) => !stars.includes(id))) },
   ].filter((s) => s.entries.length) : []
   const heading: React.CSSProperties = { ...rounded(17, 900), margin: '0 0 8px' }
-  const tags = TAGS.filter(([v]) => list?.some((e) => (v === 'user' ? e.uploaded : e.tag === v)))
+  const tags = TAGS.filter(([v]) => list?.some((e) => hasTag(e, v)))
 
   return (
     <>
       {/* 看一份剧本时列表还在，返回时停在原来的位置 */}
-      <div style={{ flex: 1, minHeight: 0, display: openEntry ? 'none' : 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, minHeight: 0, display: openEntry || picking ? 'none' : 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: compact ? '12px 16px 12px' : '24px 28px 16px' }}>
           <div style={{ ...rounded(compact ? 24 : 34, 900), flex: 1, minWidth: 0 }}>{t('剧本库')}</div>
           <button onClick={startUpload} style={{ ...rounded(16, 800), color: 'var(--ink)', height: 38, padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -200,7 +221,8 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
           <button onClick={onClose} style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', height: 38, padding: '0 18px', borderRadius: 999 }}>{t('关闭')}</button>
           <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f) }} />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, margin: `0 ${side}px`, padding: '0 14px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 999, flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 8, margin: `0 ${side}px`, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, boxSizing: 'border-box', padding: '0 14px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 999, flex: 1, minWidth: 0 }}>
           <SFIcon name="magnifyingglass" size={18} weight="bold" />
           <PlainTextArea
             singleLine value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
@@ -209,13 +231,26 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
           />
           {query ? <button aria-label={t('清空')} onClick={() => change(() => setQuery(''))} style={{ color: dim(60), padding: 8, marginRight: -8 }}><SFIcon name="xmark" size={16} weight="bold" /></button> : null}
         </div>
-        <div className="scroll-hidden" style={{ display: 'flex', gap: 2, overflowX: 'auto', flexShrink: 0, padding: `10px ${side}px`, minHeight: 54, boxSizing: 'border-box' }}>
+          <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '3px solid var(--ink)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
+            <SFIcon name="sparkles" size={18} weight="bold" />{t('AI 选')}
+          </button>
+        </div>
+        <div className="scroll-hidden" style={{ display: 'flex', gap: 2, overflowX: 'auto', flexShrink: 0, padding: `10px ${side}px 4px`, minHeight: 48, boxSizing: 'border-box' }}>
           {list ? <>
             {chip('', t('全部'))}
             {pick(list, stars).length || tag === 'star' ? chip('star', t('收藏')) : null}
             {mine.size ? chip('mine', t('我上传的')) : null}
             {tags.map(([v, label]) => chip(v, label))}
           </> : null}
+        </div>
+        {/* 用了哪一套角色：和上面那排一起算，再点一下取消。圆点的颜色就是封面的颜色 */}
+        <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, padding: `4px ${side}px 10px`, minHeight: 46, boxSizing: 'border-box' }}>
+          {sets.length > 1 ? sets.map((s) => (
+            <button key={s} aria-pressed={only === s} onClick={() => change(() => setSet(only === s ? '' : s))} style={{
+              ...rounded(compact ? 14 : 15, only === s ? 900 : 700), flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 11px 4px 6px', borderRadius: 999,
+              color: only === s ? 'var(--paper)' : 'var(--ink)', background: only === s ? 'var(--ink)' : 'var(--paper)', border: `2px solid ${only === s ? 'var(--ink)' : dim(28)}`,
+            }}><span style={{ width: 18, height: 18, borderRadius: '50%', background: sky(s), flexShrink: 0 }} />{SETS[s]}</button>
+          )) : null}
         </div>
         <div
           ref={scroller}
@@ -247,6 +282,11 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
           </>)}
         </div>
       </div>
+      {picking && list ? (
+        <div style={{ flex: 1, minHeight: 0, display: openEntry ? 'none' : 'flex', flexDirection: 'column' }}>
+          <LibraryPick library={list} onClose={() => setPicking(false)} card={(e) => <ScriptCard entry={e} onClick={() => setOpenEntry(e)} />} />
+        </div>
+      ) : picking ? <Empty text={error || t('正在读取…')}><STBigButton title={t('返回')} onClick={() => setPicking(false)} style={{ width: 200 }} /></Empty> : null}
       {openEntry ? (
         <ScriptPage
           entry={openEntry} mine={mine.has(openEntry.id)} onBack={() => { clearLinkedScript(); setOpenEntry(null) }} onUse={(items) => { usedScript(openEntry.id); onUse(items) }}
@@ -384,6 +424,10 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
           </div>
         ) : null}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 760, margin: '0 auto', padding: '14px 16px 24px' }}>
+          {/* 分在哪几类 */}
+          <div style={{ ...rounded(15, 700), color: dim(72), textAlign: 'center', marginBottom: -6 }}>
+            {[...new Set([SETS[setOf(entry)], ...TAGS.filter(([v]) => hasTag(entry, v)).map(([, label]) => label)])].join(t('、'))}
+          </div>
           <div style={{ display: 'flex', justifyContent: 'space-around' }}>
             {counts.map((label, i) => (
               <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: 5, color: TEAM_INK[i] }}>
@@ -464,7 +508,7 @@ function UploadForm({ draft, onCancel, onDone }: {
 }) {
   const [name, setName] = useState(draft.name)
   const [author, setAuthor] = useState(draft.author)
-  const [tag, setTag] = useState(draft.tag)
+  const [tags, setTags] = useState<string[]>([])
   const [logo, setLogo] = useState(draft.logo)
   const [busy, setBusy] = useState(false)
   const compact = useCompact()
@@ -479,7 +523,7 @@ function UploadForm({ draft, onCancel, onDone }: {
     if (busy || !name.trim()) return
     setBusy(true)
     try {
-      const r = await uploadScript({ name: name.trim(), author: author.trim(), items: draft.items, tag, logo })
+      const r = await uploadScript({ name: name.trim(), author: author.trim(), items: draft.items, tags, logo })
       onDone(r.id, !!r.exists)
     } catch (e) {
       fail(t('没有传上去'), e)
@@ -499,16 +543,17 @@ function UploadForm({ draft, onCancel, onDone }: {
       <BackHeader title={t('上传剧本')} onBack={onCancel} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: '100%', maxWidth: 520, margin: '0 auto', paddingBottom: 24 }}>
         {/* 别人在剧本库里看到的样子 */}
-        <div style={{ width: compact ? 108 : 150, alignSelf: 'center' }}><ScriptCard entry={{ id: '', name: name.trim() || t('剧本名'), author: author.trim(), tag, at: 0, ...summary }} /></div>
+        <div style={{ width: compact ? 108 : 150, alignSelf: 'center' }}><ScriptCard entry={{ id: '', name: name.trim() || t('剧本名'), author: author.trim(), tags, at: 0, ...summary }} /></div>
         {field(t('剧本名'), name, setName, MAX_NAME)}
         {field(t('作者'), author, setAuthor, MAX_AUTHOR)}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={rounded(16, 800)}>{t('分类')}</div>
+          <div style={rounded(16, 800)}>{t('特点（可以不选）')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {TAGS.filter(([v]) => UPLOAD_TAGS.includes(v)).map(([v, label]) => (
-              <STChoice key={v} selected={tag === v} onClick={() => setTag(v)}><span style={rounded(15, 700)}>{label}</span></STChoice>
+              <STChoice key={v} selected={tags.includes(v)} onClick={() => setTags((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]))}><span style={rounded(15, 700)}>{label}</span></STChoice>
             ))}
           </div>
+          <div style={{ ...rounded(15), color: dim(70), lineHeight: 1.5 }}>{t('按用到的角色，会放在“{set}”里。', { set: SETS[scriptSet(summary.roles)] })}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={rounded(16, 800)}>{t('剧本 logo（可以没有）')}</div>

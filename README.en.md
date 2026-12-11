@@ -4,7 +4,7 @@
 
 <h1 align="center">Storyteller</h1>
 
-<p align="center">A grimoire for Storytellers running Blood on the Clocktower in person: load a script, build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Online play turned on, night info goes straight to players' phones.</p>
+<p align="center">A grimoire for Storytellers running Blood on the Clocktower in person. Pick one of more than 1,000 scripts from the built-in library, upload your own, or photograph a script sheet and let AI read it. Then build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Online play turned on, night info goes straight to players' phones.</p>
 
 <p align="center">
   <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>Open Storyteller</b></a>
@@ -32,7 +32,7 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 
 ### Running a game
 
-1. **Load a script**: upload a script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
+1. **Load a script**: pick one from the script library, or open your own script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
 2. **Player count**: tap the gear and use + − to set the number of players.
 3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
 4. **Deal characters**: hand the tablet around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
@@ -42,6 +42,16 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
 
 ![Night order](docs/images/en/night.jpg)
+
+### Script library
+
+More than 1,000 scripts, from official and tournament scripts to community homebrew. Open "Script library" under "Start game"; no sign-in needed. Most of them are in Chinese.
+
+- Search by script, author or character, filter by kind (beginner, tournament picks, small games, holiday themes and so on) and by character set, and sort by newest or most played.
+- Can't decide? Tap "AI pick": let AI surprise you, or say what you want, such as "several new players, less drunkenness and poison". It picks three scripts and says why.
+- Read every character and ability before you decide. Save favourites, or share a link that opens the script directly.
+- Sign in to upload your own scripts for everyone to find. You can delete your uploads at any time.
+- Only have a picture of the script? "Script from a photo" lets AI copy it out and fills in icons and night reminders for characters the library knows. Check it, fix anything off, then play it or upload it.
 
 ### On a phone
 
@@ -64,7 +74,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 1. In the gear panel choose "Online play" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
 2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
-3. Reuse the room for the next game: in the room panel choose "Same seats" or "Everyone picks again", and players don't need to enter the code again.
+3. Reuse the room for the next game: in the room panel choose to keep using the room. Players don't need to enter the code again, they just pick the seat they're sitting in now.
 
 ![Online play](docs/images/en/online.jpg)
 
@@ -143,7 +153,8 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 AI uses your own API key: Settings → AI, then choose a provider and enter your key and model. Supported: Claude, DeepSeek, OpenAI, Gemini, Qwen, Kimi, Zhipu, OpenRouter and any OpenAI-compatible API. In the browser, Claude or OpenRouter work best; some providers don't allow calls straight from a web page. The key is stored only in this browser and never uploaded anywhere else. Everything except AI works without a key. In English mode the AI answers in English.
 
 - **AI setup**: suggests a bag and the reasoning for the script and player count. After the draw, AI can also fill in what the Storyteller decides, such as the Drunk, the red herring and Demon bluffs.
-- **Script from a photo**: photograph a script sheet and AI turns it into script JSON.
+- **Pick a script with AI**: tap "AI pick" in the script library and AI chooses three of the 1,000+ scripts to suit you, with reasons.
+- **Script from a photo**: photograph a script sheet and AI reads the characters, abilities and night order. It tells you if the library already has the script, and marks anything worth checking against the picture.
 - **AI Storyteller advisor**: ask anything mid-game, such as "give the Savant two statements" or "how should I run tonight", and AI answers using the Grimoire and the game log.
 - **AI recap**: a long recap image with key turns, key info, how each team played and an MVP. Save it or share it. The winning team you choose at the end goes into the recap.
 - House rules written in Settings are followed by every AI feature.
@@ -151,6 +162,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 ## All features
 
 **Before the game**
+- Script library: more than 1,000 scripts to search, filter, save and share, and you can upload your own when signed in.
 - Load script JSON (official Script Tool scripts and full-data JSON, and messy files where possible), or build one from a photo with AI.
 - Storyteller setup: team counts by player count, characters that change the setup like [+1 Outsider], and duplicate characters.
 - Bag draw, Storyteller assignment, or random assignment.
@@ -179,7 +191,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - The recap page lists the whole game by setup, night and day, and marks the winner of finished games.
 
 **Settings**
-- Language: System, 中文 or English.
+- Language: 中文 or English.
 - Appearance: light, dark, or follow day and night.
 - Card layout, how deaths are toggled, default player count, notepad tiles, AI provider and house rules.
 - Character icons are cached on the device so they show offline; clear the cache in Settings.

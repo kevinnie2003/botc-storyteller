@@ -11,6 +11,7 @@ import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
 import { AIScriptImport } from '../ai/AIScriptImport'
 import { OPEN_IMPORT, resetImport } from '../ai/imageImport'
+import { OPEN_PICK } from '../ai/openPick'
 import { startTutorial } from '../tutorial'
 import { AccountCard } from '../account/AccountCard'
 import { clearLinkedScript, linkedScript } from '../net/library'
@@ -71,6 +72,13 @@ export function StartScreen() {
     const on = () => setShowAIImport(true)
     window.addEventListener(OPEN_IMPORT, on)
     return () => window.removeEventListener(OPEN_IMPORT, on)
+  }, [])
+  // AI 选好了剧本，点通知上的“查看”
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    const on = () => { setPicking(true); setShowLibrary(true) }
+    window.addEventListener(OPEN_PICK, on)
+    return () => window.removeEventListener(OPEN_PICK, on)
   }, [])
   const fileInput = useRef<HTMLInputElement>(null)
   const chooser = usePresence(showStartChooser, 200)
@@ -191,7 +199,7 @@ export function StartScreen() {
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
       <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} onLibrary={(id) => openFromImage({ id })} onUpload={(upload) => { if (useAccount.getState().user) openFromImage({ id: '', upload }); else askLogin(() => setShowAccount(true)) }} />
-      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || linkedScript()} upload={fromImage?.upload} onClose={() => { clearLinkedScript(); setShowLibrary(false); if (fromImage) { setFromImage(null); setShowAIImport(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || linkedScript()} picking={picking} upload={fromImage?.upload} onClose={() => { clearLinkedScript(); setShowLibrary(false); setPicking(false); if (fromImage) { setFromImage(null); setShowAIImport(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </div>

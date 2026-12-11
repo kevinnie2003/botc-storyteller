@@ -4,7 +4,7 @@ import type { LibraryEntry } from '../game/scriptLibrary'
 import type { Character } from '../game/types'
 import { addKnown, alike, buildScript, fillWritten, matchLibrary, parseRead, partialNames, scriptsFor, type KnownRoles } from './imageScript'
 
-const entry = (id: string, roles: string[], tag = 'folk'): LibraryEntry => ({ id, name: id, author: '', roles, counts: [roles.length, 0, 0, 0], demonIcons: [], tag, at: 0 })
+const entry = (id: string, roles: string[], tag = ''): LibraryEntry => ({ id, name: id, author: '', roles, counts: [roles.length, 0, 0, 0], demonIcons: [], tags: tag ? [tag] : [], at: 0 })
 const names = (s: string) => s.split('')
 
 describe('图片生成剧本', () => {
