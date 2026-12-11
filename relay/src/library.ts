@@ -8,7 +8,7 @@
 //   GET    /me/library              我上传的编号 {ids}
 //   POST   /me/library {name, author, items, tags, logo}  上传。tags 是特点（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
 //   DELETE /me/library/<id>         删掉我上传的
-//   POST   /admin/library {scripts: [{name, author, tags, items, logo}]}  导入一批（tools/library/import.mjs），已经有的只更新特点
+//   POST   /admin/library {scripts: [{name, author, tags, items, logo, id?}]}  导入一批（tools/library/import.mjs），已经有的只更新特点；带 id 的换掉那一份的内容，编号、收藏、开过几局都留着（大家上传的不换）
 //   DELETE /admin/library/<id>      删掉一份（作者不同意、乱传的）
 //   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
 //   GET    /admin/feedback、DELETE /admin/feedback/<n>   看反馈、处理完的删掉（tools/library/feedback.mjs）
@@ -79,7 +79,7 @@ export class Library extends DurableObject<object> {
   }
 
   /** 放进一份。userId 是上传的人，null 是管理接口导入的（不限数量、不限角色数） */
-  async add(raw: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
+  async add(raw: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown; id?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
     const name = typeof raw.name === 'string' ? raw.name.trim() : '', author = typeof raw.author === 'string' ? raw.author.trim() : ''
     if (!name) return { error: '请写上剧本名' }
     const items = cleanScript(raw.items, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR))
@@ -92,15 +92,18 @@ export class Library extends DurableObject<object> {
     const data = await gzip(text)
     // 上面等过别的，从这里开始不再等：两个人同时传同一份也只留一份
     const same = this.sql.exec<{ id: string; user_id: string | null }>('SELECT id, user_id FROM scripts WHERE key = ?', key).toArray()[0]
-    // 自己传过的，再传同名同作者的是改版：换成新的，编号不变
-    const old = userId ? this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0] : undefined
+    // 自己传过的，再传同名同作者的是改版：换成新的，编号不变。管理接口导入的写明换哪一份
+    const old = userId
+      ? this.sql.exec<{ id: string; at: number }>('SELECT id, at FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0]
+      : typeof raw.id === 'string' ? this.sql.exec<{ id: string; at: number }>('SELECT id, at FROM scripts WHERE id = ? AND user_id IS NULL', raw.id).toArray()[0] : undefined
     const tag = cleanTags(raw.tags, userId ? UPLOAD_TAGS : undefined).join(',')
     if (same && !(old && same.id === old.id)) {
       // 重新导入剧本大全：已经有的只更新特点（大家上传的不动）
       if (!userId && !same.user_id) { this.sql.exec('UPDATE scripts SET tag = ? WHERE id = ?', tag, same.id); this.indexCache = null }
       return { id: same.id, exists: true }
     }
-    const now = Date.now()
+    // 导入时换内容的不算新加的，“最新”里还排在原来的位置；加一毫秒让图片的网址变一下，不用存着的旧图
+    const now = !userId && old ? old.at + 1 : Date.now()
     if (userId && !old) {
       const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM scripts ${where}`, ...args).one().n
       if (count('WHERE user_id = ? AND at > ?', userId, now - DAY) >= UPLOADS_PER_DAY) return { error: '今天传得太多了，明天再传吧' }

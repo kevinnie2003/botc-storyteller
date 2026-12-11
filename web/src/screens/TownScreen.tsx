@@ -199,7 +199,7 @@ export function TownScreen() {
       if (s.predefinedTags !== prev.predefinedTags && JSON.stringify(s.predefinedTags) !== JSON.stringify(settings().notepadTags)) {
         settings().set('notepadTags', s.predefinedTags)
       }
-      // 用 AI 配的版，玩家抽完卡回到主界面时，直接接上“AI补完配版”
+      // 用 AI 配的版，玩家抽完卡回到主界面时，直接接上“AI 补完配版”
       if (!s.showSetup && prev.showSetup && s.gameState === 0 && s.aiSetupNotes !== '' && everyoneHasCharacter(s.playersAssignedCharacters)) {
         timers.push(window.setTimeout(() => setGame({ showAIPostDraw: true }), 600))
       }
@@ -248,8 +248,8 @@ export function TownScreen() {
               {gameState === 0 ? (
                 <div data-tour="setup.buttons" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 30 }}>
                   <button style={setupButton(150)} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
-                  <button style={setupButton(130, 20)} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI配版')}</button>
-                  <button style={setupButton(170, 20)} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI补完配版')}</button>
+                  <button style={setupButton(130, 20)} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI 配版')}</button>
+                  <button style={setupButton(170, 20)} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI 补完配版')}</button>
                 </div>
               ) : null}
             </div>

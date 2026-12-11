@@ -1,14 +1,19 @@
-// AI 面板共用的小组件和请求，对应 AISettingsView.swift 下半部分（AIPanelHeader、AIPillLabel、AIChip、AIProgressLine）
-// 以及 AISetupViews.swift 里的 aiRequestJSON
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+// AI 面板共用的外框、小组件和请求。新的 AI 面板用 AIPanel 包起来，底下放 AIActions（没填 Key、正在生成、平时的按钮都管好了），
+// 诉求用 AIWish，出错用 AIErrorText，手机和电脑同一份写法
+import { useEffect, useRef, useState } from 'react'
 import './ai.css'
-import { rounded } from '../ui/kit'
+import type { Character } from '../game/types'
+import { rounded, STChoice } from '../ui/kit'
+import { CachedImage } from '../ui/CachedImage'
+import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
+import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { CloseButton } from '../mobile/MobilePage'
 import { AISettings, aiSaveFailedReply, useAISettings } from './providers'
 import { AIError, aiExtractJSON, aiSendStreaming, chatMessage, type AIChatMessage } from './client'
 import { AISettingsView } from './AISettingsView'
+import { cancelAIJob, type AIJob, type AIJobIO } from './jobs'
 import { t } from '../i18n'
 
 /** AI 思考阶段的进度文字。模型的思考摘要多是英文夹着角色名，截出来是半句半句的，对说书人没用，只显示在思考 */
@@ -17,7 +22,7 @@ export function aiThinkingTail(_thinking: string): string {
 }
 
 /** 请求一个 JSON 对象；回复解析失败时自动再要一次，并把出错的原文存下来方便排查 */
-export async function aiRequestJSON(system: string, user: string, writingLabel: string, progress: (text: string) => void, effort = 'high'): Promise<Record<string, unknown>> {
+export async function aiRequestJSON(system: string, user: string, writingLabel: string, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>, effort = 'high'): Promise<Record<string, unknown>> {
   let messages: AIChatMessage[] = [chatMessage('user', user)]
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await aiSendStreaming({
@@ -25,6 +30,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
       messages,
       maxTokens: 16000,
       effort,
+      signal,
       onThinking: (thought) => progress(aiThinkingTail(thought)),
       onProgress: (partial) => {
         if (partial !== '') progress(attempt === 0 ? writingLabel : t('格式有误，正在重写…'))
@@ -51,72 +57,112 @@ export const isObject = (v: unknown): v is Record<string, unknown> =>
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-/** AI 面板的外框：.padding(20) + mainbg 底色 */
-export const aiPanelStyle = (spacing: number, padding: number | string = 20): React.CSSProperties => ({
-  display: 'flex', flexDirection: 'column', gap: spacing, padding, flex: 1, minHeight: 0,
-  background: 'var(--mainbg)', color: 'var(--ink)',
-})
+/** 宽屏上 AI 面板多宽（手机上 Sheet 总是整屏） */
+export const aiSheetWidth = 'min(calc(100vw - 48px), 800px)'
 
-/** 手机上 AI 面板的留白（底下的安全区 Sheet 已经留了） */
-export const aiCompactPadding = '10px 16px 12px'
+/** 字调淡 */
+export const faint = (n: number) => `color-mix(in srgb, var(--ink) ${n}%, transparent)`
 
-export { useKeyboardInset, keyboardMargins } from '../ui/keyboard'
-
-/** 各个 AI 面板共用的顶栏。齿轮打开 AI 设置 */
-export function AIPanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
+/** 设置改了（换了提供商、填了 Key）就重画，返回能不能用 */
+export function useAIReady(): boolean {
   useAISettings((s) => s.version + s.providerID)
-  const [showSettings, setShowSettings] = useState(false)
-  const configured = AISettings.isConfigured
-  const p = AISettings.provider
+  return AISettings.isConfigured
+}
+
+/**
+ * 各个 AI 面板共用的一页：顶栏（标题、现在用的模型、设置、关闭），中间能滑，底下一栏放这一步要点的按钮。
+ * 宽屏上外面的 Sheet 用 aiSheetWidth，字不会拉得太长
+ */
+export function AIPanel({ title, onClose, footer, children, scroll }: {
+  title: string
+  onClose: () => void
+  footer?: React.ReactNode
+  children: React.ReactNode
+  /** 中间那块自己要管滚动的（对话滚到底、回到原来的位置） */
+  scroll?: { ref: React.RefObject<HTMLDivElement | null>; onScroll?: () => void }
+}) {
   const compact = useCompact()
-  if (compact) {
-    // 手机上：标题下面一行小字写模型，右边齿轮和圆形关闭按钮
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexShrink: 0 }}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <div style={{ ...rounded(22, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{title}</div>
-          <div style={{
-            ...rounded(13), color: configured ? 'var(--ai-secondary)' : 'var(--ai-red)',
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>
-            {configured ? `${p.name} · ${AISettings.model(p)}` : t('未配置 AI')}
-          </div>
-        </div>
-        <button
-          onClick={() => setShowSettings(true)}
-          aria-label={t('AI 设置')}
-          style={{
-            width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <SFIcon name="gearshape" size={20} weight="bold" />
-        </button>
-        <CloseButton onClick={onClose} />
-        <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
-      </div>
-    )
-  }
+  const keyboard = useKeyboardInset(compact)
+  const side = compact ? 16 : 28
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <div style={{ ...rounded(24, 900), whiteSpace: 'nowrap' }}>{title}</div>
-      <div style={{ flex: 1 }} />
-      <div style={{
-        ...rounded(14), color: configured ? 'var(--ai-secondary)' : 'var(--ai-red)',
-        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
-      }}>
-        {configured ? `${p.name} · ${AISettings.model(p)}` : t('未配置 AI')}
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, background: 'var(--mainbg)', color: 'var(--ink)', ...keyboardMargins(keyboard) }}>
+      <AIPanelHeader title={title} onClose={onClose} />
+      <div ref={scroll?.ref} onScroll={scroll?.onScroll} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: `6px ${side}px 20px`, display: 'flex', flexDirection: 'column', gap: 14, flex: '1 0 auto' }}>{children}</div>
       </div>
-      <button onClick={() => setShowSettings(true)} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label={t('AI 设置')}>
-        <SFIcon name="gearshape" size={24} weight="bold" />
+      {footer ? (
+        <div style={{ flexShrink: 0, borderTop: `2px solid ${faint(15)}`, padding: `${compact ? 10 : 14}px ${side}px ${compact ? 12 : 18}px` }}>{footer}</div>
+      ) : null}
+    </div>
+  )
+}
+
+/** 顶栏。齿轮打开 AI 设置 */
+export function AIPanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  const ready = useAIReady()
+  const [showSettings, setShowSettings] = useState(false)
+  const compact = useCompact()
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexShrink: 0, padding: compact ? '10px 16px 8px' : '20px 28px 12px' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div style={{ ...rounded(compact ? 22 : 28, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{title}</div>
+        {ready ? (
+          <div style={{ ...rounded(13), color: 'var(--ai-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{AISettings.model(AISettings.provider)}</div>
+        ) : null}
+      </div>
+      <button
+        onClick={() => setShowSettings(true)}
+        aria-label={t('AI 设置')}
+        style={{
+          width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}
+      >
+        <SFIcon name="gearshape" size={20} weight="bold" />
       </button>
-      <button onClick={onClose} style={{ marginLeft: 10, color: 'var(--ink)' }} aria-label={t('关闭')}>
-        <SFIcon name="xmark.circle" size={24} weight="bold" />
-      </button>
+      <CloseButton onClick={onClose} />
       <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
     </div>
   )
 }
+
+/** 底下那栏的大按钮：并排时平分宽度 */
+export function AIButton({ text, filled, onClick, disabled, style }: { text: string; filled?: boolean; onClick: () => void; disabled?: boolean; style?: React.CSSProperties }) {
+  return (
+    <button className="ai-btn" onClick={onClick} disabled={disabled} style={{
+      ...rounded(17, 900), flex: '1 1 0', minWidth: 'fit-content', minHeight: 52, padding: '8px 14px', borderRadius: 16, border: '3px solid var(--ink)', textAlign: 'center', lineHeight: 1.2,
+      color: filled ? 'var(--paper)' : 'var(--ink)', background: filled ? 'var(--ink)' : 'var(--paper)', ...style,
+    }}>{text}</button>
+  )
+}
+
+/** 一排按钮 */
+export const AIButtons = ({ children }: { children: React.ReactNode }) => <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{children}</div>
+
+/**
+ * 要生成的地方都用它：没填 Key 时是“填好 AI Key 就能用”，正在生成时是进度和“停止”，平时是 children 里的按钮。
+ * has：已经有结果了，没填 Key 也照样能用结果
+ */
+export function AIActions({ name, job, has = false, children }: { name: string; job: AIJob | undefined; has?: boolean; children: React.ReactNode }) {
+  const ready = useAIReady()
+  const [settings, setSettings] = useState(false)
+  return (
+    <>
+      {job?.busy ? <AIBusy since={job.startedAt} text={job.progress} onStop={() => cancelAIJob(name)} />
+        : ready || has ? <AIButtons>{children}</AIButtons>
+          : <AIButtons><AIButton filled text={t('先填 AI Key')} onClick={() => setSettings(true)} /></AIButtons>}
+      <AISettingsView open={settings} onClose={() => setSettings(false)} />
+    </>
+  )
+}
+
+/** 出错的文字 */
+export const AIErrorText = ({ text, children }: { text: string | undefined; children?: React.ReactNode }) => text ? (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
+    <div className="ai-select-text" style={{ ...rounded(15, 700), lineHeight: 1.45, color: 'var(--ai-red)', wordBreak: 'break-word' }}>{text}</div>
+    {children}
+  </div>
+) : null
 
 export function AIPillLabel({ text, filled = false }: { text: string; filled?: boolean }) {
   const compact = useCompact()
@@ -124,7 +170,7 @@ export function AIPillLabel({ text, filled = false }: { text: string; filled?: b
     <span style={{
       ...rounded(compact ? 16 : 18, 700), display: 'inline-block', whiteSpace: 'nowrap',
       color: filled ? 'var(--paper)' : 'var(--ink)', background: filled ? 'var(--ink)' : 'var(--paper)',
-      padding: compact ? '7px 14px' : '8.5px 16.5px', borderRadius: 24, border: '3px solid var(--ink)', // iPad 的描边不占位置，减掉 1.5
+      padding: compact ? '7px 14px' : '8.5px 16.5px', borderRadius: 24, border: '3px solid var(--ink)',
     }}>{text}</span>
   )
 }
@@ -138,21 +184,73 @@ export function AIPillButton({ text, filled, onClick, disabled }: { text: string
   )
 }
 
-export function AIChip({ text, onClick, style }: { text: string; onClick: () => void; style?: React.CSSProperties }) {
-  const compact = useCompact()
+/** 诉求里加上、去掉一个预设的词，分隔号自己收拾好 */
+export function toggleWish(wish: string, chip: string): string {
+  const at = wish.indexOf(chip)
+  const parts = at < 0 ? [wish, chip] : [wish.slice(0, at), wish.slice(at + chip.length)]
+  return parts.map((s) => s.replace(/^[\s，；,;]+|[\s，；,;]+$/g, '')).filter(Boolean).join(t('；'))
+}
+
+/**
+ * 写诉求的地方：输入框和几个预设的词，点一下加上、再点去掉。
+ * 有结果以后收成一行，免得每次都要滑过它才看到结果；点开能改了再生成
+ */
+export function AIWish({ value, onChange, placeholder, chips = [], folded, maxLines = 4 }: {
+  value: string
+  onChange: (v: string) => void
+  placeholder: string
+  chips?: string[]
+  folded: boolean
+  maxLines?: number
+}) {
+  const [open, setOpen] = useState(false)
+  // 又生成了一次：收起来看新的
+  useEffect(() => { if (!folded) setOpen(false) }, [folded])
+  if (folded && !open) {
+    return (
+      <button onClick={() => setOpen(true)} style={{ ...rounded(15), display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ai-secondary)', textAlign: 'left', minHeight: 32, width: '100%' }}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value.trim() ? t('诉求：{wish}', { wish: value.trim() }) : t('没写诉求')}</span>
+        <SFIcon name="pencil" size={14} />
+      </button>
+    )
+  }
   return (
-    <button onClick={onClick} style={{
-      ...rounded(15, 600), color: 'var(--ink)', background: 'var(--paper)',
-      padding: '5px 11px', borderRadius: 16, border: '2px solid var(--ink)', textAlign: 'left', // 描边不占位置，减掉 1
-      ...(compact ? { minHeight: 36, padding: '6px 12px', borderRadius: 18 } : null),
-      ...style,
-    }}>{text}</button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <AITextField value={value} onChange={onChange} placeholder={placeholder} maxLines={maxLines} style={{ flex: 'none' }} />
+      {chips.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {chips.map((chip) => {
+            const on = value.includes(chip)
+            return (
+              <STChoice key={chip} selected={on} onClick={() => onChange(toggleWish(value, chip))} style={{ padding: '6px 12px', borderRadius: 12, borderWidth: 2, textAlign: 'left', ...(on ? null : { background: 'var(--paper)' }) }}>
+                <span style={rounded(15, on ? 800 : 600)}>{chip}</span>
+              </STChoice>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
-/** 一排自动换行的小按钮，对应 HFlow */
-export function AIFlow({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', width: '100%' }}>{children}</div>
+/** 卡片：粗描边、浅底 */
+export const aiCard: React.CSSProperties = { background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 16, padding: 13 }
+
+/** 按阵营写字用的颜色 */
+export const teamInk = (team: string): string =>
+  ({ townsfolk: 'var(--townsfolk)', outsider: 'var(--outsider)', minion: 'var(--minionInk)', demon: 'var(--demonInk)', traveler: 'var(--traveler)' } as Record<string, string>)[team] ?? 'var(--ink)'
+
+/** 一个角色：图标下面写名字，点一下看能力 */
+export function AIRole({ character: c, selected, onClick }: { character: Character; selected: boolean; onClick: () => void }) {
+  return (
+    <button aria-pressed={selected} onClick={onClick} style={{
+      width: 64, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '4px 0', borderRadius: 12, color: teamInk(c.team),
+      background: selected ? faint(10) : 'transparent',
+    }}>
+      <CachedImage url={c.imageURL} size={46} />
+      <span style={{ ...rounded(Array.from(c.name).length > 4 ? 12 : 14, 800), lineHeight: 1.2, textAlign: 'center', wordBreak: 'break-word' }}>{c.name}</span>
+    </button>
+  )
 }
 
 /** iOS 的 ProgressView（转圈） */
@@ -162,7 +260,7 @@ export function Spinner({ size = 20 }: { size?: number }) {
       {Array.from({ length: 8 }, (_, i) => (
         <line
           key={i} x1="10" y1="2.2" x2="10" y2="6.2"
-          stroke="var(--ai-spinner)" strokeWidth="2.2" strokeLinecap="round"
+          stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
           opacity={0.25 + (0.75 * i) / 7}
           transform={`rotate(${i * 45} 10 10)`}
         />
@@ -171,16 +269,21 @@ export function Spinner({ size = 20 }: { size?: number }) {
   )
 }
 
-/** 各个 AI 面板共用的进度行：转圈、当前在做什么、已经用了多少秒 */
-export function AIProgressLine({ since, text }: { since: number; text: string }) {
+/** 从开始到现在几秒，每秒走一下 */
+function useSeconds(since: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const seconds = Math.max(0, Math.floor((now - since) / 1000))
+  return Math.max(0, Math.floor((now - since) / 1000))
+}
+
+/** 进度行：转圈、当前在做什么、已经用了多少秒 */
+export function AIProgressLine({ since, text }: { since: number; text: string }) {
+  const seconds = useSeconds(since)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <Spinner />
       <span style={{ ...rounded(15, 600), color: 'var(--ai-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {t('{text}（{seconds} 秒）', { text, seconds })}
@@ -189,7 +292,22 @@ export function AIProgressLine({ since, text }: { since: number; text: string })
   )
 }
 
-/** TextField(axis: .vertical).lineLimit(1...n)，外面一圈 paper 底的描边框 */
+/** 正在生成：占着按钮的位置，进度、能先去做别的、停止 */
+export function AIBusy({ since, text, onStop, note = t('可以先关掉，好了会提醒你。') }: { since: number; text: string; onStop: () => void; note?: string }) {
+  const seconds = useSeconds(since)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52 }}>
+      <Spinner size={24} />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div role="status" style={{ ...rounded(16, 800), lineHeight: 1.3 }}>{t('{text}（{seconds} 秒）', { text, seconds })}</div>
+        <div style={{ ...rounded(13), color: 'var(--ai-secondary)' }}>{note}</div>
+      </div>
+      <AIPillButton text={t('停止')} onClick={onStop} />
+    </div>
+  )
+}
+
+/** 能长高的输入框，最多几行；电脑上回车发送，Shift 加回车换行 */
 export function AITextField({ value, onChange, placeholder, maxLines, fontSize = 17, onSubmit, style }: {
   value: string
   onChange: (v: string) => void
@@ -199,84 +317,65 @@ export function AITextField({ value, onChange, placeholder, maxLines, fontSize =
   onSubmit?: () => void
   style?: React.CSSProperties
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  const lineHeight = Math.round(fontSize * 1.3)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, lineHeight * maxLines)}px`
-  }, [value, lineHeight, maxLines])
+  const lineHeight = Math.round(fontSize * 1.35)
+  const box = useRef<HTMLDivElement>(null)
   return (
-    <div style={{
-      padding: 9, background: 'var(--paper)', borderRadius: 12, border: '2px solid var(--ink)', // 10 - 1
-      flex: 1, minWidth: 0, ...style,
-    }}>
-      <textarea
-        ref={ref}
-        className="ai-field"
-        rows={1}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (onSubmit && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-            e.preventDefault()
-            onSubmit()
-          }
-        }}
-        style={{ ...rounded(fontSize), lineHeight: `${lineHeight}px`, color: 'var(--ink)', overflowY: 'auto' }}
+    <div
+      ref={box}
+      onKeyDown={(e) => {
+        if (onSubmit && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+          e.preventDefault()
+          onSubmit()
+        }
+      }}
+      onClick={(e) => { if (e.target === box.current) box.current?.querySelector<HTMLElement>('[role=textbox]')?.focus() }}
+      style={{ padding: '10px 12px', background: 'var(--paper)', borderRadius: 14, border: '3px solid var(--ink)', flex: 1, minWidth: 0, cursor: 'text', ...style }}
+    >
+      <PlainTextArea
+        value={value} onChange={onChange} placeholder={placeholder} enterKeyHint={onSubmit ? 'send' : undefined}
+        style={{ ...rounded(fontSize), lineHeight: `${lineHeight}px`, minHeight: lineHeight, maxHeight: lineHeight * maxLines }}
       />
     </div>
   )
 }
 
-/** iOS 的 Toggle：左边是说明，右边是开关，.tint(.ink) */
-export function AIToggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
-  const compact = useCompact()
-  if (compact) {
-    // 手机上开关外面套一圈透明的点击区域，高 38
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
-        <button
-          role="switch"
-          aria-checked={on}
-          onClick={() => onChange(!on)}
-          style={{ width: 55, height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
-          <span style={{
-            width: 51, height: 31, borderRadius: 16, position: 'relative', display: 'block',
-            background: on ? 'var(--ink)' : 'var(--ai-switch-off)', transition: 'background .2s',
-          }}>
-            <span style={{
-              position: 'absolute', top: 2, left: on ? 22 : 2, width: 27, height: 27, borderRadius: '50%',
-              background: '#fff', boxShadow: '0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)', transition: 'left .2s',
-            }} />
-          </span>
-        </button>
-      </div>
-    )
-  }
+/** 开关：左边是说明，右边是开关 */
+export function AIToggle({ on, onChange, label, children }: { on: boolean; onChange: (v: boolean) => void; label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
-      <button
-        role="switch"
-        aria-checked={on}
-        onClick={() => onChange(!on)}
-        style={{
-          width: 51, height: 31, borderRadius: 16, flexShrink: 0, position: 'relative',
-          background: on ? 'var(--ink)' : 'var(--ai-switch-off)', transition: 'background .2s',
-        }}
-      >
-        <span style={{
-          position: 'absolute', top: 2, left: on ? 22 : 2, width: 27, height: 27, borderRadius: '50%',
-          background: '#fff', boxShadow: '0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)', transition: 'left .2s',
-        }} />
+      {/* 开关外面套一圈透明的点击区域 */}
+      <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} style={{ width: 55, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ width: 51, height: 31, borderRadius: 16, position: 'relative', display: 'block', background: on ? 'var(--ink)' : 'var(--ai-switch-off)', transition: 'background .2s' }}>
+          <span style={{
+            position: 'absolute', top: 2, left: on ? 22 : 2, width: 27, height: 27, borderRadius: '50%', background: on ? 'var(--paper)' : '#fff', transition: 'left .2s',
+            boxShadow: '0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)',
+          }} />
+        </span>
       </button>
     </div>
   )
+}
+
+/** AI 的一段回答：空行分段，“- ”“1. ”开头的排成列表，“# ”开头的当小标题，其他照行内的写法 */
+export function AIAnswer({ text }: { text: string }) {
+  const blocks: React.ReactNode[] = []
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line.trim() || /^\s*([-*_]\s*){3,}$/.test(line)) continue
+    const item = /^(\s*)(?:[-*•]|(\d+)[.、)])\s+(.*)$/.exec(line), title = /^\s*#{1,6}\s+(.*)$/.exec(line)
+    const gap = blocks.length === 0 ? 0 : lines[i - 1].trim() === '' ? 12 : 5
+    if (item) {
+      blocks.push(
+        <div key={i} style={{ display: 'flex', gap: 8, marginTop: gap, paddingLeft: Math.min(item[1].length, 4) * 5 }}>
+          <span style={{ flexShrink: 0, minWidth: 12, fontWeight: 800 }}>{item[2] ? `${item[2]}.` : '•'}</span>
+          <span style={{ minWidth: 0 }}><AIMarkdown text={item[3]} /></span>
+        </div>,
+      )
+    } else blocks.push(<div key={i} style={{ marginTop: title && blocks.length ? 14 : gap, ...(title ? { fontWeight: 900 } : null) }}><AIMarkdown text={title ? title[1] : line} /></div>)
+  }
+  return <div className="ai-select-text" style={{ ...rounded(17), lineHeight: 1.55, wordBreak: 'break-word' }}>{blocks}</div>
 }
 
 /** 模型偶尔会用 **加粗** 这类 Markdown，只认行内的写法（加粗、斜体、删除线、代码、链接），换行原样保留 */

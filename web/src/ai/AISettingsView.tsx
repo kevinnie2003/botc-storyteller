@@ -1,14 +1,15 @@
 // AI 设置，对应 iPad 版 AI/AISettingsView.swift（NavigationStack + Form，iPad 上是表单弹窗）
-// 存储的键名见 providers.ts 顶部
-import { useEffect, useState } from 'react'
+// 存储的键名见 providers.ts 顶部。改了马上存，点旁边空白处关掉也不会丢
+import { useRef, useState } from 'react'
 import './ai.css'
 import { Sheet } from '../ui/Sheet'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
-import { STChoice, STPageHeader, STRow, STSection, rounded } from '../ui/kit'
-import { AISettings, aiProviders, useAISettings, type AIConfig } from './providers'
+import { STChoice, STPageHeader, rounded } from '../ui/kit'
+import { AISettings, aiProviders, useAISettings, type AIConfig, type AIProvider } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
-import { keyboardMargins, useKeyboardInset } from './common'
+import { AIButton, aiCard, faint, Spinner } from './common'
+import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 
 export function AISettingsView({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -19,180 +20,128 @@ export function AISettingsView({ open, onClose }: { open: boolean; onClose: () =
   )
 }
 
+/** 模型列表最后一项：自己填模型 ID */
+const OTHER = '\u0000other'
+
+const saved = (p: AIProvider) => ({ apiKey: AISettings.apiKey(p), model: AISettings.model(p), baseURL: AISettings.baseURL(p) })
+
 function AISettingsBody({ onClose }: { onClose: () => void }) {
   const providerID = useAISettings((s) => s.providerID)
   const provider = aiProviders.find((p) => p.id === providerID) ?? aiProviders[0]
-  const [apiKey, setApiKey] = useState('')
-  const [model, setModel] = useState('')
-  const [baseURL, setBaseURL] = useState('')
+  const [{ apiKey, model, baseURL }, setForm] = useState(() => saved(AISettings.provider))
   const [fetchedModels, setFetchedModels] = useState<string[]>([])
-  const [status, setStatus] = useState('')
-  const [statusOK, setStatusOK] = useState(false)
+  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 自己填模型 ID */
+  const [typing, setTyping] = useState(false)
+  const [showURL, setShowURL] = useState(() => baseURL !== provider.defaultBaseURL || provider.defaultBaseURL === '')
   const compact = useCompact()
   const keyboard = useKeyboardInset(compact)
 
-  const load = () => {
-    const p = AISettings.provider
-    setApiKey(AISettings.apiKey(p))
-    setModel(AISettings.model(p))
-    setBaseURL(AISettings.baseURL(p))
+  /** 等的时候换了提供商，回来的就不显示了 */
+  const turn = useRef(0)
+
+  const models = [...(fetchedModels.length === 0 ? provider.defaultModels : fetchedModels)]
+  if (model !== '' && !typing && !models.includes(model)) models.unshift(model)
+
+  const change = (fields: Partial<{ apiKey: string; model: string; baseURL: string }>) => {
+    setForm((f) => ({ ...f, ...fields }))
+    setStatus(null)
+    if (fields.model !== undefined) AISettings.setModel(fields.model, provider)
+    if (fields.baseURL !== undefined) AISettings.setBaseURL(fields.baseURL.trim() === provider.defaultBaseURL ? '' : fields.baseURL, provider)
+    if (fields.apiKey !== undefined && !AISettings.setAPIKey(fields.apiKey, provider)) setStatus({ text: t('API Key 保存到浏览器失败'), ok: false })
+  }
+  const choose = (id: string) => {
+    AISettings.providerID = id
+    const p = AISettings.provider, form = saved(p)
+    turn.current++
+    setBusy(false)
+    setForm(form)
     setFetchedModels([])
-    setStatus('')
+    setStatus(null)
+    setTyping(false)
+    setShowURL(form.baseURL !== p.defaultBaseURL || p.defaultBaseURL === '')
   }
 
-  useEffect(load, [])
-
-  const modelChoices = (() => {
-    const list = [...(fetchedModels.length === 0 ? provider.defaultModels : fetchedModels)]
-    if (model !== '' && !list.includes(model)) list.unshift(model)
-    return list
-  })()
-
-  const currentConfig = (): AIConfig => ({
-    provider, baseURL: baseURL.trim(), apiKey: apiKey.trim(), model: model.trim(),
+  const config = (): AIConfig => ({ provider, baseURL: baseURL.trim(), apiKey: apiKey.trim(), model: model.trim() })
+  const ask = async (work: (current: () => boolean) => Promise<string>) => {
+    const mine = ++turn.current, current = () => turn.current === mine
+    setBusy(true)
+    setStatus(null)
+    const result = await work(current).then((text) => ({ text, ok: true }), (e) => ({ text: aiErrorText(e), ok: false }))
+    if (!current()) return
+    setStatus(result)
+    setBusy(false)
+  }
+  const fetchModels = () => ask(async (current) => {
+    const list = await aiListModels(config())
+    if (current()) { setFetchedModels([...list].sort()); setTyping(false) }
+    return t('获取到 {n} 个模型', { n: list.length })
   })
+  const test = () => ask(async () => {
+    await aiSend({ system: '', messages: [chatMessage('user', t('请只回复“连接成功”这四个字。'))], maxTokens: 2000, config: config() })
+    return t('连接成功，可以用了。')
+  })
+  const small = (text: string, onClick: () => void, disabled = false) => (
+    <div><STChoice selected={false} disabled={disabled} onClick={onClick}><span style={rounded(16, 700)}>{text}</span></STChoice></div>
+  )
+  const label = (text: string, children: React.ReactNode, hint?: React.ReactNode) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div style={rounded(17, 900)}>{text}</div>
+      {children}
+      {hint ? <div style={{ ...rounded(14), lineHeight: 1.45, color: 'var(--ai-secondary)' }}>{hint}</div> : null}
+    </div>
+  )
 
-  const save = () => {
-    const p = AISettings.provider
-    AISettings.setModel(model, p)
-    AISettings.setBaseURL(baseURL === p.defaultBaseURL ? '' : baseURL, p)
-    if (!AISettings.setAPIKey(apiKey, p)) {
-      setStatus(t('API Key 保存到浏览器失败'))
-      setStatusOK(false)
-    }
-  }
-
-  const fetchModels = async () => {
-    setBusy(true)
-    try {
-      const list = await aiListModels(currentConfig())
-      setFetchedModels([...list].sort())
-      setStatus(t('获取到 {n} 个模型', { n: list.length }))
-      setStatusOK(true)
-    } catch (e) {
-      setStatus(aiErrorText(e))
-      setStatusOK(false)
-    }
-    setBusy(false)
-  }
-
-  const testConnection = async () => {
-    setBusy(true)
-    setStatus('')
-    save()
-    try {
-      const reply = await aiSend({
-        system: '', messages: [chatMessage('user', t('请只回复“连接成功”这四个字。'))], maxTokens: 2000, config: currentConfig(),
-      })
-      setStatus(t('连接成功，模型回复：{reply}', { reply: Array.from(reply).slice(0, 40).join('') }))
-      setStatusOK(true)
-    } catch (e) {
-      setStatus(aiErrorText(e))
-      setStatusOK(false)
-    }
-    setBusy(false)
-  }
-
-  // 网页版用 app 自己的样子（和设置页一样的分块、粗描边），不模仿 iPad 上的系统表单
   return (
-    <div style={compact
-      // 手机上留白小一些，弹键盘时整页让开
-      ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '12px 16px 0', gap: 12, color: 'var(--ink)', ...keyboardMargins(keyboard) }
-      : { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '28px 28px 0', gap: 18, color: 'var(--ink)' }}>
-      <STPageHeader title={t('AI 设置')} onClose={() => { save(); onClose() }} />
-      <div className="scroll-hidden" style={compact
-        ? { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 24 }
-        : { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 28, paddingBottom: 30 }}>
-        <STSection title={t('提供商')}>
-          <STRow title={t('用哪家的 AI')} hint={provider.note}>
-            <Select
-              value={providerID}
-              options={aiProviders.map((p) => [p.id, p.name])}
-              onChange={(v) => {
-                save()
-                AISettings.providerID = v
-                load()
-              }}
-            />
-          </STRow>
-        </STSection>
-
-        <STSection title="API Key">
-          <STRow title={t('粘贴你自己的 Key')} hint={t('Key 只存在这个浏览器里，请求直接发给你选的提供商。')}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, color: 'var(--ink)', ...keyboardMargins(keyboard) }}>
+      <div style={{ padding: compact ? '12px 16px 10px' : '24px 28px 14px', flexShrink: 0 }}><STPageHeader title={t('AI 设置')} onClose={onClose} /></div>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '0 16px 20px' : '0 28px 24px' }}>
+        <div style={{ ...aiCard, padding: 16, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {label(t('提供商'), <Select label={t('提供商')} value={providerID} options={aiProviders.map((p) => [p.id, p.name])} onChange={choose} />, provider.note)}
+          {label('API Key', <>
             <input
-              style={field}
-              type="password"
-              placeholder={t('粘贴 API Key')}
-              autoCapitalize="off"
-              autoCorrect="off"
-              autoComplete="off"
-              spellCheck={false}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
+              style={field} type="password" aria-label="API Key" placeholder={t('粘贴你自己的 Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+              value={apiKey} onChange={(e) => change({ apiKey: e.target.value })}
             />
-          </STRow>
-        </STSection>
-
-        <STSection title={t('模型')}>
-          {modelChoices.length > 0 ? (
-            <STRow title={t('选择模型')}>
-              <Select value={model} options={modelChoices.map((m) => [m, m])} onChange={setModel} />
-            </STRow>
-          ) : null}
-          <STRow title={t('或者直接填模型 ID')} hint={t('图片生成剧本需要支持图片输入的模型。')}>
-            <input
-              style={field}
-              placeholder={t('模型 ID')}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-            />
-            <div>
-              <STChoice selected={false} disabled={busy || apiKey === ''} onClick={fetchModels}>
-                <span style={rounded(17, 700)}>{t('获取模型列表')}</span>
-              </STChoice>
-            </div>
-          </STRow>
-        </STSection>
-
-        <STSection title={t('接口地址')}>
-          <STRow title={t('一般不用改')} hint={t('用代理或者自己部署的服务时才需要填。')}>
-            <input
-              style={field}
-              type="url"
-              inputMode="url"
-              placeholder="https://..."
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={baseURL}
-              onChange={(e) => setBaseURL(e.target.value)}
-            />
-            {baseURL !== provider.defaultBaseURL && provider.defaultBaseURL !== '' ? (
-              <div>
-                <STChoice selected={false} onClick={() => setBaseURL(provider.defaultBaseURL)}>
-                  <span style={rounded(17, 700)}>{t('恢复默认地址')}</span>
-                </STChoice>
-              </div>
+            {provider.keyURL ? (
+              <a href={provider.keyURL} target="_blank" rel="noreferrer" style={{ ...rounded(15, 700), color: 'var(--ai-blue)', alignSelf: 'flex-start', padding: '3px 0' }}>
+                {t('去 {site} 创建 Key', { site: new URL(provider.keyURL).hostname })}
+              </a>
             ) : null}
-          </STRow>
-        </STSection>
-
-        <STSection title={t('测试')}>
-          <STRow title={t('发一句话测试连接')}>
-            <div>
-              <STChoice selected disabled={busy || apiKey === '' || model === ''} onClick={testConnection}>
-                <span style={rounded(17, 700)}>{busy ? t('请稍候…') : t('测试连接')}</span>
-              </STChoice>
-            </div>
-            {status !== '' ? (
-              <div className="ai-select-text" style={{ ...rounded(16, 600), lineHeight: 1.4, color: statusOK ? '#2e7d32' : 'var(--warningRed)' }}>{status}</div>
+          </>, t('Key 只存在这个浏览器里，请求直接发给你选的提供商。'))}
+          {label(t('模型'), <>
+            {models.length ? (
+              <Select label={t('模型')} value={typing ? OTHER : model} options={[...models.map((m): [string, string] => [m, m]), [OTHER, t('自己填模型 ID')]]}
+                onChange={(v) => { if (v === OTHER) setTyping(true); else { setTyping(false); change({ model: v }) } }} />
             ) : null}
-          </STRow>
-        </STSection>
+            {typing || !models.length ? (
+              <input
+                style={field} aria-label={t('模型 ID')} placeholder={t('模型 ID')} autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                value={model} onChange={(e) => { setTyping(true); change({ model: e.target.value }) }}
+              />
+            ) : null}
+            {small(t('获取模型列表'), () => { void fetchModels() }, busy || apiKey.trim() === '')}
+          </>, t('图片生成剧本需要支持图片输入的模型。'))}
+          {showURL ? label(t('接口地址'), <>
+            <input
+              style={field} type="url" inputMode="url" aria-label={t('接口地址')} placeholder="https://..." autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              value={baseURL} onChange={(e) => change({ baseURL: e.target.value })}
+            />
+            {baseURL !== provider.defaultBaseURL && provider.defaultBaseURL !== '' ? small(t('恢复默认地址'), () => change({ baseURL: provider.defaultBaseURL })) : null}
+          </>) : (
+            <button onClick={() => setShowURL(true)} style={{ ...rounded(15, 600), color: 'var(--ai-secondary)', display: 'flex', alignItems: 'center', gap: 4, minHeight: 32 }}>
+              <SFIcon name="chevron.right" size={14} weight="semibold" />{t('用代理或自己的服务，改接口地址')}
+            </button>
+          )}
+        </div>
+      </div>
+      <div style={{ flexShrink: 0, borderTop: `2px solid ${faint(15)}`, padding: compact ? '10px 16px 12px' : '12px 28px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {status ? <div role="status" className="ai-select-text" style={{ ...rounded(15, 700), lineHeight: 1.4, wordBreak: 'break-word', maxHeight: 110, overflowY: 'auto', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <AIButton filled text={busy ? t('请稍候…') : t('测试连接')} disabled={busy || apiKey.trim() === '' || model.trim() === ''} onClick={() => { void test() }} />
+          {busy ? <Spinner size={22} /> : null}
+        </div>
       </div>
     </div>
   )
@@ -204,13 +153,14 @@ const field: React.CSSProperties = {
 }
 
 /** 下拉选择：和输入框一样的粗描边框，右边上下箭头，点开是系统的选择列表 */
-function Select({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
+function Select({ label: name, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
   const label = options.find(([v]) => v === value)?.[1] ?? value
   return (
     <div style={{ ...field, position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       <SFIcon name="chevron.up.chevron.down" size={16} weight="bold" />
       <select
+        aria-label={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer', fontSize: 16 }}

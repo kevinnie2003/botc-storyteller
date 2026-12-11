@@ -336,6 +336,22 @@ describe('战绩统计', () => {
     const nope = achievements(playStats(no), null, no)
     for (const id of ['f4Day1', 'alsaahir', 'wizard', 'poppyGrower', 'heretic']) expect(nope.find((a) => a.id === id)?.done, id).toBe(false)
   })
+  it('刀不出鞘：精神病患者活了至少 2 个白天，白天没杀人', () => {
+    const base = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
+    const got = (perf: Partial<NonNullable<PlayRecord['perf']>>, role = '精神病患者') => {
+      const plays: PlayRecord[] = [{ ...play(role, true, true), team: 'minion', perf: { ...base, ...perf } }]
+      return achievements(playStats(plays), null, plays).find((a) => a.id === 'psychoCalm')?.done
+    }
+    expect(got({})).toBe(true)
+    expect(got({ death: 'executed', deathDay: 2 })).toBe(true)
+    expect(got({ death: 'night', deathDay: 3 })).toBe(true)
+    // 杀过人、第一天就死了、第二夜就死了、中途才换成的都不算
+    expect(got({ psychoKill: true })).toBe(false)
+    expect(got({ death: 'executed', deathDay: 1 })).toBe(false)
+    expect(got({ death: 'night', deathDay: 2 })).toBe(false)
+    expect(got({ roleChanges: 1 })).toBe(false)
+    expect(got({}, '刺客')).toBe(false)
+  })
   it('角色专属（第四批）', () => {
     const perf = { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3 }
     const plays: PlayRecord[] = [
@@ -401,7 +417,7 @@ describe('战绩统计', () => {
     for (const id of ['goblin', 'klutz']) expect(none.find((a) => a.id === id)?.done, id).toBe(false)
   })
   it('稀有：手挑的；分级的到了最高一级', () => {
-    expect(isRare('golemPunch', 0)).toBe(true)
+    expect(isRare('slayerShot', 0)).toBe(true)
     expect(isRare('hagChef', 1)).toBe(false)
     expect(isRare('games', 3)).toBe(false)
     expect(isRare('games', 4)).toBe(true)

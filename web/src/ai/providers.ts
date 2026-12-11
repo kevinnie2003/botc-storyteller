@@ -19,7 +19,9 @@ export interface AIProvider {
   defaultBaseURL: string
   defaultModels: string[]
   usesMaxCompletionTokens?: boolean
-  note: string
+  /** 在哪个网页创建 Key */
+  keyURL?: string
+  note?: string
 }
 
 export const aiProviders: AIProvider[] = [
@@ -27,48 +29,49 @@ export const aiProviders: AIProvider[] = [
     id: 'anthropic', name: 'Claude (Anthropic)', style: 'anthropic',
     defaultBaseURL: 'https://api.anthropic.com',
     defaultModels: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
-    note: t('支持图片。在 platform.claude.com 创建 API Key。'),
+    keyURL: 'https://platform.claude.com/settings/keys',
   },
   {
     id: 'deepseek', name: 'DeepSeek', style: 'openAI',
     defaultBaseURL: 'https://api.deepseek.com',
     defaultModels: ['deepseek-v4-pro', 'deepseek-flash'],
-    note: t('在 platform.deepseek.com 创建 API Key。'),
+    keyURL: 'https://platform.deepseek.com/api_keys',
   },
   {
     id: 'openai', name: 'OpenAI', style: 'openAI',
     defaultBaseURL: 'https://api.openai.com/v1',
     defaultModels: [], usesMaxCompletionTokens: true,
-    note: t('填好 Key 后点“获取模型列表”选择模型。'),
+    keyURL: 'https://platform.openai.com/api-keys',
   },
   {
     id: 'gemini', name: 'Gemini (Google)', style: 'openAI',
     defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModels: [],
-    note: t('使用 Google 的 OpenAI 兼容接口。填好 Key 后点“获取模型列表”。'),
+    keyURL: 'https://aistudio.google.com/apikey',
   },
   {
     id: 'qwen', name: t('通义千问 (阿里云百炼)'), style: 'openAI',
     defaultBaseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     defaultModels: [],
-    note: t('填好 Key 后点“获取模型列表”选择模型。'),
+    keyURL: 'https://bailian.console.aliyun.com',
   },
   {
     id: 'moonshot', name: t('Kimi (月之暗面)'), style: 'openAI',
     defaultBaseURL: 'https://api.moonshot.cn/v1',
     defaultModels: [],
-    note: t('填好 Key 后点“获取模型列表”选择模型。'),
+    keyURL: 'https://platform.moonshot.cn/console/api-keys',
   },
   {
     id: 'zhipu', name: t('智谱 GLM'), style: 'openAI',
     defaultBaseURL: 'https://open.bigmodel.cn/api/paas/v4',
     defaultModels: [],
-    note: t('填好 Key 后手动填写模型 ID。'),
+    keyURL: 'https://open.bigmodel.cn',
   },
   {
     id: 'openrouter', name: 'OpenRouter', style: 'openAI',
     defaultBaseURL: 'https://openrouter.ai/api/v1',
     defaultModels: [],
+    keyURL: 'https://openrouter.ai/keys',
     note: t('可以用一个 Key 访问多家模型。'),
   },
   {
