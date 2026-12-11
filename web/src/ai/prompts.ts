@@ -443,69 +443,62 @@ ${tagLines.join('、')}`
 
 // MARK: 图片生成剧本 JSON
 
-export const scriptImportSystem = `你要把一张血染钟楼（Blood on the Clocktower）剧本图片转成可导入的自定义剧本 JSON。
+/** 读图：只照图抄。图标、夜晚提示、提醒标记由程序从剧本库补（imageScript.ts），库里没有的再用 scriptFillSystem 写 */
+export const scriptImportSystem = `你要照着一张血染钟楼（Blood on the Clocktower）剧本图片，把上面的内容一字不差地抄成 JSON。
 
-图片的结构：中间是按阵营分组的角色和能力；左右两侧各有一列小图标，左侧是首个夜晚的行动顺序，右侧是其他夜晚的行动顺序。
+图片的结构：中间是按阵营分组的角色和能力；左右两侧常常各有一列小图标，左侧是首个夜晚的行动顺序，右侧是其他夜晚的行动顺序。
 
-一、读图。逐项照抄，以图为准，不要凭记忆替换成官方版本的文字，很多剧本会改动能力描述。
-- 剧本名、作者（“剧本作者：”后面的名字）。
-- 每个角色：名称、阵营（镇民 / 外来者 / 爪牙 / 恶魔 / 传奇角色 / 奇遇角色）、完整能力文字，包括方括号里的设置说明，如 [+1 外来者]。
-- 角色下方灰底的“相克规则”小字。
-- 顶部卷轴框里的剧本特殊规则（字很小，尽力辨认）。
-- 左侧图标列是首个夜晚顺序，右侧是其他夜晚顺序。把每个图标和正文里的角色图标对上。写着“爪”“魔”的圆形字是爪牙信息和恶魔信息，月亮和太阳是黄昏和黎明，它们都不是角色。
-- 页脚说明，如“某角色为可选角色”。
-
-二、只输出一个 JSON 对象，不要输出别的文字。字符串里需要引号时用中文引号“”，不要用英文双引号，也不要在 JSON 前后加任何说明：
+只输出一个 JSON 对象，不要输出别的文字。字符串里需要引号时用中文引号“”，不要用英文双引号。键的顺序照下面的写，names 一定要写在 roles 前面：
 {
-  "script": [ ... ],
+  "name": "剧本名",
+  "author": "作者（“剧本作者：”后面的名字），没写就留空",
+  "names": ["图上全部角色的名字，按镇民、外来者、爪牙、恶魔、传奇/奇遇的顺序"],
+  "roles": [{"name": "角色名", "team": "townsfolk | outsider | minion | demon | fabled", "ability": "能力全文"}],
+  "first": ["首个夜晚的顺序，写角色名"],
+  "other": ["其他夜晚的顺序，写角色名"],
+  "rules": [{"name": "规则标题", "skill": "规则全文"}],
+  "jinxes": [{"a": "角色A", "b": "角色B", "text": "相克规则原文"}],
   "notes": ["需要说书人拍板的问题"]
 }
 
-script 是数组。第一项是：
-{"id": "_meta", "logo": "", "name": "剧本名", "author": "作者", "status": []}
-顶部卷轴框里的剧本特殊规则放进 status：[{"name": "规则标题", "skill": "规则全文"}]。
-
-其后每个角色一项，按 镇民 → 外来者 → 爪牙 → 恶魔 → 传奇/奇遇 的顺序：
-{
-  "id": "<剧本拼音缩写>_<角色拼音>",
-  "name": "角色名",
-  "team": "townsfolk | outsider | minion | demon | fabled",
-  "officialId": "",
-  "image": "",
-  "setup": false,
-  "ability": "能力全文",
-  "edition": "custom",
-  "reminders": ["提醒标记"],
-  "remindersGlobal": [],
-  "firstNight": 0,
-  "otherNight": 0,
-  "firstNightReminder": "",
-  "otherNightReminder": ""
-}
-
-字段规则：
-- id：用自定义 id，不要直接用官方英文 id。
-- officialId：如果这个角色是官方角色，或者明显是基于某个官方角色改的，填官方英文 id（小写加下划线，如 fortune_teller、scarlet_woman、imp），程序会用它去找图标。不确定或者是自创角色就留空字符串。image 一律留空，不要编造链接。
-- setup：能力里有方括号设置说明，或者像酒鬼、提线木偶、疯子那样影响开局配置时为 true。
-- firstNight / otherNight：不行动为 0，数值只表示先后。首夜里排在爪牙/恶魔信息之前的角色用 3.1、3.2、3.3……，之后的用 3100、3200、3300……。其他夜晚用 10、20、30……。顺序以图片两侧的图标列为准。侧边没有图标的角色两个夜晚都是 0，即使官方有夜晚行动。
-- firstNightReminder / otherNightReminder：给说书人看的夜晚提示语。官方角色用通行的提示语，能力被改过的按改后的能力写；自创角色按能力写，写法如“唤醒 X，让他选择一名玩家……”。不行动的留空。
-- reminders：这个角色会用到的提醒标记。官方角色用常见标记名（中毒、死亡、失去能力、醉酒、保护……），自创角色按能力起名。
-- remindersGlobal：像酒鬼、提线木偶、疯子这类“玩家以为自己是别的角色”的，把“是酒鬼”“是提线木偶”“是疯子”这样的标记放这里，而不是 reminders。
-- 相克规则：每条写成单独一项 {"id": "<剧本缩写>_jinx_<序号>", "name": "角色A & 角色B", "team": "a jinxed", "ability": "规则原文"}，放在数组最后。
-- 奇遇角色的 team 写 fabled。
-- “可选角色”在格式里没有对应字段，正常列入。
-
-- firstNightReminder 和 otherNightReminder 每条控制在一两句话以内。
+- ability：逐字照抄，以图为准，不要凭记忆换成官方版本的文字，很多剧本会改动能力描述。“每个夜晚*”的星号、方括号里的设置说明（如 [+1 外来者]）都要抄上。
+- team：奇遇角色写 fabled。“某角色为可选角色”的照常列入。
+- first、other：以图片两侧的图标列为准，把每个图标和正文里的角色图标对上，从上到下写。写着“爪”“魔”的圆形字在 first 里写成“爪牙信息”“恶魔信息”；月亮和太阳是黄昏和黎明，不写。侧边没有图标的角色不写，即使官方有夜晚行动。图上根本没有这两列时，按官方的夜晚顺序和能力排，并在 notes 里说一声。
+- rules：图上卷轴框、方框里的剧本特殊规则（字很小，尽力辨认）。没有就给空数组。
+- jinxes：角色下方灰底的“相克规则”小字。没有就给空数组。
 
 notes 的要求很严格，因为说书人没有时间读长文：
 - 只写需要说书人拍板、而且你自己无法从图上确定的事。典型的是：某处小字看不清你在两个读法之间拿不准、某个图标对不上是哪个角色、夜晚顺序里某个位置无法确定。
 - 每条写成一个可以直接回答的问题，不超过 30 个字，并带上你目前采用的读法。例如：“‘祭司’的能力第二句看不清，目前写的是‘每晚*’，对吗？”
 - 最多 5 条，按重要程度排序。没有拿不准的地方就给空数组。
-- 不要汇报你做了什么。照图抄写、能力和官方版本不同、自己补写了提示语和提醒标记、哪些角色没有 officialId，这些都不用写。`
+- 不要汇报你做了什么，能力和官方版本不同也不用写。`
+
+/** 剧本库里没有的角色：补图标编号、提示语和提醒标记 */
+export const scriptFillSystem = `你在帮血染钟楼（Blood on the Clocktower）的说书人准备一个剧本。下面是几个角色的名字、阵营、能力和哪个夜晚行动，请给每个角色补上说书人用的资料。
+
+只输出一个 JSON 对象，不要输出别的文字。字符串里需要引号时用中文引号“”，不要用英文双引号：
+{"roles": [{
+  "name": "角色名，和给你的一字不差",
+  "officialId": "",
+  "setup": false,
+  "reminders": ["提醒标记"],
+  "remindersGlobal": [],
+  "firstNightReminder": "",
+  "otherNightReminder": ""
+}]}
+
+- officialId：如果这个角色是官方角色，或者明显是基于某个官方角色改的，填官方英文 id（小写加下划线，如 fortune_teller、scarlet_woman、imp），程序会用它去找图标。不确定或者是自创角色就留空字符串。
+- setup：能力里有方括号设置说明，或者像酒鬼、提线木偶、疯子那样影响开局配置时为 true。
+- firstNightReminder / otherNightReminder：给说书人看的夜晚提示语，一两句话，写法如“唤醒 X，让他选择一名玩家……”。按给你的能力写，那个夜晚不行动就留空。
+- reminders：这个角色会用到的提醒标记，用常见的名字（中毒、死亡、失去能力、醉酒、保护……），没有就给空数组。
+- remindersGlobal：像酒鬼、提线木偶、疯子这类“玩家以为自己是别的角色”的，把“是酒鬼”这样的标记放这里，而不是 reminders。`
+
+export const scriptFillUser = (roles: { name: string; team: string; ability: string; first: boolean; other: boolean }[]): string =>
+  roles.map((r) => `- ${r.name}（${r.team}，${r.first ? '首夜行动' : '首夜不行动'}，${r.other ? '其他夜晚行动' : '其他夜晚不行动'}）：${r.ability}`).join('\n')
 
 export const scriptRefineSystem = `你之前把一张血染钟楼（Blood on the Clocktower）剧本图片转成了剧本 JSON。现在说书人看过结果，提出了修改意见或者回答了你的问题。请按他的意思修改。
 
-你会收到：剧本图片、当前的剧本 JSON、还没解决的待确认问题、说书人的话。
+你会收到：剧本图片（可能没有）、当前的剧本 JSON、还没解决的待确认问题、说书人的话。
 
 规则：
 - 只改说书人提到的地方，其他内容一律不动。需要时重新看图片核对。
@@ -535,7 +528,4 @@ ${pending}
 ${instruction}`
 }
 
-export function scriptImportUser(extra: string): string {
-  const e = extra.trim()
-  return '请把这张剧本图片转成 JSON。' + (e === '' ? '' : `\n补充说明：${e}`)
-}
+export const scriptImportUser = '请把这张剧本图片抄成 JSON。'

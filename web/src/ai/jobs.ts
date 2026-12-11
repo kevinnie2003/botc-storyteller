@@ -101,6 +101,11 @@ export async function runAIJob<T>(name: string, key: string, opts: { title: stri
       error = ''
       break
     } catch (e) {
+      // 自己取消的：当没跑过，不弹通知
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        useJobs.setState({ [name]: undefined })
+        return undefined
+      }
       error = aiErrorText(e)
       if (!hidden || !wasCut(e) || attempt >= 1) break
     } finally {

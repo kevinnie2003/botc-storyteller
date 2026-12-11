@@ -12,7 +12,7 @@ import { AccountCard } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
-import { iconFull, iconThumb } from '../ui/iconThumb'
+import { preloadIcon } from '../ui/iconThumb'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
@@ -608,12 +608,7 @@ function usePrefetchIcons() {
     if (!script) return
     const urls = [...script.characters, ...(script.travelers ?? []), ...(script.fabled ?? [])].map((c) => c.imageURL).filter((u) => /^https?:/.test(u))
     const timer = window.setTimeout(() => {
-      for (const url of new Set(urls)) {
-        const img = new Image()
-        img.referrerPolicy = 'no-referrer'
-        img.onerror = () => { if (img.src !== iconFull(url)) img.src = iconFull(url) }
-        img.src = iconThumb(url)
-      }
+      for (const url of new Set(urls)) preloadIcon(url)
     }, 3000)
     return () => window.clearTimeout(timer)
   }, [script])
@@ -1087,7 +1082,7 @@ function RoleHold({ role, label = t('长按查看我的角色'), lockable = fals
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
   // 先把角色图标下载好，长按显示时不会空着
-  useEffect(() => { if (role.imageURL) new Image().src = role.imageURL }, [role.imageURL])
+  useEffect(() => { preloadIcon(role.imageURL, 96) }, [role.imageURL])
   return (
     <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
       <button
@@ -1145,7 +1140,7 @@ function GrimoireOnce({ id, grimoire }: { id: string; grimoire: GrimoireInfo }) 
   }, [id])
   // 先把图标下载好，打开时不会空着
   useEffect(() => {
-    for (const r of [...grimoire.seats.map((s) => s.role), ...grimoire.bluffs]) if (r.imageURL) new Image().src = r.imageURL
+    for (const r of [...grimoire.seats.map((s) => s.role), ...grimoire.bluffs]) preloadIcon(r.imageURL)
   }, [grimoire])
   const open = () => {
     try { localStorage.setItem(GRIMOIRE_OPENED_KEY, id) } catch { /* 存不了就算了 */ }
