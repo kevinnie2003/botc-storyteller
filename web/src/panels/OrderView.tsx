@@ -1,7 +1,8 @@
 // 夜晚唤醒顺序：正在叫的那行框起来，叫过的变淡打勾，底下“下一个”按顺序往下叫
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
-import type { OrderInfo } from '../game/types'
+import type { OrderInfo, Reminder } from '../game/types'
+import { teamIdColor } from '../game/teams'
 import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
@@ -38,9 +39,27 @@ function wake(info: OrderInfo) {
 const rowTitle = (info: OrderInfo) =>
   `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : info.playerID <= -4 ? `${t('不在场')} ` : ''}${info.characterName}`
 
-function NightRow({ info, isAlive, awake, done, quiet }: {
+/** 这个人身上的标签（中毒、醉酒这类），给信息时一眼看到该不该给假的；“死亡”不列，名字后面已经写了 */
+function RowTags({ tags }: { tags: Reminder[] }) {
+  const shown = tags.filter((r) => r.effect !== '死亡' && r.effect !== 'Dead') // i18n-ignore 标签名是剧本数据
+  if (!shown.length) return null
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '2px 0 3px' }}>
+      {shown.map((r, i) => (
+        <span key={i} style={{
+          ...rounded(13, 800), lineHeight: 1.25, padding: '1px 7px', borderRadius: 9, color: 'var(--goodTextBg)', background: teamIdColor(r.team),
+          ...(r.isReversed ? { textDecoration: 'line-through', background: 'color-mix(in srgb, var(--ink) 35%, transparent)' } : {}),
+        }}>{r.from ? `${r.effect} · ${r.from}` : r.effect}</span>
+      ))}
+    </div>
+  )
+}
+
+function NightRow({ info, isAlive, awake, done, quiet, tags = [] }: {
   info: OrderInfo
   isAlive: boolean
+  /** 这个座位身上的标签 */
+  tags?: Reminder[]
   awake: boolean
   /** 今晚叫过了 */
   done: boolean
@@ -65,6 +84,7 @@ function NightRow({ info, isAlive, awake, done, quiet }: {
         <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
           {rowTitle(info)}{isAlive ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${t('已死亡')}`}</span>}
         </div>
+        {quiet ? null : <RowTags tags={tags} />}
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
         {/* 说书人联机：开着房间时，发信息、让他选 */}
         {quiet ? null : <div style={{ color: 'var(--ink)' }}><OrderActions info={info} /></div>}
@@ -162,7 +182,7 @@ export function OrderView() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>
           {rows.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet={absent(info)}
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
               awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}

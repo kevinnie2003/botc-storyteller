@@ -1,5 +1,5 @@
 // 整局记录，对应 SubViews/conversation/ConversationView.swift；存长图对应 SaveConversation.swift 的 exportGameLog
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Character, GameLogEntry } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
@@ -11,6 +11,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { ConversationLogView } from './ConversationLog'
+import { logsOfSeat } from '../game/logSeat'
 import { MenuPicker, OverlayLayer, PanelHeader, panelHeight, stroke, systemGreen } from './common'
 import { renderToPng, saveImages, timestampName } from './exportImage'
 import { useHost } from '../net/host'
@@ -39,6 +40,29 @@ export async function exportGameLog(width: number, playersAssignedCharacters: Ch
   return saveImages(images)
 }
 
+/** 记录顶上一排：全部、1、2、3……点一个只看和这个座位有关的记录，再点一次回到全部 */
+function SeatFilter({ count, seat, onPick, compact = false }: { count: number; seat: number; onPick: (seat: number) => void; compact?: boolean }) {
+  const size = compact ? 34 : 38
+  const chip = (on: boolean): React.CSSProperties => ({
+    ...rounded(compact ? 15 : 17, 800), flexShrink: 0, minWidth: size, height: size, padding: '0 10px', borderRadius: size / 2,
+    border: '2px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+  })
+  return (
+    <div className="scroll-hidden" style={{ flexShrink: 0, overflowX: 'auto', borderBottom: '2px solid color-mix(in srgb, var(--ink) 25%, transparent)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: compact ? '8px 10px' : '4px 24px 10px', width: 'max-content' }}>
+        <button aria-pressed={seat < 0} onClick={() => onPick(-1)} style={chip(seat < 0)}>{t('全部')}</button>
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} aria-pressed={seat === i} aria-label={t('只看 {n}号', { n: i + 1 })} onClick={() => onPick(seat === i ? -1 : i)} style={{ ...chip(seat === i), padding: 0 }}>{i + 1}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Empty() {
+  return <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0' }}>{t('还没有和这个座位有关的记录')}</div>
+}
+
 function ConversationView() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const allLogs = useGame((s) => s.allLogs)
@@ -49,6 +73,9 @@ function ConversationView() {
   const [inputText, setInputText] = useState('')
   const [exportedMessage, setExportedMessage] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
+  // 只看一个座位（从 0 数），-1 是全部
+  const [seat, setSeat] = useState(-1)
+  const only = useMemo(() => (seat >= 0 ? logsOfSeat(allLogs, seat) : undefined), [allLogs, seat])
 
   const scrollToBottom = (smooth: boolean) => {
     const el = scroller.current
@@ -58,6 +85,7 @@ function ConversationView() {
   // 换成手机或大屏布局时也滚到底
   useLayoutEffect(() => { scrollToBottom(false) }, [compact])
   useEffect(() => { scrollToBottom(true) }, [allLogs.length])
+  useLayoutEffect(() => { scrollToBottom(false) }, [seat])
 
   useEffect(() => {
     if (!exportedMessage) return
@@ -125,9 +153,11 @@ function ConversationView() {
               outline: `2.5px solid ${systemGreen}`, outlineOffset: -1.25, animation: 'st-fade .2s ease-out',
             }}>{exportedMessage}</div>
           ) : null}
+          <SeatFilter count={players.length} seat={seat} onPick={setSeat} compact />
           <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
             <div style={{ padding: '12px 10px 20px' }}>
-              <ConversationLogView allLogs={allLogs} playerCount={players.length} compact />
+              <ConversationLogView allLogs={allLogs} playerCount={players.length} compact only={only} />
+              {only && only.size === 0 ? <Empty /> : null}
             </div>
           </div>
           {/* 底栏：谁说的、说了什么、记下（只记进记录） */}
@@ -189,10 +219,12 @@ function ConversationView() {
           </button>
         </PanelHeader>
 
+        <SeatFilter count={players.length} seat={seat} onPick={setSeat} />
         <div style={{ flex: 1, minHeight: 0, padding: '0 10px' }}>
           <div ref={scroller} style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
             <div style={{ padding: '12px 14px 20px' }}>
-              <ConversationLogView allLogs={allLogs} playerCount={players.length} />
+              <ConversationLogView allLogs={allLogs} playerCount={players.length} only={only} />
+              {only && only.size === 0 ? <Empty /> : null}
             </div>
           </div>
         </div>
