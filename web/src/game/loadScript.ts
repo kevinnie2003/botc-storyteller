@@ -5,6 +5,7 @@ import {
   demonCharacter, demonInfo, evilCharacter, evilReminder, fabledCharactersGlobal, fabledRemindersGlobal,
   goodCharacter, goodReminder, minionCharacter, minionInfo, travelerCharactersGlobal, travelerRemindersGlobal,
 } from './builtins'
+import { defaultInfoOrder, setInfoOrder } from './nightOrder'
 import { expandOfficialRoles, officialDemonInfo, officialMinionInfo, officialRoles } from './officialRoles'
 import { isEnglish, t } from '../i18n'
 
@@ -39,6 +40,8 @@ export interface LoadedScript {
   jinxList: Jinx[]
   playName: string
   playAuthor: string
+  /** “所有爪牙”“恶魔”在首夜顺序里的位置 */
+  infoOrder: [number, number]
   alertMessage: string
 }
 
@@ -68,6 +71,26 @@ function translated<T extends Character | Reminder>(x: T): T {
   return { ...x, from: t(x.from), effect: t(x.effect) }
 }
 
+/**
+ * 剧本自己写的特殊规则（“负伤”“天气事件”，或者醉酒、疯狂的解释），都在 _meta 里，几种写法：
+ * state [{stateName, stateDescription}]、status [{name, skill}]、bootlegger ["私货规则原文"]
+ */
+export function scriptRules(meta: Record<string, unknown>): Jinx[] {
+  const out: Jinx[] = []
+  const add = (name: unknown, text: unknown) => {
+    const description = typeof text === 'string' ? text.replace(/<br\s*\/?>/gi, '\n').trim() : ''
+    const title = (typeof name === 'string' && name.trim()) || t('特殊规则')
+    if (description && !out.some((r) => r.name === title && r.description === description)) out.push({ name: title, imageURL: '', type: 0, description })
+  }
+  for (const key of ['status', 'state']) {
+    for (const x of Array.isArray(meta[key]) ? (meta[key] as Record<string, unknown>[]) : []) {
+      if (x && typeof x === 'object') add(x.name ?? x.stateName, x.skill ?? x.stateDescription ?? x.stateDesc)
+    }
+  }
+  for (const x of Array.isArray(meta.bootlegger) ? (meta.bootlegger as unknown[]) : []) add(t('私货商人'), x)
+  return out
+}
+
 export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   // 只写 id 的官方角色（英文官方剧本）先补全
   const { items: playJSON, expanded } = expandOfficialRoles(rawJSON)
@@ -80,8 +103,8 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   let playName = ''
   let playAuthor = ''
   let alertMessage = ''
-  minionInfo.order = expanded ? officialMinionInfo : 4.5
-  demonInfo.order = expanded ? officialDemonInfo : 7.5
+  let writtenMinion = 0
+  let writtenDemon = 0
   minionInfo.characterName = t('所有爪牙')
   minionInfo.reminder = t('如果有七名或更多玩家，唤醒所有爪牙：展示“他是恶魔”信息标记。指向恶魔。')
   demonInfo.characterName = t('恶魔')
@@ -93,14 +116,9 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
     if (id === '_meta') {
       playName = (typeof item.name === 'string' && item.name) || t('无名剧本')
       playAuthor = (typeof item.author === 'string' && item.author) || t('无名作者')
-      minionInfo.order = typeof item.minionInfo === 'number' ? item.minionInfo : expanded ? officialMinionInfo : 4.5
-      demonInfo.order = typeof item.demonInfo === 'number' ? item.demonInfo : expanded ? officialDemonInfo : 4.5
-      const statusList = Array.isArray(item.status) ? (item.status as Record<string, string>[]) : []
-      for (const status of statusList) {
-        const name = status.name ?? ''
-        const description = status.skill ?? ''
-        if (name && description) jinxList.push({ name, imageURL: '', type: 0, description })
-      }
+      writtenMinion = num(item.minionInfo)
+      writtenDemon = num(item.demonInfo)
+      jinxList.push(...scriptRules(item))
     } else if (id.includes('_meta')) {
       jinxList.push({
         name: typeof item.name === 'string' ? item.name : '',
@@ -109,7 +127,8 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
         description: typeof item.ability === 'string' ? item.ability : '',
       })
     } else {
-      const team = item.team
+      // 旅行者有 traveler、traveller 两种拼法
+      const team = item.team === 'traveller' ? 'traveler' : item.team
       if (typeof team !== 'string') { alertMessage = t('ID: {id} 角色阵营缺失', { id }); continue }
       if (team.includes('jinx')) {
         const name = typeof item.name === 'string' ? item.name : ''
@@ -132,16 +151,23 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
         team,
         imageURL: imageURLString(item.image),
       }
-      if (team === 'fabled') fabled.push(character)
+      // 相克规则不是角色，不进角色列表（它带的标记还要）。有的剧本拿它写要在夜里做的事（写了夜晚顺序），那种还留在夜晚顺序里
+      const ruleOnly = team.includes('jinx') && !character.firstNightOrder && !character.otherNightOrder
+      if (ruleOnly) { /* 已经放进 jinxList */ }
+      else if (team === 'fabled') fabled.push(character)
       else if (team === 'traveler') { travelers.push(character); playableCharacters.push(character) }
       else playableCharacters.push(character)
-      characters.push(character)
+      if (!ruleOnly) characters.push(character)
       const reminders = Array.isArray(item.reminders) ? (item.reminders as unknown[]).filter((x): x is string => typeof x === 'string') : []
       const remindersGlobal = Array.isArray(item.remindersGlobal) ? (item.remindersGlobal as unknown[]).filter((x): x is string => typeof x === 'string') : []
       allReminders.push(...reminders.map((e) => makeReminder(name, e, team2Int(team), false)))
       allReminders.push(...remindersGlobal.map((e) => makeReminder(name, e, team2Int(team), true)))
     }
   }
+
+  const [minionDefault, demonDefault] = expanded ? [officialMinionInfo, officialDemonInfo] : defaultInfoOrder(characters)
+  const infoOrder: [number, number] = [writtenMinion || minionDefault, writtenDemon || demonDefault]
+  setInfoOrder(infoOrder)
 
   characters.push(...[goodCharacter, evilCharacter, minionCharacter, demonCharacter].map(translated))
   const characterNames = new Set(characters.map((c) => c.name))
@@ -154,5 +180,5 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   characters.push(...fabledExtras.characters.filter((c) => !fabledNames.has(c.name)))
   allReminders.push(translated(goodReminder), translated(evilReminder), ...travelerExtras.reminders, ...fabledExtras.reminders)
 
-  return { characters, playableCharacters, travelers, fabled, allReminders, jinxList, playName, playAuthor, alertMessage }
+  return { characters, playableCharacters, travelers, fabled, allReminders, jinxList, playName, playAuthor, infoOrder, alertMessage }
 }

@@ -5,23 +5,27 @@ import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  HostRoom, TakenRoom,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes } from './accountRoutes'
 import { runDaily } from './daily'
 import { handleAdmin } from './admin'
+import { handleLibrary, Library } from './library'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
-export { Accounts, UserData }
+export { Accounts, Library, UserData }
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>
   /** 账号（全站一个）和每个用户的数据（存档、复盘、战绩） */
   ACCOUNTS: DurableObjectNamespace<Accounts>
   USERDATA: DurableObjectNamespace<UserData>
+  /** 剧本库（全站一个，library.ts） */
+  LIBRARY: DurableObjectNamespace<Library>
   /** 推送用的 VAPID 公钥（base64url），私钥是 secret VAPID_PRIVATE_JWK */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE_JWK?: string
@@ -58,6 +62,7 @@ const MAX_GROUPS = 12
 const MAX_GROUP_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
+const MOVED: ServerMessage = { type: 'error', code: 'bad-token', message: '这个房间已经在另一台设备上接着带了', moved: true }
 
 export const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -70,7 +75,7 @@ const json = (body: unknown, status = 200) =>
 const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 
 /** 让玩家选：选几个人、几个角色、能选哪些角色、不能选自己、只能选活着的、能不能不发动、能不能附带一句话。人和角色都不选就是只打字回答 */
-function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown }) {
+function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; fewer?: unknown; oneEach?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown }) {
   const num = (v: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v ?? fallback)) || 0))
   const roles = num(m.roles, 0, 5)
   const count = num(m.count, 1, MAX_SEATS)
@@ -85,6 +90,8 @@ function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknow
     count,
     ...(roles ? { roles } : {}),
     ...(roles && teams.length && teams.length < CHOOSE_TEAMS.length ? { roleTeams: teams } : {}),
+    ...(m.fewer === true && (count > 1 || roles > 1) ? { fewer: true } : {}),
+    ...(m.oneEach === true && roles > 1 ? { oneEach: true } : {}),
     ...(m.notSelf === true ? { notSelf: true } : {}),
     ...(m.aliveOnly === true ? { aliveOnly: true } : {}),
     ...(count && m.deadOnly === true ? { deadOnly: true } : {}),
@@ -220,6 +227,7 @@ export default {
     // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
     if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
     if (parts[0] === 'plays' && parts.length === 3 && parts[2] === 'achievements' && request.method === 'GET') return handleEndNotes(env, decodeURIComponent(parts[1]), url.searchParams.get('tz'))
+    if (parts[0] === 'library') return handleLibrary(request, env, parts)
     // 管理：修正记错的战绩（admin.ts）
     if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)
 
@@ -238,6 +246,9 @@ interface RoomData {
   hostToken: string
   /** 说书人登录了账号：结束一局时和登录了的玩家互相加好友，好友列表里写他在这个房间 */
   hostUserId?: string
+  /** 说书人带的是哪个存档、以前的口令（换了设备接着带，旧设备连上来要告诉它） */
+  hostGameId?: string
+  oldHostTokens?: string[]
   seats: SeatData[]
   /** 剧本里嵌着的角色小图的编号（图另存在 icons 键下） */
   icons?: string
@@ -366,6 +377,33 @@ export class Room extends DurableObject<Env> {
     await this.save(false)
     this.broadcastRoom(data)
     return 'ok'
+  }
+
+  /** 这个账号是不是正在这个房间说书：带的哪个存档、有没有设备连着 */
+  async hostedBy(userId: string): Promise<HostRoom | null> {
+    const data = await this.load()
+    if (!data?.hostGameId || data.hostUserId !== userId) return null
+    return { code: data.code, gameId: data.hostGameId, online: this.sockets().some((ws) => this.who(ws).role === 'host') }
+  }
+
+  /** 说书人换一台设备接着带（同一个账号、同一个存档）：换新口令，原来那台断开，玩家不受影响 */
+  async takeHost(userId: string, gameId: string): Promise<TakenRoom | null> {
+    const room = await this.hostedBy(userId)
+    const data = this.data
+    if (!room || !data || room.gameId !== gameId) return null
+    data.oldHostTokens = [...(data.oldHostTokens ?? []), data.hostToken].slice(-5)
+    data.hostToken = crypto.randomUUID()
+    // 通知是那台设备的，新的这台连上会再登记
+    delete data.hostPush
+    for (const ws of this.sockets()) {
+      if (this.who(ws).role !== 'host') continue
+      ws.serializeAttachment({ role: 'guest' } satisfies Who)
+      this.send(ws, MOVED)
+      try { ws.close(1000, 'moved') } catch { /* 已经断了 */ }
+    }
+    await this.save()
+    this.broadcastRoom(data)
+    return { code: data.code, hostToken: data.hostToken, online: room.online }
   }
 
   async getIcons(): Promise<IconMap | null> {
@@ -911,7 +949,7 @@ export class Room extends DurableObject<Env> {
       case 'hello': {
         if (msg.hostToken) {
           if (msg.hostToken !== data.hostToken) {
-            this.send(ws, { type: 'error', code: 'bad-token', message: '不是这个房间的说书人' })
+            this.send(ws, data.oldHostTokens?.includes(msg.hostToken) ? MOVED : { type: 'error', code: 'bad-token', message: '不是这个房间的说书人' })
             return
           }
           ws.serializeAttachment({ role: 'host' } satisfies Who)
@@ -1097,6 +1135,7 @@ export class Room extends DurableObject<Env> {
           const prev = data.hostUserId
           if (user) data.hostUserId = user.id
           else delete data.hostUserId
+          if (typeof msg.gameId === 'string' && msg.gameId) data.hostGameId = msg.gameId.slice(0, 80)
           await this.save(false)
           if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
           await this.presence(user?.id, data.code, 'host')
@@ -1401,6 +1440,7 @@ export class Room extends DurableObject<Env> {
             name: String(j.name ?? '').slice(0, 60), description: String(j.description ?? '').slice(0, 600),
             imageURL: String(j.imageURL ?? '').slice(0, 300), type: Number(j.type) === 0 ? 0 : 1,
           })),
+          ...(Array.isArray(s?.infoOrder) && s.infoOrder.length === 2 && s.infoOrder.every((n) => Number.isFinite(n)) ? { infoOrder: s.infoOrder } : {}),
         }
         await this.save(false)
         for (const ws of this.sockets()) {

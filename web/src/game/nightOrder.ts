@@ -2,6 +2,22 @@
 import type { Character, OrderInfo } from './types'
 import { demonInfo, minionInfo } from './builtins'
 
+/**
+ * 剧本没写“所有爪牙”“恶魔”排第几时用的位置。角色的夜晚顺序有两套编号：一套是一两位数（哲学家 3、疯子 7、国王 9），
+ * 一套是几百几千（魔术师 1100、疯子 2300、国王 3100），看剧本里首夜顺序的中位数是哪一套
+ */
+export function defaultInfoOrder(characters: Character[]): [number, number] {
+  const orders = characters.filter((c) => ['townsfolk', 'outsider', 'minion', 'demon'].includes(c.team) && c.firstNightOrder > 0)
+    .map((c) => c.firstNightOrder).sort((a, b) => a - b)
+  return (orders[Math.floor(orders.length / 2)] ?? 0) > 200 ? [2000, 3000] : [4.5, 7.5]
+}
+
+/** 换了一局（读剧本、载入存档）时，把“所有爪牙”“恶魔”放到这一局的位置上 */
+export function setInfoOrder([minions, demon]: [number, number]) {
+  minionInfo.order = minions
+  demonInfo.order = demon
+}
+
 export interface NightOrder {
   /** 要唤醒的，按顺序 */
   night: OrderInfo[]

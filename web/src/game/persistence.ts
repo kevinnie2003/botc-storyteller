@@ -4,6 +4,7 @@ import { createStore, del, entries, get, set } from 'idb-keyval'
 import type { GameSaveData } from './types'
 import { useGame, type GameState } from './store'
 import { uuid } from './uuid'
+import { defaultInfoOrder, setInfoOrder } from './nightOrder'
 
 export const archiveDB = createStore('storytellerplus', 'archive')
 export const recapDB = createStore('storytellerplus-recap', 'recap')
@@ -32,6 +33,7 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
     fabled: s.fabled,
     notPresentedGoodCharacters: s.notPresentedGoodCharacters,
     jinxList: s.jinxList,
+    infoOrder: s.infoOrder,
     allReminders: s.allReminders,
     playersStates: s.playersStates,
     currentSelectedPlayerID: s.currentSelectedPlayerID,
@@ -54,6 +56,8 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
 
 /** 把存档放回小镇 */
 export function applySaveData(d: GameSaveData) {
+  const infoOrder = d.infoOrder ?? defaultInfoOrder(d.playableCharacters)
+  setInfoOrder(infoOrder)
   useGame.getState().set({
     playName: d.playName,
     playAuthor: d.playAuthor,
@@ -69,6 +73,7 @@ export function applySaveData(d: GameSaveData) {
     fabled: d.fabled,
     notPresentedGoodCharacters: d.notPresentedGoodCharacters,
     jinxList: d.jinxList,
+    infoOrder,
     allReminders: d.allReminders,
     playersStates: d.playersStates,
     currentSelectedPlayerID: d.currentSelectedPlayerID,
@@ -154,8 +159,9 @@ export function gameEndedAt(d: GameSaveData): number {
 /** 存档列表的顺序：结束了的按结束时间，没结束的按最后保存的时间，新的在前 */
 export const archiveOrder = (e: { savedAt: number; endedAt: number }) => e.endedAt || e.savedAt
 
-export async function archiveSave(d: GameSaveData) {
+export async function archiveSave(d: GameSaveData, unchanged = false) {
   if (!d.gameID || !shouldArchive(d)) return
+  if (unchanged && await get(d.gameID, archiveDB)) return
   await set(d.gameID, { data: d, savedAt: Date.now() } satisfies ArchiveRecord, archiveDB)
   emit({ kind: 'saved', id: d.gameID })
 }
@@ -199,13 +205,23 @@ export async function archiveList(): Promise<ArchiveEntry[]> {
 }
 
 /** 现在这一局：存“继续上一局”，够条件的再进存档列表。演示小镇不存 */
-export function saveGame() {
+export async function saveGame(): Promise<void> {
   const s = useGame.getState()
   if (s.gameID === 'demo') return
   const d = makeSaveData(s)
   saveLastGame(d)
-  void archiveSave(d)
+  const text = JSON.stringify(d)
+  const unchanged = text === savedText
+  savedText = text
+  await archiveSave(d, unchanged)
 }
+
+/**
+ * 上次存下、载入的内容：没变过就不重新存一遍，保存时间也不变。
+ * 不然同一局在两台设备上开着时，放着没动的那台每分钟存一次，云端同步会当它是更新的，盖掉正在带的那台
+ */
+let savedText = ''
+export function markLoaded() { savedText = JSON.stringify(makeSaveData()) }
 
 // 复盘：AI 生成的复盘内容和画好的复盘图
 export async function recapLoad<T>(id: string): Promise<T | null> { return (await get<T>(id, recapDB)) ?? null }

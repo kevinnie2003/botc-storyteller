@@ -55,7 +55,7 @@ export function IconTextRow({ imageURL, showImage = true, title, text, style }: 
       {showImage ? <CachedImage url={imageURL} size={40} /> : <div style={{ width: 40, height: 40, flexShrink: 0 }} />}
       <div style={{ flex: 1, minWidth: 0, paddingTop: 2, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
         <div style={{ ...rounded(20, 700), color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{title}</div>
-        <div style={{ ...rounded(15, 600), color: 'color-mix(in srgb, var(--ink) 80%, transparent)' }}>{text}</div>
+        <div style={{ ...rounded(15, 600), color: 'color-mix(in srgb, var(--ink) 80%, transparent)', whiteSpace: 'pre-line' }}>{text}</div>
       </div>
     </div>
   )

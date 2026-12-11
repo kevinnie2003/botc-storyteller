@@ -13,6 +13,8 @@ export interface GameState {
   travelers: Character[]
   fabled: Character[]
   jinxList: Jinx[]
+  /** “所有爪牙”“恶魔”在首夜顺序里的位置（夜晚顺序用的是 builtins 的 minionInfo、demonInfo，这里留着存档） */
+  infoOrder: [number, number]
   allReminders: Reminder[]
 
   // 座位
@@ -77,6 +79,7 @@ export const initialGameState: Omit<GameState, 'set'> = {
   travelers: [],
   fabled: [],
   jinxList: [],
+  infoOrder: [4.5, 7.5],
   allReminders: [],
   playerCount: 0,
   aliveCount: 0,

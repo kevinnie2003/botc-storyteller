@@ -496,9 +496,10 @@ await step('pit-hag', async () => {
   // 和夜晚顺序里点“让他选”一样：按能力预先选好（一名玩家、一个角色），提示写“麻脸巫婆：请选择 1 名玩家、1 个角色”
   await host.evaluate(async (seat) => {
     const h = await import('/src/net/host.ts'); const { t } = await import('/src/i18n/index.ts'); const ch = await import('/src/net/choose.ts')
+    const { guessChoose } = await import('/src/net/guessChoose.ts')
     const { useGame } = await import('/src/game/store.ts')
     const c = useGame.getState().playersAssignedCharacters[seat]
-    const o = ch.guessChoose(c.ability, '')
+    const o = guessChoose(c.ability, '')
     h.sendChoose(seat, o, t('{name}：请选择 {what}', { name: c.name, what: ch.chooseWhat(o) }))
   }, hag)
   await p.waitForTimeout(1500)

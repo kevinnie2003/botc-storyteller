@@ -3,7 +3,9 @@
 // 什么时候同步：打开页面、登录、存了一局（过几秒合并成一次）、删了一局、存了复盘、打开存档页、网络恢复
 import { create } from 'zustand'
 import { entries, get, set } from 'idb-keyval'
-import { accountAPI, accountToken, useAccount } from '../net/account'
+import { AccountError, accountAPI, accountToken, useAccount } from '../net/account'
+import { syncEach } from '../net/accountSync'
+import { t } from '../i18n'
 import type { SyncPlan } from '../net/protocol'
 import { archiveDB, archiveDeleteLocal, onArchiveEvent, recapDB, type ArchiveRecord } from './persistence'
 
@@ -12,11 +14,13 @@ interface SyncState {
   /** 上次同步完成的时间（0 是这次打开还没同步过） */
   lastSync: number
   error: string
+  /** 这次有几局没传上去（比如太大），别的都同步了：一句说明，没有是空 */
+  skipped: string
   /** 每同步完一次加一，存档页看到它变了就重新读列表 */
   version: number
 }
 
-export const useSync = create<SyncState>(() => ({ syncing: false, lastSync: 0, error: '', version: 0 }))
+export const useSync = create<SyncState>(() => ({ syncing: false, lastSync: 0, error: '', skipped: '', version: 0 }))
 
 let running: Promise<void> | null = null
 let again = false
@@ -32,6 +36,16 @@ export function syncNow(): Promise<void> {
   return running
 }
 
+/** 中转不收的局（太大）：存的时间没变就不再传 */
+const refused = new Map<string, { savedAt: number; reason: string }>()
+
+/** 跳过的写成一句：“血染阿瓦隆”没传上去：这一局的存档太大了 */
+function skippedText(list: { id: string; reason: string }[], name: (id: string) => string): string {
+  if (!list.length) return ''
+  const names = [...new Set(list.map((x) => name(x.id) || t('无名剧本')))]
+  return t('{names}没传上去：{reason}。其他的都同步好了', { names: names.slice(0, 3).map((x) => t('“{name}”', { name: x })).join(t('、')) + (names.length > 3 ? '…' : ''), reason: list[0].reason })
+}
+
 async function run() {
   useSync.setState({ syncing: true, error: '' })
   try {
@@ -40,26 +54,43 @@ async function run() {
     const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt })), recaps: recapIDs } })
     const byID = new Map(games)
     let changed = false
-    for (const id of plan.push) {
-      const r = byID.get(id)
-      if (r) await accountAPI(`/me/games/${encodeURIComponent(id)}`, { method: 'PUT', body: { savedAt: r.savedAt, data: JSON.stringify(r.data) } })
+    const skipped: { id: string; reason: string }[] = []
+    const each = async (ids: string[], one: (id: string) => Promise<void>) => {
+      skipped.push(...await syncEach(ids, one, (e) => !(e instanceof AccountError) || e.status === 401))
     }
-    for (const id of plan.pull) {
+    await each(plan.push, async (id) => {
+      const r = byID.get(id)
+      if (!r) return
+      // 上次就没传上去、之后没再改过的不重传（一次好几兆）
+      const before = refused.get(id)
+      if (before?.savedAt === r.savedAt) throw new AccountError(before.reason, 400)
+      try {
+        await accountAPI(`/me/games/${encodeURIComponent(id)}`, { method: 'PUT', body: { savedAt: r.savedAt, data: JSON.stringify(r.data) } })
+        refused.delete(id)
+      } catch (e) {
+        if (e instanceof AccountError && e.status === 400) refused.set(id, { savedAt: r.savedAt, reason: e.message })
+        throw e
+      }
+    })
+    await each(plan.pull, async (id) => {
       const g = await accountAPI<{ savedAt: number; data: string }>(`/me/games/${encodeURIComponent(id)}`)
       await set(id, { data: JSON.parse(g.data), savedAt: g.savedAt } satisfies ArchiveRecord, archiveDB)
       changed = true
-    }
+    })
     for (const id of plan.remove) { await archiveDeleteLocal(id); changed = true }
-    for (const id of plan.recapPush) {
+    await each(plan.recapPush, async (id) => {
       const recap = await get(id, recapDB)
       if (recap !== undefined) await accountAPI(`/me/recaps/${encodeURIComponent(id)}`, { method: 'PUT', raw: JSON.stringify(recap) })
-    }
-    for (const id of plan.recapPull) {
+    })
+    await each(plan.recapPull, async (id) => {
       const recap = await accountAPI<unknown>(`/me/recaps/${encodeURIComponent(id)}`)
       await set(id, recap, recapDB)
       changed = true
-    }
-    useSync.setState((s) => ({ syncing: false, lastSync: Date.now(), version: changed ? s.version + 1 : s.version }))
+    })
+    useSync.setState((s) => ({
+      syncing: false, lastSync: Date.now(), version: changed ? s.version + 1 : s.version,
+      skipped: skippedText(skipped, (id) => byID.get(id)?.data.playName ?? ''),
+    }))
   } catch (e) {
     useSync.setState({ syncing: false, error: (e as Error).message })
   }
@@ -93,7 +124,7 @@ export function startCloudSync() {
     if (s.token === lastToken) return
     lastToken = s.token
     if (s.token) void syncNow()
-    else useSync.setState({ lastSync: 0, error: '' })
+    else { refused.clear(); useSync.setState({ lastSync: 0, error: '', skipped: '' }) }
   })
   window.addEventListener('online', () => scheduleSync(1000))
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(2000) })

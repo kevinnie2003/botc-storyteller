@@ -52,6 +52,7 @@ function BackupBar({ count }: { count: number }) {
   const user = useAccount((s) => s.user)
   const syncing = useSync((s) => s.syncing)
   const syncError = useSync((s) => s.error)
+  const syncSkipped = useSync((s) => s.skipped)
   const chip: React.CSSProperties = {
     ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)',
     display: 'flex', alignItems: 'center', gap: 6, opacity: busy ? 0.4 : 1,
@@ -125,7 +126,7 @@ function BackupBar({ count }: { count: number }) {
       />
       <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>
         {user
-          ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : t('已登录 {name}，存档自动同步', { name: user.username })
+          ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : syncSkipped ? syncSkipped : t('已登录 {name}，存档自动同步', { name: user.username })
           : t('换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。')}
       </span>
     </div>

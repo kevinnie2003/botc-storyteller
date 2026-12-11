@@ -1,0 +1,213 @@
+// 剧本库：所有说书人都能搜、都能用的剧本，登录了的人都能上传。全站一个 Durable Object。
+//   GET    /library                 目录 {list: LibraryEntry[]}（不用登录，网页自己搜）
+//   GET    /library/<id>            一份剧本的 JSON（不用登录）
+//   GET    /library/<id>/icon/<n>  第 n 个恶魔的图标（直接嵌在剧本里的那种，封面上用）
+//   GET    /library/<id>/logo       剧本的 logo（直接存着的那种）
+//   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
+//   GET    /me/library              我上传的编号 {ids}
+//   POST   /me/library {name, author, items, tag, logo}  上传。tag 是分类（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
+//   DELETE /me/library/<id>         删掉我上传的
+//   POST   /admin/library {scripts: [{name, author, tag, items, logo}]}  导入一批（tools/library/import.mjs），已经有的跳过
+//   DELETE /admin/library/<id>      删掉一份（作者不同意、乱传的）
+//   PATCH  /admin/library/<id> {name?, author?, tag?}  改剧本名、署名、分类
+//   GET    /admin/feedback、DELETE /admin/feedback/<n>   看反馈、处理完的删掉（tools/library/feedback.mjs）
+// 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
+import { DurableObject } from 'cloudflare:workers'
+import { expandOfficialRoles } from '../../web/src/game/officialRoles'
+import { cleanScript, EMBEDDED, FEEDBACK_KINDS, LIBRARY_TAGS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
+import { dumpTables, gunzip, gzip, loadTables, type Result } from './accounts'
+
+/** 一个人一天最多传几份、一共最多几份；全库最多几份 */
+export const UPLOADS_PER_DAY = 30
+const UPLOADS_PER_USER = 300
+const MAX_SCRIPTS = 10_000
+/** 反馈最多留几条、一天最多收几条，防人乱刷 */
+const MAX_FEEDBACK = 1000
+const FEEDBACK_PER_DAY = 100
+const DAY = 24 * 60 * 60 * 1000
+
+const hash = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('')
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12)
+
+/** 嵌着的图标只当图片发出去；svg 里能写脚本，不发 */
+const DATA_IMAGE = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/
+
+type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; logo: string; up: number }
+export type Feedback = { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
+
+export class Library extends DurableObject<object> {
+  constructor(ctx: DurableObjectState, env: object) {
+    super(ctx, env)
+    const sql = ctx.storage.sql
+    sql.exec('CREATE TABLE IF NOT EXISTS scripts (id TEXT PRIMARY KEY, name TEXT NOT NULL, author TEXT NOT NULL, roles TEXT NOT NULL, counts TEXT NOT NULL, icons TEXT NOT NULL, tag TEXT NOT NULL, logo TEXT NOT NULL, at INTEGER NOT NULL, user_id TEXT, key TEXT NOT NULL, data BLOB NOT NULL)')
+    // logo 的图（data: 网址）。不放进每天的备份：一共十几 MB，丢了只是改成显示文字
+    sql.exec('CREATE TABLE IF NOT EXISTS logos (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
+    // 反馈。name、author 记当时的，剧本删了也知道说的是哪份。留了联系方式，所以不放进备份，处理完就删
+    sql.exec('CREATE TABLE IF NOT EXISTS feedback (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, name TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, contact TEXT NOT NULL, at INTEGER NOT NULL)')
+    sql.exec('CREATE INDEX IF NOT EXISTS scripts_key ON scripts(key)')
+    sql.exec('CREATE INDEX IF NOT EXISTS scripts_user ON scripts(user_id)')
+  }
+
+  private get sql() { return this.ctx.storage.sql }
+  /** 目录的 JSON，改了才重新拼 */
+  private indexCache: { text: string; tag: string } | null = null
+
+  async index(): Promise<{ text: string; tag: string }> {
+    if (!this.indexCache) {
+      const list = this.sql.exec<Row>('SELECT id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up FROM scripts').toArray()
+        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tag: r.tag, at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}) }))
+      const text = JSON.stringify({ list })
+      this.indexCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
+    }
+    return this.indexCache
+  }
+
+  async script(id: string): Promise<string | null> {
+    const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM scripts WHERE id = ?', id).toArray()[0]
+    return row ? gunzip(row.data) : null
+  }
+
+  async logo(id: string): Promise<string | null> {
+    return this.sql.exec<{ data: string }>('SELECT data FROM logos WHERE id = ?', id).toArray()[0]?.data ?? null
+  }
+
+  async mine(userId: string): Promise<string[]> {
+    return this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE user_id = ?', userId).toArray().map((r) => r.id)
+  }
+
+  /** 放进一份。userId 是上传的人，null 是管理接口导入的（不限数量、不限角色数） */
+  async add(raw: { name?: unknown; author?: unknown; tag?: unknown; items?: unknown; logo?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '', author = typeof raw.author === 'string' ? raw.author.trim() : ''
+    if (!name) return { error: '请写上剧本名' }
+    const items = cleanScript(raw.items, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR))
+    const full = expandOfficialRoles(items).items
+    const { roles, counts, demonIcons } = scriptSummary(full)
+    if (roles.length < (userId ? 5 : 1)) return { error: '剧本里的角色太少，至少要有 5 个' }
+    const text = JSON.stringify(items)
+    if (text.length > MAX_SCRIPT) return { error: '这个剧本太大了' }
+    const key = await hash(scriptKey(full))
+    const data = await gzip(text)
+    // 上面等过别的，从这里开始不再等：两个人同时传同一份也只留一份
+    const same = this.sql.exec<{ id: string; user_id: string | null }>('SELECT id, user_id FROM scripts WHERE key = ?', key).toArray()[0]
+    // 自己传过的，再传同名同作者的是改版：换成新的，编号不变
+    const old = userId ? this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0] : undefined
+    if (same && !(old && same.id === old.id)) return { id: same.id, exists: true }
+    const now = Date.now()
+    if (userId && !old) {
+      const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM scripts ${where}`, ...args).one().n
+      if (count('WHERE user_id = ? AND at > ?', userId, now - DAY) >= UPLOADS_PER_DAY) return { error: '今天传得太多了，明天再传吧' }
+      if (count('WHERE user_id = ?', userId) >= UPLOADS_PER_USER || count('') >= MAX_SCRIPTS) return { error: '剧本库放不下了' }
+    }
+    const id = old?.id ?? newId()
+    const tag = userId
+      ? (UPLOAD_TAGS.includes(String(raw.tag)) ? String(raw.tag) : 'user')
+      : (LIBRARY_TAGS as readonly string[]).includes(String(raw.tag)) ? String(raw.tag) : 'other'
+    const given = typeof raw.logo === 'string' ? raw.logo.trim() : ''
+    const image = given.length <= MAX_LOGO && DATA_IMAGE.test(given) ? given : ''
+    const logo = image ? EMBEDDED : /^https?:\/\//i.test(given) && given.length <= 600 ? given : ''
+    this.sql.exec('INSERT OR REPLACE INTO scripts (id, name, author, roles, counts, icons, tag, logo, at, user_id, key, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR), JSON.stringify(roles), JSON.stringify(counts), JSON.stringify(demonIcons.map((u) => (u.startsWith('http') ? u : DATA_IMAGE.test(u) ? EMBEDDED : ''))), tag, logo, now, userId, key, data)
+    if (image) this.sql.exec('INSERT OR REPLACE INTO logos (id, data) VALUES (?, ?)', id, image)
+    else this.sql.exec('DELETE FROM logos WHERE id = ?', id)
+    this.indexCache = null
+    return { id }
+  }
+
+  /** 删一份；给了 userId 就只能删他自己传的 */
+  async remove(id: string, userId?: string): Promise<boolean> {
+    const n = userId === undefined
+      ? this.sql.exec('DELETE FROM scripts WHERE id = ?', id).rowsWritten
+      : this.sql.exec('DELETE FROM scripts WHERE id = ? AND user_id = ?', id, userId).rowsWritten
+    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.indexCache = null }
+    return n > 0
+  }
+
+  /** 改剧本名、署名、分类（作者反馈署名不对时用） */
+  async edit(id: string, to: { name?: unknown; author?: unknown; tag?: unknown }): Promise<Result<{ id: string }>> {
+    const row = this.sql.exec<{ name: string; author: string; tag: string; data: ArrayBuffer }>('SELECT name, author, tag, data FROM scripts WHERE id = ?', id).toArray()[0]
+    if (!row) return { error: '剧本库里没有这个剧本了' }
+    const name = (typeof to.name === 'string' && to.name.trim() || row.name).slice(0, MAX_NAME)
+    const author = (typeof to.author === 'string' ? to.author.trim() : row.author).slice(0, MAX_AUTHOR)
+    const tag = (LIBRARY_TAGS as readonly string[]).includes(String(to.tag)) ? String(to.tag) : row.tag
+    const data = await gzip(JSON.stringify(cleanScript(JSON.parse(await gunzip(row.data)), name, author)))
+    this.sql.exec('UPDATE scripts SET name = ?, author = ?, tag = ?, data = ? WHERE id = ?', name, author, tag, data, id)
+    this.indexCache = null
+    return { id }
+  }
+
+  async addFeedback(id: string, raw: { kind?: unknown; text?: unknown; contact?: unknown } | null): Promise<Result<{ ok: true }>> {
+    const row = this.sql.exec<{ name: string; author: string }>('SELECT name, author FROM scripts WHERE id = ?', id).toArray()[0]
+    if (!row) return { error: '剧本库里没有这个剧本了' }
+    const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+    const kind = str(raw?.kind, 20), text = str(raw?.text, MAX_FEEDBACK_TEXT)
+    if (!(FEEDBACK_KINDS as readonly string[]).includes(kind)) return { error: '格式不对' }
+    if (!text) return { error: '请写一下是什么问题' }
+    const now = Date.now()
+    const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM feedback ${where}`, ...args).one().n
+    if (count('') >= MAX_FEEDBACK || count('WHERE at > ?', now - DAY) >= FEEDBACK_PER_DAY) return { error: '今天收到的反馈太多了，明天再试吧' }
+    this.sql.exec('INSERT INTO feedback (id, name, author, kind, text, contact, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, row.name, row.author, kind, text, str(raw?.contact, MAX_FEEDBACK_CONTACT), now)
+    return { ok: true }
+  }
+
+  async feedback(): Promise<Feedback[]> { return this.sql.exec<Feedback>('SELECT * FROM feedback ORDER BY n').toArray() }
+  async removeFeedback(n: number): Promise<boolean> { return this.sql.exec('DELETE FROM feedback WHERE n = ?', n).rowsWritten > 0 }
+
+  /** 删账号时：他上传的也删掉 */
+  async removeUser(userId: string): Promise<void> {
+    this.sql.exec('DELETE FROM logos WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
+    this.sql.exec('DELETE FROM scripts WHERE user_id = ?', userId)
+    this.indexCache = null
+  }
+
+  async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts']))) }
+  async importGz(buf: ArrayBuffer): Promise<void> {
+    const dump = JSON.parse(await gunzip(buf))
+    this.ctx.storage.transactionSync(() => loadTables(this.sql, dump))
+    this.indexCache = null
+  }
+}
+
+export const libraryOf = (env: { LIBRARY: DurableObjectNamespace<Library> }) => env.LIBRARY.get(env.LIBRARY.idFromName('global'))
+
+/** 存着的图（data: 网址）当图片发出去。网址里带着上传时间，改版了网址就变，可以一直存着 */
+function picture(data: string | null | undefined): Response | null {
+  const m = DATA_IMAGE.exec(data ?? '')
+  if (!m) return null
+  try {
+    const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))
+    return new Response(bytes, { headers: { 'Content-Type': m[1], 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=2592000' } })
+  } catch { return null }
+}
+
+const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+
+/** 不用登录的：目录、一份剧本、反馈 */
+export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
+  const notFound = new Response(JSON.stringify({ error: '剧本库里没有这个剧本了' }), { status: 404, headers })
+  const lib = libraryOf(env)
+  if (request.method === 'POST' && parts.length === 3 && parts[2] === 'feedback') {
+    const reply = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers })
+    // 和开房间共用一个限流（各算各的次数）
+    const ip = request.headers.get('CF-Connecting-IP') ?? ''
+    if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `feedback:${ip}` })).success) return reply({ error: '发得太频繁了，请过一分钟再试' }, 429)
+    const text = await request.text()
+    let raw = null
+    try { raw = text.length < 10_000 ? JSON.parse(text) : null } catch { /* 下面回格式不对 */ }
+    const r = await lib.addFeedback(parts[1].slice(0, 40), raw)
+    return reply(r, 'error' in r ? 400 : 200)
+  }
+  if (request.method !== 'GET' || parts.length > 4) return notFound
+  if (parts.length === 1) {
+    // 目录有几百 KB（传输时压缩到几十 KB）：没变过就回 304，浏览器用存着的
+    const { text, tag } = await lib.index()
+    const h = { ...headers, ETag: tag, 'Cache-Control': 'no-cache' }
+    const asked = (request.headers.get('If-None-Match') ?? '').replace(/^W\//, '')
+    return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
+  }
+  const id = parts[1].slice(0, 40)
+  if (parts.length === 3) return (parts[2] === 'logo' ? picture(await lib.logo(id)) : null) ?? notFound
+  const text = await lib.script(id)
+  if (!text) return notFound
+  if (parts.length === 2) return new Response(text, { headers })
+  return (parts[2] === 'icon' ? picture(scriptSummary(expandOfficialRoles(JSON.parse(text)).items).demonIcons[Number(parts[3])]) : null) ?? notFound
+}

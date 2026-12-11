@@ -161,7 +161,7 @@ function DeleteAccount() {
   if (!user) return null
   const ask = () => showAlert({
     title: t('删除账号和全部数据？'),
-    message: `${t('云端的存档、复盘和战绩会全部删除，无法恢复。本机的存档保留。')}
+    message: `${t('云端的存档、复盘、战绩和上传到剧本库的剧本会全部删除，无法恢复。本机的存档保留。')}
 ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
     input: { placeholder: user.username, value: '' },
     buttons: [
@@ -185,9 +185,9 @@ ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
 }
 
 function SyncRow() {
-  const { syncing, lastSync, error } = useSync()
+  const { syncing, lastSync, error, skipped } = useSync()
   const time = lastSync ? new Date(lastSync).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''
-  const hint = syncing ? t('正在同步…') : error ? t('同步失败：{error}', { error: t(error) }) : lastSync ? t('{time} 已同步', { time }) : t('还没同步')
+  const hint = syncing ? t('正在同步…') : error ? t('同步失败：{error}', { error: t(error) }) : skipped ? skipped : lastSync ? t('{time} 已同步', { time }) : t('还没同步')
   return (
     <STRow title={t('存档同步')} hint={hint}>
       <div style={{ display: 'flex' }}>

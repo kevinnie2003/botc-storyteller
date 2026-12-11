@@ -2,8 +2,11 @@
 import type { RoomMessage } from './protocol'
 import { t } from '../i18n'
 
-/** 说书人发“让他选”时的设置。notLast（不能选上一晚选过的）只在说书人这边，发的时候换成 notSeats */
-export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote'> & { notLast?: boolean }
+/** 说书人发“让他选”时的设置。notLast（不能选上一晚选过的）、notUsed（不能选以前选过的）只在说书人这边，发的时候换成 notSeats */
+export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'fewer' | 'oneEach' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote'> & { notLast?: boolean; notUsed?: boolean }
+
+/** 选几名玩家写这个数就是“任意名”（一局最多 20 个座位） */
+export const ANY_COUNT = 20
 
 export const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon'] as const
 
@@ -14,11 +17,11 @@ export const chooseTeamLabel = (team: string): string =>
 export const isTextChoose = (m: Pick<RoomMessage, 'count' | 'roles'>) => (m.count ?? 1) === 0 && !m.roles
 
 /** 要选什么：“1 名玩家、1 个角色”；只打字回答的是空字符串 */
-export function chooseWhat(m: Pick<RoomMessage, 'count' | 'roles'>): string {
+export function chooseWhat(m: Pick<RoomMessage, 'count' | 'roles' | 'fewer'>): string {
   const count = m.count ?? 1
   const roles = m.roles ?? 0
-  const players = count ? t('{n} 名玩家', { n: count }) : ''
-  const chars = roles ? t('{n} 个角色', { n: roles }) : ''
+  const players = !count ? '' : count >= ANY_COUNT ? t('任意名玩家') : m.fewer && count > 1 ? t('最多 {n} 名玩家', { n: count }) : t('{n} 名玩家', { n: count })
+  const chars = !roles ? '' : m.fewer && roles > 1 ? t('最多 {n} 个角色', { n: roles }) : t('{n} 个角色', { n: roles })
   return players && chars ? t('{a}、{b}', { a: players, b: chars }) : players || chars
 }
 
@@ -35,44 +38,6 @@ export function chooseResult(m: Pick<RoomMessage, 'picks' | 'rolePicks' | 'skipp
 export function chooseStatus(m: RoomMessage): string {
   if (m.skipped) return t('这次不发动')
   return isTextChoose(m) ? t('回复：{reply}', { reply: m.reply ?? '' }) : t('选了 {picks}', { picks: chooseResult(m) })
-}
-
-/** 看文字里写的“两名玩家”之类，猜要选几个人（英文写 two players 之类）；没写数目就是 undefined */
-function guessCount(text: string): number | undefined {
-  if (/三名|3名|\bthree\b|\b3 (alive |dead )?players\b/i.test(text)) return 3 // i18n-ignore 匹配剧本文字
-  if (/两名|2名|二名|\btwo\b|\b2 (alive |dead )?players\b/i.test(text)) return 2 // i18n-ignore 匹配剧本文字
-  if (/一名|1名|\b(a|an|one) (alive |dead |living )?player\b/i.test(text)) return 1 // i18n-ignore 匹配剧本文字
-  return undefined
-}
-
-/**
- * 看能力原文猜“让他选”的默认设置：选几个人、几个角色、能选哪种角色、能不能选自己、能不能不发动。
- * 只是预先勾好，说书人可以改。只看带“选”的那一句（到冒号、句号为止），免得“得知他的角色”也算成选角色
- */
-export function guessChoose(ability: string, reminder: string): ChooseSettings {
-  const clause = ability.split(/[。：:；;.]/).find((x) => /选|choose/i.test(x)) ?? '' // i18n-ignore 匹配能力文字
-  // “一个角色”“一个外来者角色”“猜测他的角色”才算选角色；理发师“交换角色”不算
-  const roles = /个(?:\S{0,2}|(?:善良|邪恶|镇民|外来者|爪牙|恶魔)\S{0,2})角色|猜测?(?:他的?|其|[该这那]名?玩家的?)角色|\b(an?|one) (good |evil |townsfolk |outsider |minion |demon )?character\b|guess (their|a) character/i.test(clause) ? 1 : 0 // i18n-ignore 匹配能力文字
-  const players = /玩家|player/i.test(clause) // i18n-ignore 匹配能力文字
-  // 能力里写了几名就按能力（珀平时选一名，提示里的“三名”是上次没选时），没写才看提示
-  const count = roles && !players ? 0 : guessCount(clause) ?? guessCount(reminder) ?? 1
-  const roleTeams = !roles ? undefined
-    : /善良|\bgood\b/i.test(clause) ? ['townsfolk', 'outsider'] // i18n-ignore 匹配能力文字
-    : /邪恶|\bevil\b/i.test(clause) ? ['minion', 'demon'] // i18n-ignore 匹配能力文字
-    : /镇民|townsfolk/i.test(clause) ? ['townsfolk'] // i18n-ignore 匹配能力文字
-    : /外来者|outsider/i.test(clause) ? ['outsider'] // i18n-ignore 匹配能力文字
-    : undefined
-  const deadOnly = count > 0 && /死亡的玩家|\bdead player/i.test(clause) // i18n-ignore 匹配能力文字
-  return {
-    count, roles, roleTeams,
-    notSelf: count > 0 && /除你以外|除你及|除了你|不能是你|not yourself|other than yourself/i.test(ability), // i18n-ignore 匹配能力文字
-    aliveOnly: count > 0 && !deadOnly && /存活|alive|living/i.test(clause), // i18n-ignore 匹配能力文字
-    deadOnly,
-    // 只看能力（提示里只认中文“不能是上一夜”）：恐惧之灵的提示“如果和上一晚不同就宣布”不是限制
-    notLast: count > 0 && (/与上个夜晚不同|与上一夜不同|different to last night|different from last night/i.test(ability) || /不能是上一夜/.test(reminder)), // i18n-ignore 匹配能力文字
-    canSkip: /可以|\bmay\b|once per game/i.test(clause), // i18n-ignore 匹配能力文字
-    withNote: false,
-  }
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

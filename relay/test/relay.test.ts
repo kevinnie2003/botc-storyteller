@@ -3,7 +3,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
+import type { ScriptInfo, ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
 
 const BASE = 'https://relay.test'
 
@@ -220,9 +220,12 @@ describe('选人、选角色', () => {
       { id: 'c2', seat: 0, kind: 'choose', text: '', count: 0, roles: 1, canSkip: true, withNote: true },
       // 人和角色都不选：只让他打字回答，一定收他写的话
       { id: 'c3', seat: 0, kind: 'choose', text: '', count: 0 },
+      // 最多三名：可以少选；萨满：四个角色，每种类型一个
+      { id: 'c4', seat: 0, kind: 'choose', text: '', count: 3, fewer: true, oneEach: true },
+      { id: 'c5', seat: 0, kind: 'choose', text: '', count: 0, roles: 4, oneEach: true },
     ])
-    const inbox = await players[0].waitFor('inbox', (m) => m.messages.length === 3)
-    const [c1, c2, c3] = inbox.messages
+    const inbox = await players[0].waitFor('inbox', (m) => m.messages.length === 5)
+    const [c1, c2, c3, c4, c5] = inbox.messages
     expect(c1).toMatchObject({ count: 1, roles: 5, roleTeams: ['townsfolk', 'outsider'], notSelf: true })
     expect(c1.aliveOnly).toBeUndefined()
     expect(c1.canSkip).toBeUndefined()
@@ -230,6 +233,11 @@ describe('选人、选角色', () => {
     expect(c2.roleTeams).toBeUndefined()
     expect(c3).toMatchObject({ count: 0, withNote: true })
     expect(c3.roles).toBeUndefined()
+    expect(c1.fewer).toBeUndefined()
+    expect(c4).toMatchObject({ count: 3, fewer: true })
+    expect(c4.oneEach).toBeUndefined()
+    expect(c5).toMatchObject({ roles: 4, oneEach: true })
+    expect(c5.fewer).toBeUndefined()
 
     // 没开“可以不发动”：点了不发动也照常记选的人；附带的话选角色时收（没剧本只能打字），只打字回答的也收
     players[0].send({ type: 'respond', id: 'c1', picks: [1], roles: ['筑梦师', '  '], skip: true, note: '写一句' })
@@ -691,6 +699,18 @@ describe('房间过期', () => {
   })
   const idleHours = (code: string) => runInDurableObject(stub(code), async (_o, state) => Math.round((Date.now() - (await state.storage.get<{ updatedAt: number }>('room'))!.updatedAt) / HOUR))
   const info = async (code: string) => (await exports.default.fetch(`${BASE}/rooms/${code}`)).status
+
+  it('剧本的特殊规则、爪牙和恶魔信息的位置发给玩家；位置写得不对的不要', async () => {
+    const { host, players } = await openRoom(1)
+    const jinxes = [{ name: '负伤', description: '负伤的玩家再次负伤，他死亡。', imageURL: '', type: 0 }]
+    host.send({ type: 'script', script: { name: '甲', characters: [], jinxes, infoOrder: [2000, 3000] } })
+    await host.settle()
+    const last = () => (players[0].log.filter((m) => m.type === 'script').at(-1) as { script: ScriptInfo }).script
+    expect(last()).toMatchObject({ jinxes, infoOrder: [2000, 3000] })
+    host.send({ type: 'script', script: { name: '乙', characters: [], infoOrder: ['x', 1] as unknown as [number, number] } })
+    await host.settle()
+    expect(last().infoOrder).toBeUndefined()
+  })
 
   it('打开页面自动重连（登记账号、通知，说书人重发剧本、计时这些）不续时间；真的有人用才续', async () => {
     const { code, hostToken, host, players } = await openRoom(2)

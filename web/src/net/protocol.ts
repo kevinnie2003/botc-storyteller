@@ -95,6 +95,10 @@ export interface RoomMessage {
   count?: number
   /** 选人时还要从剧本里选几个角色（比如麻脸巫婆选一名玩家和一个角色、哲学家只选角色） */
   roles?: number
+  /** 可以少选（至多三名、任意名）；不写就是要选满 */
+  fewer?: boolean
+  /** 选的几个角色类型要各不相同（萨满的“四个不同类型的角色”） */
+  oneEach?: boolean
   /** 能选哪些种类的角色（townsfolk、outsider、minion、demon），不写就是都能选 */
   roleTeams?: string[]
   /** 选人时不能选自己 */
@@ -761,6 +765,8 @@ export interface ScriptInfo {
   travelerSeats?: number
   /** 相克规则和剧本写的特殊状态（type 1 相克，0 状态） */
   jinxes?: ScriptJinx[]
+  /** “所有爪牙”“恶魔”在首夜顺序里的位置 */
+  infoOrder?: [number, number]
 }
 
 export interface ScriptJinx {
@@ -797,8 +803,8 @@ export type ClientMessage =
   | { type: 'leave' }
   /** 游戏结束后投全场 MVP（座位从 0 开始，null 是撤回） */
   | { type: 'mvpVote'; seat: number | null }
-  /** 登录了账号：这个座位的战绩记到这个账号（null 是退出登录，不再记） */
-  | { type: 'account'; token: string | null }
+  /** 登录了账号：这个座位的战绩记到这个账号（null 是退出登录，不再记）。说书人还带上带的是哪个存档（gameId），换一台设备时按它找房间 */
+  | { type: 'account'; token: string | null; gameId?: string }
   /** 开通知：说书人找你、你又不在看这个页面时，推送一条提醒；null 是关掉 */
   | { type: 'push'; sub: PushSub | null }
   /** 页面在不在前台（在看就不推送） */
@@ -839,9 +845,14 @@ export type ClientMessage =
   | { type: 'close' }
 
 // ——— 中转发给网页 ———
+/** GET /me/room：我这个账号正开着的房间（说书人），带的是哪个存档、有没有设备连着 */
+export interface HostRoom { code: string; gameId: string; online: boolean }
+/** POST /me/room/take {gameId}：在这台设备上接着带，原来那台的口令作废 */
+export interface TakenRoom { code: string; hostToken: string; online: boolean }
+
 export type ServerMessage =
   | { type: 'room'; room: RoomInfo }
-  | { type: 'error'; code: 'no-room' | 'bad-token' | 'seat-taken' | 'bad-seat' | 'closed'; message: string }
+  | { type: 'error'; code: 'no-room' | 'bad-token' | 'seat-taken' | 'bad-seat' | 'closed'; message: string; /** 说书人在另一台设备上把房间接过去了 */ moved?: true }
   | { type: 'pong' }
   | { type: 'script'; script: ScriptInfo | null }
   // 给玩家

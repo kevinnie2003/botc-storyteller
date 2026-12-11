@@ -1,51 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { abilityMarks, chooseResult, chooseStatus, chooseWhat, guessChoose, guessMarks, isTextChoose } from './choose'
+import { abilityMarks, chooseResult, chooseStatus, chooseWhat, guessMarks, isTextChoose } from './choose'
 import type { RoomMessage } from './protocol'
 
-describe('让他选：按能力预先选好', () => {
-  it('麻脸巫婆、洗脑师：一名玩家和一个角色；洗脑师只能选善良角色', () => {
-    expect(guessChoose('每个夜晚*，你要选择一名玩家和一个角色，如果该角色不在场，他变成该角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: undefined, canSkip: false })
-    expect(guessChoose('每个夜晚，你要选择一名玩家和一个善良角色，他明天白天和夜晚需要“疯狂”地证明自己是这个角色。', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
-    expect(guessChoose('每个夜晚*，你要选择一名玩家和一个外来者角色：如果该角色不在场，他变成该角色。如果他是该角色，他死亡。[-1或+1外来者]', '凯选择一名玩家和一个外来者角色：如果该角色不在场，该玩家变成该角色；如果他正是该角色，他死亡。')).toMatchObject({ count: 1, roles: 1, roleTeams: ['outsider'] })
-    expect(guessChoose('Each night*, choose a player & an outsider character: if not in play, they become it.', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['outsider'] })
-    expect(guessChoose('Each night, choose a player & a good character: they are "mad" they are this character tomorrow, or might be executed.', '')).toMatchObject({ count: 1, roles: 1, roleTeams: ['townsfolk', 'outsider'] })
-  })
-
-  it('哲学家：只选角色，可以不发动', () => {
-    expect(guessChoose('每局游戏限一次，你可以在夜晚时选择一个善良角色：你获得该角色的能力。如果这个角色在场，他醉酒。', '')).toMatchObject({ count: 0, roles: 1, roleTeams: ['townsfolk', 'outsider'], canSkip: true })
-    expect(guessChoose('Once per game, at night, choose a good character: gain that ability. If this character is in play, they are drunk.', '')).toMatchObject({ count: 0, roles: 1, canSkip: true })
-  })
-
-  it('赌徒猜角色算选角色；守鸦人“得知他的角色”不算', () => {
-    expect(guessChoose('每个夜晚*，你要选择一名玩家并猜测他的角色：如果你猜错了，你会死亡。', '')).toMatchObject({ count: 1, roles: 1 })
-    expect(guessChoose('每个夜晚*，你要选择一名玩家并猜测该玩家的角色：如果你猜错了，你会死亡。', '')).toMatchObject({ count: 1, roles: 1 })
-    expect(guessChoose('如果你在夜晚死亡，你会被唤醒并选择一名玩家：你会得知他的角色。', '')).toMatchObject({ count: 1, roles: 0 })
-  })
-
-  it('管家、僧侣不能选自己；占卜师选两个人', () => {
-    expect(guessChoose('每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。', '')).toMatchObject({ count: 1, roles: 0, notSelf: true })
-    expect(guessChoose('Each night*, choose a player (not yourself): they are safe from the Demon tonight.', '')).toMatchObject({ count: 1, notSelf: true })
-    expect(guessChoose('每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。', '')).toMatchObject({ count: 2, roles: 0, notSelf: false })
-    expect(guessChoose('', 'The Fortune Teller points to two players.')).toMatchObject({ count: 2 })
-  })
-
-  it('能力里写了几名就按能力，提示里别的“两名”“三名”不算', () => {
-    // 流莺：提示里“两名玩家是否会一起死去”；珀：提示里“三名”是上次没选时
-    expect(guessChoose('每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。', '流莺选择一名玩家，将其唤醒，那名玩家选择同意或拒绝。如果同意，将他的角色标记展示给流莺看。然后说书人可以决定两名玩家是否会一起死去。')).toMatchObject({ count: 1, roles: 0, aliveOnly: true })
-    expect(guessChoose('每个夜晚*，你可以选择一名玩家：他死亡。如果你上次选择时没有选择任何玩家，当晚你要选择三名玩家：他们死亡。', '珀可以选择一名玩家；或如果上一次他被唤醒时未做选择，让他选择三名玩家。')).toMatchObject({ count: 1, canSkip: true })
-    expect(guessChoose('每个夜晚，你要选择除你以外的两名存活的玩家：你会得知他们中有几人在当晚因其自身能力而被唤醒。', '')).toMatchObject({ count: 2, notSelf: true, aliveOnly: true })
-    expect(guessChoose("Each night, choose a living player (different to last night): if executed tomorrow, they don't die.", '')).toMatchObject({ count: 1, aliveOnly: true })
-  })
-
-  it('教授、集骨者只能选死了的；驱魔人、魔鬼代言人不能选上一晚选过的', () => {
-    expect(guessChoose('每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：如果他是镇民，你会将他起死回生。', '')).toMatchObject({ count: 1, deadOnly: true, aliveOnly: false, canSkip: true })
-    expect(guessChoose('Once per game, at night*, choose a dead player: they regain their ability until dusk.', '')).toMatchObject({ deadOnly: true })
-    expect(guessChoose('每个夜晚*，你要选择一名玩家（与上个夜晚不同）：如果你选中了恶魔，他会得知你是驱魔人，但他当晚不会因其自身能力而被唤醒。', '')).toMatchObject({ count: 1, notLast: true, deadOnly: false })
-    expect(guessChoose("Each night, choose a living player (different to last night): if executed tomorrow, they don't die.", '')).toMatchObject({ aliveOnly: true, notLast: true })
-    expect(guessChoose('每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。', '')).toMatchObject({ notLast: false, deadOnly: false })
-    expect(guessChoose('Each night, choose a player: if you nominate & execute them, their team loses. All players know if you choose a new player.', 'The Fearmonger chooses a player. If the target is different to last night, announce that the Fearmonger has chosen a player.')).toMatchObject({ notLast: false })
-  })
-
+describe('让他选：选好后放什么标记', () => {
   it('选好人后放哪个标记：中文看夜晚提示里“标记那名玩家…”，放在自己身上的不算', () => {
     const zh = (name: string, reminder: string, effects: string[]) => guessMarks({ id: '1_1', name }, reminder, effects)
     expect(zh('投毒者', '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual([{ effect: '中毒' }])
@@ -73,16 +30,13 @@ describe('让他选：按能力预先选好', () => {
     expect(guessMarks({ name: "Devil's Advocate" }, '', ['Survives Execution'])).toEqual([{ effect: 'Survives Execution' }])
     expect(guessMarks({ id: 'poisoner', name: '投毒者' }, '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual([{ effect: '中毒' }])
   })
-
-  it('理发师“交换角色”不算选角色；侍臣只选角色', () => {
-    expect(guessChoose('如果你死亡，在当晚恶魔可以选择两名玩家（不能选择其他恶魔）交换角色。', '')).toMatchObject({ count: 2, roles: 0 })
-    expect(guessChoose('If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.', '')).toMatchObject({ count: 2, roles: 0 })
-    expect(guessChoose('每局游戏限一次，在夜晚时，你可以选择一个角色：如果该角色在场，该角色之一从当晚开始醉酒三天三夜。', '')).toMatchObject({ count: 0, roles: 1, canSkip: true })
-  })
 })
 
 describe('让他选：怎么写', () => {
   it('要选什么', () => {
+    expect(chooseWhat({ count: 3, fewer: true })).toBe('最多 3 名玩家')
+    expect(chooseWhat({ count: 20, fewer: true })).toBe('任意名玩家')
+    expect(chooseWhat({ count: 1, roles: 4, fewer: true })).toBe('1 名玩家、最多 4 个角色')
     expect(chooseWhat({ count: 1, roles: 1 })).toBe('1 名玩家、1 个角色')
     expect(chooseWhat({ count: 0, roles: 1 })).toBe('1 个角色')
     expect(chooseWhat({ count: 2 })).toBe('2 名玩家')

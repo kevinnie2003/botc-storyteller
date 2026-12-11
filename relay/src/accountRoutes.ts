@@ -14,10 +14,14 @@
 //   POST /me/friends/<id>/invite                    邀请好友进我现在在的房间：推送到他账号上存着的设备 {sent: 推到了几台}
 //   POST /me/push       {sub}                       存下这台设备的推送订阅（玩家页开了通知、登录着时），好友邀请时推给它
 //   GET  /me/users/<id>                             好友链接打开时显示是谁 {name}
-//   POST /me/delete                                 删除账号和全部数据
+//   POST /me/delete                                 删除账号和全部数据（上传到剧本库的剧本也删）
+//   GET/POST /me/library、DELETE /me/library/<id>    剧本库里我上传的（library.ts）
+//   GET/POST /me/favorites {changes: [[编号, 是否收藏]]}  剧本库里收藏的 {ids}，新的在前
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
 //   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
+//   GET  /me/room                                   我正开着的房间（说书人）{code, gameId, online}，没有是 null
+//   POST /me/room/take  {gameId}                    换到这台设备接着带这个存档的房间：返回新口令，原来那台断开
 //   GET  /me/plays                                  我的战绩
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
@@ -29,6 +33,7 @@ import { verifyGoogleToken } from './google'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
+import { libraryOf } from './library'
 
 const headers = {
   'Content-Type': 'application/json',
@@ -155,6 +160,18 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     await accounts.savePush(user.id, { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
     return json({ ok: true })
   }
+  // 说书人换一台设备接着带房间
+  if (parts[1] === 'room') {
+    const code = await accounts.hostRoom(user.id)
+    const room = code ? env.ROOM.get(env.ROOM.idFromName(code)) : null
+    if (parts.length === 2 && method === 'GET') return json(room ? await room.hostedBy(user.id) : null)
+    if (parts.length === 3 && parts[2] === 'take' && method === 'POST') {
+      const b = (await body<{ gameId?: unknown }>(request)) ?? {}
+      const taken = room && typeof b.gameId === 'string' && b.gameId ? await room.takeHost(user.id, b.gameId) : null
+      return taken ? json(taken) : json({ error: '这个房间已经不在了' }, 404)
+    }
+    return json({ error: 'not found' }, 404)
+  }
   if (parts[1] === 'users' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])
     const name = id.length <= 80 ? await accounts.userName(id) : null
@@ -209,7 +226,22 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const r = await accounts.deleteUser(token)
     if ('error' in r) return json(r, 400)
     await data.wipe()
+    await libraryOf(env).removeUser(user.id)
     return json({ ok: true })
+  }
+  if (parts[1] === 'favorites' && parts.length === 2) {
+    if (method === 'GET') return json({ ids: await data.favorites() })
+    if (method === 'POST') return json({ ids: await data.favorites((await body<{ changes?: unknown }>(request))?.changes) })
+  }
+  if (parts[1] === 'library') {
+    const lib = libraryOf(env)
+    if (parts.length === 2 && method === 'GET') return json({ ids: await lib.mine(user.id) })
+    if (parts.length === 2 && method === 'POST') {
+      const b = await body<{ name?: unknown; author?: unknown; items?: unknown; tag?: unknown; logo?: unknown }>(request)
+      return b ? reply(await lib.add(b, user.id)) : json({ error: '格式不对' }, 400)
+    }
+    if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库里没有这个剧本了' }, 404)
+    return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)

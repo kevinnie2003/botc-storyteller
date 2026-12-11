@@ -8,6 +8,11 @@
 //   POST   /admin/daily                              马上跑一次定时任务（清口令、重算、备份一批用户），返回做了什么
 //   GET    /admin/backups                            R2 里有哪些天的备份
 //   POST   /admin/restore {user, day}                把一个账号的数据换成那天备份里的（会覆盖现在的，先确认）
+//                      {library: true, day}        剧本库换成那天备份里的
+//   POST   /admin/library {scripts}                  往剧本库导入一批（library.ts，tools/library/import.mjs 用）
+//   DELETE /admin/library/<id>                       从剧本库删掉一份
+//   PATCH  /admin/library/<id> {name?, author?, tag?}  改剧本名、署名、分类
+//   GET    /admin/feedback                           大家对剧本库的反馈；DELETE /admin/feedback/<n> 删掉处理完的（tools/library/feedback.mjs）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
 //   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
 //   POST   /admin/plays/<gameId>/rebuild {from, seats}  按 from 账号里存的复盘，给 seats（{ 账号: 座位 }）里的账号重新记这一局
@@ -16,6 +21,7 @@
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
 import { backupDays, runDaily } from './daily'
+import { libraryOf } from './library'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
 import { playIcon } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -109,12 +115,35 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'backups' && method === 'GET') return env.BACKUP ? json(await backupDays(env.BACKUP)) : json({ error: '没有绑定 R2（BACKUP）' }, 400)
   if (parts[1] === 'restore' && method === 'POST') {
     if (!env.BACKUP) return json({ error: '没有绑定 R2（BACKUP）' }, 400)
-    const b = (await request.json().catch(() => null)) as { user?: string; day?: string } | null
+    const b = (await request.json().catch(() => null)) as { user?: string; day?: string; library?: boolean } | null
+    if (b?.library && /^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) {
+      const lib = await env.BACKUP.get(`${b.day}/library.json.gz`)
+      if (!lib) return json({ error: '那天没有剧本库的备份' }, 404)
+      await libraryOf(env).importGz(await lib.arrayBuffer())
+      return json({ restored: 'library', day: b.day })
+    }
     if (!b?.user || !/^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) return json({ error: '要 user 和 day（YYYY-MM-DD）' }, 400)
     const obj = await env.BACKUP.get(`${b.day}/users/${b.user}.json.gz`)
     if (!obj) return json({ error: '那天没有这个账号的备份' }, 404)
     await env.USERDATA.get(env.USERDATA.idFromName(b.user)).importGz(await obj.arrayBuffer())
     return json({ restored: b.user, day: b.day })
+  }
+  if (parts[1] === 'library') {
+    const lib = libraryOf(env)
+    if (parts.length === 3 && method === 'DELETE') return json({ removed: await lib.remove(parts[2]) })
+    if (parts.length === 3 && method === 'PATCH') return json(await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>))
+    if (parts.length === 2 && method === 'POST') {
+      const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tag?: unknown; items?: unknown; logo?: unknown }[] } | null
+      const out = []
+      for (const s of (b?.scripts ?? []).slice(0, 50)) out.push(await lib.add(s, null))
+      return json(out)
+    }
+    return json({ error: 'not found' }, 404)
+  }
+  if (parts[1] === 'feedback') {
+    if (parts.length === 2 && method === 'GET') return json(await libraryOf(env).feedback())
+    if (parts.length === 3 && method === 'DELETE') return json({ removed: await libraryOf(env).removeFeedback(Number(parts[2])) })
+    return json({ error: 'not found' }, 404)
   }
   if (parts[1] !== 'plays') return json({ error: 'not found' }, 404)
 
