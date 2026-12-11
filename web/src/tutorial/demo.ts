@@ -261,8 +261,8 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('点错了就点屏幕底部的“撤销”。'),
     ], prepare: () => { ensureStarted(); ensureTagged(); closePanels() } },
     { targets: ['globalTags'], title: t('全局标签'), lines: [
-      t('左边这一栏给全场的效果挂标签。点 ⊕ 添加，点标签可以移除或倒置。'),
-    ], prepare: () => { ensureStarted(); closePanels() } },
+      t('卡片下面的“＋ 全局标签”给全场的效果挂标签，比如传奇角色、特殊规则带来的效果。添加后显示在最上面，点标签可以移除或倒置。'),
+    ], prepare: () => { ensureStarted(); closePanels(false, 'setup') } },
     { targets: ['menu.sun'], title: t('天亮'), lines: [
       t('夜里的事都做完了，点太阳天亮。'),
       t('第一夜恶魔不杀人（能力里带 * 的表示首夜不发动），所以第一天早上没有人死。'),
@@ -583,7 +583,7 @@ function applyPhone(steps: TourStep[]) {
       t('标签显示在卡片下方，点标签可以选“移除”或“倒置”。'),
       t('点错了就点屏幕下方出现的“撤销”。'),
     ] },
-    [t('全局标签')]: { lines: [t('卡片下面的“＋ 全局标签”给全场的效果挂标签，添加后显示在最上面。点标签可以移除或倒置。')], after: () => scrollTown('setup') },
+    [t('全局标签')]: { after: () => scrollTown('setup') },
     [t('天亮')]: { lines: [
       t('夜里的事都做完了，点上面的太阳天亮。'),
       t('第一夜恶魔不杀人，所以第一天早上没有人死。'),

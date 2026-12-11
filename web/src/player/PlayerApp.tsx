@@ -751,6 +751,8 @@ function SeatedScreen() {
 }
 
 function Waiting({ night, setup }: { night: boolean; setup: boolean }) {
+  const countdown = useCountdown()
+  if (countdown) return <BigCountdown {...countdown} />
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
       <SFIcon name={night ? 'moon' : setup ? 'checkmark.circle.fill' : 'sun.min'} size={56} />
@@ -1538,6 +1540,44 @@ const clock = (seconds: number) => {
   const secs = Math.max(0, Math.floor(seconds))
   const two = (n: number) => String(n).padStart(2, '0')
   return `${two(Math.floor(secs / 3600))}:${two(Math.floor((secs % 3600) / 60))}:${two(secs % 60)}`
+}
+
+/** 说书人开着倒计时（走着，或者停在中途、到点了）时剩几秒；没开倒计时、还没开始走的是 null */
+function useCountdown(): { left: number; total: number; running: boolean } | null {
+  const timer = usePlayer((s) => s.room?.timer)
+  const offset = usePlayer((s) => s.clockOffset)
+  const [now, setNow] = useState(() => Date.now())
+  const on = !!timer && timer.countdown > 0
+  useEffect(() => {
+    if (!on) return
+    const id = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(id)
+  }, [on])
+  if (!timer || !on) return null
+  const value = timer.timerElapsed + (timer.running ? Math.floor((now + offset - timer.timerAt) / 1000) : 0)
+  if (!timer.running && value <= 0) return null
+  return { left: Math.max(0, timer.countdown - value), total: timer.countdown, running: timer.running }
+}
+
+/** 白天限时讨论这类：倒计时在页面中间大字显示，最后 30 秒变红，到点了写“时间到” */
+function BigCountdown({ left, total, running }: { left: number; total: number; running: boolean }) {
+  const up = left <= 0
+  const urgent = !up && left <= Math.min(30, total / 4)
+  const color = up || urgent ? 'var(--warningRed)' : 'var(--ink)'
+  const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0')
+  return (
+    <div role="timer" aria-live="off" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', color }}>
+      <div style={{ ...rounded(18, 800), color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>
+        {running || up ? t('倒计时') : t('倒计时已暂停')}
+      </div>
+      <div style={{ ...mono(up ? 64 : 88, 800), lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+        {up ? t('时间到') : `${mm}:${ss}`}
+      </div>
+      <div style={{ width: 'min(260px, 70%)', height: 8, borderRadius: 4, background: 'color-mix(in srgb, currentColor 15%, transparent)', overflow: 'hidden' }}>
+        <div style={{ width: `${(left / total) * 100}%`, height: '100%', background: 'currentColor', transition: 'width 0.25s linear' }} />
+      </div>
+    </div>
+  )
 }
 
 /** 说书人那边的计时：本局时长、白天/夜晚时长、计时器（正计时或倒计时），每秒自己走 */
