@@ -7,7 +7,7 @@ export default {
   '这是一个用《暗流涌动》开的 8 人演示局，从配版、玩家抽卡一直走到夜里。': 'This is an 8-player demo game of Trouble Brewing, from setup and drawing characters all the way into the night.',
   '演示不会存档，也不会影响你的上一局，随时可以点“退出教程”。': 'The demo is not saved and does not touch your last game. Tap "Exit tutorial" any time.',
   '有“照着做”的步骤，请直接在圈出来的地方操作；不想动手就点“帮我做”。': 'On "follow along" steps, act right in the highlighted area. If you\'d rather not, tap "Do it for me".',
-  '开新局时：开始页点“开始游戏”，上传剧本 JSON，或者用“图片生成剧本”让 AI 读剧本图。': 'For a new game: on the start page tap "Start game" and upload a script JSON, or use "Script from image" to let AI read a script picture.',
+  '开新局时：开始页点“开始游戏”，在剧本库里搜，或者打开自己的剧本 JSON，也可以用“图片生成剧本”让 AI 读剧本图。': 'For a new game: on the start page tap "Start game" and search the script library, open your own script JSON, or use "Script from a photo" to let AI read a script picture.',
   '先定人数': 'Player count',
   '点左边的齿轮打开面板（再点一下收起），用 + − 调玩家人数。': 'Tap the gear on the left to open the panel (tap again to close) and use + − to set the player count.',
   '演示局已经是 8 人。面板里还有随机分配角色、隐藏阵营颜色、存档和设置。': 'The demo already has 8 players. The panel also has random character assignment, hiding team colours, saves and settings.',

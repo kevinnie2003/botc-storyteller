@@ -2,6 +2,21 @@
 // 规则和存档导入一样：同一局两边都有，留保存时间更新的那份。别的设备上删掉的局，这台设备上的没有更新过就跟着删
 import type { SyncPlan } from './protocol'
 
+/**
+ * 一项一项传：有一项被拒绝了（比如这一局太大）跳过它接着传，返回跳过的和原因。
+ * 断网、登录过期（stop 说了算）后面的也传不了，直接抛出去
+ */
+export async function syncEach(ids: string[], one: (id: string) => Promise<void>, stop: (e: unknown) => boolean): Promise<{ id: string; reason: string }[]> {
+  const skipped: { id: string; reason: string }[] = []
+  for (const id of ids) {
+    try { await one(id) } catch (e) {
+      if (stop(e)) throw e
+      skipped.push({ id, reason: (e as Error).message })
+    }
+  }
+  return skipped
+}
+
 export interface CloudGame { id: string; savedAt: number; deletedAt?: number }
 
 export function planSync(

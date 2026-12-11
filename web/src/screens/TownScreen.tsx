@@ -6,7 +6,7 @@ import { initialGameState, setGame, useGame } from '../game/store'
 import { defaultCharacter } from '../game/types'
 import { loadGameData } from '../game/loadScript'
 import { DemoTour } from '../tutorial/DemoTour'
-import { applySaveData, archiveLoad, loadLastGame, makeSaveData, saveGame, saveLastGame, shouldArchive } from '../game/persistence'
+import { applySaveData, archiveLoad, loadLastGame, makeSaveData, markLoaded, saveGame, saveLastGame, shouldArchive } from '../game/persistence'
 import { clearUndo } from '../game/undo'
 import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
@@ -147,7 +147,7 @@ function initTown() {
     setGame(base)
     const raw = (() => { try { return localStorage.getItem('SavedGameState') } catch { return null } })()
     const data = loadLastGame()
-    if (data) applySaveData(data)
+    if (data) { applySaveData(data); markLoaded() }
     else errorAlert(raw ? t('读取存档失败。') : t('没有找到存档。'))
   }
 }

@@ -99,6 +99,8 @@ export interface GameSaveData {
   fabled: Character[]
   notPresentedGoodCharacters: Character[]
   jinxList: Jinx[]
+  /** “所有爪牙”“恶魔”在首夜顺序里的位置。以前的存档没有，按角色的编号认 */
+  infoOrder?: [number, number]
   allReminders: Reminder[]
   playersStates: Reminder[][]
   currentSelectedPlayerID: number

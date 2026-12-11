@@ -2,7 +2,8 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
-import { recapLoad, recapPosterDelete, recapSave, saveGame } from '../game/persistence'
+import { applySaveData, archiveLoad, makeSaveData, markLoaded, recapLoad, recapPosterDelete, recapSave, saveGame, saveLastGame } from '../game/persistence'
+import { syncNow, useSync } from '../game/cloudSync'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { publicDeaths } from '../game/deaths'
@@ -16,12 +17,15 @@ import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/type
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { createRoom, encodeForRelay, fetchRoom, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, Whisper } from './protocol'
+import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { showToast } from '../ui/Toasts'
+import { showAlert } from '../ui/Alert'
+import { useNav } from '../nav'
 import { getSubscription } from './push'
-import { accountToken, useAccount } from './account'
+import { accountAPI, accountToken, useAccount } from './account'
 import { DEMO_CODE, startDemoSocket } from './demoRoom'
 
 interface HostState {
@@ -86,7 +90,7 @@ let sentHostToken = ''
 function sendHostAccount() {
   const token = accountToken()
   if (!token && !sentHostToken) return
-  if (socket?.send({ type: 'account', token: token || null })) sentHostToken = token
+  if (socket?.send({ type: 'account', token: token || null, gameId: game().gameID })) sentHostToken = token
 }
 useAccount.subscribe((s) => { if (s.token !== sentHostToken) sendHostAccount() })
 let unsubGame: (() => void) | null = null
@@ -105,6 +109,12 @@ function who(seat: number): string {
 }
 
 
+/** 玩家的回复记进记录的那句话 */
+function responseText(m: RoomMessage): string {
+  if (m.kind === 'ask') return m.reply ? t('发动能力：{reply}', { reply: m.reply }) : t('这次不发动能力')
+  return isTextChoose(m) && !m.skipped ? t('发动能力：{reply}', { reply: m.reply ?? '' }) : chooseStatus(m)
+}
+
 /** 玩家已读、选了人：记进整局记录 */
 function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
   const before = new Map(prev.map((m) => [m.id, m]))
@@ -115,7 +125,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const players = game().playersAssignedCharacters
       const name = seatName(m.seat)
       logs.push(makeLog({
-        message: m.reply ? t('发动能力：{reply}', { reply: m.reply }) : t('这次不发动能力'),
+        message: responseText(m),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
       }))
@@ -141,7 +151,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
         })
       }
       logs.push(makeLog({
-        message: isTextChoose(m) && !m.skipped ? t('发动能力：{reply}', { reply: m.reply ?? '' }) : chooseStatus(m),
+        message: responseText(m),
         messager: m.seat + 1, type: 3, characterName: name, playerCharacters: [name],
         playerTeams: [team2Int(players[m.seat]?.team ?? '')],
         // 选了哪几个座位（从 1 开始，按点的顺序）：战绩里认占卜师验了谁这类要用，文字会翻译、带昵称，不好认
@@ -192,8 +202,8 @@ function announced(): Set<string> {
 }
 
 /** 玩家发来新私信：弹出来，记进整局记录 */
-function announceWhispers(next: Whisper[]) {
-  const done = announced()
+function announceWhispers(next: Whisper[], logged: string[] = []) {
+  const done = new Set([...announced(), ...logged])
   const fresh = next.filter((w) => !done.has(w.id))
   if (!fresh.length) return
   try { localStorage.setItem(ANNOUNCED_KEY, JSON.stringify([...done, ...fresh.map((w) => w.id)].slice(-500))) } catch { /* 存不了就算了 */ }
@@ -210,6 +220,7 @@ function announceWhispers(next: Whisper[]) {
   }))
   // 顶上的通知条，不挡说书人夜里的操作，可以晚点回：自己收起后还是未读，在私信列表里找得到
   for (const w of fresh) {
+    if (w.readAt) continue
     // 同一个人连发的合并成一条：显示最新一句，标题写几条；点“回复”或 × 时这几条一起标成已读
     showToast({
       id: `whisper-${w.id}`,
@@ -342,12 +353,16 @@ function onMessage(msg: ServerMessage) {
       const whispers = msg.whispers ?? []
       if (primed) logResponses(useHost.getState().messages, msg.messages)
       // 私信：说书人掉线时发来的，重新连上也要弹出来、记进记录（记过的不重复记）
-      announceWhispers(whispers)
+      if (tookOver) {
+        tookOver = false
+        catchUp(msg.messages, whispers)
+      } else announceWhispers(whispers)
       primed = true
       set({ messages: msg.messages, whispers })
       return
     }
     case 'error':
+      if (msg.moved) { movedAway(msg.message); return }
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
@@ -366,7 +381,7 @@ function scriptInfo(): ScriptInfo {
   }))
   const travelerSeats = s.playersAssignedCharacters.filter((_, i) => isTravelerSeat(s, i)).length
   const jinxes = s.jinxList.map((j) => ({ name: j.name, description: j.description, imageURL: j.imageURL, type: j.type }))
-  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats, jinxes }
+  return { name: s.playName, characters: list(s.playableCharacters), travelers: list(s.travelers), fabled: list(s.fabled), travelerSeats, jinxes, infoOrder: s.infoOrder }
 }
 
 /** 剧本里嵌着的小图传给中转（net/icons.ts）：房间里的编号和这个剧本的对不上就传，没传成过一会儿再试 */
@@ -579,6 +594,102 @@ export function resumeHost() {
   const saved = readSaved()
   const gameID = game().gameID
   if (saved && saved.gameID === gameID && gameID !== 'demo') connect(saved.code, saved.hostToken)
+  else void offerTake()
+}
+
+// ——— 换一台设备接着带 ———
+
+/** 这一局的房间正开在另一台设备上（登录着同一个账号）：可以接过来 */
+export async function roomElsewhere(): Promise<HostRoom | null> {
+  const { gameID } = game()
+  const here = () => game().gameID === gameID && !useHost.getState().code
+  if (!accountToken() || !gameID || gameID === 'demo' || !here()) return null
+  try {
+    const room = await accountAPI<HostRoom | null>('/me/room')
+    return room && room.gameId === gameID && here() ? room : null
+  } catch { return null }
+}
+
+/** 打开一局没结束的存档，它的房间开在另一台设备上：问要不要接过来 */
+let offering = false
+async function offerTake() {
+  if (game().gameWinner || offering) return
+  offering = true
+  const room = await roomElsewhere()
+  offering = false
+  // 查的时候已经在联机面板里点了“接过来”，或者离开了小镇，就不问了
+  if (!room || taking || useNav.getState().viewNumber !== 1) return
+  showAlert({
+    title: t('在这台设备上接着带吗？'),
+    message: t('这一局的房间 {code} 是在另一台设备上开的。接过来以后那台会断开，玩家不用重新进。', { code: room.code }),
+    buttons: [{ label: t('先不用'), role: 'cancel' }, { label: t('接过来'), action: () => { void takeRoom() } }],
+  })
+}
+
+let taking = false
+/** 刚接过来：第一次收到消息时把原来那台没来得及存的补上 */
+let tookOver = false
+export async function takeRoom() {
+  const { gameID } = game()
+  const inTown = () => useNav.getState().viewNumber === 1 && game().gameID === gameID
+  if (taking || !inTown()) return
+  taking = true
+  set({ status: 'connecting', error: '' })
+  try {
+    const room = await accountAPI<TakenRoom>('/me/room/take', { body: { gameId: gameID } })
+    writeSaved({ code: room.code, hostToken: room.hostToken, gameID })
+    // 那台还连着的话，它断开时会把最后的魔典存好、传上去，等它一下
+    if (room.online) await new Promise((r) => window.setTimeout(r, 3000))
+    await saveGame()
+    if (useSync.getState().syncing) await syncNow()
+    await syncNow()
+    const data = await archiveLoad(gameID)
+    // 中途离开了小镇：口令已经存下，再打开这一局会自己连上
+    if (!inTown()) { set({ status: 'off' }); return }
+    if (data && JSON.stringify(data) !== JSON.stringify(makeSaveData())) {
+      applySaveData(data)
+      markLoaded()
+      saveLastGame(data)
+    }
+    tookOver = true
+    connect(room.code, room.hostToken)
+  } catch (e) {
+    set({ status: 'off', error: (e as Error).message })
+  } finally {
+    taking = false
+  }
+}
+
+/** 接过来以后：记过的私信、回复不再记一遍，没记的补上；发过的角色对出来 */
+function catchUp(messages: RoomMessage[], whispers: Whisper[]) {
+  const s = game()
+  const told = s.allLogs.filter((l) => l.type === 3 && l.messager === 21).map((l) => l.message)
+  const dealt = dealtFrom(messages, s.playersAssignedCharacters.map((c) => c.name), (seat, name, actual) => {
+    const one = t('发给{n}号：{text}', { n: seat + 1, text: t('角色：{name}（真实是{actual}）', { name, actual }) })
+    const many = t('，{n}号看到的是{name}（真实是{actual}）', { n: seat + 1, name, actual })
+    return told.some((m) => m === one || m.includes(many))
+  })
+  const { code } = useHost.getState()
+  writeDealt(code, dealt)
+  set({ dealt })
+  logResponses(loggedResponses(s.allLogs, messages, responseText), messages)
+  announceWhispers(whispers, loggedWhispers(s.allLogs, whispers, whisperText))
+}
+
+/** 房间被另一台设备接过去了：这台存好、传上去，回到开始页（留在小镇里接着点，会和那台的存档打架） */
+function movedAway(title: string) {
+  const { gameID } = game()
+  stopHost()
+  writeSaved(null)
+  useNav.setState({ viewNumber: 0 })
+  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接过来”。'), buttons: [{ label: t('好') }] })
+  void (async () => {
+    await saveGame()
+    await syncNow()
+    // “继续上一局”也换成那台带到的地方
+    const data = await archiveLoad(gameID)
+    if (data && useNav.getState().viewNumber === 0) saveLastGame(data)
+  })()
 }
 
 /** 离开小镇：断开，但房间留着（一天内回来还能接着用） */
@@ -717,11 +828,12 @@ export type ChooseOptions = ChooseSettings
 
 /**
  * 这个座位上一次（之前的阶段，一般就是上一晚）让他选时选了哪些座位：驱魔人、魔鬼代言人不能选上一晚选过的。
- * 上一次点了不发动或者没让他选过就是空的
+ * 上一次点了不发动或者没让他选过就是空的。all 是这一局之前选过的全部座位（“与之前不同”的角色）
  */
-export function lastPicks(seat: number): number[] {
+export function lastPicks(seat: number, all = false): number[] {
   const { messages, room } = useHost.getState()
   const phase = room?.phase ?? ''
+  if (all) return [...new Set(messages.flatMap((m) => (m.seat === seat && m.kind === 'choose' && !m.cancelled && m.phase !== phase ? m.picks ?? [] : [])))].sort((a, b) => a - b)
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
     if (m.seat !== seat || m.kind !== 'choose' || m.cancelled || m.phase === phase) continue
@@ -731,9 +843,9 @@ export function lastPicks(seat: number): number[] {
 }
 
 export function sendChoose(seat: number, settings: ChooseOptions, prompt: string): boolean {
-  // “不能选上一晚选过的”在这里换成具体的座位
-  const { notLast, ...opts } = settings
-  const notSeats = notLast && opts.count ? lastPicks(seat) : []
+  // “不能选上一晚选过的”“不能选以前选过的”在这里换成具体的座位
+  const { notLast, notUsed, ...opts } = settings
+  const notSeats = (notLast || notUsed) && opts.count ? lastPicks(seat, notUsed) : []
   const out = { ...opts, ...(notSeats.length ? { notSeats } : {}) }
   // 这个阶段已经让他选过、他还没回：多半是没看到发出去又点了一次，或者设置错了改好重发（比如漏了选角色）。
   // 先收回旧的，不管设置一不一样：他手机上先显示最早的那条，不收回就一直停在错的那页

@@ -1,0 +1,178 @@
+// 剧本库：目录、上传、查重、删除、导入、备份（npm test）
+import { env, exports } from 'cloudflare:workers'
+import { runInDurableObject } from 'cloudflare:test'
+import { describe, expect, it } from 'vitest'
+import type { LibraryEntry } from '../../web/src/game/scriptLibrary'
+import { UPLOADS_PER_DAY } from '../src/library'
+
+const BASE = 'https://relay.test'
+let n = 0
+async function call<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; token?: string; headers?: Record<string, string> } = {}) {
+  const res = await exports.default.fetch(`${BASE}${path}`, {
+    method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+    headers: { 'Content-Type': 'application/json', ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}), ...init.headers },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const text = await res.text()
+  return { status: res.status, etag: res.headers.get('ETag') ?? '', cors: res.headers.get('Access-Control-Allow-Origin'), body: (text ? JSON.parse(text) : null) as T }
+}
+
+/** 一个登录好的账号 */
+async function login() {
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  return accounts.googleLogin(`lib-${crypto.randomUUID()}`, '说书人')
+}
+
+const roles = (mark: string, count = 6) => Array.from({ length: count }, (_, i) => ({
+  id: `${mark}${i}`, name: `${mark}角色${i}`, team: ['townsfolk', 'townsfolk', 'townsfolk', 'outsider', 'minion', 'demon'][i % 6], ability: `${mark}能力${i}`, firstNight: i, image: `https://x.test/${i}.png`,
+}))
+const uniq = () => `库${n++}`
+const list = async () => (await call<{ list: LibraryEntry[] }>('/library')).body.list
+
+describe('剧本库', () => {
+  it('登录了才能上传；传上去大家都看得到、取得到', async () => {
+    const mark = uniq(), me = await login()
+    const body = { name: `${mark}剧本`, author: '某作者', items: [{ id: '_meta', name: '旧名字', logo: 'x', state: [{ stateName: '负伤', stateDescription: '受伤了' }] }, ...roles(mark)] }
+    expect((await call('/me/library', { body })).status).toBe(401)
+    const up = await call<{ id: string }>('/me/library', { token: me.token, body })
+    expect(up.status).toBe(200)
+    const entry = (await list()).find((e) => e.id === up.body.id)!
+    expect(entry).toMatchObject({ name: `${mark}剧本`, author: '某作者', counts: [3, 1, 1, 1], demonIcons: ['https://x.test/5.png'], tag: 'user' })
+    expect(entry.roles).toContain(`${mark}角色5`)
+    // 谁传的不写在目录里
+    expect(JSON.stringify(entry)).not.toContain(me.user.id)
+    const got = await call<Record<string, unknown>[]>(`/library/${up.body.id}`)
+    expect(got.cors).toBe('*')
+    expect(got.body[0]).toEqual({ id: '_meta', name: `${mark}剧本`, author: '某作者', status: [{ name: '负伤', skill: '受伤了' }] })
+    expect(got.body).toHaveLength(7)
+  })
+
+  it('直接嵌着的恶魔图标：目录里只记一个记号，单独取图；svg 不给', async () => {
+    const mark = uniq(), me = await login()
+    const put = async (name: string, image: string) => {
+      const items = roles(name).map((r) => ({ ...r, image: r.team === 'demon' ? image : '' }))
+      const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name, author: '', items } })).body
+      return { id, icons: (await list()).find((e) => e.id === id)!.demonIcons, res: await exports.default.fetch(`${BASE}/library/${id}/icon/0`) }
+    }
+    const png = await put(mark, 'data:image/png;base64,iVBORw0KGgo=')
+    expect(png.icons).toEqual(['@'])
+    expect(png.res.headers.get('Content-Type')).toBe('image/png')
+    expect([...new Uint8Array(await png.res.arrayBuffer())].slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47])
+    expect((await exports.default.fetch(`${BASE}/library/${png.id}/icon/5`)).status).toBe(404)
+    const svg = await put(`${mark}s`, 'data:image/svg+xml;base64,PHN2Zz4=')
+    expect(svg.icons).toEqual([''])
+    expect(svg.res.status).toBe(404)
+  })
+
+  it('上传时选分类、带 logo：分类只收让选的；图存着单独取，网址写在目录里；删掉时 logo 一起删', async () => {
+    const mark = uniq(), me = await login()
+    const put = async (i: number, more: Record<string, unknown>) => {
+      const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: `${mark}${i}`, author: '', items: roles(`${mark}-${i}-`), ...more } })).body
+      return (await list()).find((e) => e.id === id)!
+    }
+    const logo = (id: string) => exports.default.fetch(`${BASE}/library/${id}/logo`)
+    const a = await put(1, { tag: 'custom', logo: 'data:image/webp;base64,UklGRg==' })
+    expect(a).toMatchObject({ tag: 'custom', uploaded: true, logo: '@' })
+    expect((await logo(a.id)).headers.get('Content-Type')).toBe('image/webp')
+    const b = await put(2, { tag: 'official', logo: 'https://x.test/logo.png' })
+    expect(b).toMatchObject({ tag: 'user', uploaded: true, logo: 'https://x.test/logo.png' })
+    expect((await logo(b.id)).status).toBe(404)
+    expect(await put(3, { logo: 'javascript:alert(1)' })).not.toHaveProperty('logo')
+    expect(await put(4, { logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).not.toHaveProperty('logo')
+    await call(`/me/library/${a.id}`, { method: 'DELETE', token: me.token })
+    expect((await logo(a.id)).status).toBe(404)
+  })
+
+  it('一模一样的不重复放；自己传同名同作者的是改版，换成新的', async () => {
+    const mark = uniq(), a = await login(), b = await login()
+    const first = await call<{ id: string }>('/me/library', { token: a.token, body: { name: mark, author: 'A', items: roles(mark) } })
+    const same = await call<{ id: string; exists?: boolean }>('/me/library', { token: b.token, body: { name: '换个名字', author: 'B', items: roles(mark).reverse() } })
+    expect(same.body).toEqual({ id: first.body.id, exists: true })
+    const next = await call<{ id: string }>('/me/library', { token: a.token, body: { name: mark, author: 'A', items: roles(mark, 8) } })
+    expect(next.body).toEqual({ id: first.body.id })
+    expect((await list()).find((e) => e.id === first.body.id)!.roles).toHaveLength(8)
+    // 别人传同名的是另一份
+    const other = await call<{ id: string }>('/me/library', { token: b.token, body: { name: mark, author: 'A', items: roles(mark, 7) } })
+    expect(other.body.id).not.toBe(first.body.id)
+  })
+
+  it('只能删自己传的；删账号时他传的也删掉', async () => {
+    const mark = uniq(), a = await login(), b = await login()
+    const { id } = (await call<{ id: string }>('/me/library', { token: a.token, body: { name: mark, author: '', items: roles(mark) } })).body
+    expect((await call(`/me/library/${id}`, { method: 'DELETE', token: b.token })).status).toBe(404)
+    expect((await call(`/library/${id}`)).status).toBe(200)
+    expect((await call<{ ids: string[] }>('/me/library', { token: a.token })).body.ids).toEqual([id])
+    expect((await call(`/me/library/${id}`, { method: 'DELETE', token: a.token })).status).toBe(200)
+    expect((await call(`/library/${id}`)).status).toBe(404)
+    const again = (await call<{ id: string }>('/me/library', { token: a.token, body: { name: mark, author: '', items: roles(mark) } })).body
+    expect((await call('/me/delete', { method: 'POST', token: a.token })).status).toBe(200)
+    expect((await call(`/library/${again.id}`)).status).toBe(404)
+  })
+
+  it('没名字、角色太少的不收；一天传太多拦住', async () => {
+    const me = await login(), mark = uniq()
+    expect((await call('/me/library', { token: me.token, body: { name: ' ', items: roles(mark) } })).status).toBe(400)
+    expect((await call('/me/library', { token: me.token, body: { name: mark, items: roles(mark, 3) } })).status).toBe(400)
+    expect((await call('/me/library', { token: me.token, body: { name: mark, items: '不是数组' } })).status).toBe(400)
+    for (let i = 0; i < UPLOADS_PER_DAY; i++) expect((await call('/me/library', { token: me.token, body: { name: `${mark}${i}`, items: roles(`${mark}-${i}-`) } })).status).toBe(200)
+    expect((await call<{ error: string }>('/me/library', { token: me.token, body: { name: `${mark}x`, items: roles(`${mark}x`) } })).body.error).toContain('明天')
+  })
+
+  it('目录没变过回 304', async () => {
+    const first = await call('/library')
+    expect((await call('/library', { headers: { 'If-None-Match': first.etag } })).status).toBe(304)
+    const me = await login(), mark = uniq()
+    await call('/me/library', { token: me.token, body: { name: mark, items: roles(mark) } })
+    expect((await call('/library', { headers: { 'If-None-Match': first.etag } })).status).toBe(200)
+  })
+
+  it('管理接口导入一批，再导一次跳过；英文官方剧本只写 id 的也认；备份、恢复', async () => {
+    const mark = uniq()
+    const scripts = [{ name: mark, author: '甲', tag: 'official', items: roles(mark, 2) }, { name: `${mark} TB`, author: 'TPI', tag: 'x', items: ['washerwoman', 'imp', 'poisoner', 'drunk', { id: 'fortune_teller' }] }]
+    expect((await call('/admin/library', { body: { scripts } })).status).toBe(404)
+    const r = await call<{ id: string; exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts } })
+    expect(r.body.map((x) => !!x.exists)).toEqual([false, false])
+    const entries = await list()
+    expect(entries.find((e) => e.id === r.body[0].id)).toMatchObject({ tag: 'official' })
+    expect(entries.find((e) => e.id === r.body[1].id)).toMatchObject({ tag: 'other', counts: [2, 1, 1, 1] })
+    expect((await call<{ exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts } })).body.every((x) => x.exists)).toBe(true)
+
+    const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
+    const gz = await lib.exportGz()
+    expect((await call(`/admin/library/${r.body[0].id}`, { method: 'DELETE', token: 'test-admin' })).body).toEqual({ removed: true })
+    const day = '2026-01-02'
+    await env.BACKUP!.put(`${day}/library.json.gz`, gz)
+    expect((await call('/admin/restore', { token: 'test-admin', body: { library: true, day } })).status).toBe(200)
+    expect((await call<unknown[]>(`/library/${r.body[0].id}`)).body).toHaveLength(3)
+    await runInDurableObject(lib, async (_o, state) => { expect(state.storage.sql.exec('SELECT COUNT(*) AS n FROM scripts').one().n).toBe(entries.length) })
+  })
+
+  it('反馈：不用登录就能发，只有管理接口看得到，处理完删掉；能改署名', async () => {
+    const mark = uniq(), me = await login(), admin = { Authorization: `Bearer ${(env as unknown as { ADMIN_TOKEN: string }).ADMIN_TOKEN}` }
+    const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, author: '写错的', items: roles(mark) } })).body
+    const send = (body: unknown, to = id) => call(`/library/${to}/feedback`, { body })
+    expect((await send({ kind: 'credit', text: ' 作者是别人 ', contact: '微信 x' })).status).toBe(200)
+    expect((await send({ kind: 'credit', text: '  ' })).status).toBe(400)
+    expect((await send({ kind: '乱写', text: 'x' })).status).toBe(400)
+    expect((await send({ kind: 'other', text: 'x' }, '没有')).status).toBe(400)
+    expect((await call('/admin/feedback')).status).toBe(404)
+    expect(JSON.stringify(await list())).not.toContain('微信 x')
+    const all = (await call<{ n: number; id: string }[]>('/admin/feedback', { headers: admin })).body.filter((f) => f.id === id)
+    expect(all).toMatchObject([{ name: mark, author: '写错的', kind: 'credit', text: '作者是别人', contact: '微信 x' }])
+    expect((await call(`/admin/library/${id}`, { method: 'PATCH', headers: admin, body: { author: '真作者' } })).body).toEqual({ id })
+    expect((await list()).find((e) => e.id === id)).toMatchObject({ name: mark, author: '真作者', uploaded: true })
+    expect((await call<Record<string, unknown>[]>(`/library/${id}`)).body[0]).toMatchObject({ id: '_meta', name: mark, author: '真作者' })
+    expect((await call(`/admin/feedback/${all[0].n}`, { method: 'DELETE', headers: admin })).body).toEqual({ removed: true })
+    expect((await call<{ id: string }[]>('/admin/feedback', { headers: admin })).body.some((f) => f.id === id)).toBe(false)
+  })
+
+  it('收藏跟着账号走：新的在前，取消就没了，各人的分开', async () => {
+    const me = await login(), other = await login()
+    const set = async (changes: unknown, token = me.token) => (await call<{ ids: string[] }>('/me/favorites', { token, body: { changes } })).body.ids
+    expect((await call('/me/favorites')).status).toBe(401)
+    expect(await set([['a', true], ['b', true]])).toEqual(['b', 'a'])
+    expect(await set([['a', true], ['c', true], ['b', false], ['坏的'], 3, [5, true]])).toEqual(['c', 'a'])
+    expect((await call<{ ids: string[] }>('/me/favorites', { token: me.token })).body.ids).toEqual(['c', 'a'])
+    expect(await set('乱写', other.token)).toEqual([])
+  })
+})

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Character, Jinx, OrderInfo } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
 import { demonInfo, minionInfo } from '../game/builtins'
+import { defaultInfoOrder } from '../game/nightOrder'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -50,7 +51,7 @@ function JinxCard({ jinx, exportImages }: { jinx: Jinx; exportImages: ExportImag
       </div>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div style={rounded(25, 700)}>{jinx.name}</div>
-        <div style={rounded(23, 600)}>{jinx.description}</div>
+        <div style={{ ...rounded(23, 600), whiteSpace: 'pre-line' }}>{jinx.description}</div>
       </div>
     </div>
   )
@@ -139,9 +140,15 @@ export interface LayoutData {
   fabledInPlay: Character[]
   /** 剧本的相克规则和特殊状态（说书人那边的 jinxList） */
   jinxes?: Jinx[]
+  /** “所有爪牙”“恶魔”在首夜顺序里的位置（以前的房间没有，按角色的编号认） */
+  infoOrder?: [number, number]
 }
 
-function nightOrders(playable: Character[]) {
+/** 剧本自己写的特殊规则和相克规则分两段 */
+const ruleSections = (jinxes: Jinx[] = []): [string, Jinx[]][] =>
+  ([[t('特殊规则'), jinxes.filter((j) => j.type === 0)], [t('相克规则'), jinxes.filter((j) => j.type !== 0)]] as [string, Jinx[]][]).filter(([, list]) => list.length)
+
+function nightOrders(playable: Character[], infoOrder = defaultInfoOrder(playable)) {
   const pick = (first: boolean) => playable
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => (first ? c.firstNightOrder : c.otherNightOrder) !== 0 && c.team !== 'fabled' && c.team !== 'traveler')
@@ -150,7 +157,7 @@ function nightOrders(playable: Character[]) {
       reminder: first ? c.firstNightReminder : c.otherNightReminder,
       playerID: i, imageURL: c.imageURL, characterName: c.name, team: c.team,
     }))
-  const first = [...pick(true), minionInfo, demonInfo].sort((a, b) => a.order - b.order)
+  const first = [...pick(true), { ...minionInfo, order: infoOrder[0] }, { ...demonInfo, order: infoOrder[1] }].sort((a, b) => a.order - b.order)
   const other = pick(false).sort((a, b) => a.order - b.order)
   return { first, other }
 }
@@ -159,7 +166,7 @@ function nightOrders(playable: Character[]) {
 function LayoutContent({ data, exportImages }: { data: LayoutData; exportImages: ExportImages }) {
   const { playableCharacters: playable, travelersInPlay, fabledInPlay } = data
   const travelerNames = travelersInPlay.map((c) => c.name)
-  const { first, other } = nightOrders(playable)
+  const { first, other } = nightOrders(playable, data.infoOrder)
   const sections: [string, Character[], string][] = [
     [t('镇民'), playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
     [t('外来者'), playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
@@ -176,14 +183,14 @@ function LayoutContent({ data, exportImages }: { data: LayoutData; exportImages:
         {sections.map(([label, chars, color], i) => (
           <CharacterRoleSection key={i} label={label} characters={chars} color={color} exportImages={exportImages} />
         ))}
-        {data.jinxes?.length ? (
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingBottom: 30 }}>
-            <CharacterRoleTitle label={t('相克规则')} color="var(--ink)" collapsed={!exportImages} />
+        {ruleSections(data.jinxes).map(([label, rules]) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingBottom: 30 }}>
+            <CharacterRoleTitle label={label} color="var(--ink)" collapsed={!exportImages} />
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {data.jinxes.map((j, i) => <div key={i} style={{ paddingBottom: 10 }}><JinxCard jinx={j} exportImages={exportImages} /></div>)}
+              {rules.map((j, i) => <div key={i} style={{ paddingBottom: 10 }}><JinxCard jinx={j} exportImages={exportImages} /></div>)}
             </div>
           </div>
-        ) : null}
+        ))}
       </div>
       <NightOrderColumn label={t('其他夜晚')} orders={other} exportImages={exportImages} />
     </div>
@@ -201,13 +208,14 @@ function AllCharacterInfosView() {
   const travelersInPlay = useGame((s) => s.travelers)
   const fabledInPlay = useGame((s) => s.fabled)
   const jinxes = useGame((s) => s.jinxList)
+  const infoOrder = useGame((s) => s.infoOrder)
   const [isSavingImage, setIsSavingImage] = useState(false)
-  const data = { playableCharacters, travelersInPlay, fabledInPlay, jinxes }
+  const data = { playableCharacters, travelersInPlay, fabledInPlay, jinxes, infoOrder }
 
   const saveAsImage = async () => {
     setIsSavingImage(true)
     const s = game()
-    await saveCharacterInfosImage({ playableCharacters: s.playableCharacters, travelersInPlay: s.travelers, fabledInPlay: s.fabled, jinxes: s.jinxList }, s.playName)
+    await saveCharacterInfosImage({ playableCharacters: s.playableCharacters, travelersInPlay: s.travelers, fabledInPlay: s.fabled, jinxes: s.jinxList, infoOrder: s.infoOrder }, s.playName)
     setIsSavingImage(false)
   }
 
@@ -267,17 +275,11 @@ export async function saveCharacterInfosImage(data: LayoutData, playName: string
   }
 }
 
-// 手机版：一栏排下来。上面是首夜、其他夜晚的顺序（一排图标），下面每类角色一组。
-// 说书人联机的玩家页面也用这一页（玩家看到的和说书人一样）
-export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }: {
-  data: LayoutData
-  isSavingImage: boolean
-  onSave: () => void
-  onClose: () => void
-}) {
+/** 一栏排下来的全部角色能力：上面是夜晚顺序（一排图标），下面每类角色一组，最后是特殊规则和相克规则。剧本库的预览也用 */
+export function CharacterInfosBody({ data }: { data: LayoutData }) {
   const { playableCharacters: playable, travelersInPlay, fabledInPlay } = data
   const travelerNames = travelersInPlay.map((c) => c.name)
-  const { first, other } = nightOrders(playable)
+  const { first, other } = nightOrders(playable, data.infoOrder)
   const sections: [string, Character[], string][] = [
     [t('镇民'), playable.filter((c) => c.team === 'townsfolk'), 'var(--townsfolk)'],
     [t('外来者'), playable.filter((c) => c.team === 'outsider'), 'var(--outsider)'],
@@ -296,13 +298,7 @@ export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }:
     </div>
   )
   return (
-    <MobilePage
-      title={t('全部角色能力')}
-      zIndex={115}
-      onClose={onClose}
-      right={<HeaderButton icon="square.and.arrow.down" label={isSavingImage ? t('存图中') : t('存图')} onClick={onSave} disabled={isSavingImage} />}
-      bodyStyle={{ padding: '12px 12px calc(24px + env(safe-area-inset-bottom))', gap: 14 }}
-    >
+    <>
       <div style={{
         display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', background: 'var(--paper)',
         borderRadius: 14, outline: '3px solid var(--ink)', outlineOffset: -1.5,
@@ -324,20 +320,41 @@ export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }:
           ))}
         </div>
       )))}
-      {data.jinxes?.length ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ ...rounded(20, 900), padding: '6px 2px 4px', borderBottom: '3px solid var(--ink)' }}>{t('相克规则')}</div>
-          {data.jinxes.map((j, i) => (
+      {ruleSections(data.jinxes).map(([label, rules]) => (
+        <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ ...rounded(20, 900), padding: '6px 2px 4px', borderBottom: '3px solid var(--ink)' }}>{label}</div>
+          {rules.map((j, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
               {j.type !== 0 && j.imageURL ? <CachedImage url={j.imageURL} size={40} /> : <div style={{ width: 40, flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <div style={{ ...rounded(17, 800), lineHeight: 1.25 }}>{j.name}</div>
-                <div style={{ ...rounded(15, 600), lineHeight: 1.45, wordBreak: 'break-word' }}>{j.description}</div>
+                <div style={{ ...rounded(15, 600), lineHeight: 1.45, wordBreak: 'break-word', whiteSpace: 'pre-line' }}>{j.description}</div>
               </div>
             </div>
           ))}
         </div>
-      ) : null}
+      ))}
+    </>
+  )
+}
+
+// 手机版：一栏排下来。上面是首夜、其他夜晚的顺序（一排图标），下面每类角色一组。
+// 说书人联机的玩家页面也用这一页（玩家看到的和说书人一样）
+export function PhoneAllCharacterInfos({ data, isSavingImage, onSave, onClose }: {
+  data: LayoutData
+  isSavingImage: boolean
+  onSave: () => void
+  onClose: () => void
+}) {
+  return (
+    <MobilePage
+      title={t('全部角色能力')}
+      zIndex={115}
+      onClose={onClose}
+      right={<HeaderButton icon="square.and.arrow.down" label={isSavingImage ? t('存图中') : t('存图')} onClick={onSave} disabled={isSavingImage} />}
+      bodyStyle={{ padding: '12px 12px calc(24px + env(safe-area-inset-bottom))', gap: 14 }}
+    >
+      <CharacterInfosBody data={data} />
     </MobilePage>
   )
 }

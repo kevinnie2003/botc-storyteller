@@ -22,7 +22,7 @@ for (const s of seats) {
         if (x.kind === 'role') console.log(`${s + 1}号 收到角色：${x.role?.name}`)
         else console.log(`${s + 1}号 收到 ${x.kind}：${x.text || ''}`)
         if (x.kind === 'choose') {
-          const n = x.count ?? 0
+          const n = x.fewer ? Math.min(x.count ?? 0, 3) : x.count ?? 0
           const ok = shuffle([...Array(total).keys()].filter((i) => !(x.notSelf && i === s) && !(x.notSeats ?? []).includes(i)))
           const picks = ok.slice(0, n)
           const rp = x.roles ? shuffle(roles).slice(0, x.roles) : undefined

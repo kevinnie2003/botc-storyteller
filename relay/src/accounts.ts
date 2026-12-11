@@ -22,14 +22,14 @@ const toB64 = (buf: ArrayBuffer) => {
   return btoa(s)
 }
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer
-function dumpTables(sql: SqlStorage, tables: string[]): Dump {
+export function dumpTables(sql: SqlStorage, tables: string[]): Dump {
   const out: Dump = {}
   for (const t of tables) {
     out[t] = sql.exec(`SELECT * FROM ${t}`).toArray().map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v instanceof ArrayBuffer ? { b64: toB64(v) } : v])))
   }
   return out
 }
-function loadTables(sql: SqlStorage, dump: Dump) {
+export function loadTables(sql: SqlStorage, dump: Dump) {
   for (const [t, rows] of Object.entries(dump)) {
     sql.exec(`DELETE FROM ${t}`)
     for (const row of rows) {
@@ -42,6 +42,8 @@ function loadTables(sql: SqlStorage, dump: Dump) {
 
 /** 一局存档压缩后最大多少（Durable Object 的一行最多 2MB） */
 const MAX_BLOB = 1_900_000
+/** 剧本库最多收藏几份 */
+const MAX_FAVORITES = 500
 
 export type Result<T> = T | { error: string }
 
@@ -87,10 +89,10 @@ export function nameFromGoogle(name: string): string {
   return cleaned.length >= 2 ? cleaned : '玩家'
 }
 
-async function gzip(text: string): Promise<ArrayBuffer> {
+export async function gzip(text: string): Promise<ArrayBuffer> {
   return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
 }
-async function gunzip(buf: ArrayBuffer): Promise<string> {
+export async function gunzip(buf: ArrayBuffer): Promise<string> {
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
 }
 
@@ -291,6 +293,11 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('INSERT OR REPLACE INTO presence (user_id, room, role, at) VALUES (?, ?, ?, ?)', userId, room, role, Date.now())
   }
 
+  /** 说书人现在开着的房间（12 小时内记下的），没有是 null */
+  async hostRoom(userId: string, now = Date.now()): Promise<string | null> {
+    return this.sql.exec<{ room: string }>("SELECT room FROM presence WHERE user_id = ? AND role = 'host' AND at > ?", userId, now - PRESENCE_TTL).toArray()[0]?.room ?? null
+  }
+
   /** 离开了这个房间（离开座位、被请出去）；已经去了别的房间的不动 */
   async clearPresence(userId: string, room: string): Promise<void> {
     this.sql.exec('DELETE FROM presence WHERE user_id = ? AND room = ?', userId, room)
@@ -397,7 +404,7 @@ export class Accounts extends DurableObject<object> {
 
 type GameRow = { id: string; saved_at: number; deleted_at: number | null }
 /** UserData 的所有表（备份、恢复用；加了表要加进来） */
-const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games']
+const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites']
 
 export class UserData extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -412,9 +419,22 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS game_summaries (id TEXT PRIMARY KEY, json TEXT NOT NULL)`)
     // 说书人设成“不计入战绩”的存档（比如别人发来查问题的），存档照样同步
     sql.exec(`CREATE TABLE IF NOT EXISTS hidden_games (id TEXT PRIMARY KEY)`)
+    // 剧本库里收藏的剧本（library.ts 的编号），n 大的是新收藏的
+    sql.exec(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE)`)
   }
 
   private get sql() { return this.ctx.storage.sql }
+
+  /** 剧本库的收藏，新收藏的在前。changes 是 [编号, 收藏还是取消]，按顺序改（web/src/game/libraryShelf.ts） */
+  async favorites(changes: unknown = []): Promise<string[]> {
+    for (const c of Array.isArray(changes) ? changes.slice(0, MAX_FAVORITES) : []) {
+      if (!Array.isArray(c) || typeof c[0] !== 'string' || !c[0] || c[0].length > 40) continue
+      this.sql.exec('DELETE FROM favorites WHERE id = ?', c[0])
+      if (c[1] === true) this.sql.exec('INSERT INTO favorites (id) VALUES (?)', c[0])
+    }
+    this.sql.exec('DELETE FROM favorites WHERE n NOT IN (SELECT n FROM favorites ORDER BY n DESC LIMIT ?)', MAX_FAVORITES)
+    return this.sql.exec<{ id: string }>('SELECT id FROM favorites ORDER BY n DESC').toArray().map((r) => r.id)
+  }
 
   async plan(req: SyncRequest): Promise<SyncPlan> {
     const games = this.sql.exec<GameRow>('SELECT id, saved_at, deleted_at FROM games').toArray()

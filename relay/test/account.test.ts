@@ -793,6 +793,54 @@ describe('好友', () => {
     throw new Error('等不到')
   }
 
+  it('说书人换一台设备接着带：同一个账号、同一个存档才能接；原来那台断开、口令作废，玩家还在座位上', async () => {
+    const host = await register(uniq('说书人'))
+    const other = await register(uniq('别人'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const mine = async (token: string) => (await call<{ code: string; gameId: string; online: boolean } | null>('/me/room', { token })).body
+    const h = await connect(code)
+    h.send({ type: 'hello', hostToken })
+    await h.waitFor('host')
+    expect(await mine(host.token)).toBeNull()
+    h.send({ type: 'account', token: host.token, gameId: 'game-1' })
+    await until(async () => !!(await mine(host.token)))
+    expect(await mine(host.token)).toEqual({ code, gameId: 'game-1', online: true })
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 0, name: '小红' })
+    await p.waitFor('seated')
+
+    const take = (token: string | undefined, gameId: string) => call<{ code: string; hostToken: string; online: boolean }>('/me/room/take', { body: { gameId }, token })
+    expect((await take(undefined, 'game-1')).status).toBe(401)
+    expect((await take(other.token, 'game-1')).status).toBe(404)
+    expect((await take(host.token, 'game-2')).status).toBe(404)
+    expect(await mine(other.token)).toBeNull()
+
+    const taken = await take(host.token, 'game-1')
+    expect(taken.body).toMatchObject({ code, online: true })
+    expect(taken.body.hostToken).not.toBe(hostToken)
+    expect(await h.waitFor('error')).toMatchObject({ code: 'bad-token', moved: true })
+    expect(await mine(host.token)).toMatchObject({ code, online: false })
+
+    const h2 = await connect(code)
+    h2.send({ type: 'hello', hostToken: taken.body.hostToken })
+    await h2.waitFor('host')
+    expect((await h2.waitFor('room')).room.seats[0]).toMatchObject({ taken: true, name: '小红' })
+    // 原来那台后来再打开：告诉它房间换到别处了，不给它说书人的东西
+    const old = await connect(code)
+    old.send({ type: 'hello', hostToken })
+    expect(await old.waitFor('error')).toMatchObject({ code: 'bad-token', moved: true })
+    expect(old.log.some((m) => m.type === 'host')).toBe(false)
+    // 随便写的口令只说不是说书人
+    const fake = await connect(code)
+    fake.send({ type: 'hello', hostToken: 'nope' })
+    expect((await fake.waitFor('error')).moved).toBeUndefined()
+    // 房间关了就没有了
+    h2.send({ type: 'close' })
+    await until(async () => (await mine(host.token)) === null)
+  })
+
   it('一起玩完一局，说书人和登录了的玩家互相加好友；好友能看到谁在哪个房间、看战绩；删了不再自动加回来，好友链接能加回来', async () => {
     const host = await register(uniq('说书人'))
     const alice = await register(uniq('爱丽丝'))

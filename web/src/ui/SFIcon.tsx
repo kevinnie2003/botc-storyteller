@@ -29,6 +29,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'tray.full': { icon: Archive },
   'tray.full.fill': { icon: Archive, fill: true },
   'trash': { icon: Trash2 },
+  'star': { icon: Star },
   'star.fill': { icon: Star, fill: true },
   'rectangle.and.pencil.and.ellipsis': { icon: NotebookPen },
   'play.fill': { icon: Play, fill: true },

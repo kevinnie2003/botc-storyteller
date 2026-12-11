@@ -9,7 +9,9 @@
       { "name": "ROOM", "class_name": "Room" },
       // 账号（全站一个）和每个用户的数据（存档、复盘、战绩）
       { "name": "ACCOUNTS", "class_name": "Accounts" },
-      { "name": "USERDATA", "class_name": "UserData" }
+      { "name": "USERDATA", "class_name": "UserData" },
+      // 剧本库（全站一个，src/library.ts）
+      { "name": "LIBRARY", "class_name": "Library" }
     ]
   },
   // 推送通知的公钥；私钥用 `wrangler secret put VAPID_PRIVATE_JWK` 设置（本地开发放在 .dev.vars）
@@ -28,6 +30,7 @@
   "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "storyteller-backup" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] }
+    { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] },
+    { "tag": "v3", "new_sqlite_classes": ["Library"] }
   ]
 }

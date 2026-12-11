@@ -1,11 +1,12 @@
 // 定时任务（wrangler.jsonc 的 triggers.crons，每小时一次）：
 // - 清掉 90 天没用过的登录口令
 // - PERF_VERSION、HOSTED_VERSION 加一后，在后台把每个人的战绩表现、说书人摘要重算存好（不用等他打开账号页才算）
-// - 每天把账号数据备份到 R2（绑定了 BACKUP 才备份），留 30 天；恢复用管理接口 POST /admin/restore
+// - 每天把账号数据、剧本库备份到 R2（绑定了 BACKUP 才备份），留 30 天；恢复用管理接口 POST /admin/restore
 // R2 超出免费额度会扣钱（Cloudflare 没有硬性的花费上限），所以这里自己设上限：备份总大小超过 MAX_BYTES、
 // 这个月写入次数超过 MAX_WRITES 就停止备份（远低于免费的 10 GB、100 万次），记下原因，/admin/stats 能看到，日志里也有报错
 // 每次只处理一小批用户（免费版每次调用能发的子请求有限），一天里每小时接着上次的往下做，做完这一天的就歇着
 import type { Env } from './index'
+import { libraryOf } from './library'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
 
 /** 每次最多处理几个用户 */
@@ -59,6 +60,14 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
         await bucket.put(`${day}/accounts.json.gz`, gz)
         usage.writes++
         usage.bytes += gz.byteLength
+      }
+      if (canWrite()) {
+        try {
+          const gz = await libraryOf(env).exportGz()
+          await bucket.put(`${day}/library.json.gz`, gz)
+          usage.writes++
+          usage.bytes += gz.byteLength
+        } catch (e) { console.error('library backup failed', String(e)) }
       }
     }
   }

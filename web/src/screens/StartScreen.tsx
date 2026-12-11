@@ -1,6 +1,7 @@
 // 开始页，对应 iPad 版 ContentView 里 viewNumber == 0 的部分和 StartChooser
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { expandOfficialRoles } from '../game/officialRoles'
+import { parseScriptJSON } from '../game/parseScript'
+import { shrinkIcons } from '../game/shrinkIcons'
 import { useNav } from '../nav'
 import { rounded, STBigButton } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -11,47 +12,24 @@ import { ArchiveView } from '../settings/ArchiveView'
 import { AIScriptImport } from '../ai/AIScriptImport'
 import { startTutorial } from '../tutorial'
 import { AccountCard } from '../account/AccountCard'
+import { clearLinkedScript, linkedScript } from '../net/library'
 import { archiveLoad, loadLastGame, saveLastGame } from '../game/persistence'
 import { setupPWA } from '../pwa'
+import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
 setupPWA()
 
 // 账号页（连着战绩、成就）点开才下载
 const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
+// 剧本库点开才下载
+const LibraryView = lazy(() => import('./LibraryView').then((m) => ({ default: m.LibraryView })))
 
 /** 上一局（“继续上一局”用）的剧本名，没有就是空 */
 function lastGameName(): string {
   const game = loadLastGame()
   if (!game) return ''
   return game.playName ? game.playName : t('无名剧本')
-}
-
-/**
- * 读剧本 JSON：最外层要是数组，里面不是对象的条目（比如官方剧本格式里只写角色 id 的字符串）直接跳过，
- * 只要还剩下对象就能开局。对应 iPad 版 readJSON
- */
-export function parseScriptJSON(text: string): Record<string, unknown>[] | null {
-  let root: unknown
-  try {
-    // JSONSerialization 认得开头的 BOM，JSON.parse 不认
-    root = JSON.parse(text.replace(/^﻿/, ''))
-  } catch (error) {
-    console.log(`Failed to read JSON: ${(error as Error).message}`)
-    return null
-  }
-  if (!Array.isArray(root)) {
-    console.log('Expected a top-level array.')
-    return null
-  }
-  // 英文官方剧本里官方角色只写 id（"washerwoman"），从英文官方角色库补全
-  const dictionaries = expandOfficialRoles(root).items
-  if (dictionaries.length === 0) {
-    console.log('No dictionary objects found in array.')
-    return null
-  }
-  console.log(`Loaded ${dictionaries.length} dictionary items (ignored ${root.length - dictionaries.length} non-dictionary items)`)
-  return dictionaries
 }
 
 /** 出现、消失都带一点动画（SwiftUI 的 transition） */
@@ -80,12 +58,17 @@ export function StartScreen() {
   const [showAIImport, setShowAIImport] = useState(false)
   const [showArchive, setShowArchive] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
+  // 点别人分享的链接进来的：直接打开那份剧本
+  const [linked] = useState(linkedScript)
+  const [showLibrary, setShowLibrary] = useState(linked !== '')
   const fileInput = useRef<HTMLInputElement>(null)
   const chooser = usePresence(showStartChooser, 200)
   const compact = useCompact()
 
-  const enterNewGame = (items: Record<string, unknown>[]) => {
-    useNav.setState({ playJSON: items, loadLast: false, viewNumber: 1 })
+  const enterNewGame = async (items: Record<string, unknown>[]) => {
+    // 剧本里嵌着大图的先缩小（几张图不到一秒）
+    const playJSON = await shrinkIcons(items)
+    useNav.setState({ playJSON, loadLast: false, viewNumber: 1 })
   }
 
   const openArchive = async (id: string) => {
@@ -97,12 +80,12 @@ export function StartScreen() {
   }
 
   const readJSON = async (file: File) => {
-    try {
-      const items = parseScriptJSON(await file.text())
-      if (items) enterNewGame(items)
-    } catch (error) {
-      console.log(`Failed to import file: ${(error as Error).message}`)
-    }
+    const fail = (message: string) => showAlert({ title: t('读不了这个剧本'), message, buttons: [{ label: t('好') }] })
+    let text: string
+    try { text = await file.text() } catch { fail(t('文件没有读出来。如果存在网盘里，先把它下载到手机上再试。')); return }
+    const parsed = parseScriptJSON(text)
+    if ('error' in parsed) fail(parsed.error)
+    else await enterNewGame(parsed.items)
   }
 
   const name = showStartChooser || chooser.mounted ? lastGameName() : ''
@@ -162,6 +145,7 @@ export function StartScreen() {
             }}>
               <StartChooser
                 lastGameName={name}
+                onLibrary={() => { setShowStartChooser(false); setShowLibrary(true) }}
                 onUploadJSON={() => {
                   setShowStartChooser(false)
                   useNav.setState({ loadLast: false })
@@ -195,7 +179,8 @@ export function StartScreen() {
       />
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
-      <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={enterNewGame} />
+      <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} />
+      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={linkedScript()} onClose={() => { clearLinkedScript(); setShowLibrary(false) }} onUse={(items) => { clearLinkedScript(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </div>
@@ -214,8 +199,9 @@ function FilledQuestionCircle({ size }: { size: number }) {
 }
 
 /** 点“开始游戏”后的选择：开一局新的，或者回到存档 */
-function StartChooser({ lastGameName, onUploadJSON, onImageScript, onContinue, onOpenArchive, onClose }: {
+function StartChooser({ lastGameName, onLibrary, onUploadJSON, onImageScript, onContinue, onOpenArchive, onClose }: {
   lastGameName: string
+  onLibrary: () => void
   onUploadJSON: () => void
   onImageScript: () => void
   onContinue: () => void
@@ -246,7 +232,8 @@ function StartChooser({ lastGameName, onUploadJSON, onImageScript, onContinue, o
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={title}>{t('新的一局')}</div>
-          <STBigButton title={t('上传剧本 JSON')} systemImage="doc.fill" filled onClick={onUploadJSON} />
+          <STBigButton title={t('剧本库')} subtitle={t('搜剧本名、作者、角色')} systemImage="magnifyingglass" filled onClick={onLibrary} />
+          <STBigButton title={t('打开剧本 JSON')} systemImage="doc.fill" onClick={onUploadJSON} />
           <STBigButton title={t('用图片生成剧本')} systemImage="photo.fill" onClick={onImageScript} />
         </div>
         <div style={{ height: 3, background: 'var(--ink)', flexShrink: 0 }} />
@@ -275,7 +262,8 @@ function StartChooser({ lastGameName, onUploadJSON, onImageScript, onContinue, o
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 22 }}>
         <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={columnTitle}>{t('新的一局')}</div>
-          <STBigButton title={t('上传剧本 JSON')} systemImage="doc.fill" filled onClick={onUploadJSON} />
+          <STBigButton title={t('剧本库')} subtitle={t('搜剧本名、作者、角色')} systemImage="magnifyingglass" filled onClick={onLibrary} />
+          <STBigButton title={t('打开剧本 JSON')} systemImage="doc.fill" onClick={onUploadJSON} />
           <STBigButton title={t('用图片生成剧本')} systemImage="photo.fill" onClick={onImageScript} />
         </div>
         <div style={{ width: 3, background: 'var(--ink)', flexShrink: 0 }} />

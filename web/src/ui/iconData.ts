@@ -1,11 +1,14 @@
 // 生成图片（整局记录长图、AI 复盘图）时要把角色图标画进去。
 // 浏览器只允许把“对方网站允许跨站读取”的图片画进图片里，而集石等图标网站都不允许，
 // 所以直接取不到时，改走 wsrv.nl（开源的公共图片中转，会加上允许跨站读取的头）。
+// 图片里的图标画得不大，取的都是缩小的（原图一张一两百 KB，一局几十张）。
 // 取到的结果记在内存里，service worker 也会把中转的结果存起来，之后断网也能用。
+
+import { iconThumb } from './iconThumb'
 
 const memo = new Map<string, Promise<string | null>>()
 
-export const proxiedIconURL = (url: string) => `https://wsrv.nl/?url=${encodeURIComponent(url)}`
+export const proxiedIconURL = (url: string) => `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=200&output=webp`
 
 async function fetchDataURL(url: string, timeoutMs: number): Promise<string | null> {
   const ctrl = new AbortController()
@@ -34,7 +37,7 @@ export function iconDataURL(url: string, timeoutMs = 10000): Promise<string | nu
   if (url.startsWith('data:')) return Promise.resolve(url)
   let p = memo.get(url)
   if (!p) {
-    p = (async () => (await fetchDataURL(url, timeoutMs)) ?? (await fetchDataURL(proxiedIconURL(url), timeoutMs)))()
+    p = (async () => (await fetchDataURL(iconThumb(url), timeoutMs)) ?? (await fetchDataURL(proxiedIconURL(url), timeoutMs)))()
     memo.set(url, p)
     // 失败的不记住，下次再试
     void p.then((v) => { if (v === null) memo.delete(url) })

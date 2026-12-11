@@ -12,6 +12,7 @@ import { AccountCard } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
+import { iconFull, iconThumb } from '../ui/iconThumb'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
@@ -610,7 +611,8 @@ function usePrefetchIcons() {
       for (const url of new Set(urls)) {
         const img = new Image()
         img.referrerPolicy = 'no-referrer'
-        img.src = url
+        img.onerror = () => { if (img.src !== iconFull(url)) img.src = iconFull(url) }
+        img.src = iconThumb(url)
       }
     }, 3000)
     return () => window.clearTimeout(timer)
@@ -784,7 +786,11 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
   const typeRole = roleCount > 0 && roleList.length === 0
   const showNote = !!m.withNote || typeRole
   // 还差哪一样：要选玩家和角色时只选了一样，按钮上写清楚差什么，点了滑到那里（以前写着“确认 圣杯”却是灰的，像卡住了）
-  const missing = count > 0 && !picks.length ? 'players' : roleCount > 0 && !rolePicks.length && !(typeRole && note.trim()) ? 'roles' : null
+  // 没写“最多”的要选满；能选的不够多（比如只剩两个死人）就选完能选的
+  const open = Array.from({ length: seats }, (_, i) => i).filter((i) => !blocked(i)).length
+  const needPicks = Math.min(m.fewer ? 1 : count, count, Math.max(1, open))
+  const needRoles = Math.min(m.fewer ? 1 : roleCount, roleCount, Math.max(1, m.oneEach ? new Set(roleList.map((c) => c.team)).size : roleList.length))
+  const missing = picks.length < needPicks ? 'players' : rolePicks.length < needRoles && !(typeRole && note.trim()) ? 'roles' : null
   const ready = !missing
   const [nudged, setNudged] = useState<'players' | 'roles' | null>(null)
   const playersRef = useRef<HTMLDivElement>(null)
@@ -799,7 +805,12 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
   const pickSeat = (i: number) => {
     const next = togglePick(picks, i, count)
     setPicks(next)
-    if (next.length >= count && roleCount && !rolePicks.length) window.setTimeout(() => rolesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+    if (next.length >= count && roleCount && rolePicks.length < needRoles) window.setTimeout(() => rolesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+  }
+  // 每种类型只能选一个（萨满）：再点同类型的，换掉前一个
+  const pickRole = (name: string) => {
+    const teamOf = (x: string) => roleList.find((c) => c.name === x)?.team
+    setRolePicks((p) => togglePick(m.oneEach && !p.includes(name) ? p.filter((x) => teamOf(x) !== teamOf(name)) : p, name, roleCount))
   }
   // 一个能选的座位都没有（比如只能选死了的、还没人死）：说清楚，免得以为坏了
   const noSeat = count > 0 && Array.from({ length: seats }, (_, i) => i).every(blocked)
@@ -837,6 +848,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>{t('请选 {what}', { what: chooseWhat(m) })}</div>
       {m.text ? <div style={{ ...rounded(16, 600), opacity: 0.75, textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
+      {m.oneEach ? <div style={{ ...rounded(16, 600), color: 'color-mix(in srgb, currentColor 75%, transparent)', textAlign: 'center', lineHeight: 1.4 }}>{t('每种类型只能选一个')}</div> : null}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {count && roleCount ? label('players', t('选玩家')) : null}
         {noSeat ? <div style={{ ...rounded(15, 700), textAlign: 'center', lineHeight: 1.4 }}>{t('现在没有能选的座位，可以先退出，和说书人说一声')}</div> : null}
@@ -883,7 +895,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
                   return (
                     <button
                       key={c.id || c.name}
-                      onClick={() => setRolePicks((p) => togglePick(p, c.name, roleCount))}
+                      onClick={() => pickRole(c.name)}
                       style={{
                         position: 'relative', minHeight: 86, padding: '6px 4px', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
                         border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
@@ -918,7 +930,8 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
         onClick={() => (ready ? respondMessage(m.id, picks, { roles: rolePicks, note: note.trim() }) : nudge())}
       >
         {ready ? (chosen.length ? t('确认 {picks}', { picks: chosen.join(t('、')) }) : t('确认'))
-          : chosen.length ? (missing === 'players' ? t('还要选玩家') : typeRole ? t('还要写下角色') : t('还要选角色'))
+          : chosen.length ? (missing === 'players' ? (picks.length ? t('还要选 {n} 名玩家', { n: needPicks - picks.length }) : t('还要选玩家'))
+            : typeRole ? t('还要写下角色') : rolePicks.length ? t('还要选 {n} 个角色', { n: needRoles - rolePicks.length }) : t('还要选角色'))
           : count ? t('先点座位号') : t('先点角色')}
       </button>
       </div>
@@ -1443,7 +1456,7 @@ function ScriptPage({ onClose }: { onClose: () => void }) {
       id: c.id || c.name, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team as Team,
       firstNightOrder: c.firstNightOrder ?? 0, otherNightOrder: c.otherNightOrder ?? 0,
     }))
-    return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [] }
+    return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [], infoOrder: script?.infoOrder }
   }, [script])
   const save = async () => {
     setSaving(true)

@@ -11,7 +11,8 @@ import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
-import { CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessChoose, guessMarks } from '../net/choose'
+import { ANY_COUNT, CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessMarks } from '../net/choose'
+import { guessChoose } from '../net/guessChoose'
 import { addSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
@@ -68,6 +69,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const states = useGame((s) => s.playersStates)
   const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
+  const firstNight = useGame((s) => s.firstNightOrder)
   if (!online) return null
   const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation()
 
@@ -97,7 +99,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 
   const openChat = () => openWhisper(seat)
   const choose = () => setChoosing(true)
-  const guess = guessChoose(players[seat]?.ability ?? '', info.reminder)
+  const guess = guessChoose(players[seat]?.ability ?? '', info.reminder, firstNight)
 
   return (
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
@@ -173,17 +175,19 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
   const teams: string[] = opts.roleTeams ?? [...CHOOSE_TEAMS]
   // 人和角色都不选：让他打字回答，一定要写
   const textOnly = count === 0 && roles === 0
-  const lastSeats = lastPicks(seat)
+  const lastSeats = lastPicks(seat, !!opts.notUsed)
+  // 最多选几个才有“少选”一说
+  const many = count > 1 || roles > 1
   const ready = !roles || teams.length > 0
   const toggleTeam = (team: string) => {
     const next = teams.includes(team) ? teams.filter((x) => x !== team) : CHOOSE_TEAMS.filter((x) => x === team || teams.includes(x))
     update({ roleTeams: next.length === CHOOSE_TEAMS.length ? undefined : next })
   }
   const final: ChooseOptions = {
-    count, roles,
+    count, roles, fewer: many && (opts.fewer || count >= ANY_COUNT), oneEach: roles > 1 && opts.oneEach,
     roleTeams: roles ? opts.roleTeams : undefined,
     notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly, deadOnly: count > 0 && opts.deadOnly,
-    notLast: count > 0 && opts.notLast, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
+    notLast: count > 0 && opts.notLast, notUsed: count > 0 && opts.notUsed, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
   }
   const send = () => {
     if (sendChoose(seat, final, prompt.trim())) { rememberChoose(seat, name, final, guess); onClose() }
@@ -192,8 +196,9 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
   const rules = [
     final.notSelf ? t('不能选自己') : '',
     final.aliveOnly ? t('只能选活着的') : final.deadOnly ? t('只能选死了的') : '',
-    final.notLast && lastSeats.length ? t('上一晚选过的变灰') : '',
+    final.notUsed && lastSeats.length ? t('以前选过的变灰') : final.notLast && lastSeats.length ? t('上一晚选过的变灰') : '',
     roles && opts.roleTeams ? t('角色只能从{teams}里选', { teams: opts.roleTeams.map(chooseTeamLabel).join(t('、')) }) : '',
+    final.oneEach ? t('每种类型只能选一个') : '',
     final.canSkip ? t('可以不发动') : '',
     final.withNote && !textOnly ? t('可以附带一句话') : '',
   ].filter(Boolean)
@@ -224,11 +229,11 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
           <div style={choosePanel}>
             <div style={chooseLine}>
               <span style={{ ...rounded(16, 800), flex: 1 }}>{t('玩家')}</span>
-              <Segments options={[[0, t('不选')], [1, '1'], [2, '2'], [3, '3']]} value={count} onChange={(n) => update({ count: n })} />
+              <Segments options={[[0, t('不选')], ...numbers(count), [ANY_COUNT, t('任意')]]} value={count} onChange={(n) => update({ count: n })} />
             </div>
             <div style={{ ...chooseLine, ...divider }}>
               <span style={{ ...rounded(16, 800), flex: 1 }}>{t('角色')}</span>
-              <Segments options={[[0, t('不选')], [1, '1'], [2, '2']]} value={roles} onChange={(n) => update({ roles: n })} />
+              <Segments options={[[0, t('不选')], ...numbers(roles)]} value={roles} onChange={(n) => update({ roles: n })} />
             </div>
             {roles ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 0 10px' }}>
@@ -241,6 +246,12 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
                 </div>
                 {!teams.length ? <div style={{ ...rounded(13, 700), color: 'var(--warningRed)' }}>{t('至少选一种')}</div> : null}
               </div>
+            ) : null}
+            {roles > 1 ? (
+              <CheckRow style={divider} on={!!opts.oneEach} title={t('每种类型只能选一个')} hint={t('再点同类型的会换掉前一个')} onClick={() => update({ oneEach: !opts.oneEach })} />
+            ) : null}
+            {many && count < ANY_COUNT ? (
+              <CheckRow style={divider} on={!!opts.fewer} title={t('可以少选')} hint={t('不勾就要选满才能确认')} onClick={() => update({ fewer: !opts.fewer })} />
             ) : null}
             {textOnly ? (
               <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.4, padding: '0 0 10px' }}>{t('都不选：他在手机上打字回答，比如失忆者猜能力、巫师许愿')}</div>
@@ -263,7 +274,12 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
                 <CheckRow
                   style={divider} on={!!opts.notLast} title={t('不能选上一晚选过的')}
                   hint={opts.notLast ? (lastSeats.length ? t('上一晚他选了 {seats}，这次在他手机上变灰', { seats: lastSeats.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : t('上一晚他没有选过人')) : undefined}
-                  onClick={() => update({ notLast: !opts.notLast })}
+                  onClick={() => update({ notLast: !opts.notLast, notUsed: false })}
+                />
+                <CheckRow
+                  style={divider} on={!!opts.notUsed} title={t('不能选以前选过的')}
+                  hint={opts.notUsed ? (lastSeats.length ? t('以前他选过 {seats}，这次在他手机上变灰', { seats: lastSeats.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : t('以前他没有选过人')) : undefined}
+                  onClick={() => update({ notUsed: !opts.notUsed, notLast: false })}
                 />
               </div>
             </>
@@ -299,6 +315,9 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
   )
 }
 
+/** 选几个的格子：1 到 4，猜出来更多的（比如五名）把第一格换掉，一行放得下 */
+const numbers = (value: number): [number, string][] => (value > 4 && value < ANY_COUNT ? [2, 3, 4, value] : [1, 2, 3, 4]).map((n) => [n, `${n}`])
+
 const choosePanel: React.CSSProperties = {
   background: 'var(--paper)', border: '2.5px solid var(--ink)', borderRadius: 16, padding: '0 14px', display: 'flex', flexDirection: 'column',
 }
@@ -315,7 +334,7 @@ function Segments<T>({ options, value, onChange, stretch }: { options: [T, strin
             key={i}
             onClick={() => onChange(v)}
             style={{
-              ...rounded(15, 800), flex: 1, minWidth: 42, padding: '6px 10px', whiteSpace: 'nowrap',
+              ...rounded(15, 800), flex: '1 0 auto', minWidth: 38, padding: '6px 8px', whiteSpace: 'nowrap',
               background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
               borderLeft: i ? '2px solid var(--ink)' : 'none', transition: 'background .15s, color .15s',
             }}

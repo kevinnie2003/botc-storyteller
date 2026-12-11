@@ -46,6 +46,12 @@ export const accountToken = () => useAccount.getState().token
 export const accountAvailable = () => !!relayURL()
 
 /** 调账号接口；出错时抛出可以直接给用户看的错误 */
+/** 中转回了一个错误（status 是 HTTP 状态）；连不上中转的是普通的 Error */
+export class AccountError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) { super(message); this.status = status }
+}
+
 export async function accountAPI<T>(path: string, init: { method?: string; body?: unknown; raw?: string } = {}): Promise<T> {
   const base = relayURL()
   if (!base) throw new Error(t('联机服务未配置，暂时无法使用账号'))
@@ -62,14 +68,14 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
   }
   if (res.status === 401 && path.startsWith('/me')) {
     clearSession()
-    throw new Error(t('登录过期了，请重新登录'))
+    throw new AccountError(t('登录过期了，请重新登录'), 401)
   }
   const text = await res.text()
   let data: unknown = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
     const error = (data as { error?: string } | null)?.error
-    throw new Error(error ? t(error) : t('出错了（{status}）', { status: res.status }))
+    throw new AccountError(error ? t(error) : t('出错了（{status}）', { status: res.status }), res.status)
   }
   return data as T
 }

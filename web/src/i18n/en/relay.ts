@@ -2,6 +2,9 @@
 export default {
   '房间号用完了，请稍后再试': 'No room codes left. Please try again later.',
   '开房间太频繁了，请过一分钟再试': 'Too many rooms opened. Please try again in a minute.',
+  '发得太频繁了，请过一分钟再试': 'Too many messages. Please try again in a minute.',
+  '请写一下是什么问题': 'Please describe the problem',
+  '今天收到的反馈太多了，明天再试吧': 'Too much feedback today. Please try again tomorrow.',
   '房间号不对': 'Wrong room code',
   '不是这个房间的说书人': 'You are not the Storyteller of this room',
   '需要 WebSocket': 'WebSocket required',
@@ -36,4 +39,13 @@ export default {
   '你现在不在房间里': "You're not in a room right now",
   '他已经在这个房间里了': "They're already in this room",
   '刚邀请过，等一会儿再邀请': 'You just invited them. Wait a minute before inviting again',
+  '这个房间已经在另一台设备上接着带了': 'This room is now being run on another device',
+  '这个房间已经不在了': 'This room no longer exists',
+  // 剧本库
+  '剧本库里没有这个剧本了': 'This script is no longer in the library',
+  '请写上剧本名': 'Please enter a script name',
+  '剧本里的角色太少，至少要有 5 个': 'Too few characters: a script needs at least 5',
+  '这个剧本太大了': 'This script is too large',
+  '今天传得太多了，明天再传吧': 'Too many uploads today. Try again tomorrow',
+  '剧本库放不下了': 'The library is full',
 } satisfies Record<string, string>
