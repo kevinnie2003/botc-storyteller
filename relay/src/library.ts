@@ -4,6 +4,7 @@
 //   GET    /library/<id>/icon/<n>  第 n 个恶魔的图标（直接嵌在剧本里的那种，封面上用）
 //   GET    /library/<id>/logo       剧本的 logo（直接存着的那种）
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
+//   POST   /library/played {key}    有人用这个剧本开了一局，次数加一（最热排序用）。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
 //   GET    /me/library              我上传的编号 {ids}
 //   POST   /me/library {name, author, items, tag, logo}  上传。tag 是分类（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
 //   DELETE /me/library/<id>         删掉我上传的
@@ -32,7 +33,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
 /** 嵌着的图标只当图片发出去；svg 里能写脚本，不发 */
 const DATA_IMAGE = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/
 
-type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; logo: string; up: number }
+type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; logo: string; up: number; plays: number | null }
 export type Feedback = { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 
 export class Library extends DurableObject<object> {
@@ -44,6 +45,8 @@ export class Library extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS logos (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
     // 反馈。name、author 记当时的，剧本删了也知道说的是哪份。留了联系方式，所以不放进备份，处理完就删
     sql.exec('CREATE TABLE IF NOT EXISTS feedback (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, name TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, contact TEXT NOT NULL, at INTEGER NOT NULL)')
+    // 用它开过几局。只有次数，不记是谁、什么时候
+    sql.exec('CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, n INTEGER NOT NULL)')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_key ON scripts(key)')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_user ON scripts(user_id)')
   }
@@ -54,8 +57,8 @@ export class Library extends DurableObject<object> {
 
   async index(): Promise<{ text: string; tag: string }> {
     if (!this.indexCache) {
-      const list = this.sql.exec<Row>('SELECT id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up FROM scripts').toArray()
-        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tag: r.tag, at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}) }))
+      const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up, p.n AS plays FROM scripts s LEFT JOIN plays p ON p.id = s.id').toArray()
+        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tag: r.tag, at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}) }))
       const text = JSON.stringify({ list })
       this.indexCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
     }
@@ -118,8 +121,16 @@ export class Library extends DurableObject<object> {
     const n = userId === undefined
       ? this.sql.exec('DELETE FROM scripts WHERE id = ?', id).rowsWritten
       : this.sql.exec('DELETE FROM scripts WHERE id = ? AND user_id = ?', id, userId).rowsWritten
-    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.indexCache = null }
+    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.sql.exec('DELETE FROM plays WHERE id = ?', id); this.indexCache = null }
     return n > 0
+  }
+
+  /** 有人用它开了一局 */
+  async played(key: string): Promise<void> {
+    const row = this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE key = ?', key).toArray()[0]
+    if (!row) return
+    this.sql.exec('INSERT INTO plays (id, n) VALUES (?, 1) ON CONFLICT(id) DO UPDATE SET n = n + 1', row.id)
+    this.indexCache = null
   }
 
   /** 改剧本名、署名、分类（作者反馈署名不对时用） */
@@ -155,11 +166,12 @@ export class Library extends DurableObject<object> {
   /** 删账号时：他上传的也删掉 */
   async removeUser(userId: string): Promise<void> {
     this.sql.exec('DELETE FROM logos WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
+    this.sql.exec('DELETE FROM plays WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
     this.sql.exec('DELETE FROM scripts WHERE user_id = ?', userId)
     this.indexCache = null
   }
 
-  async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts']))) }
+  async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts', 'plays']))) }
   async importGz(buf: ArrayBuffer): Promise<void> {
     const dump = JSON.parse(await gunzip(buf))
     this.ctx.storage.transactionSync(() => loadTables(this.sql, dump))
@@ -181,7 +193,7 @@ function picture(data: string | null | undefined): Response | null {
 
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
 
-/** 不用登录的：目录、一份剧本、反馈 */
+/** 不用登录的：目录、一份剧本、反馈、记开过几局 */
 export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
   const notFound = new Response(JSON.stringify({ error: '剧本库里没有这个剧本了' }), { status: 404, headers })
   const lib = libraryOf(env)
@@ -195,6 +207,14 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     try { raw = text.length < 10_000 ? JSON.parse(text) : null } catch { /* 下面回格式不对 */ }
     const r = await lib.addFeedback(parts[1].slice(0, 40), raw)
     return reply(r, 'error' in r ? 400 : 200)
+  }
+  if (request.method === 'POST' && parts.length === 2 && parts[1] === 'played') {
+    const ok = new Response(JSON.stringify({ ok: true }), { headers })
+    const ip = request.headers.get('CF-Connecting-IP') ?? ''
+    if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `played:${ip}` })).success) return ok
+    const key = /"key"\s*:\s*"([0-9a-f]{64})"/.exec((await request.text()).slice(0, 200))?.[1]
+    if (key) await lib.played(key)
+    return ok
   }
   if (request.method !== 'GET' || parts.length > 4) return notFound
   if (parts.length === 1) {

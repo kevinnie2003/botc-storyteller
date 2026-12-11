@@ -2,7 +2,7 @@
 import { accountAPI } from './account'
 import { relayURL } from './relay'
 import { favoriteChanges, favorites, favoritesSynced } from '../game/libraryShelf'
-import { EMBEDDED, type LibraryEntry } from '../game/scriptLibrary'
+import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry } from '../game/scriptLibrary'
 
 export const fetchLibrary = () => accountAPI<{ list: LibraryEntry[] }>('/library').then((r) => r.list)
 export const fetchLibraryScript = (id: string) => accountAPI<unknown[]>(`/library/${encodeURIComponent(id)}`)
@@ -32,6 +32,18 @@ export async function syncFavorites(): Promise<string[]> {
 /** 反馈这个剧本。只有网站的管理员看得到 */
 export const sendFeedback = (id: string, body: { kind: string; text: string; contact: string }) =>
   accountAPI<{ ok: true }>(`/library/${encodeURIComponent(id)}/feedback`, { body })
+/**
+ * 开了一局：告诉中转这个剧本多开了一次（剧本库的“最热”）。只发角色和能力的哈希，不带登录口令，库里没有的中转不记；
+ * 从文件打开的、以前的存档，只要和库里的一模一样也算。没发出去就算了
+ */
+export async function reportPlay(characters: unknown[]) {
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(characters, '', ''))))
+    const key = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+    const base = relayURL()
+    if (base) await fetch(`${base}/library/played`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) })
+  } catch { /* 断网了 */ }
+}
 /** 我上传的编号 */
 export const fetchMyScripts = () => accountAPI<{ ids: string[] }>('/me/library').then((r) => r.ids)
 /** 上传一份。exists：库里已经有一模一样的，id 是那一份的 */
