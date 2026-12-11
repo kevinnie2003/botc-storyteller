@@ -13,6 +13,7 @@ import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { preloadIcon } from '../ui/iconThumb'
+import { autoLock, setRoleLocked, useRoleLock } from './roleLock'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
@@ -620,7 +621,6 @@ function SeatedScreen() {
   const name = usePlayer((s) => s.name)
   const room = usePlayer((s) => s.room)
   const inbox = usePlayer((s) => s.inbox)
-  const [showHistory, setShowHistory] = useState(false)
   const [showWhisper, setShowWhisper] = useState(false)
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
@@ -632,6 +632,8 @@ function SeatedScreen() {
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
   usePrefetchIcons()
+  // 每局开始游戏时自动锁一次身份
+  useEffect(() => { if (room) autoLock(room, SETUP_PHASE) }, [room])
 
   // 还没回复的，最早的那条先处理；点了“退出”的先放一边（parked），顶上留一条能点回去
   const [parked, setParked] = useState<string[]>([])
@@ -639,18 +641,19 @@ function SeatedScreen() {
   const pending = waiting.find((m) => !parked.includes(m.id))
   const parkedMessages = waiting.filter((m) => parked.includes(m.id))
   const role = useMemo(() => [...inbox].reverse().find((m) => m.kind === 'role' && !m.cancelled)?.role, [inbox])
-  // 说书人发来新东西、游戏结束：关掉私信页、记录页这些，免得挡住
+  // 说书人发来新东西、游戏结束：关掉私信页、玩家列表这些，免得挡住
   const pendingId = pending?.id ?? (ended ? 'ended' : '')
+  const pendingIsText = pending?.kind === 'text'
   useEffect(() => {
     if (!pendingId) return
-    setShowWhisper(false)
-    setShowHistory(false)
+    // 开着私信页时说书人发来文字：直接显示在聊天里，不用关掉
+    if (!pendingIsText) setShowWhisper(false)
     setShowPlayers(false)
     setShowScript(false)
     setShowNotes(false)
     setShowAccount(false)
     setShowGroup(false)
-  }, [pendingId])
+  }, [pendingId, pendingIsText])
 
   return (
     <div style={{ ...page, gap: 12 }}>
@@ -672,7 +675,7 @@ function SeatedScreen() {
           </div>
         </div>
       </div>
-      {/* 玩家、角色、记录、账号：图标加字，一眼看得出是什么（以前是右上角 4 个圆圈图标，分不清） */}
+      {/* 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看 */}
       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
         <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.2" size={18} /><span>{t('玩家')}</span>
@@ -680,9 +683,12 @@ function SeatedScreen() {
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} className="player-tab" style={tabButton}>
           <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
         </button>
-        <button aria-label={t('记录')} onClick={() => setShowHistory(true)} className="player-tab" style={tabButton}>
-          <SFIcon name="list.bullet.clipboard" size={18} /><span>{t('记录')}</span>
-        </button>
+        {/* 正在选人、回答时底下没有“私信说书人”，放到这里：翻之前的信息不用先退出，盖在上面，关掉接着选 */}
+        {pending && !ended ? (
+          <button aria-label={t('私信说书人')} onClick={() => setShowWhisper(true)} className="player-tab" style={tabButton}>
+            <SFIcon name="bubble.left.and.bubble.right" size={18} /><span>{t('私信')}</span>
+          </button>
+        ) : null}
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
         <button aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
@@ -712,7 +718,6 @@ function SeatedScreen() {
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} /> : null}
       {showGroup ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
-      {showHistory ? <History onClose={() => setShowHistory(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
       <AccountView open={showAccount} onClose={() => setShowAccount(false)} top={(
@@ -833,7 +838,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           <LeaveButton onClick={onLeave} />
-          <button style={bigButton(true, !note.trim())} disabled={!note.trim()} onClick={() => respondMessage(m.id, [], { note: note.trim() })}>{t('发给说书人')}</button>
+          <button style={{ ...bigButton(true, !note.trim()), width: 'auto', flex: 1 }} disabled={!note.trim()} onClick={() => respondMessage(m.id, [], { note: note.trim() })}>{t('发给说书人')}</button>
         </div>
         {m.canSkip ? <button style={bigButton(false)} onClick={() => respondMessage(m.id, [], { skip: true })}>{t('这次不发动')}</button> : null}
       </div>
@@ -1015,7 +1020,7 @@ function PendingMessage({ message: m, onLeave }: { message: RoomMessage; onLeave
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           <LeaveButton onClick={onLeave} />
-          <button style={bigButton(true, !reply.trim())} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
+          <button style={{ ...bigButton(true, !reply.trim()), width: 'auto', flex: 1 }} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
         </div>
         <button style={bigButton(false)} onClick={() => replyMessage(m.id, '')}>{t('这次不发动')}</button>
       </div>
@@ -1052,21 +1057,12 @@ function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
 const HOLD_MS = 800
 
 /** 长按满进度条才显示自己的角色，松手就藏起来；碰一下不会显示 */
-/** 看身份的锁：锁上以后长按也不显示（存在本机，刷新也还锁着） */
-const LOCK_KEY = 'RoomRoleLocked'
-const readLock = () => { try { return localStorage.getItem(LOCK_KEY) === '1' } catch { return false } }
-
 function RoleHold({ role, label = t('长按查看我的角色'), lockable = false }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean }) {
   const [holding, setHolding] = useState(false)
   const [show, setShow] = useState(false)
-  const [locked, setLocked] = useState(readLock)
+  const locked = useRoleLock((s) => s.locked)
   const isLocked = lockable && locked
   const timer = useRef(0)
-  const toggleLock = () => {
-    const next = !locked
-    try { localStorage.setItem(LOCK_KEY, next ? '1' : '0') } catch { /* 存不了就算了 */ }
-    setLocked(next)
-  }
   const start = (e: React.PointerEvent) => {
     if (isLocked) return
     // 手指稍微挪一下也不算松手
@@ -1107,7 +1103,7 @@ function RoleHold({ role, label = t('长按查看我的角色'), lockable = fals
       {lockable ? (
         <button
           aria-label={locked ? t('解锁身份') : t('锁住身份')}
-          onClick={toggleLock}
+          onClick={() => setRoleLocked(!locked)}
           style={{
             width: 58, flexShrink: 0, borderRadius: 16, border: '3px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: locked ? 'var(--ink)' : 'transparent', color: locked ? 'var(--mainbg)' : 'var(--ink)',
@@ -1229,53 +1225,84 @@ function GrimoireGrid({ grimoire }: { grimoire: GrimoireInfo }) {
 
 const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊'), text: '' }
 
-/** 私信说书人：写好想说的话发过去。要发动能力时说书人会主动来问你 */
+/** 私信说书人：和说书人的全部往来（以前单独的“记录”页也并进来了），下面写 */
 function WhisperPage({ onClose }: { onClose: () => void }) {
   const sent = usePlayer((s) => s.sent)
   const sending = usePlayer((s) => s.sending)
   const [text, setText] = useState('')
-  const [flash, setFlash] = useState('')
+  const inbox = usePlayer((s) => s.inbox)
+  const scroller = useRef<HTMLDivElement>(null)
+  // 和说书人的往来排在一起：我发的、他发来的文字、他让我选人、打字回答的问题和我的回答。发角色、看魔典只在中间写一行，不写是什么角色
+  const lines = useMemo(() => {
+    const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean }[] = sent.map((w) => ({
+      id: w.id, at: w.sentAt, phase: w.phase, mine: true, state: w.readAt ? t('说书人已读') : t('未读'),
+      body: w.kind !== 'text' && w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind] || w.text,
+    }))
+    for (const m of inbox) {
+      if (m.cancelled) continue
+      const said = { id: m.id, at: m.sentAt, phase: m.phase, mine: false }
+      if (m.kind === 'text') out.push({ ...said, body: m.text })
+      else if (m.kind === 'role') out.push({ ...said, note: true, body: t('说书人发来了你的角色') })
+      else if (m.kind === 'grimoire') out.push({ ...said, note: true, body: t('说书人给你看了魔典') })
+      else if (m.kind === 'choose' || m.kind === 'ask') {
+        const what = m.kind === 'ask' || isTextChoose(m) ? t('说书人请你发动能力') : t('请选 {what}', { what: chooseWhat(m) })
+        out.push({ ...said, body: m.kind === 'choose' && !isTextChoose(m) && m.text ? `${what}\n${m.text}` : m.text || what })
+        const answer = m.kind === 'ask' ? (m.reply === undefined ? undefined : m.reply || t('这次不发动')) : m.picks && chooseResult(m)
+        if (answer !== undefined) out.push({ id: `${m.id}-reply`, at: m.readAt ?? m.sentAt, phase: m.phase, mine: true, body: answer })
+      }
+    }
+    return out.sort((a, b) => a.at - b.at)
+  }, [sent, inbox])
+  // 开着这一页时发来的文字，显示出来就算看过了（页面在前台才算）
+  useEffect(() => {
+    const fresh = inbox.filter((m) => m.kind === 'text' && !m.readAt && !m.cancelled)
+    if (!fresh.length) return
+    const mark = () => { if (document.visibilityState === 'visible') fresh.forEach((m) => ackMessage(m.id)) }
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [inbox])
+  const count = lines.length + sending.length
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [count])
   const send = () => {
     const body = text.trim()
     if (!body) return
-    // 没连上也先记着，连上后自动发出（下面列表里写“发送中”）
-    setFlash(sendWhisper('text', body) ? t('已发给说书人') : t('网不好，连上后会自动发出'))
+    // 没连上也先记着，连上后自动发出（气泡下面写“发送中”）
+    sendWhisper('text', body)
     setText('')
-    window.setTimeout(() => setFlash(''), 2500)
   }
+  const note: React.CSSProperties = { ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }
+  const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false) => (
+    <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+      <span style={{
+        ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+        ...(pending ? { border: '2px dashed var(--ink)', color: 'var(--ink)' } : !mine ? { border: '2px solid var(--ink)', color: 'var(--ink)' } : { border: '2px solid var(--ink)', background: 'var(--ink)', color: 'var(--mainbg)' }),
+      }}>{body}</span>
+      {state ? <span style={note}>{state}</span> : null}
+    </div>
+  )
   return (
-    <div style={{ ...page, zIndex: 40, gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center' }}>
+    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('私信说书人')}</div>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <SFIcon name="xmark" size={22} weight="bold" />
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 600), opacity: 0.65, lineHeight: 1.4 }}>{t('只有说书人能看到，打字时注意遮挡屏幕。')}</div>
-      <PlainTextArea
-        value={text}
-        onChange={setText}
-        maxLength={500}
-        placeholder={t('想和说书人说的话')}
-        style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
-      />
-      <button style={bigButton(true, !text.trim())} disabled={!text.trim()} onClick={send}>{t('发送')}</button>
-      {flash ? <div style={{ ...rounded(15, 800), textAlign: 'center' }}>{flash}</div> : null}
-      <div style={{ ...rounded(16, 800), marginTop: 4 }}>{t('发过的')}</div>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {sent.length === 0 && !sending.length ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没发过')}</div> : null}
-        {[...sending].reverse().map((w) => (
-          <div key={w.id} style={{ padding: '8px 12px', borderRadius: 12, border: '2px dashed var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, opacity: 0.7 }}>
-            <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{t('发送中…')}</div>
-            <div style={{ ...rounded(16, 800), whiteSpace: 'pre-wrap' }}>{w.text}</div>
-          </div>
-        ))}
-        {[...sent].reverse().map((w) => (
-          <div key={w.id} style={{ padding: '8px 12px', borderRadius: 12, border: '2px solid var(--ink)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{w.phase ? phaseText(w.phase) : ' '} · {w.readAt ? t('说书人已读') : t('未读')}</div>
-            <div style={{ ...rounded(16, 800), whiteSpace: 'pre-wrap' }}>{w.kind !== 'text' && w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind] || w.text}</div>
-          </div>
-        ))}
+      <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('只有说书人能看到，打字时注意遮挡屏幕。')}</div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {count === 0 ? <div style={{ ...rounded(15, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('还没有往来')}</div> : null}
+        {lines.map((w, i) => {
+          // 换了阶段（第一夜、第1天……）写一行
+          const phase = w.phase && w.phase !== lines[i - 1]?.phase ? <span key={`${w.id}-phase`} style={{ ...note, alignSelf: 'center', paddingTop: 4 }}>{phaseText(w.phase)}</span> : null
+          return [phase, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state)]
+        })}
+        {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('想和说书人说的话')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
   )
@@ -1351,43 +1378,6 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
             </div>
           )
         })}
-      </div>
-    </div>
-  )
-}
-
-function History({ onClose }: { onClose: () => void }) {
-  const inbox = usePlayer((s) => s.inbox)
-  // 从旧到新排，打开时停在最下面（最新的）
-  const list = inbox.filter((m) => shownKind(m) && !m.cancelled)
-  const scroller = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = scroller.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [list.length])
-  return (
-    <div style={{ ...page, zIndex: 40, gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center' }}>
-        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('收到的信息')}</div>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <SFIcon name="xmark" size={22} weight="bold" />
-        </button>
-      </div>
-      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {list.length === 0 ? <div style={{ ...rounded(16, 600), opacity: 0.6 }}>{t('还没有收到信息')}</div> : null}
-        {list.map((m) => (
-          <div key={m.id} style={{ padding: '10px 14px', borderRadius: 14, border: '2.5px solid var(--ink)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{m.phase ? phaseText(m.phase) : ' '}</div>
-            <div style={{ ...rounded(18, 800), lineHeight: 1.35, whiteSpace: 'pre-wrap' }}>
-              {m.kind === 'text' ? m.text
-                : m.kind === 'choose' && isTextChoose(m) ? `${m.text ? t('说书人请你发动能力：{text}', { text: m.text }) : t('说书人请你发动能力')}\n${t('你的回复：{reply}', { reply: m.picks === undefined ? t('（还没回）') : chooseResult(m) })}`
-                : m.kind === 'choose' ? `${m.text ? t('选 {what}：{text}', { what: chooseWhat(m), text: m.text }) : t('选 {what}', { what: chooseWhat(m) })}${m.picks ? ` → ${chooseResult(m)}` : t('（还没选）')}`
-                : m.kind === 'role' ? t('说书人发来了你的角色（在主页面长按查看）')
-                : m.kind === 'grimoire' ? t('说书人给你看了魔典（已收回）')
-                : m.kind === 'ask' ? `${m.text ? t('说书人请你发动能力：{text}', { text: m.text }) : t('说书人请你发动能力')}\n${t('你的回复：{reply}', { reply: m.reply === undefined ? t('（还没回）') : m.reply || t('这次不发动') })}` : ''}
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   )
@@ -1586,13 +1576,12 @@ function FirstHint() {
 function IntroSheet({ onClose }: { onClose: () => void }) {
   const rows: [string, string, string][] = [
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
-    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上；点锁可以锁住，免得被旁边的人看到。')],
+    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
     ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以存成图片。')],
-    ['list.bullet.clipboard', t('记录'), t('说书人发给你的所有信息，随时翻看。')],
     ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
     ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
-    ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。')],
+    ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],
   ]
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>

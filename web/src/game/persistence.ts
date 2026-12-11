@@ -4,6 +4,7 @@ import { createStore, del, entries, get, set } from 'idb-keyval'
 import type { GameSaveData } from './types'
 import { useGame, type GameState } from './store'
 import { uuid } from './uuid'
+import { dayState, noDraft } from './voting'
 import { defaultInfoOrder, setInfoOrder } from './nightOrder'
 
 export const archiveDB = createStore('storytellerplus', 'archive')
@@ -48,6 +49,7 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
     globalStates: s.globalStates,
     gameID: s.gameID,
     winner: s.gameWinner,
+    ...(s.gameState === 2 && !s.gameWinner && s.voteDraft.from >= 0 ? { voteDraft: s.voteDraft } : {}),
     ...(s.startedAt ? { startedAt: s.startedAt } : {}),
     ...(s.endedAt && s.gameWinner ? { endedAt: s.endedAt } : {}),
     ...(s.endSummary ? { endSummary: s.endSummary } : {}),
@@ -56,6 +58,8 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
 
 /** 把存档放回小镇 */
 export function applySaveData(d: GameSaveData) {
+  const draft = d.gameState === 2 ? d.voteDraft ?? noDraft : noDraft
+  const voted = d.gameState === 2 && dayState(d.allLogs, d.aliveCount, d.playersAssignedCharacters.length).votes.length > 0
   const infoOrder = d.infoOrder ?? defaultInfoOrder(d.playableCharacters)
   setInfoOrder(infoOrder)
   useGame.getState().set({
@@ -88,6 +92,10 @@ export function applySaveData(d: GameSaveData) {
     globalStates: d.globalStates,
     gameID: d.gameID || uuid(),
     gameWinner: d.winner ?? '',
+    // 白天的提名投票接着来：选到一半、投到一半的停在那一步，已经有人被提名过就停在“处决”
+    voteDraft: draft,
+    nominationPhase: draft.from >= 0 && draft.to < 0 ? 1 : 0,
+    votingPhase: draft.to >= 0 ? 1 : draft.from >= 0 || !voted ? 0 : 2,
     startedAt: gameStartedAt(d),
     endedAt: gameEndedAt(d),
     endSummary: d.endSummary,

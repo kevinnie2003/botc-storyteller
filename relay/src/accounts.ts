@@ -341,13 +341,18 @@ export class Accounts extends DurableObject<object> {
     return { code: me.room, name: me.name, subs }
   }
 
-  /** 按账号编号查现在的用户名（战绩里“常一起玩的人”显示用）；删了账号的查不到 */
+  /** 按账号编号查现在的用户名；删了账号的查不到 */
   async usernames(ids: string[]): Promise<Record<string, string>> {
-    const out: Record<string, string> = {}
+    return Object.fromEntries(Object.entries(await this.profiles(ids)).map(([id, p]) => [id, p.name]))
+  }
+
+  /** 按账号编号查现在的用户名和头像（战绩里“常一起玩的人”显示用）；删了账号的查不到，没挑头像的没有 avatar */
+  async profiles(ids: string[]): Promise<Record<string, { name: string; avatar?: string }>> {
+    const out: Record<string, { name: string; avatar?: string }> = {}
     const list = [...new Set(ids.filter((id) => typeof id === 'string'))].slice(0, 500)
     for (let i = 0; i < list.length; i += 50) {
       const part = list.slice(i, i + 50)
-      for (const r of this.sql.exec<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) out[r.id] = r.name
+      for (const r of this.sql.exec<{ id: string; name: string; avatar: string | null }>(`SELECT id, name, avatar FROM users WHERE id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) out[r.id] = { name: r.name, ...(r.avatar ? { avatar: r.avatar } : {}) }
     }
     return out
   }

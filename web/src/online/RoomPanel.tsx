@@ -97,6 +97,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
   const seats = room?.seats ?? []
   const joined = seats.filter((s) => s.taken).length
+  // 人坐齐了，房间号和通知收成一行，把地方留给座位；想再看点一下展开
+  const everyoneIn = seats.length > 0 && joined === seats.length
+  const [unfolded, setUnfolded] = useState(false)
+  const folded = everyoneIn && !unfolded
+  const canDeal = joined > 0 && !players.some((p) => !p.name)
+  // 还有人没收到角色，或者有人的角色变了：底下的“发角色”用实心的
+  const toDeal = canDeal && (changed.size > 0 || seats.some((s, i) => s.taken && !dealt[i]))
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
@@ -137,6 +144,19 @@ function RoomContent({ onClose }: { onClose: () => void }) {
           </STSection>
         ) : (
           <>
+            {folded ? (
+              <button data-tour="room.code" onClick={() => setUnfolded(true)} style={{
+                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px', borderRadius: 14, border: '2.5px solid var(--ink)', color: 'var(--ink)', textAlign: 'left', flexShrink: 0,
+              }}>
+                <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
+                <span style={{ ...mono(20, 900), letterSpacing: 2 }}>{code}</span>
+                <span style={{ ...rounded(14, 700), flex: 1, minWidth: 0, color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>
+                  {status === 'online' ? t('{n} 人都入座了', { n: joined }) : t('正在重连…')}{pushState() === 'default' ? ` · ${t('通知没开')}` : ''}
+                </span>
+                <SFIcon name="chevron.down" size={14} weight="bold" style={{ flexShrink: 0 }} />
+              </button>
+            ) : (
+            <>
             <STSection title={t('房间号')}>
               <div data-tour="room.code" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <div style={{ ...mono(compact ? 44 : 56, 900), letterSpacing: 8 }}>{code}</div>
@@ -165,6 +185,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             </STSection>
 
             <HostPush />
+            {everyoneIn ? (
+              <button onClick={() => setUnfolded(false)} style={{ ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', color: 'var(--ink)', padding: '4px 0' }}>
+                {t('收起')}<SFIcon name="chevron.up" size={12} weight="bold" />
+              </button>
+            ) : null}
+            </>
+            )}
 
             <STSection title={t('座位')}>
               {seats.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有座位')}</div> : null}
@@ -174,16 +201,16 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                   const chip: React.CSSProperties = {
                     ...rounded(compact ? 13 : 14, 800), padding: compact ? '5px 9px' : '6px 11px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0,
                   }
-                  // 一人一行：座位号 | 昵称（上，带绿/黄灯）和角色（下）| 三个按钮。空座位整行变淡
+                  // 一人一行：座位号 | 昵称（上，带绿/黄灯）和角色（下）| 私信、发角色。空座位整行变淡
                   return (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 10, opacity: s.taken ? 1 : 0.45 }}>
                       <span style={{
                         width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
                       }}>{i + 1}</span>
-                      {/* 点昵称打开和他的私信（上面是往来记录） */}
+                      {/* 点昵称出菜单：私信、移出座位 */}
                       <button
-                        onClick={() => { if (s.taken) openWhisper(i, true) }}
+                        onClick={() => { if (s.taken) seatMenu(i, s.name) }}
                         disabled={!s.taken}
                         style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25, textAlign: 'left', color: 'inherit', padding: 0 }}
                       >
@@ -191,7 +218,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                           {s.taken ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} /> : null}
                           {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={20} /> : null}
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.taken ? s.name || t('已入座') : t('空座位')}</span>
-                          {s.taken ? <SFIcon name="chevron.right" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
+                          {s.taken ? <SFIcon name="chevron.down" size={12} weight="bold" style={{ flexShrink: 0, opacity: 0.45 }} /> : null}
                         </span>
                         <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{c?.name || t('还没分角色')}</span>
@@ -206,13 +233,6 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                             disabled={!c?.name}
                             style={{ ...chip, opacity: c?.name ? 1 : 0.35, ...(changed.has(i) ? { borderColor: 'var(--warningRed)', color: 'var(--warningRed)' } : {}) }}
                           >{t('发角色##单个座位')}</button>
-                          <button
-                            onClick={() => showAlert({
-                              title: s.name ? t('把 {n}号 {name} 移出座位？', { n: i + 1, name: s.name }) : t('把 {n}号 移出座位？', { n: i + 1 }), message: t('这个玩家要重新选座位。坐错位置时用。'),
-                              buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSeat(i) }],
-                            })}
-                            style={chip}
-                          >{t('移除')}</button>
                         </span>
                       ) : null}
                     </div>
@@ -223,16 +243,6 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <Spectators />
 
-            <STSection title={t('角色')}>
-              <STRow title={t('把角色发到玩家手机')} hint={t('分好角色后发一次。中途换了角色（比如舞蛇人和恶魔交换），可以单独重发。')}>
-                <div data-tour="room.deal" style={{ alignSelf: 'flex-start' }}>
-                  <STChoice selected={false} disabled={players.some((p) => !p.name) || joined === 0} onClick={() => setDealing(true)}>
-                    <span style={rounded(16, 800)}>{t('发角色…')}</span>
-                  </STChoice>
-                </div>
-              </STRow>
-            </STSection>
-
             <div>
               <STChoice selected={false} onClick={confirmClose} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
                 <span style={rounded(16, 800)}>{t('关掉房间')}</span>
@@ -241,6 +251,15 @@ function RoomContent({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
+      {code ? (
+        <div data-tour="room.deal" style={{ flexShrink: 0, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+          <STChoice selected={toDeal} disabled={!canDeal} onClick={() => setDealing(true)} style={{ width: '100%' }}>
+            <span style={rounded(18, 900)}>{
+              joined === 0 ? t('有人入座后才能发角色') : !canDeal ? t('还有座位没分角色') : changed.size > 0 ? t('{n} 个人的角色变了，重新发', { n: changed.size }) : t('发角色到玩家手机')
+            }</span>
+          </STChoice>
+        </div>
+      ) : null}
       {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
       {pickSeat >= 0 && pickSeat < players.length ? <PickRole seat={pickSeat} onClose={() => setPickSeat(-1)} /> : null}
       {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
@@ -249,6 +268,22 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
     </div>
   )
+
+  /** 点昵称出来的菜单 */
+  function seatMenu(seat: number, name: string) {
+    showAlert({
+      title: seatLabel(seat, name),
+      sheet: true,
+      buttons: [
+        { label: t('私信'), action: () => openWhisper(seat, true) },
+        { label: t('移出座位'), role: 'destructive', action: () => showAlert({
+          title: t('把 {who} 移出座位？', { who: seatLabel(seat, name) }), message: t('这个玩家要重新选座位。坐错位置时用。'),
+          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSeat(seat) }],
+        }) },
+        { label: t('取消'), role: 'cancel' },
+      ],
+    })
+  }
 
   /** 只给一个座位发角色：直接发魔典上他拿的那张牌，或者另挑一个（点了就发） */
   function dealOne(seat: number) {
@@ -428,7 +463,8 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   }
   const assigned = new Set(players.map((p) => p.name))
   const words: [string, string[]][] = ([
-    [t('座位和角色'), players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter(Boolean)],
+    [t('座位'), players.map((_, i) => t('{n}号', { n: i + 1 }))],
+    [t('在场的角色'), players.map((p) => p.name).filter(Boolean)],
     [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
     [t('不在场的角色'), playable.map((c) => c.name).filter((n) => n && !assigned.has(n))],
     [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],

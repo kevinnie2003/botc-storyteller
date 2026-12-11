@@ -10,7 +10,7 @@ import { PlayersView } from '../town/PlayersView'
 import { TimerView } from '../town/TimerView'
 import { UndoToast } from '../town/UndoToast'
 import { OrderView } from '../panels/OrderView'
-import { VotingView } from '../panels/VotingView'
+import { useBlockText, VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
 import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
@@ -58,9 +58,11 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const awakeName = useGame((s) => (s.currentlyAwakePlayerIndex >= 0 ? s.playersAssignedCharacters[s.currentlyAwakePlayerIndex]?.name ?? '' : ''))
   const kind = gameState === 0 ? 'setup' : gameState === 1 || gameState === 3 ? 'order' : 'voting'
   const title = kind === 'setup' ? t('设置调整') : kind === 'order' ? t('夜晚顺序') : t('提名投票')
+  // 收起来也看得到现在处决台上是谁
+  const block = useBlockText()
   const hint = kind === 'order'
     ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : t('点一行标成当前唤醒'))
-    : kind === 'voting' ? t('提名、投票、处决') : t('会改配版的角色')
+    : kind === 'voting' ? block : t('会改配版的角色')
   return (
     <div
       data-tour="rightPanel"

@@ -287,6 +287,21 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
   }
 }
 
+/** 连着的几条同样的记录合成一段：标题一行，下面是一个个“座位号 | 角色” */
+function Together({ entries, title }: { entries: GameLogEntry[]; title: string }) {
+  const z = useSize()
+  return (
+    <div style={{ ...boxed(z), width: '100%', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: '8px 10px', margin: '3px 0', boxSizing: 'border-box' }}>
+      <span style={{ ...rounded(z.font, 800), color: 'var(--ink)' }}>{title}</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {entries.map((e, i) => (
+          <Who key={e.id ?? i} num={e.type === 0 ? e.messager : undefined} name={(e.playerCharacters ?? [])[0] ?? ''} team={(e.playerTeams ?? [])[0] ?? 5} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixed = false, compact = false }: {
   allLogs: GameLogEntry[]
   playerCount: number
@@ -299,8 +314,29 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
   const last = end ?? allLogs.length - 1
   const kinds = useMemo(() => deathKinds(allLogs), [allLogs])
   const items: React.ReactNode[] = []
+  const merged = new Set<number>()
+  const opening = allLogs.findIndex((l) => l.type === 8)
   for (let i = start; i <= last && i < allLogs.length; i++) {
     if (fixed && allLogs[i].type >= 16) continue
+    // 开局一人一条的“获得角色”、恶魔的几个伪装，连着的合成一段
+    const type = allLogs[i].type
+    if (merged.has(i)) continue
+    if (type === 0 || type === 13) {
+      const same = [i]
+      // 开局时有人带着标签（比如“是酒鬼”），标签记在他的角色后面，也跨过去找
+      for (let k = i + 1; k <= last && k < allLogs.length && (allLogs[k].type === type || (type === 0 && i < opening && allLogs[k].type === 1)); k++) {
+        if (allLogs[k].type === type) same.push(k)
+      }
+      if (same.length > 1) {
+        same.forEach((k) => merged.add(k))
+        items.push(
+          <div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%' }}>
+            <Together entries={same.map((k) => allLogs[k])} title={type === 0 ? t('获得角色') : t('恶魔得知伪装')} />
+          </div>,
+        )
+        continue
+      }
+    }
     items.push(
       <div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%' }}>
         <Entry entry={allLogs[i]} index={i} allLogs={allLogs} playerCount={playerCount} fixed={fixed} deathKind={kinds.get(allLogs[i].id)} />

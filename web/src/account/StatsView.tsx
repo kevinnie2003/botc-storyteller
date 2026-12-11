@@ -13,6 +13,7 @@ import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
+import { LazyAvatar } from './LazyAvatar'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
@@ -708,10 +709,7 @@ function Mates({ mates }: { mates: MateTally[] }) {
       <div style={{ ...card, gap: 0, padding: '4px 14px' }}>
         {shown.map((m, i) => (
           <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none' }}>
-            <span style={{
-              width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '2.5px solid var(--ink)', ...rounded(17, 900),
-            }}>{[...m.name][0]?.toUpperCase() ?? '?'}</span>
+            <LazyAvatar avatar={m.avatar} name={m.name} size={38} />
             <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
               <div style={{ ...rounded(16, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</div>
               <div style={{ ...rounded(12, 600), color: dim(60) }}>{[part(t('同阵营'), m.same), part(t('对立'), m.against)].filter(Boolean).join(' · ')}</div>

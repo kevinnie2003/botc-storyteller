@@ -1,4 +1,4 @@
-// 配版页右边的“设置调整”（会影响配版的角色）和返回/确认/退出，对应 ExtraSetupForSetup.swift
+// 选牌页右边的“设置调整”（会影响配版的角色）和“玩家盲选”“玩家开抽”“退出”，对应 ExtraSetupForSetup.swift
 import { useState } from 'react'
 import { setGame, useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
@@ -6,27 +6,30 @@ import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { boxButton } from './cards'
-import { setSelectionState, useSetupFlow } from './flowState'
+import { askBlindPick, bagCount, setSetupStep, useSetupFlow } from './flowState'
 import { MobileBar } from './MobileBar'
 import { barButton } from './mobileStyles'
 import { t } from '../i18n'
 
-/**
- * status、extra 只在手机上用：手机上这一栏变成底部操作条，
- * status 是左上的数量，extra 是排在“确认”后面的按钮。退出用标题栏的 ✕
- */
-export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode; extra?: React.ReactNode } = {}) {
+/** 手机上这一栏变成底部操作条：左上写选了几张，底下一个大按钮。退出用标题栏的 ✕ */
+export function ExtraSetupForSetup() {
+  const playerCount = useGame((s) => s.playerCount)
+  const count = useSetupFlow(bagCount)
   const playableCharacters = useGame((s) => s.playableCharacters)
   const compact = useCompact()
   const [showAdjust, setShowAdjust] = useState(false)
-  const back = () => setSelectionState(Math.max(useSetupFlow.getState().selectionState - 1, 0))
-  const confirm = () => setSelectionState(useSetupFlow.getState().selectionState + 1)
+  // 没选够、选多了时按钮直接写差几张（点了会说明为什么还不能开抽）
+  const missing = playerCount - count
+  const dealLabel = missing > 0 ? t('还差 {n} 张', { n: missing }) : missing < 0 ? t('多了 {n} 张', { n: -missing }) : t('玩家开抽')
+  const deal = () => setSetupStep('deal')
+  const dim: React.CSSProperties = missing ? { background: 'color-mix(in srgb, var(--ink) 45%, var(--mainbg))', border: '3px solid transparent' } : {}
 
   if (compact) {
     const adjust = playableCharacters.filter((c) => c.setup)
     return (
       <MobileBar
-        status={status}
+        buttonsTour="setup.deal"
+        status={t('已选 {n} / {total} 张', { n: count, total: playerCount })}
         accessory={adjust.length > 0 ? (
           <button
             onClick={() => setShowAdjust(!showAdjust)}
@@ -55,11 +58,9 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
             ))}
           </div>
         ) : null}
-        buttonsTour="setup.panelButtons"
       >
-        <button style={barButton()} onClick={back}>{t('返回')}</button>
-        <button style={barButton(!extra)} onClick={confirm}>{t('确认')}</button>
-        {extra}
+        <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
+        <button style={{ ...barButton(true), ...dim }} onClick={deal}>{dealLabel}</button>
       </MobileBar>
     )
   }
@@ -86,10 +87,10 @@ export function ExtraSetupForSetup({ status, extra }: { status?: React.ReactNode
           ) : null)}
         </div>
       </div>
-      <div data-tour="setup.panelButtons" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-        <button style={btn} onClick={back}>{t('返回')}</button>
-        <button style={btn} onClick={confirm}>{t('确认')}</button>
-        <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
+      <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
+      <div data-tour="setup.deal" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <button style={btn} onClick={askBlindPick}>{t('玩家盲选')}</button>
+        <button style={{ ...btn, background: 'var(--ink)', color: 'var(--mainbg)', ...dim }} onClick={deal}>{dealLabel}</button>
       </div>
     </div>
   )

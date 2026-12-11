@@ -2,7 +2,9 @@
 import { game, setGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { defaultCharacter, type Character } from '../game/types'
-import { fillSetupBag, setSelectionState, useSetupFlow, scrollSetupDeal } from '../setup/flowState'
+import { team2Int } from '../game/loadScript'
+import { dayState, noDraft } from '../game/voting'
+import { fillSetupBag, setSetupStep, useSetupFlow, type SetupStep } from '../setup/flowState'
 import { settings, useSettings } from '../settings/store'
 import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
@@ -47,7 +49,7 @@ const allDealt = () => {
   return p.length > 0 && !p.some((c) => c.name === '')
 }
 
-const stage = () => useSetupFlow.getState().selectionState
+const stage = () => useSetupFlow.getState().step
 
 /** 演示从一个空的 8 人小镇开始：还没配版、没发角色 */
 export function setupDemo() {
@@ -102,14 +104,30 @@ function goDay() {
   }
 }
 
+/** 今天还没人被提名（投票那步点了“帮我做”）：记一次演示的提名和投票，处决页才有东西看 */
+function ensureVoted() {
+  const s = game()
+  const n = s.playersAssignedCharacters.length
+  if (dayState(s.allLogs, s.aliveCount, n).votes.length) return
+  const who = (i: number) => s.playersAssignedCharacters[i]
+  const voters = [0, 1, 3, 4, 6]
+  const from = { messager: 1, source: '', characterName: who(0).name, message: '' }
+  setGame({
+    voteDraft: noDraft,
+    allLogs: [...s.allLogs,
+      makeLog({ ...from, type: 4, playerNumbers: [1, 3], playerCharacters: [who(0).name, who(2).name], playerTeams: [team2Int(who(0).team), team2Int(who(2).team)] }),
+      makeLog({ ...from, type: 5, playerNumbers: voters.map((i) => i + 1), playerCharacters: voters.map((i) => who(i).name), playerTeams: voters.map((i) => team2Int(who(i).team)), alive: s.aliveCount, players: n })],
+  })
+}
+
 /** 打开配版并且停在某一步；跳过配版时直接塞一套抽卡堆 */
-function openSetup(target?: number, fillBag = false) {
+function openSetup(target: SetupStep, fillBag = false) {
   setGame({ showMenu: false, selectNewReminder: false, showNotepad: false })
   if (game().gameState !== 0) return
   if (!game().showSetup) setGame({ showSetup: true })
-  const filling = fillBag && stage() < 12
+  const filling = fillBag && stage() !== 'deal'
   window.setTimeout(() => { if (filling) fillSetupBag(demoRoster()) }, 400)
-  window.setTimeout(() => { if (target !== undefined && stage() !== target) setSelectionState(target) }, filling ? 800 : 400)
+  window.setTimeout(() => { setSetupStep(target) }, filling ? 800 : 400)
 }
 
 /** 小镇的卡片区滚到最上面，或者滚到配版按钮 */
@@ -167,33 +185,25 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
       t('玩家卡片下面有三个按钮：'),
-      t('说书人配版：自己定数量、抽牌。'),
+      t('说书人配版：自己选这局用哪些角色，再让玩家抽。'),
       t('AI 配版：让 AI 按剧本和人数直接配好（要先填 AI Key）。'),
       t('AI 补完配版：发完角色后，让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
-    { targets: ['setup.count', 'setup.panelButtons'], title: t('配版 1：各阵营数量'), lines: [
-      t('不需要玩家参与配版，就直接点右下角“确认”。'),
-      t('这里的数量只在“让玩家自己抽角色”时有用：想让玩家参与，就先定每个阵营抽几张。'),
-    ], prepare: () => openSetup(0), interactive: true, done: () => game().showSetup && stage() >= 1, skipSteps: 3, skipLabel: t('帮我配好') },
-    { targets: ['setup.pickCards', 'setup.pickButtons'], title: t('配版 2：让玩家抽（可跳过）'), lines: [
-      t('不需要玩家参与配版，就直接点“确认”，到下一页由你自己选角色。'),
-      t('想让玩家参与时，把 iPad 递给玩家，让他在背面朝上的牌里点几张，选够数量就行。'),
-    ], prepare: () => openSetup(1), interactive: true, done: () => game().showSetup && stage() >= 2, skipSteps: 2, skipLabel: t('帮我配好') },
-    { targets: ['setup.check'], title: t('配版 3：自己选角色'), lines: [
-      t('这一页四个阵营的牌都翻开了，点一下牌选中，再点一下去掉。按每个阵营标题写的“应选几张”选够：8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
-      t('要放两张同样的角色就点 ⊕。最上面会显示已经选了几张。'),
-      t('选够 8 张后往下滑，点最下面的“玩家开抽”。牌数和人数不一样时开不了抽，会提示你。右下角的“确认”会去下一个阵营的数量页，这里不用点。'),
-    ], prepare: () => openSetup(2), interactive: true, done: () => game().showSetup && stage() === 12, skipLabel: t('帮我配好') },
+    { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
+      t('点一下牌选中，再点一下去掉。标题后面写着选了几张、应有几张：8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
+      t('要放两张同样的角色就点最下面的 ⊕。想让玩家参与配版，点“玩家盲选”，把设备递给他，让他在背面朝上的牌里点。'),
+      t('选够 8 张后点右下角的“玩家开抽”。'),
+    ], prepare: () => openSetup('check'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
     { targets: ['deal.seats', 'deal.cards'], title: t('抽卡：第一位玩家'), lines: [
       t('双击右边列表里的“1号”，选中他。'),
       t('然后让 1 号长按一张牌，牌会翻开，显示他的角色。看完把 iPad 传给下一位。'),
       t('长按列表里的号码，可以提前给这个座位指定一张牌，比如想让恶魔坐在某个位置。'),
-    ], prepare: () => openSetup(12, true), interactive: true, done: () => (players()[0]?.name ?? '') !== '' },
+    ], prepare: () => openSetup('deal', true), interactive: true, done: () => (players()[0]?.name ?? '') !== '' },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：其他玩家'), lines: [
       t('其他人照样：双击号码，再长按一张牌。号码后面变成 ✓ 就是抽好了。'),
-      t('全部抽完点“确认”回到小镇。'),
-    ], prepare: () => openSetup(12), interactive: true, done: () => !game().showSetup && allDealt() },
+      t('全部抽完点“确认”回到小镇。不想一个个抽，点“其余随机发”，剩下的人一次发好。'),
+    ], prepare: () => openSetup('deal'), interactive: true, done: () => !game().showSetup && allDealt() },
     { targets: ['card.icon'], title: t('直接给座位换角色'), lines: [
       t('回到小镇，每张卡片就是一个座位。'),
       t('要改某个座位的角色，点卡片右上角的头像，在弹出的列表里点一下新角色。'),
@@ -247,17 +257,21 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('第一夜恶魔不杀人（能力里带 * 的表示首夜不发动），所以第一天早上没有人死。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().gameState === 2 },
     { targets: ['rightPanel'], title: t('提名'), lines: [
-      t('白天右边是投票面板。先点提名者的号码，点“确认”；再点被提名者的号码，点“确认”。'),
-      t('已经提名过、被提名过的人会被分到下面，同一天不能再提名。'),
-    ], prepare: () => { goDay(); closePanels(); setGame({ nominationPhase: 0, votingPhase: 0 }) }, interactive: true, done: () => game().votingPhase === 1 },
+      t('白天右边是投票面板。先点提名者的号码，再点被提名者的号码，点完就开始投票。点错了按“返回”。'),
+      t('今天提名过、被提名过的人会分到下面，一般不能再来一次。'),
+    ], prepare: () => { goDay(); closePanels(); setGame({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 }) }, interactive: true, done: () => game().votingPhase === 1 },
     { targets: ['rightPanel'], title: t('投票'), lines: [
       t('从提示的座位开始，逐个点举手的人，再点一下取消。死人投票会用掉他的死人票。'),
-      t('上面“从几号开始投票”后面会实时显示当前几票。点“投票”记下这次提名。'),
-    ], prepare: () => { goDay(); closePanels() }, interactive: true, done: () => game().votingPhase === 2 },
+      t('底下写着还差几票过半、会不会上处决台。点“记下几票”记下这次提名。'),
+    ], prepare: () => {
+      goDay(); closePanels()
+      // 上一步点了“帮我做”：替他提名好，直接从投票开始
+      if (game().voteDraft.to < 0) setGame({ voteDraft: { from: 0, to: 2, votes: [] }, nominationPhase: 0, votingPhase: 1 })
+    }, interactive: true, done: () => game().votingPhase === 2 },
     { targets: ['rightPanel'], title: t('处决'), lines: [
-      t('“处决”页列出今天所有提名和票数，票数最高且过半的会反色显示，就是今天要处决的人。'),
+      t('“处决”页最上面写着现在处决台上是谁，下面是今天的提名和票数，点错了可以撤销。再有人提名就点“下一个提名”。'),
       t('要处决谁，就点一下他的座位号让他死亡，白天处决和夜里被杀都是这样标记。'),
-    ], prepare: () => { goDay(); closePanels(); setGame({ votingPhase: 2 }) } },
+    ], prepare: () => { goDay(); closePanels(); ensureVoted(); setGame({ votingPhase: 2 }) } },
     { targets: ['timer'], title: t('计时器'), lines: [
       t('上面是整局和当前白天或夜晚的时长。'),
       t('下面的计时器：点一下暂停或继续，双击归零。'),
@@ -314,7 +328,6 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('用完双击记事本外面的空白处关掉，会自动进入下一步。'),
     ],
   })
-  void scrollSetupDeal
   if (isCompact()) applyPhone(steps)
   return mode === 'phone' ? phoneRoute(steps) : steps
 }
@@ -401,12 +414,12 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
       t('玩家用手机打开联机网址，输入房间号，选自己的座位、写个昵称。可以点“复制带房间号的链接”发到群里，点开就不用输房间号。'),
       t('下面每一行是一个座位：上面是昵称，下面是角色。绿点表示他的手机连着。'),
-      t('“私信”（或者点昵称）打开和他的私信：上面是你们这一局的往来，下面写了直接发到他手机。“发角色”只给他一个人发角色，坐错位置就“移除”，让他重新选。'),
+      t('“私信”打开和他的私信：上面是你们这一局的往来，下面写了直接发到他手机。“发角色”只给他一个人发。坐错位置就点昵称，把他移出座位，让他重新选。人坐齐了，房间号会收成一行，点一下展开。'),
     ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
     { targets: ['room.deal', 'room.dealPage'], title: t('发角色'), lines: [
       t('分好角色后，把角色发到每个人的手机上，玩家长按就能看自己的角色。'),
-      t('点“发角色…”，默认每个人手机上显示魔典上他拿的那张牌，也可以给某个人另挑一个。'),
-      t('点最下面的“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。'),
+      t('点最下面的“发角色到玩家手机”，默认每个人手机上显示魔典上他拿的那张牌，也可以给某个人另挑一个。'),
+      t('再点“全部发到玩家手机”。中途角色变了（比如舞蛇人和恶魔换了），可以只给那个人重发。'),
     ], prepare: () => { ensureSeated(); openRoomPanel('room.deal') }, interactive: true, done: rolesAllSent, skipLabel: t('帮我发'), autoMini: 'room.dealPage' },
   ]
 
@@ -518,28 +531,20 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('开始配版')]: { lines: [
       t('卡片下面有三个按钮：'),
-      t('说书人配版：自己定数量、抽牌。AI 配版：让 AI 直接配好（要先填 AI Key）。AI 补完配版：发完角色后让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
+      t('说书人配版：自己选这局用哪些角色，再让玩家抽。AI 配版：让 AI 直接配好（要先填 AI Key）。AI 补完配版：发完角色后让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ] },
-    [t('配版 1：各阵营数量')]: { lines: [
-      t('不需要玩家参与配版，就直接点下面的“确认”。'),
-      t('这里的数量只在“让玩家自己抽角色”时有用。'),
-    ] },
-    [t('配版 2：让玩家抽（可跳过）')]: { lines: [
-      t('不需要玩家参与配版，就直接点“确认”，到下一页由你自己选角色。'),
-      t('想让玩家参与时，把手机递给玩家，让他在背面朝上的牌里点几张。'),
-    ] },
-    [t('配版 3：自己选角色')]: { lines: [
+    [t('选角色')]: { lines: [
       t('点一下牌选中，再点一下去掉。8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民，要放两张同样的角色就点 ⊕。'),
-      t('选够 8 张后点底部的“玩家开抽”。'),
-    ], targets: ['setup.check', 'setup.deal'] },
+      t('想让玩家参与配版，点“玩家盲选”，把手机递给他。选够 8 张后点底部的“玩家开抽”。'),
+    ], phoneCard: 'middle' },
     [t('抽卡：第一位玩家')]: { lines: [
       t('双击上面的“1号”选中他，然后让 1 号长按一张牌，牌会翻开显示他的角色。看完把手机传给下一位。'),
       t('长按号码可以提前给这个座位指定一张牌。卡片挡住牌了就点“收起”。'),
     ], cardCorner: 'bottomLeading' },
     [t('抽卡：其他玩家')]: { lines: [
       t('其他人照样：双击号码，再长按一张牌。号码后面变成 ✓ 就是抽好了。'),
-      t('全部抽完点“确认”回到小镇。'),
+      t('全部抽完点“确认”回到小镇。不想一个个抽，点“其余随机发”，剩下的人一次发好。'),
     ], phoneCard: 'middle' },
     [t('直接给座位换角色')]: { lines: [
       t('回到小镇，每张卡片就是一个座位。点卡片右边的头像，在弹出的列表里点一下新角色就能换。'),
@@ -573,15 +578,15 @@ function applyPhone(steps: TourStep[]) {
       t('第一夜恶魔不杀人，所以第一天早上没有人死。'),
     ] },
     [t('提名')]: { lines: [
-      t('白天流程面板换成投票。先点提名者的号码，点“确认”；再点被提名者的号码，点“确认”。'),
-      t('提名过、被提名过的人会分到下面。'),
+      t('白天流程面板换成投票。先点提名者的号码，再点被提名者的号码，点完就开始投票。点错了按“返回”。'),
+      t('今天提名过、被提名过的人会分到下面，一般不能再来一次。'),
     ], after: expandSheet },
     [t('投票')]: { lines: [
-      t('从提示的座位开始，逐个点举手的人，再点一下取消。上面会实时显示当前几票。'),
-      t('点“投票”记下这次提名。'),
+      t('从提示的座位开始，逐个点举手的人，再点一下取消。'),
+      t('底下写着还差几票过半、会不会上处决台。点“记下几票”记下这次提名。'),
     ], after: expandSheet },
     [t('处决')]: { lines: [
-      t('“处决”页列出今天所有提名和票数，票数最高且过半的会反色显示。'),
+      t('“处决”页最上面写着现在处决台上是谁，下面是今天的提名和票数。收起面板，标题栏上也看得到。'),
       t('要处决谁，就收起面板，点他的座位号让他死亡。'),
     ], after: expandSheet },
     [t('计时器')]: { lines: [

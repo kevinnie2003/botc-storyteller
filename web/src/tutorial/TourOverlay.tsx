@@ -24,8 +24,7 @@ export interface TourStep {
   freeTaps?: boolean
   /** 动手的一步：做完自动进入下一步 */
   done?: () => boolean
-  /** 点“帮我做”往后跳几步，按钮上写什么 */
-  skipSteps?: number
+  /** “帮我做”按钮上写什么 */
   skipLabel?: string
   /** 圈出来的地方太大、旁边放不下时，指定说明卡片放在屏幕哪个角 */
   cardCorner?: Corner
@@ -293,7 +292,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
             {step.done ? (
               <>
                 <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
-                <STChoice selected={false} onClick={() => go(Math.min(index + (step.skipSteps ?? 1), steps.length - 1))}>
+                <STChoice selected={false} onClick={() => go(Math.min(index + 1, steps.length - 1))}>
                   <span style={rounded(16, 700)}>{step.skipLabel ?? t('帮我做')}</span>
                 </STChoice>
               </>

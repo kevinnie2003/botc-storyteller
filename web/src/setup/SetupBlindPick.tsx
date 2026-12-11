@@ -1,40 +1,47 @@
-// 玩家盲选某个阵营的牌（卡背朝上），对应 SetupBlindPick.swift
-import { useState } from 'react'
+// 玩家盲选某一类的牌（卡背朝上）：选牌页点“玩家盲选”挑一类进来，选好回到选牌页，说书人看得到选了什么再接着配
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { boxButton, CardBack, CardGrid, HFlow } from './cards'
 import { MobileBar } from './MobileBar'
 import { barButton, phoneHint, phoneScroll } from './mobileStyles'
-import { setFlow, setSelectionState, teamColors, teamNameEnglish, teamNames, useSetupFlow } from './flowState'
+import { setFlow, setSetupStep, teamColors, teamNameEnglish, teamNames, useSetupFlow } from './flowState'
 import { t } from '../i18n'
 
-export function SetupBlindPick({ stage }: { stage: number }) {
-  // 跳到最后一步时这一页还在淡出，阶段号会超过 11，要夹住，不然数组越界
-  const teamIndex = Math.min(Math.max(Math.floor(stage / 3), 0), 3)
+export function SetupBlindPick({ teamIndex }: { teamIndex: number }) {
   const teamName = teamNames[teamIndex]
   const teamEnglish = teamNameEnglish[teamIndex]
   const teamColor = teamColors[teamIndex]
   const deck = useSetupFlow((s) => s.playableCharactersShuffled)
   const cardSelected = useSetupFlow((s) => s.cardSelected)
-  const selectedTeamCounts = useSetupFlow((s) => s.selectedTeamCounts)
-  // onAppear：数一下这个阵营已经选了几张
-  const [selectedCount, setSelectedCount] = useState(() => {
-    const f = useSetupFlow.getState()
-    return f.playableCharactersShuffled.filter((c, i) => c.team === teamEnglish && f.cardSelected[i]).length
-  })
+  const total = useSetupFlow((s) => s.selectedTeamCounts[teamIndex])
+  const deckSize = deck.filter((c) => c.team === teamEnglish).length
+  const selectedCount = deck.filter((c, i) => c.team === teamEnglish && cardSelected[i]).length
 
   const tap = (index: number) => {
     const sel = [...useSetupFlow.getState().cardSelected]
-    if (!sel[index] && selectedCount < selectedTeamCounts[teamIndex]) {
-      sel[index] = true
-      setFlow({ cardSelected: sel })
-      setSelectedCount(selectedCount + 1)
-    } else if (sel[index]) {
-      sel[index] = false
-      setFlow({ cardSelected: sel })
-      setSelectedCount(selectedCount - 1)
-    }
+    if (!sel[index] && selectedCount >= total) return
+    sel[index] = !sel[index]
+    setFlow({ cardSelected: sel })
   }
+  /** 让玩家选几张：一开始是默认配置，场上有男爵这类角色时说书人自己加减 */
+  const change = (delta: number) => {
+    const next = [...useSetupFlow.getState().selectedTeamCounts]
+    next[teamIndex] = Math.min(Math.max(next[teamIndex] + delta, 0), deckSize)
+    setFlow({ selectedTeamCounts: next })
+  }
+  const round: React.CSSProperties = {
+    width: 40, height: 40, borderRadius: '50%', border: '3px solid var(--ink)', background: 'var(--mainbg)', color: 'var(--ink)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  }
+  const heading = (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+      <button aria-label={t('减一')} style={round} onClick={() => change(-1)}><SFIcon name="minus" size={20} weight="bold" /></button>
+      <div style={{ ...rounded(22, 900), minWidth: 150 }}>{t('请选 {n} 张{team}', { n: total, team: teamName })}</div>
+      <button aria-label={t('加一')} style={round} onClick={() => change(1)}><SFIcon name="plus" size={20} weight="bold" /></button>
+    </div>
+  )
+  const back = () => setSetupStep('check')
 
   const compact = useCompact()
   if (compact) {
@@ -43,8 +50,8 @@ export function SetupBlindPick({ stage }: { stage: number }) {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <div className="scroll-hidden" style={phoneScroll}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'center' }}>
-            <div style={rounded(22, 900)}>{t('请玩家选择 {n} 张{team}卡片', { n: selectedTeamCounts[teamIndex], team: teamName })}</div>
-            <div style={phoneHint}>{t('把手机递给玩家点选背面的牌，再点一下取消。不需要玩家参与就直接点“确认”')}</div>
+            {heading}
+            <div style={phoneHint}>{t('定好张数，把手机递给玩家点背面的牌，选完还给你')}</div>
           </div>
           <CardGrid target={110} center data-tour="setup.pickCards" style={{ padding: '6px 4px' }}>
             {deck.map((c, index) => c.team === teamEnglish ? (
@@ -57,9 +64,8 @@ export function SetupBlindPick({ stage }: { stage: number }) {
             ) : null)}
           </CardGrid>
         </div>
-        <MobileBar status={t('已选择 {n} / {total} 张{team}卡片', { n: selectedCount, total: selectedTeamCounts[teamIndex], team: teamName })} buttonsTour="setup.pickButtons">
-          <button style={barButton()} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>{t('返回')}</button>
-          <button style={barButton(true)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>{t('确认')}</button>
+        <MobileBar status={t('已选 {n} / {total} 张', { n: selectedCount, total })} buttonsTour="setup.pickButtons">
+          <button style={barButton(true)} onClick={back}>{t('选好了')}</button>
         </MobileBar>
       </div>
     )
@@ -71,10 +77,10 @@ export function SetupBlindPick({ stage }: { stage: number }) {
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center',
         width: '100%', padding: '20px 0', flexShrink: 0,
       }}>
-        <div style={rounded(35, 700)}>{t('请玩家选择 {n} 张{team}卡片', { n: selectedTeamCounts[teamIndex], team: teamName })}</div>
-        <div style={{ ...rounded(20, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('不需要玩家参与配版就直接点确认')}</div>
+        {heading}
+        <div style={{ ...rounded(20, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('定好张数，让玩家点背面的牌')}</div>
       </div>
-      <div style={{ ...rounded(30, 700), paddingBottom: 20, flexShrink: 0 }}>{t('已选择 {n} 张{team}卡片', { n: selectedCount, team: teamName })}</div>
+      <div style={{ ...rounded(24, 700), paddingBottom: 10, flexShrink: 0 }}>{t('已选 {n} / {total} 张', { n: selectedCount, total })}</div>
       <HFlow center data-tour="setup.pickCards" style={{ flexShrink: 0 }}>
         {deck.map((c, index) => c.team === teamEnglish ? (
           <div key={index} style={{ padding: '40px 50px' }} onClick={() => tap(index)}>
@@ -89,8 +95,7 @@ export function SetupBlindPick({ stage }: { stage: number }) {
       </HFlow>
       {/* iPad 上这里的 Spacer() 在 ScrollView 里不占地方 */}
       <div data-tour="setup.pickButtons" style={{ display: 'flex', gap: 60, marginTop: 40, flexShrink: 0 }}>
-        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState - 1)}>{t('返回')}</button>
-        <button style={boxButton(30, 30, 15, 4)} onClick={() => setSelectionState(useSetupFlow.getState().selectionState + 1)}>{t('确认')}</button>
+        <button style={boxButton(30, 30, 15, 4)} onClick={back}>{t('选好了')}</button>
       </div>
     </div>
   )

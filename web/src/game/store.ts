@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import type { Character, EndSummary, GameLogEntry, Jinx, Reminder } from './types'
 import { defaultCharacter } from './types'
+import { noDraft, type VoteDraft } from './voting'
 
 export interface GameState {
   // 剧本
@@ -34,6 +35,8 @@ export interface GameState {
   currentlyAwakePlayerIndex: number
   votingPhase: number
   nominationPhase: number
+  /** 白天正在进行的一次提名。记下了的从整局记录里算（game/voting.ts） */
+  voteDraft: VoteDraft
   allLogs: GameLogEntry[]
   gameID: string
   /** 结束游戏时选的胜利方：good / evil，没结束是空（结束后不能撤销） */
@@ -95,6 +98,7 @@ export const initialGameState: Omit<GameState, 'set'> = {
   currentlyAwakePlayerIndex: -666,
   votingPhase: 2,
   nominationPhase: 0,
+  voteDraft: noDraft,
   allLogs: [],
   gameID: '',
   gameWinner: '',
