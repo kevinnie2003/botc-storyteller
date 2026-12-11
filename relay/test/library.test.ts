@@ -166,6 +166,15 @@ describe('剧本库', () => {
     const now = await list()
     expect(now.find((e) => e.id === r.body[0].id)).toMatchObject({ tags: ['prize', 'fun'] })
     expect(now.find((e) => e.id === up.id)).toMatchObject({ tags: ['fun'] })
+    // 带编号的换掉那一份：编号不变，“最新”里的位置不变；大家上传的不换
+    const was = now.find((e) => e.id === r.body[0].id)!
+    const order = { ...scripts[0], items: (roles(mark, 2) as Record<string, unknown>[]).map((x, i) => ({ ...x, otherNight: i + 1 })), id: was.id }
+    const put = await call<{ id: string; exists?: boolean }[]>('/admin/library', { token: 'test-admin', body: { scripts: [order, { name: '别的', author: '', items: roles(`${mark}别的`), id: up.id }] } })
+    expect(put.body[0]).toEqual({ id: was.id })
+    expect(put.body[1].id).not.toBe(up.id)
+    expect((await list()).find((e) => e.id === was.id)!.at).toBe(was.at + 1)
+    expect((await call<{ otherNight?: number }[]>(`/library/${was.id}`)).body.map((x) => x.otherNight).filter(Boolean)).toEqual([1, 2])
+    await call(`/admin/library/${put.body[1].id}`, { method: 'DELETE', token: 'test-admin' })
 
     const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
     const gz = await lib.exportGz()

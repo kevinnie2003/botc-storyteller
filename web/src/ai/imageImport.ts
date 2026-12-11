@@ -11,7 +11,7 @@ import { t } from '../i18n'
 import { AIError, aiExtractJSON, aiSendStreaming, chatMessage } from './client'
 import { isObject, str, strings } from './common'
 import { addKnown, buildScript, closest, fillWritten, matchLibrary, parseRead, partialNames, scriptsFor, type KnownRoles, type LibraryMatch } from './imageScript'
-import { aiJobBusy, clearAIJob, runAIJob, setAIJobError, type AIJobIO } from './jobs'
+import { aiJobBusy, cancelAIJob, clearAIJob, runAIJob, setAIJobError, type AIJobIO } from './jobs'
 import { scriptFillSystem, scriptFillUser, scriptImportSystem, scriptImportUser, scriptRefineSystem, scriptRefineUser } from './prompts'
 import { aiPrepareImage, applyPatch, compactJSON, fillIcons, isCharacter, type ScriptItem } from './scriptTools'
 
@@ -59,11 +59,9 @@ useImageImport.subscribe((s, prev) => {
   } catch { /* 存不下就只在关网页之前有 */ }
 })
 
-let controller: AbortController | null = null
-
 /** 停掉正在跑的、清空（用这个剧本开局了、换了图、改用库里的） */
 export function resetImport() {
-  controller?.abort()
+  cancelAIJob(IMPORT_JOB)
   clearAIJob(IMPORT_JOB)
   const { imageURL } = useImageImport.getState()
   if (imageURL) URL.revokeObjectURL(imageURL)
@@ -88,11 +86,7 @@ const open = () => {
 
 function run(work: (io: AIJobIO, signal: AbortSignal) => Promise<void>) {
   if (aiJobBusy(IMPORT_JOB)) return
-  const c = controller = new AbortController()
-  // 取消时马上停，不等手上的请求
-  const cancelled = new Promise<never>((_, no) => c.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))))
-  cancelled.catch(() => {})
-  void runAIJob(IMPORT_JOB, IMPORT_JOB, { title: t('图片生成剧本'), open }, (io) => Promise.race([work(io, c.signal), cancelled]))
+  void runAIJob(IMPORT_JOB, IMPORT_JOB, { title: t('图片生成剧本'), open }, (io) => work(io, io.signal))
 }
 
 const inTime = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), ms))])
@@ -114,46 +108,57 @@ export async function generateScript() {
   if (aiJobBusy(IMPORT_JOB)) return
   const jpeg = image ? await aiPrepareImage(image) : null
   if (!jpeg) { setAIJobError(IMPORT_JOB, IMPORT_JOB, t('请先选择一张剧本图片。')); return }
+  const { script, notes, differ, check: checking, unfilled } = useImageImport.getState()
   set({ ...EMPTY, jpeg, match: null })
+  // 重新生成停掉了、没成：上一次的剧本放回来（还是这张图的话）
+  const putBack = () => {
+    const now = useImageImport.getState()
+    if (script.length && !now.script.length && now.image === image) set({ script, notes, differ, check: checking, unfilled })
+  }
   run(async (io, signal) => {
-    io.progress(t('正在读图…'))
-    const lib = librarian()
-    let early: Promise<void> | null = null, total = 0
-    const gotNames = async (names: string[]) => {
-      total = names.length
-      const match = matchLibrary(names, await lib.library)
-      if (!signal.aborted) set({ match })
-      await lib.learn(names)
-    }
-    const answer = await aiSendStreaming({
-      system: scriptImportSystem, messages: [chatMessage('user', scriptImportUser)], imageJPEG: jpeg, maxTokens: 32000, effort: 'low', signal,
-      onProgress: (partial) => {
-        if (!early) { const names = partialNames(partial); if (names) early = gotNames(names) }
-        const n = partial.split('"ability"').length - 1
-        if (n) io.progress(total >= n ? t('已抄好 {n} / {total} 个角色…', { n, total }) : t('已写出 {n} 个角色…', { n }))
-      },
-    })
-    const read = parseRead(aiExtractJSON(answer))
-    if (!read) throw new AIError('badFormat', t('没有读出角色。请换一张更清晰的图片，或者换一个模型。'))
-    io.progress(t('正在从剧本库补图标和提示…'))
-    await early
-    const names = read.roles.map((r) => r.name)
-    await gotNames(names)
-    // 能力和取到的写法不完全一样的：再多看几份别的剧本，也许有一模一样的
-    const unsure = read.roles.filter((r) => { const c = closest(lib.known, r.name, r.ability); return c && c.score < 1 }).map((r) => r.name)
-    if (unsure.length) await lib.more(unsure)
-    // 英文剧本：剧本库里多半没有英文名，用自带的英文官方角色
-    if (names.some((n) => !lib.known.has(n) && /^[\x20-\x7e]+$/.test(n))) {
-      const { officialRoles } = await import('../game/officialRoles')
-      addKnown(lib.known, officialRoles.filter((r) => names.includes(r.name)))
-    }
-    if (signal.aborted) return
-    const { items, differ, check, unknown } = buildScript(read, lib.known)
-    fillIcons(items)
-    set({ script: items, notes: read.notes, differ, check, unfilled: unknown })
-    // 已经抄好了，补提示没成不算失败
-    if (unknown.length) await fill(io, signal).catch((e) => { if (signal.aborted) throw e })
+    signal.addEventListener('abort', putBack)
+    try { await readPicture(jpeg, io, signal) } catch (e) { if (!signal.aborted) putBack(); throw e }
   })
+}
+
+async function readPicture(jpeg: string, io: AIJobIO, signal: AbortSignal) {
+  io.progress(t('正在读图…'))
+  const lib = librarian()
+  let early: Promise<void> | null = null, total = 0
+  const gotNames = async (names: string[]) => {
+    total = names.length
+    const match = matchLibrary(names, await lib.library)
+    if (!signal.aborted) set({ match })
+    await lib.learn(names)
+  }
+  const answer = await aiSendStreaming({
+    system: scriptImportSystem, messages: [chatMessage('user', scriptImportUser)], imageJPEG: jpeg, maxTokens: 32000, effort: 'low', signal,
+    onProgress: (partial) => {
+      if (!early) { const names = partialNames(partial); if (names) early = gotNames(names) }
+      const n = partial.split('"ability"').length - 1
+      if (n) io.progress(total >= n ? t('已抄好 {n} / {total} 个角色…', { n, total }) : t('已写出 {n} 个角色…', { n }))
+    },
+  })
+  const read = parseRead(aiExtractJSON(answer))
+  if (!read) throw new AIError('badFormat', t('没有读出角色。请换一张更清晰的图片，或者换一个模型。'))
+  io.progress(t('正在从剧本库补图标和提示…'))
+  await early
+  const names = read.roles.map((r) => r.name)
+  await gotNames(names)
+  // 能力和取到的写法不完全一样的：再多看几份别的剧本，也许有一模一样的
+  const unsure = read.roles.filter((r) => { const c = closest(lib.known, r.name, r.ability); return c && c.score < 1 }).map((r) => r.name)
+  if (unsure.length) await lib.more(unsure)
+  // 英文剧本：剧本库里多半没有英文名，用自带的英文官方角色
+  if (names.some((n) => !lib.known.has(n) && /^[\x20-\x7e]+$/.test(n))) {
+    const { officialRoles } = await import('../game/officialRoles')
+    addKnown(lib.known, officialRoles.filter((r) => names.includes(r.name)))
+  }
+  if (signal.aborted) return
+  const { items, differ, check, unknown } = buildScript(read, lib.known)
+  fillIcons(items)
+  set({ script: items, notes: read.notes, differ, check, unfilled: unknown })
+  // 已经抄好了，补提示没成不算失败
+  if (unknown.length) await fill(io, signal).catch((e) => { if (signal.aborted) throw e })
 }
 
 async function fill(io: AIJobIO, signal: AbortSignal) {

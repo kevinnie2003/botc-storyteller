@@ -2,6 +2,7 @@
 // 面板关着时生成完了，屏幕顶上弹一条通知。
 // 页面切到后台时，系统（iPhone 尤其）可能掐断连接，网页没办法让它在后台一直连着；
 // 断了就等回到前台自动重新生成一次（之前那次已经没了，只能重来）。
+// 正在生成的能停掉（cancelAIJob）；停掉、没生成出来时，上一次的结果还在。
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { AIError, aiErrorText } from './client'
@@ -49,6 +50,18 @@ export function setAIJobResult<T>(name: string, key: string, update: (r: T) => T
   if (j && j.key === key && j.result !== undefined) patch(name, key, { result: update(j.result as T) })
 }
 
+/** 正在跑的那一次：怎么停、停了以后回到什么样子 */
+const running = new Map<string, { controller: AbortController; before: AIJob | undefined }>()
+
+/** 停掉正在生成的：不等手上的请求，马上回到生成之前的样子（有上一次的结果就还显示它） */
+export function cancelAIJob(name: string) {
+  const run = running.get(name)
+  if (!run) return
+  running.delete(name)
+  useJobs.setState({ [name]: run.before })
+  run.controller.abort()
+}
+
 /** 清掉结果（用过了、换了内容） */
 export function clearAIJob(name: string) {
   if (!aiJobBusy(name)) useJobs.setState({ [name]: undefined })
@@ -63,6 +76,8 @@ export function setAIJobError(name: string, key: string, error: string) {
 export interface AIJobIO {
   progress: (text: string) => void
   streaming: (text: string) => void
+  /** 停掉时中断，发请求时带上，AI 那边也跟着停 */
+  signal: AbortSignal
 }
 
 /** 连接是不是被掐断的（不是没配置、被拒绝、格式不对这些） */
@@ -84,10 +99,18 @@ const untilVisible = () => new Promise<void>((resolve) => {
  */
 export async function runAIJob<T>(name: string, key: string, opts: { title: string; open?: () => void }, work: (io: AIJobIO) => Promise<T>): Promise<T | undefined> {
   if (aiJobBusy(name)) return undefined
+  const controller = new AbortController(), { signal } = controller
+  const last = useJobs.getState()[name]
+  // 上一次的结果：这次没成、停掉了就还用它（上一次出错的文字不留）
+  const before = last?.key === key && last.result !== undefined ? { ...last, error: '' } : undefined
+  running.set(name, { controller, before })
+  const cancelled = new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))))
+  cancelled.catch(() => {})
   useJobs.setState({ [name]: { key, busy: true, startedAt: Date.now(), progress: t('正在思考…'), streaming: '', error: '' } })
   const io: AIJobIO = {
-    progress: (text) => patch(name, key, { progress: text }),
-    streaming: (text) => patch(name, key, { streaming: text }),
+    progress: (text) => { if (!signal.aborted) patch(name, key, { progress: text }) },
+    streaming: (text) => { if (!signal.aborted) patch(name, key, { streaming: text }) },
+    signal,
   }
   let result: T | undefined
   let error = ''
@@ -97,24 +120,24 @@ export async function runAIJob<T>(name: string, key: string, opts: { title: stri
     const onHide = () => { if (document.visibilityState === 'hidden') hidden = true }
     document.addEventListener('visibilitychange', onHide)
     try {
-      result = await work(io)
+      result = await Promise.race([work(io), cancelled])
       error = ''
       break
     } catch (e) {
-      // 自己取消的：当没跑过，不弹通知
-      if (e instanceof DOMException && e.name === 'AbortError') {
-        useJobs.setState({ [name]: undefined })
-        return undefined
-      }
+      // 自己停掉的：cancelAIJob 已经收拾好了，不弹通知
+      if (signal.aborted) return undefined
       error = aiErrorText(e)
       if (!hidden || !wasCut(e) || attempt >= 1) break
     } finally {
       document.removeEventListener('visibilitychange', onHide)
     }
     await untilVisible()
+    if (signal.aborted) return undefined
     patch(name, key, { startedAt: Date.now(), progress: t('切到后台时连接断了，正在重新生成…'), streaming: '' })
   }
-  patch(name, key, { busy: false, streaming: '', error, ...(result !== undefined ? { result } : {}) })
+  if (signal.aborted) return undefined
+  running.delete(name)
+  patch(name, key, { busy: false, streaming: '', error, result: result ?? before?.result })
   if (!(watching.get(name) ?? 0)) {
     showToast({
       id: `ai-${name}-${Date.now()}`, group: `ai-${name}`,

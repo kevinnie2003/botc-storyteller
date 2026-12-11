@@ -168,8 +168,8 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
       t('玩家卡片下面有三个按钮：'),
       t('说书人配版：自己定数量、抽牌。'),
-      t('AI配版：让 AI 按剧本和人数直接配好（要先填 AI Key）。'),
-      t('AI补完配版：发完角色后，让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
+      t('AI 配版：让 AI 按剧本和人数直接配好（要先填 AI Key）。'),
+      t('AI 补完配版：发完角色后，让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
     { targets: ['setup.count', 'setup.panelButtons'], title: t('配版 1：各阵营数量'), lines: [
@@ -201,7 +201,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
       t('首夜给恶魔看的三个不在场的善良角色。'),
-      t('点一个格子，在列表里选角色。用 AI补完配版的话，AI 会帮你选好。'),
+      t('点一个格子，在列表里选角色。用 AI 补完配版的话，AI 会帮你选好。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['menu.gear', 'gear.start'], title: t('开始游戏'), lines: [
       t('所有人都有角色后，打开齿轮面板，点“开始游戏”，进入第一夜。'),
@@ -518,7 +518,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('开始配版')]: { lines: [
       t('卡片下面有三个按钮：'),
-      t('说书人配版：自己定数量、抽牌。AI配版：让 AI 直接配好（要先填 AI Key）。AI补完配版：发完角色后让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
+      t('说书人配版：自己定数量、抽牌。AI 配版：让 AI 直接配好（要先填 AI Key）。AI 补完配版：发完角色后让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ] },
     [t('配版 1：各阵营数量')]: { lines: [
@@ -547,7 +547,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('恶魔伪装')]: { lines: [
       t('底部“信息”页里有恶魔伪装：首夜给恶魔看的三个不在场的善良角色。'),
-      t('点一个格子选角色。用 AI补完配版的话，AI 会帮你选好。'),
+      t('点一个格子选角色。用 AI 补完配版的话，AI 会帮你选好。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
       t('所有人都有角色后，打开右上角的齿轮面板，点“开始游戏”，进入第一夜。'),

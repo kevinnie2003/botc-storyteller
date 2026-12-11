@@ -101,8 +101,6 @@ export default {
   '这一局已经存进存档，可以在存档里载入': 'This game is saved. You can load it again from saved games.',
   '还没分好角色，这个城镇不会保存': 'Characters are not dealt yet, so this town will not be saved.',
   '说书人配版': 'Storyteller setup',
-  'AI配版': 'AI setup',
-  'AI补完配版': 'AI finish setup',
 
   // 选角色
   '剧本旅行者': 'Script Travellers',

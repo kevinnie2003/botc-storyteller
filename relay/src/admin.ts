@@ -133,7 +133,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     if (parts.length === 3 && method === 'DELETE') return json({ removed: await lib.remove(parts[2]) })
     if (parts.length === 3 && method === 'PATCH') return json(await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>))
     if (parts.length === 2 && method === 'POST') {
-      const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown }[] } | null
+      const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown; id?: unknown }[] } | null
       const out = []
       for (const s of (b?.scripts ?? []).slice(0, 50)) out.push(await lib.add(s, null))
       return json(out)

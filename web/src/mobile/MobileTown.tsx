@@ -200,9 +200,9 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
             <div data-tour="setup.buttons" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16 }}>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button style={setupButton} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
-                <button style={setupButton} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI配版')}</button>
+                <button style={setupButton} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI 配版')}</button>
               </div>
-              <button style={setupButton} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI补完配版')}</button>
+              <button style={setupButton} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI 补完配版')}</button>
             </div>
           ) : null}
         </div>

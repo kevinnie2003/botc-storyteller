@@ -3,7 +3,7 @@
 //   node tools/library/import.mjs http://localhost:8787 <口令文件>   本地（口令文件里是 relay/.dev.vars 的 ADMIN_TOKEN）
 //   node tools/library/import.mjs https://storyteller-relay.storytellerplus.workers.dev relay/.admin-token   线上，先问用户
 //   后面加 --only=剧本名,剧本名                                     只导入这几份
-//   后面加 --prune                                                先把库里已经换了新版、改了名字或作者的旧条目删掉（上传的不动；加 --dry 只列出来）
+//   后面加 --prune                                                库里已经换了新版、改了名字或作者的换成现在的（编号不变，收藏、开过几局都留着），剧本大全里没有了的删掉（上传的不动；加 --dry 只列出来）
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -166,12 +166,12 @@ if (!base) process.exit(0)
 
 const api = base.replace(/\/$/, '')
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-/** 传奇角色、特殊规则、相克（scriptKey 只比玩家的角色，不比这些） */
-const extras = (items) => items.filter((x) => x?.id !== '_meta').map((x) => (x?.name ? `${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}` : JSON.stringify(x))).sort().join('\n')
-/** 库里有、剧本大全里已经没有一模一样的（换了新版），或者名字、作者改了的。编号会变，收藏、开过几局跟着没了，所以只删真的变了的 */
+/** 传奇角色、特殊规则、相克、夜晚顺序（scriptKey 只比玩家的角色和能力，不比这些） */
+const extras = (items) => items.filter((x) => x?.id !== '_meta').map((x) => (x?.name ? `${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}:${Number(x.firstNight) || 0}:${Number(x.otherNight) || 0}` : JSON.stringify(x))).sort().join('\n')
+/** 库里有、和剧本大全里不一样的（换了新版，或者名字、作者改了）。对得上现在哪一份的换内容（记下编号 s.id，导入时带上），对不上的才删：删了收藏、开过几局就没了 */
 async function stale() {
   const { list } = await (await fetch(`${api}/library`)).json()
-  const out = []
+  const out = [], changed = [], lost = [], kept = new Set()
   const mine = list.filter((e) => !e.uploaded)
   for (let i = 0; i < mine.length; i += 10) {
     await Promise.all(mine.slice(i, i + 10).map(async (e) => {
@@ -179,10 +179,25 @@ async function stale() {
       if (!res.ok) throw new Error(`读不了 ${e.name}：${res.status}`)
       const items = await res.json()
       const now = seen.get(scriptKey(items))
-      if (!now || extras(now.items) !== extras(items)) out.push([e, '换了新版'])
-      else if (!same([e.name, e.author ?? ''], [now.name, now.author])) out.push([e, `改成 ${now.name} / ${now.author}`])
+      if (!now) { lost.push(e); return }
+      kept.add(now)
+      if (extras(now.items) !== extras(items) || !same([e.name, e.author ?? ''], [now.name, now.author])) { now.id = e.id; changed.push([e, now]) }
     }))
   }
+  // 角色、能力变了的：名字和作者一样、现在库里还没有的那一份；作者写法变了的认名字，换了版本号的认去掉版本号的名字，都只有一份时才算
+  const free = scripts.filter((s) => !kept.has(s))
+  const bare = (name) => name.replace(/\s*v?\d+(\.\d+)*$/i, '') // 去掉末尾的版本号
+  const only1 = (xs) => (xs.length === 1 ? xs[0] : undefined)
+  for (const sameAs of [(s, e) => s.name === e.name && s.author === (e.author ?? ''), (s, e) => s.name === e.name, (s, e) => bare(s.name) === bare(e.name) && s.author === (e.author ?? '')]) {
+    for (const e of [...lost]) {
+      const now = only1(free.filter((s) => !s.id && sameAs(s, e)))
+      if (!now || lost.filter((x) => sameAs(now, x)).length !== 1) continue
+      now.id = e.id; changed.push([e, now]); lost.splice(lost.indexOf(e), 1)
+    }
+  }
+  for (const [e, now] of changed) console.log(`换内容：${e.name} / ${e.author}${e.name === now.name && (e.author ?? '') === now.author ? '' : ` → ${now.name} / ${now.author}`}`)
+  if (changed.length) console.log(`要换内容 ${changed.length} 份`)
+  for (const e of lost) out.push([e, '剧本大全里没有了'])
   if (out.length > mine.length / 4) throw new Error(`要删 ${out.length} 份，太多了，先查一下是不是剧本大全没读全`)
   return out
 }
@@ -196,7 +211,7 @@ for (const [e] of old) {
   const res = await fetch(`${api}/admin/library/${e.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
   if (!res.ok) { console.error(`没删掉 ${e.name}：${res.status}`); process.exit(1) }
 }
-let added = 0, existed = 0, failed = 0
+let added = 0, existed = 0, changed = 0, failed = 0
 const chosen = only ? scripts.filter((s) => only.includes(s.name)) : scripts
 if (only) console.log('只导入：', chosen.map((s) => `${s.name}（${s.author}，${s.tags.join('、')}${s.logo ? '，有 logo' : ''}）`))
 for (let i = 0; i < chosen.length; i += 20) {
@@ -205,6 +220,6 @@ for (let i = 0; i < chosen.length; i += 20) {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ scripts: part }),
   })
   if (!res.ok) { console.error(`第 ${i + 1} 份开始的一批没有导入：${res.status} ${await res.text()}`); process.exit(1) }
-  ;(await res.json()).forEach((r, j) => { if (r.error) { failed++; console.log(`没有导入 ${part[j].name}：${r.error}`) } else if (r.exists) existed++; else added++ })
+  ;(await res.json()).forEach((r, j) => { if (r.error) { failed++; console.log(`没有导入 ${part[j].name}：${r.error}`) } else if (r.exists) existed++; else if (part[j].id) changed++; else added++ })
 }
-console.log(`导入 ${added} 份，已经有的 ${existed} 份，失败 ${failed} 份`)
+console.log(`导入 ${added} 份，换了内容的 ${changed} 份，已经有的 ${existed} 份，失败 ${failed} 份`)

@@ -163,7 +163,7 @@ function SetupFlow() {
           onClose={() => setGame({ showSetup: false })}
           zIndex={117}
           scroll={false}
-          right={stage < 12 ? <HeaderButton icon="sparkles" label={t('AI配版')} onClick={() => setShowAISetup(true)} /> : null}
+          right={stage < 12 ? <HeaderButton icon="sparkles" label={t('AI 配版')} onClick={() => setShowAISetup(true)} /> : null}
           bodyStyle={{ paddingBottom: 0, paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
         >
           <div className="dot-bg" style={{ position: 'relative', flex: '1 1 0', minHeight: 0, lineHeight: 1.2 }}>

@@ -219,6 +219,7 @@ export type BadgeIconName =
   | 'GiRoundTable'
   | 'GiSacrificialDagger'
   | 'GiSandsOfTime'
+  | 'GiScabbard'
   | 'GiScales'
   | 'GiScreaming'
   | 'GiScrollUnfurled'

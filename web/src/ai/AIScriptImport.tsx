@@ -8,11 +8,9 @@ import { CachedImage } from '../ui/CachedImage'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { showAlert } from '../ui/Alert'
-import {
-  AIPanelHeader, AIPillButton, AIPillLabel, AIProgressLine, AITextField, aiCompactPadding, aiPanelStyle, downloadBlob, keyboardMargins, str, strings,
-  useKeyboardInset,
-} from './common'
-import { useAIJob } from './jobs'
+import { AIBusy, AIActions, AIButton, AIButtons, aiCard, AIErrorText, AIPanel, AIPillButton, AITextField, downloadBlob, faint as dim, str, strings } from './common'
+import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
+import { cancelAIJob, useAIJob } from './jobs'
 import { editItem, fillAgain, generateScript, IMPORT_JOB, noIcon, pickImage, refineScript, removeItem, resetImport, looked, useImageImport } from './imageImport'
 import { plain } from './imageScript'
 import type { ScriptItem } from './scriptTools'
@@ -49,8 +47,8 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
   const [zoom, setZoom] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const compact = useCompact()
-  const keyboard = useKeyboardInset(compact)
 
   const meta = script.find((it) => it.id === '_meta')
   const scriptName = str(meta?.name) || t('剧本')
@@ -81,54 +79,37 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
   }
   const exportJSON = () => downloadBlob(new Blob([JSON.stringify(script, null, 2)], { type: 'application/json' }), `${scriptName}.json`)
 
+  const fromPhotos = () => photoInput.current?.click()
   const picture = (style: React.CSSProperties) => (
-    <button disabled={!imageURL} aria-label={t('放大图片')} onClick={() => setZoom(true)} style={{
-      position: 'relative', background: 'var(--paper)', borderRadius: 14, border: '3px solid var(--ink)', color: 'var(--ink)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', ...style,
+    <button aria-label={imageURL ? t('放大图片') : t('从相册选')} onClick={() => (imageURL ? setZoom(true) : fromPhotos())} style={{
+      position: 'relative', background: 'var(--paper)', borderRadius: 14, border: imageURL ? '3px solid var(--ink)' : '3px dashed var(--ink)', color: 'var(--ink)', width: '100%',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, overflow: 'hidden', flexShrink: 0, ...style,
     }}>
       {imageURL ? (
         <img src={imageURL} alt="" draggable={false} style={{ position: 'absolute', inset: 6, width: 'calc(100% - 12px)', height: 'calc(100% - 12px)', objectFit: 'contain' }} />
-      ) : (
-        <span style={{ ...rounded(compact ? 16 : 18), color: faint }}>{t('选择一张剧本图片')}</span>
-      )}
+      ) : <>
+        <SFIcon name="photo" size={40} />
+        <span style={rounded(17, 800)}>{t('选一张剧本图片')}</span>
+        <span style={{ ...rounded(14), color: faint, padding: '0 24px', lineHeight: 1.45 }}>{t('每个角色的名字和能力要拍清楚')}</span>
+      </>}
     </button>
   )
-  const pickers = (
-    <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
-      <button onClick={() => photoInput.current?.click()}><AIPillLabel text={t('从相册选')} /></button>
-      <button onClick={() => fileInput.current?.click()}><AIPillLabel text={t('从文件选')} /></button>
-      <input ref={photoInput} type="file" accept="image/*" hidden onChange={onPick} />
-      <input ref={fileInput} type="file" accept="image/*,.heic,.heif" hidden onChange={onPick} />
+  const libraryHas = match ? (
+    <div style={{ ...aiCard, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={rounded(16, 900)}>{t('剧本库里有“{name}”', { name: match.entry.name })}</div>
+        <div style={{ ...rounded(14), color: faint }}>
+          {match.missing.length + match.extra.length === 0 ? t('角色全都一样，可以直接用。') : t('差几个角色：{names}', { names: [...match.missing, ...match.extra].join(t('、')) })}
+        </div>
+      </div>
+      <AIPillButton text={t('看看')} onClick={() => onLibrary(match.entry.id)} />
     </div>
-  )
-  const status = (
-    <>
-      {image || !has || busy ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flexShrink: 0 }}>
-          {image || !has ? <AIPillButton text={has ? t('整份重新生成') : t('生成剧本')} filled={!has} onClick={() => { void generateScript() }} disabled={busy || !image} /> : null}
-          {busy && job ? <AIProgressLine since={job.startedAt} text={job.progress} /> : null}
-        </div>
-      ) : null}
-      {busy && !has ? <div style={{ ...rounded(14), color: faint }}>{t('可以关掉这一页做别的，好了会提醒你。')}</div> : null}
-      {job?.error ? <div className="ai-select-text" style={{ ...rounded(15), color: 'var(--ai-red)' }}>{job.error}</div> : null}
-      {match ? (
-        <div style={{ background: 'var(--paper)', border: '2.5px solid var(--ink)', borderRadius: 14, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={rounded(16, 900)}>{t('剧本库里有“{name}”', { name: match.entry.name })}</div>
-            <div style={{ ...rounded(14), color: faint }}>
-              {match.missing.length + match.extra.length === 0 ? t('角色全都一样，可以直接用。') : t('差几个角色：{names}', { names: [...match.missing, ...match.extra].join(t('、')) })}
-            </div>
-          </div>
-          <AIPillButton text={t('看看')} onClick={() => onLibrary(match.entry.id)} />
-        </div>
-      ) : null}
-    </>
-  )
+  ) : null
 
   const row = (it: ScriptItem, color: string) => {
     const id = str(it.id), lib = doubt(it)
     return (
-      <div key={id} style={{ borderTop: '1.5px solid color-mix(in srgb, var(--ink) 15%, transparent)', padding: '9px 0' }}>
+      <div key={id} data-unsure={lib || check.includes(id) ? '' : undefined} style={{ borderTop: `1.5px solid ${dim(15)}`, padding: '9px 0' }}>
         <button onClick={() => setEditing(id)} style={{ display: 'flex', gap: 10, width: '100%', textAlign: 'left', color: 'var(--ink)', alignItems: 'flex-start' }}>
           <CachedImage url={str([it.image].flat()[0])} size={34} />
           <span style={{ flex: 1, minWidth: 0 }}>
@@ -155,67 +136,89 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
   }
 
   const bare = noIcon(script)
+  const quiet = (text: string, onClick: () => void) => <button onClick={onClick} disabled={busy} style={{ ...rounded(15, 700), color: faint, minHeight: 40, textAlign: 'left', opacity: busy ? 0.45 : 1 }}>{text}</button>
   const result = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'stretch' }}>
-      <button onClick={() => setEditing('_meta')} style={{ display: 'flex', alignItems: 'baseline', gap: 8, textAlign: 'left', color: 'var(--ink)', flexWrap: 'wrap' }}>
-        <span style={{ ...rounded(20, 900), wordBreak: 'break-word' }}>{scriptName}</span>
-        <span style={{ ...rounded(14), color: faint }}>{str(meta?.author) || t('没写作者')}</span>
-        <span style={{ color: faint }}><SFIcon name="pencil" size={15} /></span>
-      </button>
-      <div style={{ ...rounded(14, 600), color: faint }}>{groups.map((g) => `${g.label} ${g.items.length}`).join(' · ')}</div>
-      {lastChange !== '' ? <div style={{ ...rounded(14, 600), color: 'var(--ai-green)' }}>{t('已修改：{change}', { change: lastChange })}</div> : null}
+    <div ref={list} style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'stretch' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        {compact && imageURL ? picture({ width: 62, height: 78, borderWidth: 2.5 }) : null}
+        <button onClick={() => setEditing('_meta')} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ ...rounded(21, 900), lineHeight: 1.25, wordBreak: 'break-word' }}>{scriptName} <span style={{ color: faint, display: 'inline-block' }}><SFIcon name="pencil" size={15} /></span></span>
+          <span style={{ ...rounded(14), color: faint }}>{str(meta?.author) || t('没写作者')}</span>
+          <span style={{ ...rounded(14, 800), display: 'flex', flexWrap: 'wrap', columnGap: 9 }}>{groups.map((g) => <span key={g.team} style={{ color: g.color, whiteSpace: 'nowrap' }}>{g.label} {g.items.length}</span>)}</span>
+        </button>
+      </div>
+      <AIErrorText text={job?.error} />
+      {libraryHas}
+      {lastChange !== '' ? <div style={{ ...rounded(15, 700), lineHeight: 1.45, color: 'var(--ai-green)' }}>{t('已修改：{change}', { change: lastChange })}</div> : null}
       {notes.length ? (
-        <>
-          <div style={{ ...rounded(15, 700), paddingTop: 4 }}>{t('需要你确认（点一下回复）')}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <div style={rounded(16, 900)}>{t('AI 想问你，点一下回复')}</div>
           {notes.map((note, i) => (
             <button key={i} onClick={() => setReply(t('关于“{note}”：', { note }))} style={{
-              ...rounded(15), color: 'var(--ink)', textAlign: 'left', width: '100%', padding: 8, minHeight: 36, background: 'var(--paper)', borderRadius: 10, border: '2px solid var(--ink)',
-            }}>{`${i + 1}. ${note}`}</button>
+              ...rounded(15), lineHeight: 1.4, color: 'var(--ink)', textAlign: 'left', width: '100%', padding: '8px 11px', minHeight: 42, background: 'var(--paper)', borderRadius: 12, border: '2px solid var(--ink)',
+            }}>{note}</button>
           ))}
-        </>
+        </div>
       ) : null}
       {unfilled.length && !busy ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...rounded(14), flex: 1 }}>{t('{n} 个新角色还没有夜晚提示，不影响开局。', { n: unfilled.length })}</span>
+          <span style={{ ...rounded(15), lineHeight: 1.4, flex: 1 }}>{t('{n} 个新角色还没有夜晚提示，不影响开局。', { n: unfilled.length })}</span>
           <AIPillButton text={t('补上')} onClick={fillAgain} />
         </div>
       ) : null}
-      <div style={{ ...rounded(15, 700), paddingTop: 4 }}>
-        {unsure ? t('重点看标出来的 {n} 个角色，其他的和剧本库里一字不差。点角色能改。', { n: unsure }) : t('都看过了。点角色能改。')}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
+        <span style={{ ...rounded(15, 700), lineHeight: 1.45, flex: 1 }}>
+          {unsure ? t('重点看标出来的 {n} 个角色，其他的和剧本库里一字不差。点角色能改。', { n: unsure }) : t('都看过了。点角色能改。')}
+        </span>
+        {unsure ? <AIPillButton text={t('去看')} onClick={() => list.current?.querySelector('[data-unsure]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })} /> : null}
       </div>
       {groups.map((g) => (
         <div key={g.team}>
-          <div style={{ ...rounded(16, 900), color: g.color, padding: '8px 0 6px' }}>{g.label}</div>
+          <div style={{ ...rounded(16, 900), color: g.color, padding: '4px 0 6px' }}>{g.label}</div>
           {g.items.map((it) => row(it, g.color))}
         </div>
       ))}
-      <button onClick={() => setShowDetails((v) => !v)} style={{ ...rounded(15, 600), color: faint, display: 'flex', alignItems: 'center', gap: 4, minHeight: 36 }}>
-        <SFIcon name={showDetails ? 'chevron.down' : 'chevron.right'} size={14} weight="semibold" />
-        <span>{t('夜晚顺序和图标')}</span>
-      </button>
-      {showDetails ? (
-        <>
-          <div style={rounded(14)}>{t('首夜：{order}', { order: nightOrder('firstNight') })}</div>
-          <div style={rounded(14)}>{t('其他夜晚：{order}', { order: nightOrder('otherNight') })}</div>
-          <div style={rounded(14)}>{bare.length === 0 ? t('所有角色都有图标。') : t('没有图标：{names}', { names: bare.join(t('、')) })}</div>
-        </>
-      ) : null}
-      {/* 手机底下放不下三个按钮 */}
-      {compact ? <button onClick={exportJSON} disabled={busy} style={{ ...rounded(15, 600), color: faint, minHeight: 36, textAlign: 'left' }}>{t('保存 JSON')}</button> : null}
+      <div style={{ borderTop: `2px solid ${dim(15)}`, paddingTop: 6, display: 'flex', flexDirection: 'column' }}>
+        <button onClick={() => setShowDetails((v) => !v)} style={{ ...rounded(15, 700), color: faint, display: 'flex', alignItems: 'center', gap: 4, minHeight: 40 }}>
+          <span>{t('夜晚顺序和图标')}</span>
+          <SFIcon name={showDetails ? 'chevron.down' : 'chevron.right'} size={14} weight="semibold" />
+        </button>
+        {showDetails ? (
+          <div style={{ ...rounded(14), lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 8 }}>
+            <div>{t('首夜：{order}', { order: nightOrder('firstNight') })}</div>
+            <div>{t('其他夜晚：{order}', { order: nightOrder('otherNight') })}</div>
+            <div>{bare.length === 0 ? t('所有角色都有图标。') : t('没有图标：{names}', { names: bare.join(t('、')) })}</div>
+          </div>
+        ) : null}
+        {quiet(t('保存 JSON'), exportJSON)}
+        {image ? quiet(t('整份重新生成'), () => { void generateScript() }) : null}
+        {quiet(t('换一张图'), fromPhotos)}
+      </div>
     </div>
   )
-  const actions = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-        <AITextField value={reply} onChange={setReply} placeholder={compact ? t('回复 AI 或者提修改') : t('回复 AI 或者提修改，比如：作者是某某；把第二个爪牙的能力改成…')} maxLines={4} fontSize={16} onSubmit={refine} />
-        <AIPillButton text={t('修改')} onClick={refine} disabled={busy || reply.trim() === ''} />
+  const footer = has ? (
+    busy && job ? <AIBusy since={job.startedAt} text={job.progress} onStop={() => cancelAIJob(IMPORT_JOB)} /> : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          <AITextField value={reply} onChange={setReply} placeholder={compact ? t('让 AI 改，或者回复它') : t('回复 AI 或者提修改，比如：作者是某某；把第二个爪牙的能力改成…')} maxLines={4} fontSize={16} onSubmit={refine} />
+          <AIButton text={t('修改')} onClick={refine} disabled={reply.trim() === ''} style={{ flex: 'none', minHeight: 48 }} />
+        </div>
+        <AIButtons>
+          <AIButton text={t('上传到剧本库')} onClick={() => onUpload(script)} />
+          <AIButton filled text={t('进入小镇')} onClick={enter} />
+        </AIButtons>
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <AIPillButton text={t('进入小镇')} filled disabled={busy} onClick={enter} />
-        <AIPillButton text={t('上传到剧本库')} disabled={busy} onClick={() => onUpload(script)} />
-        {compact ? null : <AIPillButton text={t('保存 JSON')} onClick={exportJSON} disabled={busy} />}
-      </div>
-    </div>
+    )
+  ) : (
+    <AIActions name={IMPORT_JOB} job={job}>
+      {image ? <>
+        <AIButton text={t('换一张图')} onClick={fromPhotos} />
+        <AIButton filled text={t('生成剧本')} onClick={() => { void generateScript() }} style={{ flexGrow: 2 }} />
+      </> : <>
+        <AIButton text={t('从文件选')} onClick={() => fileInput.current?.click()} />
+        <AIButton filled text={t('从相册选')} onClick={fromPhotos} />
+      </>}
+    </AIActions>
   )
 
   const target = script.find((it) => it.id === editing)
@@ -224,29 +227,22 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       {target ? <ItemEditor key={editing} item={target} onClose={() => { looked(str(target.id)); setEditing(null) }} /> : null}
       {zoom && imageURL ? <ZoomImage url={imageURL} onClose={() => setZoom(false)} /> : null}
       {/* 改角色时这一页还在（只是藏起来），回来停在原来的位置 */}
-      <div style={{ ...aiPanelStyle(compact ? 10 : 14, compact ? aiCompactPadding : 20), ...(compact ? keyboardMargins(keyboard) : null), ...(target ? { position: 'absolute', inset: 0, visibility: 'hidden' } : null) }}>
-        <AIPanelHeader title={t('图片生成剧本')} onClose={onClose} />
-        {compact ? (
-          // 手机上图片在上、结果在下，整页一起滚，按钮固定在底下
-          <>
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 8 }}>
-              {imageURL || !has ? picture({ height: has ? 160 : 'min(46vh, 340px)', flexShrink: 0 }) : null}
-              {pickers}
-              {status}
-              {has ? result : null}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', ...(target ? { position: 'absolute', inset: 0, visibility: 'hidden' } : null) }}>
+        <AIPanel title={t('图片生成剧本')} onClose={onClose} footer={footer}>
+          {!has ? <>
+            {picture({ height: busy ? 'min(40vh, 320px)' : 'min(54vh, 460px)' })}
+            <AIErrorText text={job?.error} />
+            {libraryHas}
+          </> : compact || !imageURL ? result : (
+            // 宽屏：图在左边不动，右边往下对
+            <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
+              <div style={{ flex: 1, minWidth: 0, position: 'sticky', top: 6 }}>{picture({ height: 'min(58vh, 620px)' })}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>{result}</div>
             </div>
-            {has ? actions : null}
-          </>
-        ) : (
-          <div style={{ display: 'flex', gap: 20, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>{picture({ flex: 1, minHeight: 0 })}{pickers}</div>
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {status}
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{has ? result : null}</div>
-              {has ? actions : null}
-            </div>
-          </div>
-        )}
+          )}
+        </AIPanel>
+        <input ref={photoInput} type="file" accept="image/*" hidden onChange={onPick} />
+        <input ref={fileInput} type="file" accept="image/*,.heic,.heif" hidden onChange={onPick} />
       </div>
     </>
   )
@@ -301,7 +297,7 @@ function ItemEditor({ item, onClose }: { item: ScriptItem; onClose: () => void }
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('去掉'), role: 'destructive', action: () => { removeItem(item.id); onClose() } }],
   })
   return (
-    <div style={{ ...aiPanelStyle(10, compact ? aiCompactPadding : 20), ...(compact ? keyboardMargins(keyboard) : null) }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, gap: 10, padding: compact ? '10px 16px 12px' : 20, background: 'var(--mainbg)', color: 'var(--ink)', ...keyboardMargins(keyboard) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0 }}>{isMeta ? t('剧本名和作者') : t('改角色')}</div>
         <AIPillButton text={t('完成')} filled onClick={onClose} />
