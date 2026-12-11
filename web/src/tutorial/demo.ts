@@ -90,10 +90,20 @@ function ensureStarted() {
   }
 }
 
+/** 教标签菜单时 1 号身上得有一个标签（没加就往下走的、手机上没有标签就没有那一行） */
+function ensureTagged() {
+  const s = game()
+  if (s.playersStates[0]?.length) return
+  const from = Math.max(0, s.playersAssignedCharacters.findIndex((c) => isRole(c, 'poisoner')))
+  const name = s.playersAssignedCharacters[from].name
+  const r = s.allReminders.find((x) => x.from === name) ?? s.allReminders[0]
+  if (r) setGame({ playersStates: s.playersStates.map((list, i) => (i === 0 ? [{ ...r, playerId: from }] : list)) })
+}
+
 function goNight() {
   ensureStarted()
   if (game().gameState !== 3) {
-    setGame((s) => ({ gameState: 3, firstNightOrder: false, allLogs: [...s.allLogs, makeLog({ message: '夜晚', messager: 0, source: '说书人', type: 11 })] })) // i18n-ignore
+    setGame((s) => ({ gameState: 3, firstNightOrder: false, currentlyAwakePlayerIndex: -666, allLogs: [...s.allLogs, makeLog({ message: '夜晚', messager: 0, source: '说书人', type: 11 })] })) // i18n-ignore
   }
 }
 
@@ -184,42 +194,43 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('演示局已经是 8 人。面板里还有随机分配角色、隐藏阵营颜色、存档和设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
-      t('玩家卡片下面有三个按钮：'),
+      t('玩家卡片下面有两种配版方式：'),
       t('说书人配版：自己选这局用哪些角色，再让玩家抽。'),
       t('AI 配版：让 AI 按剧本和人数直接配好（要先填 AI Key）。'),
-      t('AI 补完配版：发完角色后，让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
+      t('角色都发好后会多一个“AI 补完配版”，让 AI 安排醉酒、干扰项、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
     { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
-      t('点一下牌选中，再点一下去掉。标题后面写着选了几张、应有几张：8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
+      t('点一下牌选中，再点一下取消。标题后面写着选了几张、应有几张：8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
       t('要放两张同样的角色就点最下面的 ⊕。想让玩家参与配版，点“玩家盲选”，把设备递给他，让他在背面朝上的牌里点。'),
       t('选够 8 张后点右下角的“玩家开抽”。'),
     ], prepare: () => openSetup('check'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
-    { targets: ['deal.seats', 'deal.cards'], title: t('抽卡：第一位玩家'), lines: [
-      t('双击右边列表里的“1号”，选中他。'),
-      t('然后让 1 号长按一张牌，牌会翻开，显示他的角色。看完把 iPad 传给下一位。'),
+    { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：第一位玩家'), lines: [
+      t('点右边列表里的“1号”，或者底下的“1号 开始抽”，选中他。'),
+      t('然后让 1 号长按一张牌，牌会翻开，显示他的角色。看完点“下一位”，牌会盖上，再把 iPad 传过去。'),
       t('长按列表里的号码，可以提前给这个座位指定一张牌，比如想让恶魔坐在某个位置。'),
     ], prepare: () => openSetup('deal', true), interactive: true, done: () => (players()[0]?.name ?? '') !== '' },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：其他玩家'), lines: [
-      t('其他人照样：双击号码，再长按一张牌。号码后面变成 ✓ 就是抽好了。'),
-      t('全部抽完点“确认”回到小镇。不想一个个抽，点“其余随机发”，剩下的人一次发好。'),
+      t('其他人照样：长按一张牌，看完点“下一位”。号码后面变成 ✓ 就是抽好了。'),
+      t('全部抽完后点“盖牌”，收回设备，再点“确认”回到小镇。不想逐个抽，就点“其余随机发”，剩下的人一次发完。'),
     ], prepare: () => openSetup('deal'), interactive: true, done: () => !game().showSetup && allDealt() },
     { targets: ['card.icon'], title: t('直接给座位换角色'), lines: [
       t('回到小镇，每张卡片就是一个座位。'),
       t('要改某个座位的角色，点卡片右上角的头像，在弹出的列表里点一下新角色。'),
-      t('这类弹出的面板，都是双击空白的地方关掉。'),
+      t('这类弹出的面板，点右上角的 ✕ 或者点外面关闭。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
       t('首夜给恶魔看的三个不在场的善良角色。'),
       t('点一个格子，在列表里选角色。用 AI 补完配版的话，AI 会帮你选好。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
-    { targets: ['menu.gear', 'gear.start'], title: t('开始游戏'), lines: [
-      t('所有人都有角色后，打开齿轮面板，点“开始游戏”，进入第一夜。'),
+    { targets: ['setup.start'], title: t('开始游戏'), lines: [
+      t('所有人都有角色后，卡片下面会出现“开始游戏”，点了进入第一夜。齿轮面板里也有。'),
       t('分好角色就会自动存档，不用手动保存。现在点“开始游戏”。'),
-    ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => game().gameState !== 0 },
+    ], prepare: () => { ensureDealt(); closePanels(false, 'setup') }, interactive: true, done: () => game().gameState !== 0 },
     { targets: ['rightPanel'], title: t('首夜：按顺序唤醒'), lines: [
       t('右边按顺序列出今晚要唤醒的角色和该说的话，已死亡的会标出来。顶部可以切换“第一晚”“其他晚”。'),
-      t('现在双击列表里的一项，表示正在唤醒他，会记进整局记录。'),
+      t('已唤醒的会变淡并打勾，正在唤醒的有边框。点最下面的“下一个”按顺序唤醒，也可以直接点某一行，都会记进整局记录。'),
+      t('现在点最下面的按钮，唤醒第一个角色。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().allLogs.some((l) => l.type === 2) },
     { targets: ['menu.notepad'], title: t('给玩家看信息：打开记事本'), lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙，再给他三个不在场的角色当伪装。这种时候用记事本拼出来举给玩家看。'),
@@ -230,27 +241,27 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       setGame({ selectNewReminder: false, showMenu: false })
       if (!game().showNotepad) setGame({ showNotepad: true })
     }, interactive: true, freeTaps: true, cardCorner: 'topTrailing',
-    // 双击外面关掉记事本，就自动进入下一步
+    // 关掉记事本，就自动进入下一步
     done: () => !game().showNotepad, skipLabel: t('下一步') },
     { targets: ['card.plus'], title: t('加标签'), lines: [
       t('夜里有人中毒、醉酒，就给他挂标签。'),
-      t('点 1 号卡片下方的 ⊕。'),
+      t('点 1 号卡片上的 ⊕。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().selectNewReminder },
     { targets: ['tag.panel'], title: t('选一个标签'), lines: [
       t('这里是这个剧本所有的提醒标签，前面的号码和图标是它来自哪个角色。'),
-      t('点一下选中一个标签，再点“确认”加上。点“返回”不加。'),
+      t('点一个标签就会加上。正在唤醒的角色，标签排在最前面。不加就点右上角的 ✕。'),
     ], prepare: () => {
       ensureStarted()
       setGame({ showNotepad: false })
       if (!game().selectNewReminder) setGame({ currentSelectedPlayerIDForReminder: 0, selectedReminderIndex: -1, selectNewReminder: true })
     }, interactive: true, done: () => !game().selectNewReminder },
-    { targets: ['card.tags'], title: t('删除和倒置标签'), lines: [
+    { targets: ['card.tags'], title: t('移除和倒置标签'), lines: [
       t('标签显示在卡片下方。'),
-      t('双击一个标签：删掉它。长按一个标签 1 秒：把它倒置，表示效果暂时失效之类。'),
-      t('删错了点屏幕底部的“撤销”。'),
-    ], prepare: () => { ensureStarted(); closePanels() } },
+      t('点标签，选“移除”或“倒置”。倒置可以表示效果暂时失效。'),
+      t('点错了就点屏幕底部的“撤销”。'),
+    ], prepare: () => { ensureStarted(); ensureTagged(); closePanels() } },
     { targets: ['globalTags'], title: t('全局标签'), lines: [
-      t('左边这一栏给全场的效果挂标签。点 ⊕ 添加，双击删除，长按 1 秒倒置。'),
+      t('左边这一栏给全场的效果挂标签。点 ⊕ 添加，点标签可以移除或倒置。'),
     ], prepare: () => { ensureStarted(); closePanels() } },
     { targets: ['menu.sun'], title: t('天亮'), lines: [
       t('夜里的事都做完了，点太阳天亮。'),
@@ -274,30 +285,29 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { goDay(); closePanels(); ensureVoted(); setGame({ votingPhase: 2 }) } },
     { targets: ['timer'], title: t('计时器'), lines: [
       t('上面是整局和当前白天或夜晚的时长。'),
-      t('下面的计时器：点一下暂停或继续，双击归零。'),
-      t('长按计时器：选 1 到 10 分钟倒计时或者自定义，选好直接开始，时间到会闪红。'),
+      t('点一下计时器：开始、暂停、归零，或者选几分钟倒计时，选好直接开始。时间到会闪红，再点一下归零。'),
     ], prepare: () => closePanels() },
     { targets: ['info', 'extraCare'], title: t('局势和相克'), lines: [
       t('上面是剧本名、各阵营应有和实有的数量、存活人数。'),
       t('下面自动列出相克规则，以及和提名、被提、投票、处决有关的能力，点顶部切换。'),
     ], prepare: () => closePanels() },
     { targets: ['fabled'], title: t('传奇角色'), lines: [
-      t('点 ⊕ 选这局用的传奇角色，双击已选的移除。'),
+      t('点 ⊕ 选这局用的传奇角色，点已选的可以查看能力或移除。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.ai'], title: t('AI 说书'), lines: [
       t('局中随时问 AI，比如“给占卜师编今晚的信息”“今晚怎么安排”，它会结合魔典和整局记录回答。'),
       t('要先在设置里填好自己的 AI Key。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.infos'], title: t('角色能力'), lines: [
-      t('这里能看到剧本里所有角色的能力，双击空白处关掉。'),
+      t('这里能看到剧本里所有角色的能力，点右上角的 ✕ 关闭。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.log'], title: t('整局记录'), lines: [
       t('发角色、标签、死亡、提名投票都会自动记下来。点这个图标打开看看。'),
     ], prepare: () => closePanels(), interactive: true, done: () => game().showConversation },
     { targets: ['log.panel'], title: t('记发言、存长图'), lines: [
-      t('下面选一个玩家，输入他说的话点“发送”，就会记进去，比如他声称的身份。'),
+      t('下面选一个玩家，输入他说的话点“记下”，就会记进去，比如他声称的身份。'),
       t('右上角“存成长图”：确认后把整局记录画成一张长图存进相册。'),
-      t('看完双击记录外面的空白处关掉，会自动进入下一步。'),
+      t('看完点右上角的 ✕ 关闭，会自动进入下一步。'),
     ], prepare: () => { closePanels(); setGame({ showConversation: true }) }, interactive: true, freeTaps: true,
     done: () => !game().showConversation, skipLabel: t('下一步') },
     { targets: ['menu.moon'], title: t('入夜'), lines: [
@@ -313,7 +323,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['menu.gear', 'menu.exit'], title: t('存档、复盘和离开'), lines: [
       t('齿轮面板里的“说书人联机”可以开房间：玩家用手机输入房间号入座，夜里在夜晚顺序里点“发信息”“让他选”，信息直接发到他手机上。一局打完，在齿轮面板里点“结束游戏”选胜利方，结果和复盘会发到每个人手机上。'),
       t('齿轮面板里的“存档”能看到所有局，可以载入继续；点“复盘”看整局时间线，还能让 AI 生成复盘长图发给玩家。'),
-      t('左下角的 ✕ 回到开始页。分好角色的局都会自动存档。'),
+      t('左下角的返回箭头回到开始页。分好角色的局都会自动存档。'),
       t('大部分操作之后屏幕底部会出现“撤销”，点错了不用慌。教程到这里结束，祝你带局顺利。'),
     ], prepare: () => closePanels() },
   ]
@@ -325,7 +335,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('给爪牙看：点恶魔的座位号{demon}就够了。', { demon: demonText() }),
       t('给恶魔看：点“清空”，再依次点{minions}“是”“爪牙”，再点恶魔伪装那一栏的三个角色。', { minions: minionText() }),
       t('举给玩家看之前，先点下面的“收起”把左边的词块藏起来，免得他看到伪装和其他角色。'),
-      t('用完双击记事本外面的空白处关掉，会自动进入下一步。'),
+      t('用完点一下记事本外面关闭，会自动进入下一步。'),
     ],
   })
   if (isCompact()) applyPhone(steps)
@@ -431,7 +441,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => host().messages.some((m) => m.kind === 'text' && game().playersAssignedCharacters[m.seat]?.team === 'minion'), skipLabel: t('下一步'), autoMini: 'draft.sheet' },
     { targets: ['rightPanel', 'choose.sheet'], title: t('让他选'), lines: () => [
-      t('找到{seat}那一行，点“让他选”，看一眼设置再点“发送”。', { seat: seatLabel(chooserSeat()) }),
+      t('找到{seat}那一行，点“让他选”，看一眼设置，再点最下面的“发给”按钮。', { seat: seatLabel(chooserSeat()) }),
       t('他手机上会出现座位让他点，选好的人会显示在这一行，也会记进整局记录。'),
       t('设置里能选几名玩家、几个角色，人和角色都不选就是让他打字回答，比如失忆者猜能力。旁边的“发信息”打开和他的私信，写一句话发给他。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
@@ -472,7 +482,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     t('一局打完，在齿轮面板里点“结束游戏”选胜利方，每个人的手机上都会显示谁赢谁输，还能看整局的时间线。'),
     t('下一局开房间时可以接着用这个房间，玩家不用重新输房间号。'),
     t('齿轮面板里的“存档”能看到所有局，可以载入继续，也能看复盘、让 AI 生成复盘长图。'),
-    compact ? t('左上角的 ✕ 回到开始页。点错了就点屏幕底部的“撤销”。教程到这里结束，祝你带局顺利。') : t('左下角的 ✕ 回到开始页。点错了就点屏幕底部的“撤销”。教程到这里结束，祝你带局顺利。'),
+    compact ? t('左上角的返回箭头回到开始页。点错了就点屏幕底部的“撤销”。教程到这里结束，祝你带局顺利。') : t('左下角的返回箭头回到开始页。点错了就点屏幕底部的“撤销”。教程到这里结束，祝你带局顺利。'),
   ], prepare: () => closePanels() }
 
   const intro = byTitle(t('带你完整走一局'))
@@ -496,7 +506,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     wake.lines = [
       compact ? t('底部的流程面板按顺序列出今晚要唤醒的角色和该说的话，点标题栏可以收起和拉起。') : t('右边按顺序列出今晚要唤醒的角色和该说的话，已死亡的会标出来。'),
       t('玩家不用闭眼，你照着顺序一个一个把信息发到他的手机上就行。'),
-      compact ? t('现在点一下列表里的一项，表示轮到他了，会记进整局记录。') : t('现在双击列表里的一项，表示轮到他了，会记进整局记录。'),
+      t('现在点最下面的按钮，轮到第一个角色，会记进整局记录。'),
     ]
     const prepare = wake.prepare
     wake.prepare = () => { ensureRolesSent(); prepare?.() }
@@ -530,49 +540,50 @@ function applyPhone(steps: TourStep[]) {
       t('演示局已经是 8 人。面板里还有随机分配角色、隐藏阵营颜色、存档和设置。'),
     ] },
     [t('开始配版')]: { lines: [
-      t('卡片下面有三个按钮：'),
-      t('说书人配版：自己选这局用哪些角色，再让玩家抽。AI 配版：让 AI 直接配好（要先填 AI Key）。AI 补完配版：发完角色后让 AI 安排醉酒、红鲱鱼、恶魔伪装。'),
+      t('卡片下面有两种配版方式：'),
+      t('说书人配版：自己选这局用哪些角色，再让玩家抽。AI 配版：让 AI 直接配好（要先填 AI Key）。角色都发好后会多一个“AI 补完配版”，安排醉酒、干扰项、恶魔伪装。'),
       t('现在点“说书人配版”。'),
     ] },
     [t('选角色')]: { lines: [
-      t('点一下牌选中，再点一下去掉。8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民，要放两张同样的角色就点 ⊕。'),
+      t('点一下牌选中，再点一下取消。8 人局是 1 恶魔、1 爪牙、1 外来者、5 镇民，要放两张同样的角色就点 ⊕。'),
       t('想让玩家参与配版，点“玩家盲选”，把手机递给他。选够 8 张后点底部的“玩家开抽”。'),
     ], phoneCard: 'middle' },
     [t('抽卡：第一位玩家')]: { lines: [
-      t('双击上面的“1号”选中他，然后让 1 号长按一张牌，牌会翻开显示他的角色。看完把手机传给下一位。'),
+      t('点上面的“1号”选中他，然后让 1 号长按一张牌，牌会翻开显示他的角色。看完点“下一位”，牌会盖上，再把手机传过去。'),
       t('长按号码可以提前给这个座位指定一张牌。卡片挡住牌了就点“收起”。'),
     ], cardCorner: 'bottomLeading' },
     [t('抽卡：其他玩家')]: { lines: [
-      t('其他人照样：双击号码，再长按一张牌。号码后面变成 ✓ 就是抽好了。'),
-      t('全部抽完点“确认”回到小镇。不想一个个抽，点“其余随机发”，剩下的人一次发好。'),
+      t('其他人照样：长按一张牌，看完点“下一位”。号码后面变成 ✓ 就是抽好了。'),
+      t('全部抽完后点“盖牌”，收回设备，再点“确认”回到小镇。不想逐个抽，就点“其余随机发”，剩下的人一次发完。'),
     ], phoneCard: 'middle' },
     [t('直接给座位换角色')]: { lines: [
       t('回到小镇，每张卡片就是一个座位。点卡片右边的头像，在弹出的列表里点一下新角色就能换。'),
-      t('弹出的面板都是点右上角的 ✕ 关掉。'),
+      t('弹出的面板都是点右上角的 ✕ 关闭。'),
     ] },
     [t('恶魔伪装')]: { lines: [
       t('底部“信息”页里有恶魔伪装：首夜给恶魔看的三个不在场的善良角色。'),
       t('点一个格子选角色。用 AI 补完配版的话，AI 会帮你选好。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
-      t('所有人都有角色后，打开右上角的齿轮面板，点“开始游戏”，进入第一夜。'),
+      t('所有人都有角色后，卡片下面会出现“开始游戏”，点了进入第一夜。齿轮面板里也有。'),
       t('分好角色就会自动存档。现在点“开始游戏”。'),
     ] },
     [t('首夜：按顺序唤醒')]: { lines: [
       t('底部的流程面板按顺序列出今晚要唤醒的角色和该说的话，点标题栏可以收起和拉起。'),
-      t('现在点一下列表里的一项，表示正在唤醒他，会记进整局记录。'),
+      t('已唤醒的会变淡并打勾，正在唤醒的有边框。点最下面的“下一个”按顺序唤醒，也可以直接点某一行，都会记进整局记录。'),
+      t('现在点最下面的按钮，唤醒第一个角色。'),
     ], after: expandSheet },
     [t('给玩家看信息：打开记事本')]: { lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙和三个伪装角色。这种时候用记事本拼出来举给玩家看。'),
       t('点底部的“记事本”。'),
     ] },
     [t('选一个标签')]: { phoneCard: 'middle' },
-    [t('加标签')]: { lines: [t('夜里有人中毒、醉酒，就给他挂标签。点 1 号卡片下方的 ⊕。')] },
-    [t('删除和倒置标签')]: { lines: [
-      t('标签显示在卡片下方。双击删掉，长按 1 秒倒置。'),
-      t('删错了点屏幕下方出现的“撤销”。'),
+    [t('加标签')]: { lines: [t('夜里有人中毒、醉酒，就给他挂标签。点 1 号卡片上的 ⊕。')] },
+    [t('移除和倒置标签')]: { lines: [
+      t('标签显示在卡片下方，点标签可以选“移除”或“倒置”。'),
+      t('点错了就点屏幕下方出现的“撤销”。'),
     ] },
-    [t('全局标签')]: { lines: [t('最上面这一栏给全场的效果挂标签。点 ⊕ 添加，双击删除，长按 1 秒倒置。')] },
+    [t('全局标签')]: { lines: [t('卡片下面的“＋ 全局标签”给全场的效果挂标签，添加后显示在最上面。点标签可以移除或倒置。')], after: () => scrollTown('setup') },
     [t('天亮')]: { lines: [
       t('夜里的事都做完了，点上面的太阳天亮。'),
       t('第一夜恶魔不杀人，所以第一天早上没有人死。'),
@@ -590,13 +601,13 @@ function applyPhone(steps: TourStep[]) {
       t('要处决谁，就收起面板，点他的座位号让他死亡。'),
     ], after: expandSheet },
     [t('计时器')]: { lines: [
-      t('左边是当前白天或夜晚的时长。右边的计时器：点一下暂停或继续，双击归零，长按选倒计时。'),
+      t('左边是当前白天或夜晚的时长。点一下右边的计时器：开始、暂停、归零，或者选几分钟倒计时。'),
     ] },
     [t('局势和相克')]: { lines: [
       t('“信息”页最上面是各阵营应有和实有的数量、存活人数。'),
       t('下面自动列出相克规则，以及和提名、投票、处决有关的能力。'),
     ], after: openInfo },
-    [t('传奇角色')]: { lines: [t('点 ⊕ 选这局用的传奇角色，双击已选的移除。')], after: openInfo },
+    [t('传奇角色')]: { lines: [t('点 ⊕ 选这局用的传奇角色，点已选的可以查看能力或移除。')], after: openInfo },
     [t('AI 说书')]: { lines: [
       t('局中随时问 AI，比如“给占卜师编今晚的信息”，它会结合魔典和整局记录回答。要先在设置里填好 AI Key。'),
     ] },
@@ -606,15 +617,15 @@ function applyPhone(steps: TourStep[]) {
     } },
     [t('整局记录')]: { lines: [t('发角色、标签、死亡、提名投票都会自动记下来。点底部的“记录”打开看看。')] },
     [t('记发言、存长图')]: { lines: [
-      t('下面选一个玩家，输入他说的话点“发送”，就会记进去。'),
+      t('下面选一个玩家，输入他说的话点“记下”，就会记进去。'),
       t('右上角的“长图”会把整局记录画成一张长图。'),
-      t('看完点右上角的 ✕ 关掉，会自动进入下一步。'),
+      t('看完点右上角的 ✕ 关闭，会自动进入下一步。'),
     ] },
     [t('入夜')]: { lines: [t('一天结束，点上面的月亮入夜。')] },
     [t('存档、复盘和离开')]: { lines: [
       t('齿轮面板里的“说书人联机”可以开房间：玩家用手机输入房间号入座，夜里在夜晚顺序里点“发信息”“让他选”，信息直接发到他手机上。一局打完，在齿轮面板里点“结束游戏”选胜利方，结果和复盘会发到每个人手机上。'),
       t('齿轮面板里的“存档”能看到所有局，可以载入继续，也能看复盘、让 AI 生成复盘长图。'),
-      t('左上角的 ✕ 回到开始页。点错了就点屏幕下方的“撤销”。教程到这里结束，祝你带局顺利。'),
+      t('左上角的返回箭头回到开始页。点错了就点屏幕下方的“撤销”。教程到这里结束，祝你带局顺利。'),
     ] },
   }
   // 拼一句话：手机版的记事本词块在下面，点“收起”只剩大字，直接给玩家看
@@ -629,7 +640,7 @@ function applyPhone(steps: TourStep[]) {
           t('下面是词块：座位号、恶魔伪装、其他角色、常用词，点一下就加到上面的大字区。'),
           ipad[1], ipad[2],
           t('拼好后点“收起”，词块收起来只剩大字，再举给玩家看，他就看不到下面的词块。'),
-          t('用完点右上角的 ✕ 关掉，会自动进入下一步。'),
+          t('用完点右上角的 ✕ 关闭，会自动进入下一步。'),
         ].filter(Boolean)
       },
     })
@@ -637,7 +648,7 @@ function applyPhone(steps: TourStep[]) {
   }
   patch[t('直接给座位换角色')] = { lines: [
     t('回到小镇，每张卡片就是一个座位。手机上卡片不写能力，点角色名就能看。'),
-    t('要换角色，点卡片右边的头像，在弹出的列表里点一下新角色。弹出的面板都是点右上角的 ✕ 关掉。'),
+    t('要换角色，点卡片右边的头像，在弹出的列表里点一下新角色。弹出的面板都是点右上角的 ✕ 关闭。'),
   ] }
   for (const step of steps) {
     const p = patch[step.title]

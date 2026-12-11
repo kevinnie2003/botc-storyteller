@@ -101,7 +101,7 @@ export function ToastHost() {
             >{item.replyLabel ?? t('回复')}</button>
           ) : null}
           <button
-            aria-label={t('关掉')}
+            aria-label={t('关闭')}
             onClick={() => { remove(item.key); item.markRead?.() }}
             style={{ ...rounded(18, 900), width: 30, height: 30, borderRadius: '50%', border: '2px solid var(--ink)', flexShrink: 0, lineHeight: 1 }}
           >×</button>

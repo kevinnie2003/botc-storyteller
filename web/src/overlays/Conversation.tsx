@@ -11,7 +11,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { ConversationLogView } from './ConversationLog'
-import { MenuPicker, OverlayLayer, panelHeight, stroke, systemGreen } from './common'
+import { MenuPicker, OverlayLayer, PanelHeader, panelHeight, stroke, systemGreen } from './common'
 import { renderToPng, saveImages, timestampName } from './exportImage'
 import { useHost } from '../net/host'
 import { t } from '../i18n'
@@ -28,7 +28,7 @@ export async function exportGameLog(width: number, playersAssignedCharacters: Ch
   for (let start = 0; start < allLogs.length; start += 40) {
     const end = Math.min(start + 40, allLogs.length) - 1
     const dataUrl = await renderToPng(
-      <div style={{ width, background: 'var(--mainbg)', color: 'var(--ink)', padding: '20px 0' }}>
+      <div style={{ width, background: 'var(--mainbg)', color: 'var(--ink)', padding: '20px 24px', boxSizing: 'border-box' }}>
         <ConversationLogView allLogs={allLogs} playerCount={playersAssignedCharacters.length} start={start} end={end} fixed />
       </div>,
       width,
@@ -165,7 +165,7 @@ function ConversationView() {
   }
 
   return (
-    <OverlayLayer zIndex={14} background="var(--mainbg)" onDoubleTapBackground={() => setGame({ showConversation: false })}>
+    <OverlayLayer zIndex={14} background="var(--mainbg)" onClose={() => setGame({ showConversation: false })}>
       <div
         data-tour="log.panel"
         style={{
@@ -174,9 +174,7 @@ function ConversationView() {
         }}
       >
         {/* 顶栏：整局记录存成长图 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' }}>
-          <div style={rounded(22, 900)}>{t('整局记录')}</div>
-          <div style={{ flex: 1 }} />
+        <PanelHeader title={t('整局记录')} onClose={() => setGame({ showConversation: false })}>
           {exportedMessage ? <div style={{ ...rounded(16, 600), color: systemGreen }}>{exportedMessage}</div> : null}
           <button
             data-tour="log.export"
@@ -189,11 +187,11 @@ function ConversationView() {
             <SFIcon name="square.and.arrow.down" size={19} weight="bold" />
             <span>{t('存成长图')}</span>
           </button>
-        </div>
+        </PanelHeader>
 
-        <div style={{ flex: 1, minHeight: 0, padding: '20px 10px' }}>
+        <div style={{ flex: 1, minHeight: 0, padding: '0 10px' }}>
           <div ref={scroller} style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
-            <div style={{ padding: '20px 0' }}>
+            <div style={{ padding: '12px 14px 20px' }}>
               <ConversationLogView allLogs={allLogs} playerCount={players.length} />
             </div>
           </div>

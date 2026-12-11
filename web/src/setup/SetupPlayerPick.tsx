@@ -1,4 +1,4 @@
-// 玩家开抽：左边一排卡背，右边座位表。双击座位选中，长按卡牌给这个座位翻牌；长按座位可以提前定角色。
+// 玩家开抽：左边一排卡背，右边座位表。点座位选中，长按卡牌给这个座位翻牌，看完点“下一位”；长按座位可以提前定角色。
 // 对应 SetupPlayerPick.swift
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
@@ -6,6 +6,7 @@ import { game, setGame, useGame } from '../game/store'
 import { useCompact } from '../ui/compact'
 import { usePress } from '../ui/gestures'
 import { rounded } from '../ui/kit'
+import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { boxButton, cardColorOf, CardBack, CardFront, CardGrid, HFlow, usePresence } from './cards'
 import { dealRest } from './dealRest'
@@ -48,14 +49,14 @@ function PickCard({ character, rotation, dimmed, onLongPress, bare }: {
   )
 }
 
-function SeatRow({ index, chosen, rowRef, onDoubleTap, onLongPress }: {
+function SeatRow({ index, chosen, rowRef, onTap, onLongPress }: {
   index: number
   chosen: boolean
   rowRef: (el: HTMLDivElement | null) => void
-  onDoubleTap: () => void
+  onTap: () => void
   onLongPress: () => void
 }) {
-  const press = usePress({ onDoubleTap, onLongPress, longPressSeconds: 0.3 })
+  const press = usePress({ onTap, onLongPress, longPressSeconds: 0.3 })
   return (
     <div ref={rowRef} style={{ position: 'relative', padding: '10px 10px' }}>
       <div {...press} style={{ display: 'flex', alignItems: 'center', transform: 'scale(.95)', cursor: 'pointer' }}>
@@ -70,14 +71,14 @@ function SeatRow({ index, chosen, rowRef, onDoubleTap, onLongPress }: {
 }
 
 /** 手机上的座位：一格一个号码，选中的那格涂黑 */
-function SeatChip({ index, chosen, current, onDoubleTap, onLongPress }: {
+function SeatChip({ index, chosen, current, onTap, onLongPress }: {
   index: number
   chosen: boolean
   current: boolean
-  onDoubleTap: () => void
+  onTap: () => void
   onLongPress: () => void
 }) {
-  const press = usePress({ onDoubleTap, onLongPress, longPressSeconds: 0.3 })
+  const press = usePress({ onTap, onLongPress, longPressSeconds: 0.3 })
   return (
     <div {...press} style={{
       height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, cursor: 'pointer',
@@ -187,7 +188,30 @@ export function SetupPlayerPick() {
     prevCurrent.current = currentSelectingPlayerIndex
   }, [currentSelectingPlayerIndex])
 
-  const seatDoubleTap = (index: number) => setCurrent(currentSelectingPlayerIndex === index ? -1 : index)
+  // 抽过的座位点开就会翻出他的牌：先问一下，免得玩家拿着设备点错、看到别人的角色
+  const seatTap = (index: number) => {
+    if (currentSelectingPlayerIndex === index) { setCurrent(-1); return }
+    if ((playerChoices[index] ?? -1) === -1) { setCurrent(index); return }
+    showAlert({
+      title: t('再次查看 {n}号 的牌？', { n: index + 1 }),
+      message: t('这名玩家已经抽过牌，会再次显示他的角色。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('查看'), action: () => setCurrent(index) }],
+    })
+  }
+  // 底下的主按钮：还没选人时从第一个没抽的开始，抽好了换下一位，都抽好了先把牌盖上再交回说书人
+  const current = currentSelectingPlayerIndex
+  const currentDrawn = current !== -1 && (playerChoices[current] ?? -1) !== -1
+  const nextSeat = [...playerChoices.keys()].map((i) => (current + 1 + i) % playerChoices.length).find((i) => playerChoices[i] === -1) ?? -1
+  const main: { label: string; run?: () => void } = allDrawn
+    ? (current === -1 ? { label: t('确认'), run: () => setGame({ showSetup: false }) } : { label: t('盖牌'), run: () => setCurrent(-1) })
+    : current === -1 ? { label: t('{n}号 开始抽', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
+      : currentDrawn ? { label: t('下一位：{n}号', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
+        : { label: t('下一位') }
+  const status = allDrawn
+    ? (current === -1 ? t('全部抽完，点“确认”返回小镇') : t('全部抽完。看完后点“盖牌”，把设备交还说书人'))
+    : current === -1 ? t('已抽 {dealt} / {total}', { dealt: drawn, total: playerChoices.length })
+      : currentDrawn ? t('{n}号 看完后点“下一位”，再把设备交给他', { n: current + 1 })
+        : t('请 {n}号 长按一张牌', { n: current + 1 })
   const seatLongPress = (index: number) => {
     if ((useSetupFlow.getState().playerChoices[index] ?? -1) === -1) {
       setCurrent(index)
@@ -199,7 +223,6 @@ export function SetupPlayerPick() {
   const compact = useCompact()
   if (compact) {
     // 手机：上面座位格子，中间一格一格的牌，底下操作条。退出用标题栏的 ✕
-    const dealt = playersAssignedCharacters.filter((_, index) => (playerChoices[index] ?? -1) !== -1).length
     return (
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%' }}>
         {care.mounted ? (
@@ -214,7 +237,7 @@ export function SetupPlayerPick() {
           />
         ) : null}
         <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px 10px', background: 'var(--mainbg)', borderBottom: '2px solid var(--ink)' }}>
-          <div style={phoneHint}>{t('双击号码选中座位，再让这位玩家长按一张牌查看角色。长按号码可以预先指定角色')}</div>
+          <div style={phoneHint}>{t('点号码选座位，玩家长按一张牌看角色。长按号码可以提前定好他的角色')}</div>
           <div data-tour="deal.seats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', gap: 6 }}>
             {playersAssignedCharacters.map((_, index) => (
               <SeatChip
@@ -222,7 +245,7 @@ export function SetupPlayerPick() {
                 index={index}
                 chosen={(playerChoices[index] ?? -1) !== -1}
                 current={currentSelectingPlayerIndex === index}
-                onDoubleTap={() => seatDoubleTap(index)}
+                onTap={() => seatTap(index)}
                 onLongPress={() => seatLongPress(index)}
               />
             ))}
@@ -243,14 +266,12 @@ export function SetupPlayerPick() {
           </CardGrid>
         </div>
         <MobileBar
-          status={currentSelectingPlayerIndex !== -1
-            ? t('{n}号在抽 · 已抽 {dealt} / {total}', { n: currentSelectingPlayerIndex + 1, dealt, total: playerChoices.length })
-            : t('已抽 {dealt} / {total}，先双击一个号码', { dealt, total: playerChoices.length })}
+          status={status}
           buttonsTour="deal.buttons"
         >
           <button style={barButton()} onClick={back}>{t('返回')}</button>
-          {allDrawn ? null : <button style={{ ...barButton(), flex: '1.5 1 0' }} onClick={dealAll}>{dealLabel}</button>}
-          <button style={barButton(true)} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>
+          {allDrawn ? null : <button style={{ ...barButton(), flex: '1.4 1 0' }} onClick={dealAll}>{dealLabel}</button>}
+          <button style={{ ...barButton(true), flex: '1.6 1 0', opacity: main.run ? 1 : 0.35 }} disabled={!main.run} onClick={main.run}>{main.label}</button>
         </MobileBar>
       </div>
     )
@@ -304,17 +325,23 @@ export function SetupPlayerPick() {
                   index={index}
                   chosen={(playerChoices[index] ?? -1) !== -1}
                   rowRef={(el) => { rowRefs.current[index] = el }}
-                  onDoubleTap={() => seatDoubleTap(index)}
+                  onTap={() => seatTap(index)}
                   onLongPress={() => seatLongPress(index)}
                 />
               ))}
             </div>
           </div>
+          <div data-tour="deal.buttons" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ ...rounded(16, 700), lineHeight: 1.35, padding: '0 4px' }}>{status}</div>
+          <button
+            style={{ ...btn, width: '100%', background: 'var(--ink)', color: 'var(--mainbg)', opacity: main.run ? 1 : 0.35 }}
+            disabled={!main.run} onClick={main.run}
+          >{main.label}</button>
           {allDrawn ? null : <button style={{ ...btn, width: '100%' }} onClick={dealAll}>{dealLabel}</button>}
-          <div data-tour="deal.buttons" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
             <button style={btn} onClick={back}>{t('返回')}</button>
-            <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>
             <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
+          </div>
           </div>
         </div>
       </div>

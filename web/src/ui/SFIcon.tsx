@@ -7,10 +7,11 @@ import {
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
-import { ChevronsUpDown, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
+import { BellOff, ChevronsUpDown, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'xmark': { icon: X },
+  'bell.slash': { icon: BellOff },
   'bubble.left.and.bubble.right': { icon: MessagesSquare },
   'plus': { icon: Plus },
   'minus': { icon: Minus },

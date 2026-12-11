@@ -4,6 +4,7 @@ import { usePress } from '../ui/gestures'
 import type { Character } from '../game/types'
 import { MobilePage } from '../mobile/MobilePage'
 import { useCompact } from '../ui/compact'
+import { PanelHeader } from '../overlays/common'
 import { CardFront, CardGrid, HFlow } from './cards'
 import { setFlow, useSetupFlow } from './flowState'
 import { phoneHint } from './mobileStyles'
@@ -15,7 +16,7 @@ const order: [string, string][] = [
 
 export function ExtraRepeatedCharacterSelection({ shown, onClose }: { shown: boolean; onClose: () => void }) {
   const playableCharacters = useGame((s) => s.playableCharacters)
-  const backdrop = usePress({ onDoubleTap: onClose })
+  const backdrop = usePress({ onTap: onClose })
   const add = (c: Character) => {
     const f = useSetupFlow.getState()
     setFlow({
@@ -47,10 +48,12 @@ export function ExtraRepeatedCharacterSelection({ shown, onClose }: { shown: boo
       opacity: shown ? 1 : 0, transition: 'opacity .3s ease-in-out', pointerEvents: shown ? 'auto' : 'none',
     }}>
       <div {...backdrop} style={{ position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--mainbg) 30%, transparent)' }} />
-      <div className="scroll-hidden" style={{
-        position: 'relative', width: 800, maxHeight: 800, height: 'calc(100% - 100px)',
-        overflowY: 'auto', background: 'var(--mainbg)', borderRadius: 20, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+      <div style={{
+        position: 'relative', width: 800, maxHeight: 800, height: 'calc(100% - 100px)', display: 'flex', flexDirection: 'column',
+        overflow: 'hidden', background: 'var(--mainbg)', borderRadius: 20, outline: '3px solid var(--ink)', outlineOffset: -1.5,
       }}>
+        <PanelHeader title={t('添加重复角色')} onClose={onClose} />
+        <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <HFlow style={{ padding: '20px 10px' }}>
           {order.map(([team, color]) => playableCharacters.map((c, index) => c.team === team ? (
             <div key={`${team}-${index}`} style={{ padding: 15 }} onClick={() => add(c)}>
@@ -62,6 +65,7 @@ export function ExtraRepeatedCharacterSelection({ shown, onClose }: { shown: boo
             </div>
           ) : null))}
         </HFlow>
+        </div>
       </div>
     </div>
   )

@@ -29,7 +29,7 @@ export default {
   '成员（已选 {n} 人）': 'Members ({n} selected)',
   '选邪恶阵营': 'Pick the evil team',
   '解散这个群？': 'End this group?',
-  '群里的消息也会删掉。': 'Its messages will be deleted too.',
+  '群里的消息也会删除。': 'Its messages will be deleted too.',
   '解散': 'End',
   '解散群': 'End group',
   '成员：{names}': 'Members: {names}',

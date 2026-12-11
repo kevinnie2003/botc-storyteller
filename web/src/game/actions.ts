@@ -114,7 +114,7 @@ export function removeReminder(target: ReminderTarget, position: number, logEntr
   })
 }
 
-/** 长按标签：倒置，写记录，并登记撤销 */
+/** 倒置一个标签，写记录，并登记撤销 */
 export function reverseReminder(target: ReminderTarget, position: number, logEntry: GameLogEntry, undoMessage: string) {
   const list = getList(target)
   if (position >= list.length) return
@@ -132,7 +132,7 @@ export function reverseReminder(target: ReminderTarget, position: number, logEnt
   })
 }
 
-/** 删除座位上的一个标签（卡片上双击） */
+/** 删除座位上的一个标签 */
 export function removePlayerReminder(index: number, reminderIndex: number) {
   const s = game()
   const reminder = s.playersStates[index]?.[reminderIndex]
@@ -142,10 +142,10 @@ export function removePlayerReminder(index: number, reminderIndex: number) {
     message: `${reminder.effect}`, messager: index + 1, source: reminder.from, type: 14, characterName: character.name,
     playerNumbers: [index + 1], playerCharacters: [character.name, reminder.from], playerTeams: [team2Int(character.team), reminder.team],
   })
-  removeReminder(index, reminderIndex, entry, t('已删除{n} 号的标签“{effect}”', { n: index + 1, effect: reminder.effect }))
+  removeReminder(index, reminderIndex, entry, t('已移除 {n}号 的标签“{effect}”', { n: index + 1, effect: reminder.effect }))
 }
 
-/** 倒置座位上的一个标签（卡片上长按 1 秒） */
+/** 倒置座位上的一个标签 */
 export function reversePlayerReminder(index: number, reminderIndex: number) {
   const s = game()
   const reminder = s.playersStates[index]?.[reminderIndex]
@@ -165,7 +165,7 @@ export function removeGlobalReminder(reminderIndex: number) {
     message: `${reminder.effect}`, messager: -10, source: reminder.from, type: 17, characterName: '全局', // i18n-ignore 记录的字段是数据
     playerNumbers: [reminder.playerId], playerCharacters: [reminder.from], playerTeams: [reminder.team],
   })
-  removeReminder('global', reminderIndex, entry, t('已删除全局标签“{effect}”', { effect: reminder.effect }))
+  removeReminder('global', reminderIndex, entry, t('已移除全局标签“{effect}”', { effect: reminder.effect }))
 }
 
 export function reverseGlobalReminder(reminderIndex: number) {
@@ -196,6 +196,8 @@ export function goNight() {
   setGame({
     gameState: 3,
     firstNightOrder: false,
+    // 新的一晚从头叫起，不留着上一晚最后叫的那个人
+    currentlyAwakePlayerIndex: -666,
     allLogs: [...s.allLogs, makeLog({ message: '夜晚', messager: 0, source: '说书人', type: 11, characterName: '' })], // i18n-ignore 记录的字段是数据
   })
 }
@@ -206,6 +208,7 @@ export function goDay() {
   setGame({
     gameState: 2,
     firstNightOrder: false,
+    currentlyAwakePlayerIndex: -666,
     allLogs: [...s.allLogs, makeLog({ message: '白天', messager: 0, source: '说书人', type: 10, characterName: '' })], // i18n-ignore 记录的字段是数据
     votingPhase: 0,
     nominationPhase: 0,
@@ -326,6 +329,11 @@ export function randomAssign() {
   const assignedNames = new Set(assigned.map((c) => c.name))
   const unassignedGood = good.filter((c) => !assignedNames.has(c.name))
   setGame({ playersAssignedCharacters: assigned, notPresentedGoodCharacters: shuffled(unassignedGood).slice(0, 3) })
+  // 已经配好的版会被换掉，点错了能撤销（中间加减过人就不退了）
+  registerUndo(t('已随机分配角色'), () => {
+    if (game().playersAssignedCharacters !== assigned) return
+    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters })
+  })
 }
 
 export function startGame() {

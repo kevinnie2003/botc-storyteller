@@ -8,7 +8,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
-import { HeaderButton, MobilePage } from '../mobile/MobilePage'
+import { CloseButton, HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { OverlayLayer, SAFE_BOTTOM, SAFE_TOP, Spinner } from './common'
 import { preloadImages, renderToPng, saveImages, timestampName } from './exportImage'
 import { isEnglish, t } from '../i18n'
@@ -225,7 +225,7 @@ function AllCharacterInfosView() {
 
   return (
     // iPad 上背景 ignoresSafeArea 把整个 ZStack 撑满屏幕：右上角的按钮离屏幕顶 20，ScrollView 也铺满整屏、内容从安全区下面开始
-    <OverlayLayer zIndex={15} background="var(--mainbg)" ignoresSafeArea onDoubleTapBackground={() => setGame({ showAllCharacterInfos: false })}>
+    <OverlayLayer zIndex={15} background="var(--mainbg)" ignoresSafeArea onClose={() => setGame({ showAllCharacterInfos: false })}>
       <div
         className="scroll-hidden"
         style={{
@@ -239,16 +239,17 @@ function AllCharacterInfosView() {
         onClick={saveAsImage}
         disabled={isSavingImage}
         style={{
-          position: 'absolute', top: 20, right: 20, padding: 14, borderRadius: '50%',
+          position: 'absolute', top: 20, right: 76, padding: 5, borderRadius: '50%',
           background: 'color-mix(in srgb, var(--paper) 55%, transparent)', backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <span style={{ position: 'relative', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ opacity: isSavingImage ? 0 : 1 }}><SFIcon name="square.and.arrow.down" size={28} weight="semibold" /></span>
+        <span style={{ position: 'relative', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ opacity: isSavingImage ? 0 : 1 }}><SFIcon name="square.and.arrow.down" size={24} weight="bold" /></span>
           {isSavingImage ? <span style={{ position: 'absolute' }}><Spinner /></span> : null}
         </span>
       </button>
+      <div style={{ position: 'absolute', top: 20, right: 20 }}><CloseButton onClick={() => setGame({ showAllCharacterInfos: false })} /></div>
     </OverlayLayer>
   )
 }

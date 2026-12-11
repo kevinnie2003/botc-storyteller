@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
 import { bumpTimer, restoreTimer, stopTimersAtEnd, timerClock, timerState, timesFromSave } from './timer'
 import { useSettings, settings } from '../settings/store'
-import { usePress } from '../ui/gestures'
-import { alertInputValue, showAlert } from '../ui/Alert'
+import { TimerPanel } from './TimerPanel'
 import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { FitText } from './FitText'
@@ -60,8 +59,6 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   const rerender = () => { force((x) => x + 1); bumpTimer() }
   const timeUpRef = useRef(false)
   timeUpRef.current = timeUp
-  const pressInCountdown = useRef(false)
-  const countdownRef = useRef<HTMLDivElement>(null)
 
   const timerElapsed = (at: number) => st.current.previousTimerElapsed + Math.ceil((at - st.current.timerTimeStart) / 1000)
   const currentTimerValue = st.current.timerStopped ? st.current.previousTimerElapsed : timerElapsed(now)
@@ -154,69 +151,38 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState])
 
-  const openPicker = () => {
-    showAlert({
-      title: t('计时器'),
-      message: t('选好倒计时会直接开始。点一下暂停或继续，点两下归零'),
-      sheet: true,
-      anchor: countdownRef.current,
-      buttons: [
-        { label: t('归零'), action: () => { resetTimer(); st.current.timerStopped = true; rerender() } },
-        { label: t('正计时'), action: () => { settings().set('countdownSeconds', 0); resetTimer(); st.current.timerStopped = true; rerender() } },
-        ...[60, 120, 180, 300, 600].map((seconds) => ({ label: t('倒计时 {n} 分钟', { n: seconds / 60 }), action: () => startCountdown(seconds) })),
-        {
-          label: t('自定义时长…'),
-          action: () => showAlert({
-            title: t('倒计时多久？'),
-            message: t('输入分钟数，可以带小数'),
-            input: { placeholder: t('分钟，比如 1.5'), value: '', inputMode: 'decimal' },
-            buttons: [
-              { label: t('取消'), role: 'cancel' },
-              {
-                label: t('开始'),
-                action: () => {
-                  const minutes = Number(alertInputValue().replace(/，/g, '.')) || 0
-                  const seconds = Math.round(minutes * 60)
-                  if (seconds > 0) startCountdown(Math.min(seconds, 99 * 60))
-                },
-              },
-            ],
-          }),
-        },
-        { label: t('取消'), role: 'cancel' },
-      ],
-    })
+  const pauseOrRun = () => {
+    if (st.current.timerStopped) {
+      st.current.timerTimeStart = Date.now()
+      st.current.timerStopped = false
+    } else {
+      st.current.previousTimerElapsed = timerElapsed(Date.now())
+      st.current.timerStopped = true
+    }
+    setNow(Date.now())
+    rerender()
   }
+  /** 归零，停着等再点开始 */
+  const clear = () => { resetTimer(); st.current.timerStopped = true; rerender() }
 
-  const press = usePress({
-    // 双击归零
-    onDoubleTap: () => { if (!timerState.endedAt) resetTimer() },
-    onTap: () => {
-      if (timerState.endedAt) return
-      if (timeUpRef.current) {
-        // 时间到了，点一下归零
-        resetTimer()
-        st.current.timerStopped = true
-        rerender()
-        return
-      }
-      if (st.current.timerStopped) {
-        st.current.timerTimeStart = Date.now()
-        st.current.timerStopped = false
-      } else {
-        st.current.previousTimerElapsed = timerElapsed(Date.now())
-        st.current.timerStopped = true
-      }
-      setNow(Date.now())
-      rerender()
-    },
-    // 长按计时器那一栏：选倒计时
-    onLongPress: () => { if (pressInCountdown.current && !timerState.endedAt) openPicker() },
-    longPressSeconds: 0.5,
-  })
+  // 点一下打开按钮；时间到了在闪的时候，点一下就是归零
+  const [open, setOpen] = useState(false)
+  const tap = () => {
+    if (timerState.endedAt || gameState === 0) return
+    if (timeUpRef.current) clear()
+    else setOpen(true)
+  }
+  const panel = open ? (
+    <TimerPanel
+      value={short(timerDisplay)} running={!st.current.timerStopped} started={currentTimerValue > 0} countdown={countdownSeconds}
+      onRun={pauseOrRun} onClear={clear} onCountdown={startCountdown}
+      onCountUp={() => { settings().set('countdownSeconds', 0); clear() }}
+      onClose={() => setOpen(false)}
+    />
+  ) : null
 
   const night = gameState === 1 || gameState === 3
-  // 手机版：一行，阶段时长 + 计时器，点、双击、长按和大屏一样
+  // 手机版：一行，阶段时长 + 计时器
   if (compact) {
     const small: React.CSSProperties = { ...rounded(12, 700), opacity: 0.6, lineHeight: 1.1 }
     const num: React.CSSProperties = { ...mono(15, 700), lineHeight: 1.2 }
@@ -232,27 +198,24 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
           <span style={small}>{night ? t('夜晚') : gameState === 2 ? t('白天') : t('游戏')}</span>
           <span style={num}>{gameState === 0 ? '00:00' : short((clock - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
         </div>
-        <div
-          {...press}
-          ref={countdownRef}
-          onPointerDownCapture={() => { pressInCountdown.current = true }}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: ended ? 'default' : 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
+        {panel}
+        <button
+          aria-label={t('计时器')}
+          onClick={tap}
+          style={{ color: 'var(--ink)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: ended ? 'default' : 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
         >
           <span style={small}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</span>
           <span style={{
             ...num, color: timeUp ? '#fff' : 'var(--ink)', borderRadius: 4, padding: '0 2px',
             background: timeUp && flash ? 'var(--demon)' : 'transparent',
           }}>{gameState === 0 ? '00:00' : short(timerDisplay)}</span>
-        </div>
+        </button>
       </div>
     )
   }
   return (
-    <div
-      {...press}
-      onPointerDownCapture={() => { pressInCountdown.current = false }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: ended ? 'default' : 'pointer' }}
-    >
+    <div onClick={tap} style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', cursor: ended ? 'default' : 'pointer' }}>
+      {panel}
       <div style={section}>
         <FitText text={t('游戏时长')} fontSize={20} minScale={0.6} style={fitTitle} />
         <div style={time}>{gameState === 0 ? '00:00:00' : formatted((clock - st.current.gameStartTime) / 1000)}</div>
@@ -270,7 +233,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
           </>
         ) : null}
       </div>
-      <div ref={countdownRef} style={section} onPointerDownCapture={() => { pressInCountdown.current = true }}>
+      <div style={section}>
         <FitText text={countdownSeconds > 0 ? t('倒计时') : t('计时器')} fontSize={20} minScale={0.6} style={fitTitle} />
         {gameState === 0 ? (
           <div style={time}>00:00:00</div>

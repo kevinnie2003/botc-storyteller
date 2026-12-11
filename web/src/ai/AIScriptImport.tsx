@@ -163,7 +163,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       {unfilled.length && !busy ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ ...rounded(15), lineHeight: 1.4, flex: 1 }}>{t('{n} 个新角色还没有夜晚提示，不影响开局。', { n: unfilled.length })}</span>
-          <AIPillButton text={t('补上')} onClick={fillAgain} />
+          <AIPillButton text={t('补全')} onClick={fillAgain} />
         </div>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
@@ -293,8 +293,8 @@ function ItemEditor({ item, onClose }: { item: ScriptItem; onClose: () => void }
     </div>
   )
   const remove = () => showAlert({
-    title: t('去掉“{name}”？', { name: str(item.name) }),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('去掉'), role: 'destructive', action: () => { removeItem(item.id); onClose() } }],
+    title: t('移除“{name}”？', { name: str(item.name) }),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => { removeItem(item.id); onClose() } }],
   })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, gap: 10, padding: compact ? '10px 16px 12px' : 20, background: 'var(--mainbg)', color: 'var(--ink)', ...keyboardMargins(keyboard) }}>
@@ -314,7 +314,7 @@ function ItemEditor({ item, onClose }: { item: ScriptItem; onClose: () => void }
               {field(t('首夜提示'), 'firstNightReminder', 2)}
               {field(t('其他夜晚提示'), 'otherNightReminder', 2)}
               {strings(item.reminders).length ? <div style={{ ...rounded(14), color: faint }}>{t('提醒标记：{names}', { names: strings(item.reminders).join(t('、')) })}</div> : null}
-              <button onClick={remove} style={{ ...rounded(16, 700), color: 'var(--ai-red)', alignSelf: 'flex-start', padding: '8px 0' }}>{t('去掉这个角色')}</button>
+              <button onClick={remove} style={{ ...rounded(16, 700), color: 'var(--ai-red)', alignSelf: 'flex-start', padding: '8px 0' }}>{t('移除这个角色')}</button>
             </>
           )}
         </div>

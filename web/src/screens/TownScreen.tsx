@@ -11,7 +11,7 @@ import { applySaveData, archiveLoad, loadLastGame, makeSaveData, markLoaded, sav
 import { clearUndo } from '../game/undo'
 import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
-import { rounded } from '../ui/kit'
+import { SetupButtons } from '../town/SetupButtons'
 import { MenuView } from '../town/MenuView'
 import { SubMenuView } from '../town/SubMenuView'
 import { PlayersView } from '../town/PlayersView'
@@ -75,12 +75,6 @@ function Layer({ z, children }: { z: number; children: React.ReactNode }) {
     </div>
   )
 }
-
-const setupButton = (width: number, marginLeft = 0): React.CSSProperties => ({
-  ...rounded(20, 700), lineHeight: '24px', color: 'var(--ink)', minWidth: width, padding: '19px 16px', marginLeft, whiteSpace: 'nowrap',
-  // 描边是 overlay，压在边上不占位置（按钮高 62，不是 68）
-  background: 'var(--mainbg)', borderRadius: 30, outline: '3px solid var(--ink)', outlineOffset: -1.5, textAlign: 'center', flexShrink: 0,
-})
 
 const everyoneHasCharacter = (names: { name: string }[]) => names.length > 0 && names.every((c) => c.name !== '')
 const nameKey = (s: { playersAssignedCharacters: { name: string }[] }) => s.playersAssignedCharacters.map((c) => c.name).join('\u0000') + `#${s.playersAssignedCharacters.length}`
@@ -247,13 +241,8 @@ export function TownScreen() {
               <div style={{ height: 0, alignSelf: 'stretch' }} />
               {/* 新手教程的演示小镇固定用每行 3 张的网格，方便圈出卡片 */}
               <PlayersView numCols={demo ? 3 : cardsPerRow} forceGrid={demo} />
-              {/* 教程圈的是这一排按钮本身的宽度（iPad 上 tutorialAnchor 在 .frame(maxWidth:) 之前），不是整行 */}
               {gameState === 0 ? (
-                <div data-tour="setup.buttons" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 30 }}>
-                  <button style={setupButton(150)} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
-                  <button style={setupButton(130, 20)} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI 配版')}</button>
-                  <button style={setupButton(170, 20)} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI 补完配版')}</button>
-                </div>
+                <SetupButtons wide />
               ) : null}
             </div>
           </div>
@@ -277,10 +266,9 @@ export function TownScreen() {
               <div style={{ padding: '2px 10px' }}><TeamActualInfo /></div>
               <div style={{ padding: '0 10px 10px' }}><SurvivorInfo /></div>
             </div>
-            <div data-tour="extraCare" style={{ ...box, background: undefined, flex: '1 1 0', minHeight: 0, marginTop: 10 }}>
-              <ExtraCareView />
-            </div>
-            <div data-tour="rightPanel" style={{ ...box, flex: '1 1 0', minHeight: 0, marginTop: 10 }}>
+            <ExtraCareView style={{ marginTop: 10 }} />
+            {/* 夜晚顺序、投票比上面的提示更常看，多分一些高度 */}
+            <div data-tour="rightPanel" style={{ ...box, flex: '1.6 1 0', minHeight: 0, marginTop: 10 }}>
               <div key={panelKind} style={{ width: '100%', height: '100%', animation: 'st-slide-in .3s ease-in-out' }}>
                 {panelKind === 'setup' ? <ExtraSetup /> : panelKind === 'order' ? <OrderView /> : panelKind === 'voting' ? <VotingView /> : null}
               </div>

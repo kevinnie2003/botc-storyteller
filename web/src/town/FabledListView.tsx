@@ -3,14 +3,12 @@ import { useGame, setGame } from '../game/store'
 import type { Character } from '../game/types'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { usePress } from '../ui/gestures'
+import { useFabledPress } from './chipMenu'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 
 function FabledItem({ character }: { character: Character }) {
-  const press = usePress({
-    onDoubleTap: () => setGame((s) => ({ selectedFabledCharacters: s.selectedFabledCharacters.filter((c) => c.id !== character.id) })),
-  })
+  const press = useFabledPress(character)
   return (
     <div {...press} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 5, cursor: 'pointer', animation: 'st-fade .3s ease-in-out' }}>
       <CachedImage url={character.imageURL} size={80} />

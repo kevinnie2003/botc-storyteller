@@ -224,7 +224,7 @@ export function VotingView() {
   /** 撤销一次投票（点错了、多点了一票）：删掉它的提名、投票两条记录，这次用掉的死人票还回去，可以重新来一次 */
   const askUndo = (v: DayVote) => showAlert({
     title: t('撤销这次投票？'),
-    message: t('{text}的提名和投票记录会删掉，用掉的死人票还回去，可以重新提名、投票。', { text: voteTitle(v.from, v.to, v.exile) }),
+    message: t('{text}的提名和投票记录会删除，用掉的死人票还回去，可以重新提名、投票。', { text: voteTitle(v.from, v.to, v.exile) }),
     buttons: [{ label: t('取消'), role: 'cancel' }, {
       label: t('撤销'), role: 'destructive', action: () => set((s) => ({
         allLogs: s.allLogs.filter((l) => !v.ids.includes(l.id)),

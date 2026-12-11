@@ -8,6 +8,7 @@ import { useSettings } from '../settings/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { needsCareForBeingNominated, needsCareForExecution, needsCareForNomination, needsCareForVoting } from './care'
+import { useCompact } from '../ui/compact'
 import { IconTextRow, ScrollColumn, SlideSwitch, TabCell } from './common'
 import { edgeBorder } from './style'
 import { t } from '../i18n'
@@ -112,7 +113,19 @@ function CircularView() {
   )
 }
 
-export function ExtraCareView() {
+const emptyText = (view: number) => {
+  switch (view) {
+    case 0: return t('没有相克')
+    case 1: return t('没有和提名有关的能力')
+    case 2: return t('没有和被提名有关的能力')
+    case 3: return t('没有和投票有关的能力')
+    case 4: return t('没有和处决有关的能力')
+    default: return t('还没有座位')
+  }
+}
+
+export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
+  const compact = useCompact()
   const votingPhase = useGame((s) => s.votingPhase)
   const nominationPhase = useGame((s) => s.nominationPhase)
   const gameState = useGame((s) => s.gameState)
@@ -135,28 +148,28 @@ export function ExtraCareView() {
     if (next !== null) setSelectedView(next)
   }, [gameState, nominationPhase, votingPhase])
 
-  const content = (() => {
-    switch (selectedView) {
-      case 0: return <JinxView />
-      case 1: return <CareList needsCare={needsCareForNomination} />
-      case 2: return <CareList needsCare={needsCareForBeingNominated} />
-      case 3: return <CareList needsCare={needsCareForVoting} />
-      case 4: return <CareList needsCare={needsCareForExecution} />
-      default: return <CircularView />
-    }
-  })()
+  const seats = useGame((s) => s.playersAssignedCharacters)
+  const jinxes = useGame((s) => s.jinxList.length)
+  const check = [null, needsCareForNomination, needsCareForBeingNominated, needsCareForVoting, needsCareForExecution][selectedView]
+  // 这一页一条都没有：收成两排标签夹一行字，高度让给下面的夜晚顺序、投票
+  const empty = selectedView === 0 ? jinxes === 0 : check ? !seats.some(check) : seats.length === 0
+  const content = selectedView === 0 ? <JinxView /> : check ? <CareList needsCare={check} /> : <CircularView />
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', gap: 8, height: '100%', width: '100%',
-      background: 'var(--mainbg)', lineHeight: 1.2,
+    <div data-tour="extraCare" style={{
+      display: 'flex', flexDirection: 'column', width: '100%', lineHeight: 1.2, background: 'var(--mainbg)',
+      borderRadius: compact ? 14 : 10, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden',
+      ...(empty ? { flex: '0 0 auto' } : compact ? { height: 420, flexShrink: 0, gap: 8 } : { flex: '1 1 0', minHeight: 0, gap: 8 }),
+      ...style,
     }}>
       <div style={{ display: 'flex' }}>
         <TabCell title={t('相克##能力分类')} active={selectedView === 0} border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])} onTap={() => setSelectedView(0)} />
         <TabCell title={t('提名##能力分类')} active={selectedView === 1} border={edgeBorder([3, ['bottom']], [1.5, ['trailing', 'leading']])} onTap={() => setSelectedView(1)} />
         <TabCell title={t('被提##能力分类')} active={selectedView === 2} border={edgeBorder([3, ['bottom']], [1.5, ['leading']])} onTap={() => setSelectedView(2)} />
       </div>
-      <SlideSwitch value={selectedView}>{content}</SlideSwitch>
+      {empty
+        ? <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', textAlign: 'center', padding: '10px 12px' }}>{emptyText(selectedView)}</div>
+        : <SlideSwitch value={selectedView}>{content}</SlideSwitch>}
       <div style={{ display: 'flex' }}>
         <TabCell title={t('投票##能力分类')} active={selectedView === 3} border={edgeBorder([3, ['top']], [1.5, ['trailing']])} onTap={() => setSelectedView(3)} />
         <TabCell title={t('处决##能力分类')} active={selectedView === 4} border={edgeBorder([3, ['top']], [1.5, ['leading', 'trailing']])} onTap={() => setSelectedView(4)} />

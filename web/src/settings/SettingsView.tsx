@@ -170,7 +170,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
                       style={compact
                         ? { color: 'var(--ink)', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }
                         : { color: 'var(--ink)' }}
-                      aria-label={t('删掉{tag}', { tag })}
+                      aria-label={t('删除{tag}', { tag })}
                     >
                       <SFIcon name="xmark" size={12} weight="black" />
                     </button>
@@ -196,7 +196,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
                 <button
                   onClick={() => showAlert({
                     title: t('恢复成默认的常用词吗？'),
-                    message: t('你加过的词会被删掉。'),
+                    message: t('你加过的词会被删除。'),
                     buttons: [
                       { label: t('取消'), role: 'cancel' },
                       { label: t('恢复'), role: 'destructive', action: () => set('notepadTags', defaultNotepadTags) },
