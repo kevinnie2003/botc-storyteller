@@ -55,7 +55,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const dealt = useHost((s) => s.dealt)
   const players = useGame((s) => s.playersAssignedCharacters)
   const demo = useNav((s) => s.demo)
-  const [dealing, setDealing] = useState(false)
+  const [dealing, setDealing] = useState(() => {
+    const h = useHost.getState()
+    return !!h.openDeal && !!h.room?.seats.some((s) => s.taken)
+  })
+  useEffect(() => { useHost.setState({ openDeal: false }) }, [])
+  // 从小镇的按钮直接进来的：发完、关掉都回小镇，不停在联机面板
+  const [direct] = useState(dealing)
   /** 正在给哪个座位另挑角色（-1 是没有） */
   const [pickSeat, setPickSeat] = useState(-1)
   /** 正在和哪个座位私信（-1 是没打开） */
@@ -90,9 +96,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   }
 
   const confirmClose = () => showAlert({
-    title: t('关掉房间？'),
+    title: t('关闭房间？'),
     message: t('所有玩家会被移出房间，重新开房间后要输入新的房间号。'),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关掉'), role: 'destructive', action: closeRoom }],
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关闭'), role: 'destructive', action: closeRoom }],
   })
 
   const seats = room?.seats ?? []
@@ -115,10 +121,10 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {elsewhere ? (
-              <STRow title={t('这一局的房间 {code} 在另一台设备上', { code: elsewhere })} hint={t('接过来以后那台会断开，玩家不用重新进。')}>
+              <STRow title={t('这一局的房间 {code} 在另一台设备上', { code: elsewhere })} hint={t('接管后那台会断开，玩家不用重新进。')}>
                 <div style={{ display: 'flex' }}>
                   <STChoice selected disabled={status === 'connecting'} onClick={() => { void takeRoom() }}>
-                    <span style={rounded(16, 800)}>{status === 'connecting' ? t('正在接过来…') : t('接过来')}</span>
+                    <span style={rounded(16, 800)}>{status === 'connecting' ? t('正在接管…') : t('接管')}</span>
                   </STChoice>
                 </div>
               </STRow>
@@ -245,7 +251,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <div>
               <STChoice selected={false} onClick={confirmClose} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
-                <span style={rounded(16, 800)}>{t('关掉房间')}</span>
+                <span style={rounded(16, 800)}>{t('关闭房间')}</span>
               </STChoice>
             </div>
           </>
@@ -260,7 +266,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
           </STChoice>
         </div>
       ) : null}
-      {dealing ? <DealRoles onClose={() => setDealing(false)} /> : null}
+      {dealing ? <DealRoles onClose={() => { if (direct) onClose(); else setDealing(false) }} /> : null}
       {pickSeat >= 0 && pickSeat < players.length ? <PickRole seat={pickSeat} onClose={() => setPickSeat(-1)} /> : null}
       {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
       {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
@@ -541,7 +547,7 @@ function ShowBigText({ text, onClose }: { text: string; onClose: () => void }) {
       padding: 'max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom))', animation: 'st-fade .15s ease-out',
     }}>
       <div className="scroll-hidden" style={{ ...rounded(size, 800), lineHeight: 1.25, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '85%', overflowY: 'auto' }}>{text}</div>
-      <div style={{ ...rounded(14, 700), opacity: 0.45, position: 'absolute', bottom: 'max(18px, env(safe-area-inset-bottom))' }}>{t('点一下关掉')}</div>
+      <div style={{ ...rounded(14, 700), opacity: 0.45, position: 'absolute', bottom: 'max(18px, env(safe-area-inset-bottom))' }}>{t('点一下关闭')}</div>
     </div>,
     document.body,
   )
@@ -776,7 +782,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
         {group ? (
           <div>
             <STChoice selected={false} onClick={() => showAlert({
-              title: t('解散这个群？'), message: t('群里的消息也会删掉。'),
+              title: t('解散这个群？'), message: t('群里的消息也会删除。'),
               buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('解散'), role: 'destructive', action: () => { deleteGroup(group.id); onClose() } }],
             })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
               <span style={rounded(15, 800)}>{t('解散群')}</span>

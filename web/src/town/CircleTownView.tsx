@@ -4,17 +4,17 @@ import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
 import { isPlayerTeam, teamColor, teamIdColor } from '../game/teams'
-import { openCharacterSelection, openTagPicker, removePlayerReminder, requestToggleAlive } from '../game/actions'
+import { openCharacterSelection, openTagPicker, requestToggleAlive } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { usePress } from '../ui/gestures'
+import { useChipPress } from './chipMenu'
 import { rounded } from '../ui/kit'
 import { FitText } from './FitText'
 import { t } from '../i18n'
 
 function SeatReminder({ index, i, reminder }: { index: number; i: number; reminder: Reminder }) {
   const hide = useSettings((s) => s.hideTeamColors)
-  const press = usePress({ onDoubleTap: () => removePlayerReminder(index, i) })
+  const press = useChipPress(index, i)
   return (
     <div
       {...press}

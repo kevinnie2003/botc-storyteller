@@ -379,10 +379,10 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   }, [entry.id, tries])
 
   const remove = () => showAlert({
-    title: t('从剧本库删掉“{name}”？', { name: entry.name }), message: t('别人就搜不到它了。已经用它开了的局不受影响。'),
+    title: t('从剧本库删除“{name}”？', { name: entry.name }), message: t('别人就搜不到它了。已经用它开了的局不受影响。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
-      { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('没有删掉'), e)) } },
+      { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('没有删除'), e)) } },
     ],
   })
   const data = script?.data
@@ -492,7 +492,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={rounded(16, 800)}>{kind === 'remove' ? t('联系方式（方便确认你是作者）') : t('联系方式（可以不写）')}</div>
           <PlainTextArea singleLine value={contact} onChange={setContact} maxLength={MAX_FEEDBACK_CONTACT} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} style={box} placeholder={t('微信、QQ 或邮箱')} />
-          <div style={{ ...rounded(14), color: dim(65) }}>{t('只有网站管理员看得到，处理完就删掉。')}</div>
+          <div style={{ ...rounded(14), color: dim(65) }}>{t('只有网站管理员看得到，处理完就删除。')}</div>
         </div>
         <STBigButton title={busy ? t('正在发送…') : t('发送反馈')} systemImage="paperplane.fill" filled onClick={() => { void submit() }} style={{ opacity: busy || !text.trim() ? 0.4 : 1 }} />
       </div>
@@ -564,7 +564,7 @@ function UploadForm({ draft, onCancel, onDone }: {
           ) : null}
           <div style={{ display: 'flex', gap: 8 }}>
             <STChoice selected={false} onClick={() => { if (logoRef.current) { logoRef.current.value = ''; logoRef.current.click() } }}><span style={rounded(15, 700)}>{logo ? t('换一张') : t('选图片')}</span></STChoice>
-            {logo ? <STChoice selected={false} onClick={() => setLogo('')}><span style={rounded(15, 700)}>{t('去掉')}</span></STChoice> : null}
+            {logo ? <STChoice selected={false} onClick={() => setLogo('')}><span style={rounded(15, 700)}>{t('移除')}</span></STChoice> : null}
           </div>
           <input ref={logoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickLogo(f) }} />
         </div>

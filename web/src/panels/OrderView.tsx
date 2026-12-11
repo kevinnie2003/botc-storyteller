@@ -1,26 +1,27 @@
-// 夜晚唤醒顺序，对应 iPad 版 SubViews/OrderView.swift
+// 夜晚唤醒顺序：正在叫的那行框起来，叫过的变淡打勾，底下“下一个”按顺序往下叫
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
-import { nightOrder } from '../game/nightOrder'
+import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
 import { CachedImage } from '../ui/CachedImage'
+import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { usePress } from '../ui/gestures'
-import { ScrollColumn, TabCell } from './common'
+import { askGoDay } from '../town/phaseSwitch'
+import { TabCell } from './common'
 import { edgeBorder } from './style'
 import { useCompact } from '../ui/compact'
 import { OrderActions } from '../online/OrderActions'
 import { t } from '../i18n'
 
-const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
-// 提示文字收 0.3 字距：iPad 上 15 号字的汉字约 14.7 宽（系统字体的 tracking），一行能多排一个字
+const soft = 'color-mix(in srgb, var(--ink) 50%, transparent)'
 
+/** 标成正在叫的人，记进记录。今晚已经叫过他的（回头再点）只是移过去，不再记一条 */
 function wake(info: OrderInfo) {
   const s = useGame.getState()
-  // 连点了两下（大屏是双击，手机上习惯了也会连点）：最后一条已经是唤醒这一行，就不再记一条
-  const last = s.allLogs.at(-1)
-  if (last?.type === 2 && last.messager === info.playerID + 1 && last.characterName === info.characterName) {
+  if (tonight(s.allLogs).woken.has(nightRowKey(info))) {
     s.set({ currentlyAwakePlayerIndex: info.playerID })
     return
   }
@@ -33,94 +34,155 @@ function wake(info: OrderInfo) {
   })
 }
 
-function NightRow({ info, isAlive, opacity, scale }: { info: OrderInfo; isAlive: boolean; opacity: number; scale: number }) {
-  // 手机上点一下就标成当前唤醒的角色（大屏是双击）
-  const compact = useCompact()
-  const press = usePress(compact ? { onTap: () => wake(info) } : { onDoubleTap: () => wake(info) })
-  const idText = info.playerID >= 0 ? t('{n}号', { n: info.playerID + 1 }) : info.playerID <= -4 ? t('不在场') : ''
-  return (
-    <div {...press} style={{ width: '100%', opacity, transform: `scale(${scale})`, transition: ease }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 0' }}>
-        <CachedImage url={info.imageURL} size={40} />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-          <div style={{ ...rounded(20, 700), whiteSpace: 'pre-wrap' }}>{`${idText}${isAlive ? '' : `  ${t('已死亡')}`}  ${info.characterName}`}</div>
-          <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
-          {/* 说书人联机：开着房间时，发信息、让他选 */}
-          <OrderActions info={info} />
-        </div>
-      </div>
-    </div>
-  )
-}
+/** “4号 投毒者”，没有座位的（所有爪牙、恶魔）只写名字 */
+const rowTitle = (info: OrderInfo) =>
+  `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : info.playerID <= -4 ? `${t('不在场')} ` : ''}${info.characterName}`
 
-/** “不需要唤醒”的那一段：iPad 版只把文字那一块变淡、缩小，双击也只在文字上 */
-function IdleRow({ info, isAlive, awake }: { info: OrderInfo; isAlive: boolean; awake: boolean }) {
-  // 手机上点一下就标成当前唤醒的角色（大屏是双击）
+function NightRow({ info, isAlive, awake, done, quiet }: {
+  info: OrderInfo
+  isAlive: boolean
+  awake: boolean
+  /** 今晚叫过了 */
+  done: boolean
+  /** 不用叫的：不在场的、今晚不唤醒的 */
+  quiet?: boolean
+}) {
   const compact = useCompact()
-  const press = usePress(compact ? { onTap: () => wake(info) } : { onDoubleTap: () => wake(info) })
+  const press = usePress({ onTap: () => wake(info) })
+  const faded = !awake && (done || quiet)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 0' }}>
-      <CachedImage url={info.imageURL} size={40} />
-      <div {...press} style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0,
-        opacity: awake ? 1 : 0.5, transform: `scale(${awake ? 1 : 0.95})`, transition: ease,
-      }}>
-        <div style={{ ...rounded(20, 700), whiteSpace: 'pre-wrap' }}>
-          {`${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })}${isAlive ? '' : `  ${t('已死亡')}`}` : t('不在场')}  ${info.characterName}`}
+    <div
+      {...press}
+      data-awake={awake ? '1' : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '7px 8px', borderRadius: 12, cursor: 'pointer',
+        background: awake ? 'color-mix(in srgb, var(--ink) 9%, transparent)' : undefined,
+        outline: awake ? '2.5px solid var(--ink)' : undefined, outlineOffset: -2.5,
+      }}
+    >
+      <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} /></span>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: faded ? soft : 'var(--ink)' }}>
+        <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
+          {rowTitle(info)}{isAlive ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${t('已死亡')}`}</span>}
         </div>
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
+        {/* 说书人联机：开着房间时，发信息、让他选 */}
+        {quiet ? null : <div style={{ color: 'var(--ink)' }}><OrderActions info={info} /></div>}
       </div>
+      {done && !awake ? <span style={{ flexShrink: 0, color: soft, display: 'flex' }}><SFIcon name="checkmark" size={18} weight="bold" /></span> : null}
     </div>
   )
 }
 
-const Bar = () => <div style={{ width: '100%', padding: '0 10px' }}><div style={{ height: 3, background: 'var(--ink)' }} /></div>
-
 export function OrderView() {
-  const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
-  const playableCharacters = useGame((s) => s.playableCharacters)
-  const playersIsAlive = useGame((s) => s.playersIsAlive)
-  const firstNightOrder = useGame((s) => s.firstNightOrder)
-  const currentlyAwakePlayerIndex = useGame((s) => s.currentlyAwakePlayerIndex)
+  const compact = useCompact()
+  const seats = useGame((s) => s.playersAssignedCharacters)
+  const playable = useGame((s) => s.playableCharacters)
+  const states = useGame((s) => s.playersStates)
+  const alive = useGame((s) => s.playersIsAlive)
+  const firstNight = useGame((s) => s.firstNightOrder)
+  const gameState = useGame((s) => s.gameState)
+  const awakeID = useGame((s) => s.currentlyAwakePlayerIndex)
+  const allLogs = useGame((s) => s.allLogs)
   const set = useGame((s) => s.set)
+  // 不在场的角色平时收着，要假装唤醒时再展开，展开后按顺序排在中间
+  const [showAbsent, setShowAbsent] = useState(false)
 
-  const { night: sortedNight, idle: sortedNightOtherCharacters, unassigned: unassignedCharacterNames } = nightOrder(playersAssignedCharacters, playableCharacters, firstNightOrder)
-  const aliveOf = (id: number) => (id >= 0 ? (id < playersIsAlive.length ? playersIsAlive[id] : false) : true)
+  const { night, idle } = nightOrder(seats, playable, firstNight)
+  const { woken, died } = tonight(allLogs)
+  const absent = (r: OrderInfo) => r.playerID <= -4
+  const absentCount = [...night, ...idle].filter(absent).length
+  const shown = (r: OrderInfo) => showAbsent || !absent(r)
+  const rows = night.filter(shown)
+  const idleRows = idle.filter(shown)
+  const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
+  // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
+  const isTonight = firstNight === (gameState === 1)
+  // 七人以下的局没有爪牙信息、恶魔信息
+  const small = seats.filter((c) => c.team !== 'traveler').length < 7
+  const skip = (r: OrderInfo) => {
+    if (r.playerID === -2 || r.playerID === -3) return small
+    if (r.playerID < 0 || aliveOf(r.playerID) || died.has(r.playerID)) return false
+    return restsWhenDead(seats[r.playerID]?.ability ?? '', (states[r.playerID] ?? []).map((x) => x.effect))
+  }
+  const next = isTonight ? nextToWake(rows, awakeID, woken, skip) : undefined
+
+  // 正在叫的那行滚到列表上面。不用 scrollIntoView，它会带着外层一起滚
+  const list = useRef<HTMLDivElement>(null)
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    const el = list.current
+    const row = el?.querySelector<HTMLElement>('[data-awake]')
+    if (el && row) el.scrollTo({ top: Math.max(0, row.offsetTop - 6), behavior: first.current ? 'auto' : 'smooth' })
+    else if (el) el.scrollTo({ top: 0 })
+    first.current = false
+  }, [awakeID, firstNight])
+
+  const bar: React.CSSProperties = {
+    ...rounded(17, 900), flex: 1, minWidth: 0, minHeight: 44, padding: '8px 14px', borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, lineHeight: 1.2,
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%', width: '100%', lineHeight: 1.2 }}>
-      <div style={{ display: 'flex' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
+      <div style={{ display: 'flex', flexShrink: 0 }}>
         <TabCell
-          title={t('第一晚')} font="rounded" active={firstNightOrder}
+          title={t('第一晚')} font="rounded" active={firstNight} small={compact}
           border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])}
-          onTap={() => set({ currentlyAwakePlayerIndex: -666, firstNightOrder: true })}
+          onTap={() => set({ firstNightOrder: true })}
         />
         <TabCell
-          title={t('其他晚')} font="rounded" active={!firstNightOrder}
+          title={t('其他晚')} font="rounded" active={!firstNight} small={compact}
           border={edgeBorder([3, ['bottom']], [1.5, ['leading']])}
-          onTap={() => set({ currentlyAwakePlayerIndex: -666, firstNightOrder: false })}
+          onTap={() => set({ firstNightOrder: false })}
         />
       </div>
-      <ScrollColumn style={{ marginBottom: 10 }}>
-        {sortedNight.map((info, index) => {
-          const awake = info.playerID === currentlyAwakePlayerIndex
-          return (
+      <div ref={list} className="scroll-hidden" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>
+          {rows.map((info) => (
             <NightRow
-              key={index}
-              info={info}
-              isAlive={aliveOf(info.playerID)}
-              opacity={awake ? 1 : unassignedCharacterNames.has(info.characterName) ? 0.3 : 0.65}
-              scale={awake ? 1 : 0.95}
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet={absent(info)}
+              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
-          )
-        })}
-        <Bar />
-        <div style={rounded(20, 700)}>{t('不需要唤醒')}</div>
-        <Bar />
-        {sortedNightOtherCharacters.map((info, index) => (
-          <IdleRow key={index} info={info} isAlive={aliveOf(info.playerID)} awake={info.playerID === currentlyAwakePlayerIndex} />
-        ))}
-      </ScrollColumn>
+          ))}
+          {idleRows.length ? (
+            <div style={{ ...rounded(15, 800), color: soft, padding: '14px 8px 4px' }}>{t('不需要唤醒')}</div>
+          ) : null}
+          {idleRows.map((info) => (
+            <NightRow
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet
+              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
+            />
+          ))}
+          {absentCount ? (
+            <button
+              onClick={() => setShowAbsent(!showAbsent)}
+              style={{
+                ...rounded(15, 800), color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                margin: '12px 8px 0', padding: '10px 12px', borderRadius: 12, textAlign: 'left', flexShrink: 0,
+                border: '2px solid color-mix(in srgb, var(--ink) 35%, transparent)',
+              }}
+            >
+              {showAbsent ? t('收起不在场的角色') : t('不在场的 {n} 个角色', { n: absentCount })}
+              <SFIcon name={showAbsent ? 'chevron.up' : 'chevron.down'} size={18} weight="bold" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {gameState === 1 || gameState === 3 ? (
+        <div style={{ flexShrink: 0, display: 'flex', padding: '8px 8px 10px', borderTop: '2px solid var(--ink)' }}>
+          {!isTonight ? (
+            <button style={bar} onClick={() => set({ firstNightOrder: gameState === 1 })}>{t('回到今晚的顺序')}</button>
+          ) : next ? (
+            <button data-tour="order.next" style={bar} onClick={() => wake(next)}>
+              <span style={{ flexShrink: 0, ...rounded(15, 700) }}>{woken.size ? t('下一个') : t('第一个')}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowTitle(next)}</span>
+            </button>
+          ) : (
+            <button style={bar} onClick={askGoDay}><SFIcon name="sun.min" size={20} />{t('唤醒完毕，天亮')}</button>
+          )}
+        </div>
+      ) : null}
     </div>
   )
 }

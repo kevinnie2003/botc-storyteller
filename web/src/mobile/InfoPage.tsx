@@ -4,7 +4,7 @@ import { defaultCharacter, type Character } from '../game/types'
 import { openCharacterSelection } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { usePress } from '../ui/gestures'
+import { useFabledPress } from '../town/chipMenu'
 import { rounded } from '../ui/kit'
 import { PlayInfo, SurvivorInfo, TeamActualInfo, TeamInfo } from '../town/Infos'
 import { ExtraCareView } from '../panels/ExtraCareView'
@@ -43,9 +43,7 @@ function Bluffs() {
 }
 
 function FabledItem({ character }: { character: Character }) {
-  const press = usePress({
-    onDoubleTap: () => setGame((s) => ({ selectedFabledCharacters: s.selectedFabledCharacters.filter((c) => c.id !== character.id) })),
-  })
+  const press = useFabledPress(character)
   return (
     <div {...press} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 76, flexShrink: 0, cursor: 'pointer' }}>
       <CachedImage url={character.imageURL} size={56} />
@@ -70,7 +68,6 @@ function Fabled() {
         <SFIcon name="plus" size={30} weight="bold" />
       </button>
       {selected.length === 0 ? <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('还没有传奇角色')}</span> : null}
-      {selected.length > 0 ? <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)', flexShrink: 0 }}>{t('双击删除')}</span> : null}
     </div>
   )
 }
@@ -97,9 +94,7 @@ export function InfoPage({ onClose }: { onClose: () => void }) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={heading}>{t('相克和提示')}</div>
-        <div data-tour="extraCare" style={{ ...box, height: 420, flexShrink: 0 }}>
-          <ExtraCareView />
-        </div>
+        <ExtraCareView />
       </div>
 
       <button

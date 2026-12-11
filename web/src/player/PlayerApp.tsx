@@ -1168,7 +1168,7 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
       <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <div style={{ flex: 1, lineHeight: 1.2 }}>
           <div style={rounded(22, 900)}>{t('魔典')}</div>
-          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，关掉就收回')}</div>
+          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，关闭后收回')}</div>
         </div>
         <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('看完了')}</button>
       </div>
@@ -1396,7 +1396,7 @@ function PushPrompt() {
     document.addEventListener('visibilitychange', check)
     return () => { window.removeEventListener('push-state', check); document.removeEventListener('visibilitychange', check) }
   }, [])
-  if (hidden || state === 'granted' || state === 'unsupported') return null
+  if (state === 'granted' || (hidden && state === 'unsupported')) return null
   const dismiss = () => {
     try { localStorage.setItem('RoomPushHint', state) } catch { /* 存不了就算了 */ }
     setHidden(true)
@@ -1411,23 +1411,35 @@ function PushPrompt() {
     setBusy(false)
     setState(next)
   }
-  const text = state === 'ios-install'
-    ? t('iPhone 要先添加到主屏幕才能收提醒：先在右上角的账号页里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
-    : state === 'denied'
-      ? t('通知已关闭：切到别的 app 时，说书人找你不会提醒')
-      : t('开启通知：切到别的 app 时，说书人找你也会提醒')
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
-      <div style={{ flex: 1, ...rounded(14, 700), lineHeight: 1.4 }}>
-        {text}
-        {error ? <div style={{ color: 'var(--warningRed)' }}>{error}</div> : null}
-      </div>
-      {state === 'default' || state === 'denied' ? (
-        <button disabled={busy} onClick={() => { void enable() }} style={{ ...rounded(15, 900), padding: '8px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0, opacity: busy ? 0.5 : 1 }}>{t('开启')}</button>
-      ) : null}
-      <button aria-label={t('不再提示')} onClick={dismiss} style={{ width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--ink)' }}>
-        <SFIcon name="xmark" size={16} weight="bold" />
+  const red: React.CSSProperties = { borderRadius: 14, background: 'var(--warningRed)', color: '#fff', flexShrink: 0 }
+  // 关掉以后收成一行，一直留着：没开通知的人容易错过说书人找他。点了再展开
+  if (hidden) {
+    return (
+      <button onClick={() => setHidden(false)} style={{ ...red, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', textAlign: 'left' }}>
+        <SFIcon name="bell.slash" size={18} weight="bold" />
+        <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0 }}>{t('通知没开')}</span>
+        <span style={rounded(15, 900)}>{t('去开启')}</span>
       </button>
+    )
+  }
+  const text = state === 'ios-install'
+    ? t('iPhone 要先添加到主屏幕才能收提醒：先在顶上的“账号”里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
+    : state === 'unsupported'
+      ? t('夜里请一直开着这个页面，不然会错过说书人找你。')
+      : t('锁屏、切到别的 app 时，说书人找你不会提醒，容易错过。')
+  return (
+    <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <SFIcon name="bell.slash" size={24} weight="bold" />
+        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器收不了通知') : t('通知没开')}</div>
+        <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
+          <SFIcon name="xmark" size={18} weight="bold" />
+        </button>
+      </div>
+      <div style={{ ...rounded(14.5, 700), lineHeight: 1.4 }}>{error || text}</div>
+      {state === 'default' || state === 'denied' ? (
+        <button disabled={busy} onClick={() => { void enable() }} style={{ ...rounded(17, 900), padding: '11px 0', borderRadius: 12, background: '#fff', color: 'var(--warningRed)', opacity: busy ? 0.6 : 1 }}>{t('开启通知')}</button>
+      ) : null}
     </div>
   )
 }

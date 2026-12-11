@@ -6,6 +6,7 @@ import { askGoDay, askGoNight } from '../town/phaseSwitch'
 import { useSettings } from '../settings/store'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded } from '../ui/kit'
+import { SetupButtons } from '../town/SetupButtons'
 import { PlayersView } from '../town/PlayersView'
 import { TimerView } from '../town/TimerView'
 import { UndoToast } from '../town/UndoToast'
@@ -23,13 +24,11 @@ function usePhaseLabel() {
   return phaseText(useGame((s) => phaseLabel(s.gameState, s.allLogs)))
 }
 
-function IconButton({ icon, onClick, color, label, tour, filled }: {
+function IconButton({ icon, onClick, label, tour }: {
   icon: string
   onClick: () => void
-  color?: string
   label: string
   tour?: string
-  filled?: boolean
 }) {
   return (
     <button
@@ -38,17 +37,12 @@ function IconButton({ icon, onClick, color, label, tour, filled }: {
       onClick={onClick}
       style={{
         width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: filled ? 'var(--mainbg)' : color ?? 'var(--ink)', background: filled ? 'var(--ink)' : 'transparent',
+        color: 'var(--ink)',
       }}
     >
       <SFIcon name={icon} size={26} />
     </button>
   )
-}
-
-const setupButton: React.CSSProperties = {
-  ...rounded(17, 700), color: 'var(--ink)', padding: '13px 0', flex: '1 1 0', minWidth: 0,
-  background: 'var(--mainbg)', borderRadius: 26, outline: '3px solid var(--ink)', outlineOffset: -1.5, textAlign: 'center',
 }
 
 /** 底部可以拉起的流程面板：配版时是设置调整，夜里是唤醒顺序，白天是提名投票 */
@@ -61,7 +55,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   // 收起来也看得到现在处决台上是谁
   const block = useBlockText()
   const hint = kind === 'order'
-    ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : t('点一行标成当前唤醒'))
+    ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
     : kind === 'voting' ? block : t('会改配版的角色')
   return (
     <div
@@ -160,7 +154,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', paddingTop: 'env(safe-area-inset-top)' }}>
       {/* 顶栏：退出、剧本名和第几天、齿轮 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 4px', flexShrink: 0, background: 'var(--mainbg)' }}>
-        <IconButton icon="x.circle" label={t('离开小镇')} color="#ff3b30" onClick={onExit} tour="menu.exit" />
+        <IconButton icon="chevron.left" label={t('离开小镇')} onClick={onExit} tour="menu.exit" />
         <div style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.2 }}>
           <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || t('说书人')}</div>
           <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{phase}</div>
@@ -198,19 +192,11 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, filter: circleLayout ? undefined : 'drop-shadow(2px 3px 4px rgba(0,0,0,0.18))' }}>
           <PlayersView numCols={2} forceGrid={demo} />
-          {gameState === 0 ? (
-            <div data-tour="setup.buttons" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16 }}>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button style={setupButton} onClick={() => setGame({ showSetup: true })}>{t('说书人配版')}</button>
-                <button style={setupButton} onClick={() => setGame({ openAISetupOnAppear: true, showSetup: true })}>{t('AI 配版')}</button>
-              </div>
-              <button style={setupButton} onClick={() => setGame({ showAIPostDraw: true })}>{t('AI 补完配版')}</button>
-            </div>
-          ) : null}
+          {gameState === 0 ? <SetupButtons /> : null}
         </div>
       </div>
 
-      <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: 5 }}>
+      <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: 11 /* 盖在齿轮面板（10）上面，加减人后能直接点撤销 */ }}>
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto' }}><UndoToast /></div>
         </div>

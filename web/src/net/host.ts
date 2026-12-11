@@ -40,6 +40,8 @@ interface HostState {
   dealt: Record<number, string>
   /** 说书人的联机面板开着没有 */
   showPanel: boolean
+  /** 打开联机面板时直接到“发角色”那一页（小镇上的按钮） */
+  openDeal?: boolean
   /** 联机面板里打开着和哪个座位的私信（-1 是没打开） */
   chatSeat: number
   /** 私信是在联机面板里点开的：关掉私信回到面板。从别处（通知条、夜晚顺序、记录）点开的，关掉私信连面板一起关 */
@@ -621,8 +623,8 @@ async function offerTake() {
   if (!room || taking || useNav.getState().viewNumber !== 1) return
   showAlert({
     title: t('在这台设备上接着带吗？'),
-    message: t('这一局的房间 {code} 是在另一台设备上开的。接过来以后那台会断开，玩家不用重新进。', { code: room.code }),
-    buttons: [{ label: t('先不用'), role: 'cancel' }, { label: t('接过来'), action: () => { void takeRoom() } }],
+    message: t('这一局的房间 {code} 是在另一台设备上开的。接管后那台会断开，玩家不用重新进。', { code: room.code }),
+    buttons: [{ label: t('先不用'), role: 'cancel' }, { label: t('接管'), action: () => { void takeRoom() } }],
   })
 }
 
@@ -682,7 +684,7 @@ function movedAway(title: string) {
   stopHost()
   writeSaved(null)
   useNav.setState({ viewNumber: 0 })
-  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接过来”。'), buttons: [{ label: t('好') }] })
+  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接管”。'), buttons: [{ label: t('好') }] })
   void (async () => {
     await saveGame()
     await syncNow()

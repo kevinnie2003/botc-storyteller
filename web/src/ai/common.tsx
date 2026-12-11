@@ -293,7 +293,7 @@ export function AIProgressLine({ since, text }: { since: number; text: string })
 }
 
 /** 正在生成：占着按钮的位置，进度、能先去做别的、停止 */
-export function AIBusy({ since, text, onStop, note = t('可以先关掉，好了会提醒你。') }: { since: number; text: string; onStop: () => void; note?: string }) {
+export function AIBusy({ since, text, onStop, note = t('可以先关闭，完成后会提醒你。') }: { since: number; text: string; onStop: () => void; note?: string }) {
   const seconds = useSeconds(since)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52 }}>

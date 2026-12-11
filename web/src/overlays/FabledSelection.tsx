@@ -7,7 +7,7 @@ import { mono, rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
 import { SFIcon } from '../ui/SFIcon'
-import { OverlayLayer, panelHeight, stroke } from './common'
+import { OverlayLayer, PanelHeader, panelHeight, stroke } from './common'
 import { t } from '../i18n'
 
 export function FabledSelection() {
@@ -63,14 +63,14 @@ function FabledSelectionView() {
     <OverlayLayer
       zIndex={16}
       background="color-mix(in srgb, var(--mainbg) 30%, transparent)"
-      onDoubleTapBackground={() => setGame({ showFabledCharactersSelection: false })}
+      onClose={() => setGame({ showFabledCharactersSelection: false })}
     >
       <div style={{
         position: 'relative', width: 800, height: panelHeight, background: 'var(--mainbg)',
-        overflowY: 'auto', overflowX: 'hidden', ...stroke(3, 20),
+        display: 'flex', flexDirection: 'column', overflow: 'hidden', ...stroke(3, 20),
       }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div style={{ ...mono(30, 700), paddingTop: 20 }}>{t('选择传说角色')}</div>
+        <PanelHeader title={t('选择传说角色')} onClose={() => setGame({ showFabledCharactersSelection: false })} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
           {header(t('剧本传奇角色'))}
           {fabledInPlay.map(card)}
           {header(t('官方传奇角色'))}

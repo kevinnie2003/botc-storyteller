@@ -3,10 +3,10 @@ import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
 import { isPlayerTeam, teamIdColor, teamShortName } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, removePlayerReminder, requestToggleAlive, reversePlayerReminder } from '../game/actions'
+import { getImageURL, openCharacterSelection, openTagPicker, requestToggleAlive } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { usePress } from '../ui/gestures'
+import { useChipPress } from './chipMenu'
 import { rounded } from '../ui/kit'
 import { FitText } from './FitText'
 import { showAlert } from '../ui/Alert'
@@ -34,7 +34,7 @@ const secondaryColor = (team: string) => {
   }
 }
 
-/** 卡片下方的一个标签：双击删除，长按 1 秒倒置 */
+/** 卡片下方的一个标签：点一下出菜单（拿掉、倒置） */
 function ReminderChip({ index, reminderIndex, reminder, fontScale, compact = false }: {
   index: number
   reminderIndex: number
@@ -48,11 +48,7 @@ function ReminderChip({ index, reminderIndex, reminder, fontScale, compact = fal
   const fs = (b: number) => Math.round(b * fontScale)
   const tagColor = hide ? 'var(--neutralTeam)' : teamIdColor(reminder.team)
   const imageURL = getImageURL(reminder.from, characters)
-  const press = usePress({
-    onDoubleTap: () => removePlayerReminder(index, reminderIndex),
-    onLongPress: () => reversePlayerReminder(index, reminderIndex),
-    longPressSeconds: 1,
-  })
+  const press = useChipPress(index, reminderIndex)
   const hasNumber = reminder.playerId >= 0
   // 手机版：高 30，图标 26
   const h = compact ? 30 : 42
@@ -107,8 +103,8 @@ export function PlayerCard({ index }: { index: number }) {
 }
 
 /**
- * 手机版卡片：一行座位号、角色名、图标，下面是标签，能力描述不显示。
- * 点座位号切换死活，点图标换角色，点 ⊕ 加标签，和大屏一样
+ * 手机版卡片：一行座位号、角色名、图标、⊕，有标签才多一行，夜里底下拉着夜晚顺序也看得到大半个魔典。
+ * 点座位号切换死活，点角色名看能力，点图标换角色，点 ⊕ 加标签
  */
 function CompactPlayerCard({ index }: { index: number }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
@@ -122,11 +118,11 @@ function CompactPlayerCard({ index }: { index: number }) {
   const main = mainColor(character.team, hide)
   const secondary = secondaryColor(character.team)
   const first = index === 0
-  const size = 36
+  const size = 32
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', borderRadius: 14, overflow: 'hidden' }} data-tour={first ? 'card' : undefined}>
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 4, padding: '6px 5px', background: main,
+        display: 'flex', alignItems: 'center', gap: 3, height: 48, padding: '0 4px 0 6px', background: main,
         opacity: !aliveKnown ? 0 : alive ? 1 : 0.5, transition: 'opacity .3s ease-in-out, background .3s ease-in-out',
       }}>
         <div
@@ -135,7 +131,7 @@ function CompactPlayerCard({ index }: { index: number }) {
           style={{
             position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: '50%',
             background: secondary, color: main, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            ...rounded(19, 900), cursor: 'pointer',
+            ...rounded(18, 900), cursor: 'pointer',
           }}
         >
           {index + 1}
@@ -143,7 +139,7 @@ function CompactPlayerCard({ index }: { index: number }) {
             position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
             opacity: !aliveKnown ? 0 : alive ? 0 : 1, transition: 'opacity .3s ease-in-out', pointerEvents: 'none',
           }}>
-            <SFIcon name="xmark" size={32} weight="black" color="var(--demon)" />
+            <SFIcon name="xmark" size={28} weight="black" color="var(--demon)" />
           </div>
         </div>
         {/* 手机上卡片不写能力，点角色名弹出来看 */}
@@ -156,12 +152,12 @@ function CompactPlayerCard({ index }: { index: number }) {
             text={character.name}
             fontSize={Math.round(17 * fontScale)}
             minScale={0.5}
-            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 2px', lineHeight: 1.2 }}
+            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 1px', lineHeight: 1.2 }}
           />
           <Nickname name={nickname} color={secondary} size={11} />
         </div>
         {hide && isPlayerTeam(character.team) ? (
-          <div style={{ ...rounded(13, 700), width: 14, flexShrink: 0, textAlign: 'center', color: secondary, opacity: 0.45 }}>
+          <div style={{ ...rounded(13, 700), width: 13, flexShrink: 0, textAlign: 'center', color: `color-mix(in srgb, ${secondary} 60%, transparent)` }}>
             {teamShortName(character.team)}
           </div>
         ) : null}
@@ -172,28 +168,25 @@ function CompactPlayerCard({ index }: { index: number }) {
         >
           <CachedImage url={character.imageURL} size={size} grayscale={hide} />
         </div>
-      </div>
-      <div
-        data-tour={first ? 'card.tags' : undefined}
-        style={{
-          display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '6px 4px',
-          background: 'var(--mainbg)', flex: 1,
-        }}
-      >
-        {(reminders ?? []).map((r, i) => (
-          <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
-        ))}
         <button
+          aria-label={t('加标签')}
           onClick={() => openTagPicker(index)}
           data-tour={first ? 'card.plus' : undefined}
-          style={{
-            width: 28, height: 28, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          }}
+          style={{ width: 30, height: 48, color: secondary, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
         >
-          <SFIcon name="plus" size={22} weight="semibold" />
+          <SFIcon name="plus" size={24} weight="bold" />
         </button>
       </div>
+      {reminders?.length ? (
+        <div
+          data-tour={first ? 'card.tags' : undefined}
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '6px 4px', background: 'var(--mainbg)' }}
+        >
+          {reminders.map((r, i) => (
+            <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }

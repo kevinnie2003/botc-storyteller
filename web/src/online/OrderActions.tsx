@@ -13,7 +13,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
 import { ANY_COUNT, CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessMarks } from '../net/choose'
 import { guessChoose } from '../net/guessChoose'
-import { addSeatReminder } from '../overlays/TagPicker'
+import { addSeatReminder, staleSeats, takeSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
 
@@ -127,6 +127,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
  */
 function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; picks: number[] }) {
   const states = useGame((s) => s.playersStates)
+  const alive = useGame((s) => s.playersIsAlive)
   const reminders = useGame((s) => s.allReminders)
   const firstNight = useGame((s) => s.firstNightOrder)
   const characters = useGame((s) => s.characters)
@@ -139,7 +140,16 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
   const marks = guessed.length ? guessed : abilityMarks(card?.ability ?? '', firstNight).map((effect) => ({ effect, pick: undefined, one: false }))
   const has = (p: number, effect: string) => !!states[p]?.some((r) => r.from === name && r.effect === effect)
   const label = (list: number[]) => list.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
-  return marks.flatMap(({ effect, pick, one }) => {
+  // 这个角色的标记还留在以前选的人身上（投毒者换了人）：给一个按钮拿掉
+  const stale = [...new Set(marks.map((m) => m.effect))].flatMap((effect) => {
+    const old = staleSeats({ playersStates: states, playersIsAlive: alive }, { from: name, effect, playerId: seat }).filter((p) => !picks.includes(p))
+    return old.length ? [(
+      <button key={`old-${effect}`} style={chip} onClick={() => takeSeatReminder(old, { from: name, effect, playerId: seat })}>
+        {t('移除 {seats} 的“{effect}”', { seats: label(old), effect })}
+      </button>
+    )] : []
+  })
+  const add = marks.flatMap(({ effect, pick, one }) => {
     const reminder = own.find((r) => r.effect === effect)
       ?? (guessed.length ? undefined : { from: name, effect, team: card ? team2Int(card.team) : 3, isGlobal: false, playerId: seat, isReversed: false })
     if (!reminder) return []
@@ -149,7 +159,7 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
         style={{ ...chip, background: 'var(--ink)', color: 'var(--mainbg)' }}
         onClick={() => addSeatReminder(targets, { ...reminder, playerId: seat })}
       >
-        {t('给 {seats} 放上“{effect}”', { seats: label(targets), effect })}
+        {t('给 {seats} 加上“{effect}”', { seats: label(targets), effect })}
       </button>
     )
     // 按顺序的：只放在第几个点的人身上
@@ -159,6 +169,7 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
     const missing = picks.filter((p) => !has(p, effect))
     return missing.length ? [button(missing)] : []
   })
+  return [...add, ...stale]
 }
 
 /** 让他在手机上选：选几个人、几个角色，能选哪种角色，不能选自己、只选活的或死的、不能选上一晚的，可以不发动、附带一句话 */
@@ -248,7 +259,7 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
               </div>
             ) : null}
             {roles > 1 ? (
-              <CheckRow style={divider} on={!!opts.oneEach} title={t('每种类型只能选一个')} hint={t('再点同类型的会换掉前一个')} onClick={() => update({ oneEach: !opts.oneEach })} />
+              <CheckRow style={divider} on={!!opts.oneEach} title={t('每种类型只能选一个')} hint={t('再点同类型的会替换前一个')} onClick={() => update({ oneEach: !opts.oneEach })} />
             ) : null}
             {many && count < ANY_COUNT ? (
               <CheckRow style={divider} on={!!opts.fewer} title={t('可以少选')} hint={t('不勾就要选满才能确认')} onClick={() => update({ fewer: !opts.fewer })} />

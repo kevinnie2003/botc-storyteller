@@ -8,7 +8,8 @@ import { HFlow } from '../setup/cards'
 import { useCompact } from '../ui/compact'
 // 不用 <textarea>：iPhone 的 Safari 会在上面弹“自动填充联系人”。可编辑的 div 自己跟着字数长高
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { MobilePage } from '../mobile/MobilePage'
+import { registerUndo } from '../game/undo'
+import { CloseButton, MobilePage } from '../mobile/MobilePage'
 import { OverlayLayer, edgeBorder, panelHeight, stroke } from './common'
 import { t } from '../i18n'
 
@@ -34,6 +35,9 @@ function WordGroup({ words, onAdd }: { words: string[]; onAdd: (w: string) => vo
 
 const divider = <div style={{ height: 3, background: 'var(--ink)', flexShrink: 0 }} />
 
+/** 撤销关闭时，把字带回重新打开的记事本 */
+let restored = ''
+
 function NotepadView() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const playable = useGame((s) => s.playableCharacters)
@@ -41,7 +45,13 @@ function NotepadView() {
   const predefinedTags = useGame((s) => s.predefinedTags)
   const notepadTags = useSettings((s) => s.notepadTags)
   const [showPredefinedTags, setShowPredefinedTags] = useState(true)
-  const [noteText, setNoteText] = useState('')
+  const [noteText, setNoteText] = useState(() => { const x = restored; restored = ''; return x })
+  const close = () => setGame({ showNotepad: false })
+  // 点外面关掉可能是误点：写了字的给一个“撤销”，点了连字一起打开
+  const closeByAccident = () => {
+    close()
+    if (noteText.trim()) registerUndo(t('记事本已关闭'), () => { restored = noteText; setGame({ showNotepad: true }) })
+  }
   const compact = useCompact()
 
   // iPad 版的 predefinedTags 一开始就是设置里的常用词
@@ -130,7 +140,7 @@ function NotepadView() {
   }
 
   return (
-    <OverlayLayer zIndex={13} background="var(--mainbg)" onDoubleTapBackground={() => setGame({ showNotepad: false })}>
+    <OverlayLayer zIndex={13} background="var(--mainbg)" onClose={closeByAccident}>
       <div
         data-tour="notepad.panel"
         style={{
@@ -138,6 +148,7 @@ function NotepadView() {
           display: 'flex', overflow: 'hidden', ...stroke(3, 20),
         }}
       >
+        <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 1 }}><CloseButton onClick={close} /></div>
         <div style={{
           width: showPredefinedTags ? 200 : 0, flexShrink: 0, overflow: 'hidden',
           transition: 'width .5s ease-in-out',
@@ -160,7 +171,7 @@ function NotepadView() {
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 10px' }}>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '56px 10px 0' }}>
             <div style={{ flex: 1 }} />
             <PlainTextArea
               value={noteText}

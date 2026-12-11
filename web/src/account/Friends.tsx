@@ -210,14 +210,14 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
   }, [friend.id, friend.privateStats])
   const remove = () => showAlert({
     title: t('删除好友 {name}？', { name: friend.name }),
-    message: t('双方都会从好友里删掉，之后一起玩也不会再自动加回来。想再加可以发好友链接。'),
+    message: t('双方都会从好友里删除，之后一起玩也不会再自动加回来。想再加可以发好友链接。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {
         label: t('删除'), role: 'destructive', action: () => {
           removeFriend(friend.id)
             .then(() => { window.dispatchEvent(new Event('friends-changed')); onBack() })
-            .catch((e: Error) => showAlert({ title: t('没有删掉'), message: e.message, buttons: [{ label: t('好') }] }))
+            .catch((e: Error) => showAlert({ title: t('没有删除'), message: e.message, buttons: [{ label: t('好') }] }))
         },
       },
     ],

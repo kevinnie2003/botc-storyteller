@@ -36,7 +36,7 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 2. **Player count**: tap the gear and use + − to set the number of players.
 3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
 4. **Deal characters**: hand the tablet around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
-5. **Start the game**: once everyone has a character, tap "Start game" in the gear panel to begin the first night.
+5. **Start the game**: once everyone has a character, tap "Start game" below the cards to begin the first night.
 6. **Night**: wake characters in night order. Show info by building a sentence in the notepad, or send it to the player's phone.
 7. **Day**: tap the sun for dawn, then nominate, vote and execute. Tap a seat number to mark death or revive.
 8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
@@ -61,9 +61,10 @@ Phones get their own layout: cards on top, the night order or voting panel below
 
 ### Gestures
 
-- Pop-up panels (character picker, reminders, notepad, game log and so on): double-tap outside the panel to close it.
-- Reminders on a card: double-tap to remove, long press for 1 second to flip upside down.
-- Timer: tap to pause or resume, double-tap to reset, long press to set a countdown.
+- Pop-up panels (character picker, reminders, notepad, game log and so on): close with the ✕ at the top right, or on a large screen by tapping outside.
+- Reminders on a card: tap one, then "Remove" or "Flip". Double-tap removes and a 1-second long press flips right away.
+- Night order: tap "Next" at the bottom to go down the order, or tap any row. Rows already called fade and get a ✓.
+- Timer: tap it to pause, reset or pick a countdown.
 - Mistakes: tap "Undo" when it appears at the bottom of the screen.
 
 ## Online play

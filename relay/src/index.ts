@@ -924,7 +924,7 @@ export class Room extends DurableObject<Env> {
 
   private closeAll() {
     for (const ws of this.sockets()) {
-      this.send(ws, { type: 'error', code: 'closed', message: '说书人关掉了房间' })
+      this.send(ws, { type: 'error', code: 'closed', message: '说书人关闭了房间' })
       try { ws.close(1000, 'closed') } catch { /* 已经断了 */ }
     }
   }
@@ -935,7 +935,7 @@ export class Room extends DurableObject<Env> {
     try { msg = JSON.parse(raw) as ClientMessage } catch { return }
     const data = await this.load()
     if (!data) {
-      this.send(ws, { type: 'error', code: 'no-room', message: '没有这个房间，可能已经关掉或者过期了' })
+      this.send(ws, { type: 'error', code: 'no-room', message: '没有这个房间，可能已经关闭或者过期了' })
       ws.close(1000, 'no room')
       return
     }

@@ -4,20 +4,22 @@ import { askGoDay, askGoNight } from './phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { openWhisperList, useHost } from '../net/host'
+import { t } from '../i18n'
 
-function MenuButton({ icon, tour, onClick, color, style, badge }: {
+function MenuButton({ icon, label, tour, onClick, style, badge }: {
   icon: string
+  label?: string
   tour: string
   onClick: () => void
-  color?: string
   style?: React.CSSProperties
   badge?: number
 }) {
   return (
     <button
       data-tour={tour}
+      aria-label={label}
       onClick={onClick}
-      style={{ width: 64, color: color ?? 'var(--ink)', display: 'flex', justifyContent: 'center', flexShrink: 0, position: 'relative', ...style }}
+      style={{ width: 64, color: 'var(--ink)', display: 'flex', justifyContent: 'center', flexShrink: 0, position: 'relative', ...style }}
     >
       <SFIcon name={icon} size={30} />
       {badge ? (
@@ -51,7 +53,7 @@ export function MenuView({ onExit }: { onExit: () => void }) {
         ? <MenuButton icon="bubble.left.and.bubble.right" tour="menu.whispers" onClick={openWhisperList} badge={unread} style={{ marginBottom: 35 }} />
         : <MenuButton icon="rectangle.and.pencil.and.ellipsis" tour="menu.notepad" onClick={() => setGame({ showNotepad: true })} style={{ marginBottom: 35 }} />}
       <MenuButton icon="gearshape" tour="menu.gear" onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} style={{ marginBottom: 35 }} />
-      <MenuButton icon="x.circle" tour="menu.exit" onClick={onExit} color="#ff3b30" style={{ marginBottom: 30 }} />
+      <MenuButton icon="chevron.left" label={t('离开小镇')} tour="menu.exit" onClick={onExit} style={{ marginBottom: 30 }} />
     </div>
   )
 }

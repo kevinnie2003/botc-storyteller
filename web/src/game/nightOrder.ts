@@ -1,5 +1,5 @@
 // 夜晚唤醒顺序（纯函数）：说书人的夜晚顺序面板（panels/OrderView）和旁观的人看的（说书人这边排好发过去）都用这一份
-import type { Character, OrderInfo } from './types'
+import type { Character, GameLogEntry, OrderInfo } from './types'
 import { demonInfo, minionInfo } from './builtins'
 
 /**
@@ -51,4 +51,36 @@ export function nightOrder(seats: Character[], playable: Character[], firstNight
     ],
     unassigned: new Set(unassignedCharacters.map((c) => c.name)),
   }
+}
+
+/** 夜晚顺序里的一行是谁：同一个座位换了角色算另一行 */
+export const nightRowKey = (r: { playerID: number; characterName: string }) => `${r.playerID}|${r.characterName}`
+
+/** 今晚（最后一次入夜之后）叫过谁、谁死了，都从整局记录现算，刷新、换设备也在 */
+export function tonight(logs: GameLogEntry[]): { woken: Set<string>; died: Set<number> } {
+  let from = logs.length
+  while (from > 0 && logs[from - 1].type !== 9 && logs[from - 1].type !== 10 && logs[from - 1].type !== 11) from--
+  const woken = new Set<string>()
+  const died = new Set<number>()
+  for (const l of logs.slice(from)) {
+    if (l.type === 2) woken.add(nightRowKey({ playerID: l.messager - 1, characterName: l.characterName }))
+    if (l.type === 6 && l.playerNumbers?.[0]) died.add(l.playerNumbers[0] - 1)
+  }
+  return { woken, died }
+}
+
+/**
+ * 点“下一个”时跳过的死人：入夜前就死了、能力也不是死后用的。今晚刚死的（守鸦人）、能力写着死后还有用的、
+ * 挂着“保留能力”这类标记的（亡骨魔杀死的爪牙）不跳。只是不自动叫到，列表里照样能点
+ */
+export function restsWhenDead(ability: string, effects: string[]): boolean {
+  if (effects.some((e) => /(保留|恢复|有).{0,2}能力|(has|keeps?|regains?) ability/i.test(e) && !/没有/.test(e))) return false // i18n-ignore 比较的是剧本里的字
+  return !/死亡后|死后|即使.{0,6}死|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 同上
+}
+
+/** “下一个”是谁：正在叫的那行往后找；没有正在叫的，就从今晚叫过的最后一个往后。叫过的不再叫（回头点了前面的人也一样） */
+export function nextToWake(rows: OrderInfo[], awake: number, woken: Set<string>, skip: (r: OrderInfo) => boolean): OrderInfo | undefined {
+  let at = rows.findIndex((r) => r.playerID === awake)
+  if (at < 0) rows.forEach((r, i) => { if (woken.has(nightRowKey(r))) at = i })
+  return rows.slice(at + 1).find((r) => !woken.has(nightRowKey(r)) && !skip(r))
 }

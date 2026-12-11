@@ -103,7 +103,7 @@ function phaseLines(evs: SeatEvent[], who: Who, seat: number): React.ReactNode[]
   for (const e of evs) {
     if (e.k === 'role') out.push(<>{e.enter ? t('作为旅行者入场') : t('变成了')} <b style={{ color: e.team !== undefined ? teamIdColor(e.team) : undefined }}>{e.card}</b></>)
     else if (e.k === 'turned') out.push(<b>{e.side === 'evil' ? t('转为邪恶') : t('转为善良')}</b>)
-    else if (e.k === 'mark') out.push(<>{t('被放上“{tag}”', { tag: e.tag })}<span style={{ color: dim(55) }}>{t('（{from}）', { from: e.from })}</span></>)
+    else if (e.k === 'mark') out.push(<>{t('被加上“{tag}”', { tag: e.tag })}<span style={{ color: dim(55) }}>{t('（{from}）', { from: e.from })}</span></>)
     else if (e.k === 'pick') out.push(<>{t('选了')} {e.seats.map((n, k) => <Fragment key={k}>{k ? t('、') : ''}<Ref n={n} who={who} /></Fragment>)}{e.seats.length && e.roles.length ? t('、') : ''}{e.roles.join(t('、'))}</>)
     else if (e.k === 'nominate' && self(e)) out.push(<>{t('提名了自己')}{votesText(e.votes, e.out)}{outcome(e.out, true)}</>)
     else if (e.k === 'nominate') out.push(<>{e.exile ? t('要流放##时间线') : t('提名##时间线')} <Ref n={e.target} who={who} />{votesText(e.votes, e.out)}{outcome(e.out, false)}</>)

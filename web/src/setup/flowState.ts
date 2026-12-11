@@ -89,7 +89,7 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
     if (count !== playerCount) {
       showAlert({
         title: t('牌数不对，还不能开抽'),
-        message: t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。点牌选中或去掉，让牌数和人数一样再开抽。', { count, players: playerCount }),
+        message: t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。点牌选中或取消，让牌数和人数一样再开抽。', { count, players: playerCount }),
         buttons: [{ label: t('好'), role: 'cancel' }],
       })
       return

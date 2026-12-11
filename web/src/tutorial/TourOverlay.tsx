@@ -20,7 +20,7 @@ export interface TourStep {
   prepare?: () => void
   /** 圈出来的地方可以真的点 */
   interactive?: boolean
-  /** 整个屏幕都能点（比如要教“双击面板外面的空白处关掉”） */
+  /** 整个屏幕都能点（比如要教点面板外面关掉） */
   freeTaps?: boolean
   /** 动手的一步：做完自动进入下一步 */
   done?: () => boolean

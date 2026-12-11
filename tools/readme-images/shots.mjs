@@ -109,7 +109,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok', name) } c
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
-  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); localStorage.setItem('RoomPushHint', Notification.permission); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
+  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }
 const st = await ctx(1180, 820)
@@ -179,7 +179,7 @@ for (let s = 0; s < 8; s++) {
     if (m.type !== 'inbox') return
     for (const x of m.messages) {
       if (!x.readAt && x.kind !== 'choose' && x.kind !== 'ask') ws.send(JSON.stringify({ type: 'ack', id: x.id }))
-      // 投毒者让他选时选 6号（夜晚顺序那一行就会出现“给 6号 放上‘中毒’”）
+      // 投毒者让他选时选 6号（夜晚顺序那一行就会出现“给 6号 加上‘中毒’”）
       if (s === seatPoisoner && x.kind === 'choose' && !x.picks && !answered.has(x.id)) { answered.add(x.id); ws.send(JSON.stringify({ type: 'respond', id: x.id, picks: [seatB] })) }
     }
   })
@@ -256,12 +256,12 @@ await step('fortune teller info', async () => {
   await st.evaluate(async (text) => { (await import('/src/net/host.ts')).sendText(1, text) }, L.says.ft[0])
   await pA.waitForTimeout(1500); await pA.getByText(T('知道了')).click().catch(() => {})
 })
-// 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 放上‘中毒’”
+// 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 加上‘中毒’”
 await step('poisoner pick', async () => {
   await (await rowButton(L.board[3], T('让他选'))).click(); await st.waitForTimeout(800)
   await st.getByText(sendTo(seatPoisoner), { exact: true }).last().click(); await st.waitForTimeout(1500)
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
-  const mark = T('给 {seats} 放上“{effect}”').replace('{seats}', T('{n}号').replace('{n}', String(seatB + 1))).replace('{effect}', L.marks[2][2])
+  const mark = T('给 {seats} 加上“{effect}”').replace('{seats}', T('{n}号').replace('{n}', String(seatB + 1))).replace('{effect}', L.marks[2][2])
   await st.getByText(mark, { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await st.waitForTimeout(600); await snap(st, { path: D + 'phone-mark.png' })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
@@ -291,7 +291,7 @@ await step('whispers', async () => {
   await st.waitForTimeout(500); await clear(); await snap(st, { path: D + 'phone-chat.png' })
   await st.getByText(T('展示'), { exact: true }).last().click(); await st.waitForTimeout(600)
   await snap(st, { path: D + 'phone-show.png' })
-  await st.getByText(T('点一下关掉'), { exact: true }).click(); await st.waitForTimeout(300)
+  await st.getByText(T('点一下关闭'), { exact: true }).click(); await st.waitForTimeout(300)
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeWhisper(); h.closeWhisperList() })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })

@@ -3,10 +3,10 @@ import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
 import { teamIdColor } from '../game/teams'
-import { getImageURL, openTagPicker, removeGlobalReminder, reverseGlobalReminder } from '../game/actions'
+import { getImageURL, openTagPicker } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
-import { usePress } from '../ui/gestures'
+import { useChipPress } from './chipMenu'
 import { mono, rounded } from '../ui/kit'
 import { PlayerCard } from './PlayerCard'
 import { CircleTownView } from './CircleTownView'
@@ -19,11 +19,7 @@ function GlobalChip({ reminder, reminderIndex, compact = false }: { reminder: Re
   const tagColor = hide ? 'var(--neutralTeam)' : teamIdColor(reminder.team)
   const imageURL = getImageURL(reminder.from, characters)
   const hasNumber = reminder.playerId >= 0
-  const press = usePress({
-    onDoubleTap: () => removeGlobalReminder(reminderIndex),
-    onLongPress: () => reverseGlobalReminder(reminderIndex),
-    longPressSeconds: 1,
-  })
+  const press = useChipPress('global', reminderIndex)
   // 手机版小一号：高 38，图标 34
   const h = compact ? 38 : 54
   const icon = compact ? 34 : 48
@@ -62,6 +58,21 @@ function GlobalChip({ reminder, reminderIndex, compact = false }: { reminder: Re
 function GlobalTags() {
   const globalStates = useGame((s) => s.globalStates)
   const compact = useCompact()
+  // 手机上一个都没放时只是一个小按钮（排在卡片下面），不占顶上一整行
+  if (compact && globalStates.length === 0) {
+    return (
+      <button
+        data-tour="globalTags"
+        onClick={() => openTagPicker(-2)}
+        style={{
+          ...rounded(14, 800), color: 'var(--ink)', background: 'var(--mainbg)', alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 5,
+          height: 34, padding: '0 14px 0 10px', borderRadius: 17, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)',
+        }}
+      >
+        <SFIcon name="plus" size={16} weight="bold" />{t('全局标签')}
+      </button>
+    )
+  }
   return (
     <div
       data-tour="globalTags"
@@ -103,16 +114,18 @@ export function PlayersView({ numCols, forceGrid = false }: { numCols: number; f
   const total = useGame((s) => s.playersAssignedCharacters.length)
   const circleLayout = useSettings((s) => s.circleLayout)
   const compact = useCompact()
+  const hasGlobal = useGame((s) => s.globalStates.length > 0)
   // 手机版：圆桌照常；网格固定两列，间距小一些
   if (compact && !(circleLayout && !forceGrid)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-        <GlobalTags />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+        {hasGlobal ? <GlobalTags /> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start', gap: 8 }}>
           {Array.from({ length: count }, (_, index) => (
             <div key={index} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={index} /></div>
           ))}
         </div>
+        {hasGlobal ? null : <GlobalTags />}
       </div>
     )
   }

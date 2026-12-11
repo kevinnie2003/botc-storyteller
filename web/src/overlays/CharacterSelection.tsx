@@ -10,7 +10,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { MobilePage } from '../mobile/MobilePage'
-import { OverlayLayer, panelHeight, stroke } from './common'
+import { OverlayLayer, PanelHeader, panelHeight, stroke } from './common'
 import { t } from '../i18n'
 
 const sameCharacter = (a: Character, b: Character) =>
@@ -68,6 +68,8 @@ export function CharacterSelection() {
   return show ? <CharacterSelectionView /> : null
 }
 
+const pageTitle = (slot: number) => (slot > 20 ? t('恶魔伪装 {n}', { n: slot - 20 }) : t('为{n}号选角色', { n: slot + 1 }))
+
 function CharacterSelectionView() {
   const compact = useCompact()
   // 和 iPad 版一样，打开时算一次
@@ -88,23 +90,26 @@ function CharacterSelectionView() {
     }
   })
 
+  const slot = useGame((s) => s.currentSelectedPlayerID)
+  const close = () => setGame({ selectNewCharacter: false })
+
   if (compact) return <PhoneCharacterSelection sections={lists.sections} selectedNames={lists.selectedNames} />
 
   return (
     <OverlayLayer
       zIndex={11}
       background="color-mix(in srgb, var(--mainbg) 30%, transparent)"
-      onDoubleTapBackground={() => setGame({ selectNewCharacter: false })}
+      onClose={close}
     >
       <div style={{
         position: 'relative', width: 800, height: panelHeight, background: 'var(--mainbg)',
-        overflowY: 'auto', overflowX: 'hidden', ...stroke(3, 20),
+        display: 'flex', flexDirection: 'column', overflow: 'hidden', ...stroke(3, 20),
       }}>
-        {/* ScrollView 里的标题和网格之间都隔着默认的 8 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {lists.sections.map(([title, chars]) => (
+        <PanelHeader title={pageTitle(slot)} onClose={close} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {lists.sections.map(([title, chars]) => (chars.length === 0 ? null : (
           <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ ...rounded(30, 700), padding: '16px 36px', display: 'flex' }}>{title}</div>
+            <div style={{ ...rounded(22, 800), padding: '16px 24px 0', display: 'flex', flexShrink: 0 }}>{title}</div>
             <div style={{
               display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', columnGap: 10, rowGap: 20,
               padding: 16,
@@ -114,7 +119,7 @@ function CharacterSelectionView() {
               ))}
             </div>
           </div>
-        ))}
+        )))}
         </div>
       </div>
     </OverlayLayer>
@@ -143,10 +148,9 @@ const sectionColors = ['var(--townsfolk)', 'var(--outsider)', 'var(--minion)', '
 
 function PhoneCharacterSelection({ sections, selectedNames }: { sections: [string, Character[]][]; selectedNames: string[] }) {
   const slot = useGame((s) => s.currentSelectedPlayerID)
-  const title = slot > 20 ? t('恶魔伪装 {n}', { n: slot - 20 }) : t('为{n}号选角色', { n: slot + 1 })
   return (
     <MobilePage
-      title={title}
+      title={pageTitle(slot)}
       zIndex={111}
       onClose={() => setGame({ selectNewCharacter: false })}
       bodyStyle={{ padding: '6px 12px calc(20px + env(safe-area-inset-bottom))', gap: 6 }}

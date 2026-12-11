@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import { usePress } from '../ui/gestures'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
+import { rounded } from '../ui/kit'
+import { CloseButton } from '../mobile/MobilePage'
 
 /** iOS 系统颜色 */
 export const systemRed = 'light-dark(#ff3b30, #ff453a)'
@@ -31,16 +33,42 @@ export const edgeBorder = (w: number, edges: Edge[], color = 'var(--ink)'): stri
 export const SAFE_TOP = 32
 export const SAFE_BOTTOM = 25
 
+/**
+ * 以前要双击外面才关，习惯了的人还会点两下：第一下关掉了面板，第二下会点到下面的座位号（弹出死亡确认）。
+ * 关掉后这一小会儿的点击都不算
+ */
+export function swallowTaps(ms = 350) {
+  const stop = (e: Event) => { e.stopPropagation(); e.preventDefault() }
+  const kinds = ['pointerdown', 'pointerup', 'click'] as const
+  // 等这一下点完再挡
+  window.setTimeout(() => {
+    for (const k of kinds) window.addEventListener(k, stop, true)
+    window.setTimeout(() => { for (const k of kinds) window.removeEventListener(k, stop, true) }, ms)
+  })
+}
+
+/** 大屏弹出面板的标题栏：左边标题，右边可以放按钮，最右边 ✕ */
+export function PanelHeader({ title, onClose, children }: { title: React.ReactNode; onClose: () => void; children?: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px 12px 22px', flexShrink: 0, borderBottom: '3px solid var(--ink)' }}>
+      <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0 }}>{title}</div>
+      {children}
+      <CloseButton onClick={onClose} />
+    </div>
+  )
+}
+
 /** 盖满整个窗口的一层，没打开时什么都不画 */
-export function OverlayLayer({ zIndex, children, onDoubleTapBackground, background, ignoresSafeArea = false }: {
+export function OverlayLayer({ zIndex, children, onClose, background, ignoresSafeArea = false }: {
   zIndex: number
   children: React.ReactNode
-  onDoubleTapBackground?: () => void
+  /** 点一下面板外面就关掉 */
+  onClose?: () => void
   background: string
   /** 内容自己处理安全区（比如全屏的 ScrollView 自己留上下的空），按整个屏幕摆 */
   ignoresSafeArea?: boolean
 }) {
-  const press = usePress({ onDoubleTap: onDoubleTapBackground })
+  const press = usePress({ onTap: () => { if (onClose) { swallowTaps(); onClose() } } })
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center',

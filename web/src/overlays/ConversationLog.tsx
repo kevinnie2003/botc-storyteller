@@ -5,118 +5,83 @@ import type { GameLogEntry } from '../game/types'
 import { deathKinds, isExile, type DeathKind } from '../game/deaths'
 import { teamIdColor } from '../game/teams'
 import { rounded } from '../ui/kit'
-import { edgeBorder, stroke, systemGreen, systemRed } from './common'
+import { stroke, systemGreen, systemRed } from './common'
 import { t } from '../i18n'
 
 /** 记录里存的说书人名字是中文（数据），显示时换成当前语言 */
 const shownName = (name: string) => (name === '说书人' ? t('说书人') : name) // i18n-ignore 比较的是存下来的数据
 
-/** 字号和圆圈大小：默认是 iPad 的，手机上整体缩小、一行放不下就换行 */
-interface LogSize { font: number; circle: number; boxPad: number; boxed: number; band: number; big: number; mid: number; wrap: boolean }
-const IPAD: LogSize = { font: 20, circle: 40, boxPad: 10, boxed: 50, band: 16, big: 30, mid: 25, wrap: false }
-const PHONE: LogSize = { font: 16, circle: 30, boxPad: 7, boxed: 38, band: 10, big: 22, mid: 18, wrap: true }
+/** 字号和标签大小：大屏、存长图一套，手机小一号 */
+interface LogSize { font: number; chip: number; pad: number; head: number }
+const IPAD: LogSize = { font: 18, chip: 30, pad: 8, head: 20 }
+const PHONE: LogSize = { font: 15, chip: 25, pad: 6, head: 17 }
 const SizeCtx = createContext<LogSize>(IPAD)
 const useSize = () => useContext(SizeCtx)
 
-function PlayerNumberCircle({ playerNumber, playerTeam }: { playerNumber: number; playerTeam: number }) {
+const ink = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
+
+/** 座位号圆圈；说书人（21）写“说” */
+function Num({ n, team }: { n: number; team: number }) {
   const z = useSize()
-  const isPlayer = playerNumber < 21
   return (
-    <span style={{ padding: '0 2px', flexShrink: 0 }}>
-      <span style={{
-        ...rounded(z.font, 600), color: 'var(--goodTextBg)', width: z.circle, height: z.circle, borderRadius: '50%',
-        background: teamIdColor(playerTeam), display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>{isPlayer ? playerNumber : t('说')}</span>
-    </span>
+    <span style={{
+      ...rounded(z.font - 1, 800), color: 'var(--goodTextBg)', minWidth: z.chip, height: z.chip, borderRadius: z.chip / 2, flexShrink: 0,
+      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    }}>{n < 21 ? n : t('说')}</span>
   )
 }
 
-function PlayerCharacterBox({ playerCharacter, playerTeam }: { playerCharacter: string; playerTeam: number }) {
-  const z = useSize()
-  return (
-    <span style={{ padding: '0 2px', flexShrink: 0 }}>
-      <span style={{
-        ...rounded(z.font, 600), color: 'var(--goodTextBg)', padding: `0 ${z.boxPad}px`, height: z.circle, borderRadius: 10,
-        background: teamIdColor(playerTeam), display: 'flex', alignItems: 'center', whiteSpace: 'nowrap',
-      }}>{shownName(playerCharacter)}</span>
-    </span>
-  )
-}
-
-/**
- * 一名玩家：座位号加角色合成一个标签“2 | 占卜师”，比原版分开的号码圈加角色框省地方。
- * num 为空或者是说书人时只显示角色
- */
+/** 一名玩家：座位号加角色合成一个标签“2 | 占卜师”。num 为空或者是说书人时只显示角色 */
 function Who({ num, name, team }: { num?: number; name: string; team: number }) {
   const z = useSize()
-  const hasNum = num !== undefined && num < 21
-  if (!hasNum) return <PlayerCharacterBox playerCharacter={name} playerTeam={team} />
+  const hasNum = num !== undefined && num > 0 && num < 21
   return (
-    <span style={{ padding: '0 2px', flexShrink: 0 }}>
-      <span style={{
-        ...rounded(z.font, 600), color: 'var(--goodTextBg)', height: z.circle, borderRadius: 10,
-        background: teamIdColor(team), display: 'flex', alignItems: 'center', whiteSpace: 'nowrap',
-      }}>
+    <span style={{
+      ...rounded(z.font, 700), color: 'var(--goodTextBg)', height: z.chip, borderRadius: 8, flexShrink: 0,
+      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap',
+    }}>
+      {hasNum ? (
         <span style={{
-          ...rounded(z.font, 800), padding: `0 ${z.boxPad - 1}px 0 ${z.boxPad + 1}px`, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
+          ...rounded(z.font, 800), padding: `0 ${z.pad - 1}px 0 ${z.pad}px`, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
           borderRight: '1.5px solid color-mix(in srgb, var(--goodTextBg) 55%, transparent)',
         }}>{num}</span>
-        <span style={{ padding: `0 ${z.boxPad + 1}px 0 ${z.boxPad - 1}px` }}>{shownName(name)}</span>
-      </span>
+      ) : null}
+      <span style={{ padding: `0 ${z.pad}px` }}>{shownName(name)}</span>
     </span>
   )
 }
 
-/** HStack + .frame(maxWidth: .infinity, alignment: ...)；手机上放不下就换行 */
-const row = (z: LogSize, justify: 'flex-start' | 'center' | 'flex-end', extra?: React.CSSProperties): React.CSSProperties => ({
-  display: 'flex', alignItems: 'center', justifyContent: justify, gap: 8, width: '100%',
-  ...(z.wrap ? { flexWrap: 'wrap', rowGap: 4 } : null), ...extra,
-})
-
-/** 带框的一段：.padding(.horizontal, 10).frame(minHeight: 50).overlay(RoundedRectangle(10).stroke(lineWidth: 2)) */
-const boxed = (z: LogSize, minHeight = z.boxed): React.CSSProperties => ({
-  display: 'flex', alignItems: 'center', gap: 2, padding: z.wrap ? '4px 8px' : '0 10px', minHeight, minWidth: 0, ...stroke(2, 10),
-  ...(z.wrap ? { flexWrap: 'wrap', rowGap: 4, overflowWrap: 'anywhere' } : null),
-})
-
-/** 上下两条线的一行：.padding().frame(maxWidth: .infinity).border(top, bottom).padding(.vertical, v) */
-function Banded({ children, line, inner, outer, wrap }: {
-  children: React.ReactNode
-  line: number
-  inner: string | number
-  outer: number
-  wrap?: boolean
-}) {
+/** 一条记录一行：左边是谁，后面写发生了什么，放不下才折行 */
+function Line({ children, right, gap = false }: { children: React.ReactNode; right?: boolean; /** 和上面隔开一点（提名、死亡这些大事） */ gap?: boolean }) {
   const z = useSize()
-  // 手机上一律可以换行
-  const w = wrap || z.wrap
   return (
-    <div style={{ padding: `${outer}px 0`, width: '100%' }}>
-      <div style={{ padding: inner, boxShadow: edgeBorder(line, ['top', 'bottom']), display: 'flex', justifyContent: 'center' }}>
-        <div style={{
-          display: w ? 'inline-flex' : 'flex', flexWrap: w ? 'wrap' : 'nowrap', alignItems: 'center',
-          justifyContent: z.wrap ? 'center' : undefined, columnGap: w ? 2 : 4, rowGap: 8, maxWidth: '100%', minWidth: 0,
-        }}>
-          {children}
-        </div>
-      </div>
+    <div style={{
+      ...rounded(z.font, 600), lineHeight: 1.35, color: 'var(--ink)', display: 'flex', flexWrap: right ? 'nowrap' : 'wrap', alignItems: 'center',
+      justifyContent: right ? 'flex-end' : 'flex-start', columnGap: 7, rowGap: 4, width: '100%', padding: gap ? '7px 0 3px' : '3px 0', overflowWrap: 'anywhere',
+    }}>{children}</div>
+  )
+}
+
+const strong = (text: string, color = 'var(--ink)') => <span style={{ fontWeight: 800, color }}>{text}</span>
+
+/** “中毒（4 投毒者）”：标签写来源的阵营色，后面淡淡写是谁放的 */
+function Tag({ effect, team, from, seat }: { effect: string; team: number; from: string; seat?: number }) {
+  return (
+    <span>
+      {strong(effect, teamIdColor(team))}
+      {from ? <span style={{ color: ink(60) }}>{t('（{who}）', { who: `${seat ? `${seat} ` : ''}${shownName(from)}` })}</span> : null}
+    </span>
+  )
+}
+
+/** 阶段的标题：两边一条细线，中间写第几夜、第几天 */
+function PhaseHead({ text }: { text: string }) {
+  const z = useSize()
+  const line = <span style={{ flex: 1, height: 2, background: ink(30) }} />
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 0 6px', width: '100%' }}>
+      {line}<span style={rounded(z.head, 900)}>{text}</span>{line}
     </div>
-  )
-}
-
-function Word({ text, weight = 700, color = 'var(--ink)' }: { text: string; weight?: number; color?: string }) {
-  const z = useSize()
-  return <span style={{ ...rounded(z.font, weight), color, padding: z.wrap ? 3 : 5, whiteSpace: 'pre' /* 保留结尾的空格，和 SwiftUI 的 Text 一样 */ }}>{text}</span>
-}
-const word = (text: string, weight = 700, color = 'var(--ink)'): React.ReactNode => <Word text={text} weight={weight} color={color} />
-
-/** "获得标签: " + 标签（来源阵营色）+ "，来源为：" */
-function TagText({ prefix, message, team }: { prefix: string; message: string; team: number }) {
-  const z = useSize()
-  return (
-    <span style={{ ...rounded(z.font, 600), color: 'var(--ink)' }}>
-      {prefix}<span style={{ color: teamIdColor(team) }}>{message}</span>{t('，来源为：')}
-    </span>
   )
 }
 
@@ -129,8 +94,6 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
   /** 死亡记录：白天被处决、被流放的写出来，其他写“死亡” */
   deathKind?: DeathKind
 }) {
-  const z = useSize()
-  const t20 = (weight: number, color = 'var(--ink)'): React.CSSProperties => ({ ...rounded(z.font, weight), color })
   const teams = entry.playerTeams ?? []
   const chars = entry.playerCharacters ?? []
   const nums = entry.playerNumbers ?? []
@@ -138,150 +101,91 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
   const team1 = teams[1] ?? 5
   const char0 = chars[0] ?? ''
   const char1 = chars[1] ?? ''
+  // 标签是谁放的：有座位的写座位号（记录里从 0 数，-1、-2 是没有座位的）
+  const source = nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined
 
   switch (entry.type) {
     case 0:
-      return (
-        <div style={row(z, 'flex-start', { padding: '3px 0' })}>
-          {/* 和提名一行一样，座位号和角色连成一个标签 */}
-          <Who num={entry.messager} name={char0} team={team0} />
-          <div style={boxed(z)}>
-            <span style={{ ...t20(600), whiteSpace: 'pre' }}>{t('获得角色')}</span>
-          </div>
-        </div>
-      )
+      return <Line><Who num={entry.messager} name={char0} team={team0} /><span>{t('获得角色')}</span></Line>
     case 1:
-      return (
-        <div style={row(z, 'flex-start', { padding: '3px 0' })}>
-          <Who num={entry.messager} name={char0} team={team0} />
-          <div style={boxed(z)}>
-            <TagText prefix={`${t('获得标签:')} `} message={entry.message} team={team1} />
-            <Who num={nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined} name={char1} team={team1} />
-          </div>
-        </div>
-      )
+      return <Line><Who num={entry.messager} name={char0} team={team0} /><Tag effect={entry.message} team={team1} from={char1} seat={source} /></Line>
     case 2:
+      // 没有座位（所有爪牙、恶魔）就只写名字
       return (
-        <Banded line={2} inner={z.band} outer={entry.messager < 1 ? 5 : 10}>
-          {/* 和提名一行一样，座位号和角色连成一个标签；没有座位（比如全局唤醒）就只写角色 */}
+        <Line>
           <Who num={entry.messager < 1 ? undefined : entry.messager} name={entry.characterName} team={team0} />
-          {word(t('被唤醒了'))}
-        </Banded>
+          <span style={{ color: ink(60) }}>{t('被唤醒了')}</span>
+        </Line>
       )
     case 3: {
       // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。原版存长图时写成了 <，最后一个座位的话会显示成说书人说的
       const isPlayer = entry.messager >= 1 && entry.messager <= playerCount
-      const bubble = (
-        <span style={{ ...t20(600), ...boxed(z), display: 'flex' }}>{entry.message}</span>
-      )
-      // 说话这一行不换行，让气泡自己变窄折行
-      return isPlayer ? (
-        <div style={row(z, 'flex-start', { padding: '3px 0', flexWrap: 'nowrap' })}>
-          <Who num={entry.messager} name={char0} team={team0} />
-          {bubble}
-        </div>
-      ) : (
-        <div style={row(z, 'flex-end', { padding: '3px 0', flexWrap: 'nowrap' })}>
-          {bubble}
-          <PlayerNumberCircle playerNumber={21} playerTeam={5} />
-        </div>
-      )
+      const bubble = <span style={{ minWidth: 0, padding: '4px 10px', ...stroke(2, 10) }}>{entry.message}</span>
+      return isPlayer
+        ? <Line><Who num={entry.messager} name={char0} team={team0} />{bubble}</Line>
+        : <Line right>{bubble}<Num n={21} team={5} /></Line>
     }
     case 4:
       return (
-        <Banded line={2} inner={z.band} outer={5} wrap>
+        <Line gap>
           <Who num={entry.messager} name={entry.characterName} team={team0} />
           {/* 被提名的是旅行者（包括挂“是学徒”这类标记的）就是要流放他 */}
-          {word(isExile(entry) ? t('要流放') : t('提名了'))}
+          {strong(isExile(entry) ? t('要流放') : t('提名了'))}
           {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
           <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
-        </Banded>
+        </Line>
       )
     case 5:
+      // 谁投了票只写座位号，角色在上面都有
       return (
-        <Banded line={2} inner={z.band} outer={5} wrap>
-          {word(`${t('投票结果:')} `)}
-          {nums.map((n, i) => (
-            <span key={i} style={{ display: 'contents' }}>
-              <Who num={n} name={chars[i] ?? ''} team={teams[i] ?? 5} />
-              {i < nums.length - 1 ? word(', ') : null}
-            </span>
-          ))}
-        </Banded>
+        <Line>
+          {strong(t('{n}票', { n: nums.length }))}
+          {nums.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{nums.map((n, i) => <Num key={i} n={n} team={teams[i] ?? 5} />)}</span> : null}
+        </Line>
       )
     case 6:
     case 12:
       return (
-        <Banded line={2} inner={z.band} outer={5}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Who num={nums[0] ?? 0} name={char0} team={team0} />
-            {entry.type === 6 ? word(deathKind ? t(deathKind) : t('死亡'), 700, systemRed) : word(t('复活'), 700, systemGreen)}
-          </span>
-        </Banded>
+        <Line gap>
+          <Who num={nums[0] ?? 0} name={char0} team={team0} />
+          {entry.type === 6 ? strong(deathKind ? t(deathKind) : t('死亡'), systemRed) : strong(t('复活'), systemGreen)}
+        </Line>
       )
     case 7:
-      return (
-        <div style={row(z, 'flex-start', { padding: '5px 0' })}>
-          <span style={{ padding: '0 2px' }}>
-            <span style={{
-              ...t20(600), width: z.circle, height: z.circle, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              ...stroke(2, 20),
-            }}>{nums[0] ?? ''}</span>
-          </span>
-          <div style={{ display: 'flex', gap: 2 }}>
-            <span style={{ ...t20(700), ...boxed(z, z.circle), display: 'flex' }}>{t('进入游戏')}</span>
-          </div>
-        </div>
-      )
+      return <Line><Num n={nums[0] ?? 0} team={5} /><span>{t('进入游戏')}</span></Line>
     case 8:
+      return <PhaseHead text={t('游戏开始')} />
     case 9:
+      return <PhaseHead text={t('第{n}夜', { n: 1 })} />
     case 10:
     case 11: {
-      let text = t('游戏开始')
-      if (entry.type === 9) text = t('进入第{n}个夜晚', { n: 1 })
-      if (entry.type === 10) text = t('进入第{n}个白天', { n: allLogs.slice(0, index + 1).filter((l) => l.type === 10).length })
-      if (entry.type === 11) text = t('进入第{n}个夜晚', { n: allLogs.slice(0, index + 1).filter((l) => l.type === 11).length + 1 })
-      return (
-        <Banded line={3} inner={0} outer={15}>
-          <span style={{ ...rounded(z.big, 900), padding: '10px 2px' }}>{text}</span>
-        </Banded>
-      )
+      const n = allLogs.slice(0, index + 1).filter((l) => l.type === entry.type).length
+      return <PhaseHead text={entry.type === 10 ? t('第{n}天', { n }) : t('第{n}夜', { n: n + 1 })} />
     }
     case 13:
-      return (
-        <Banded line={3} inner={0} outer={10}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <span style={{ ...rounded(z.mid, 700), padding: '10px 2px', whiteSpace: 'pre' }}>{t('恶魔得知伪装:')} </span>
-            <PlayerCharacterBox playerCharacter={char0} playerTeam={team0} />
-          </span>
-        </Banded>
-      )
+      return <Line><span>{t('恶魔得知伪装')}</span><Who name={char0} team={team0} /></Line>
     case 14:
     case 15:
       return (
-        <div style={row(z, 'flex-start', { padding: '3px 0' })}>
+        <Line>
           <Who num={entry.messager} name={char0} team={team0} />
-          <div style={boxed(z)}>
-            <TagText prefix={`${entry.type === 14 ? t('失去标签:') : t('倒置标签:')} `} message={entry.message} team={team1} />
-            <PlayerCharacterBox playerCharacter={char1} playerTeam={team1} />
-          </div>
-        </div>
+          <span>{entry.type === 14 ? t('移除') : t('倒置')}</span>
+          {/* 这两种记录里存的是他自己的座位号，不是谁放的 */}
+          <Tag effect={entry.message} team={team1} from={char1} />
+        </Line>
       )
     case 16:
     case 17:
-    case 18: {
+    case 18:
       // 存长图的版本没有画全局标签
       if (fixed) return null
-      const prefix = `${entry.type === 16 ? t('全局获得标签:') : entry.type === 17 ? t('全局失去标签:') : t('全局倒置标签:')} `
       return (
-        <Banded line={3} inner="5px 0" outer={15}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, ...(z.wrap ? { flexWrap: 'wrap', justifyContent: 'center' } : null) }}>
-            <TagText prefix={prefix} message={entry.message} team={team0} />
-            <Who num={nums.length > 0 && nums[0] >= 0 ? nums[0] + 1 : undefined} name={char0} team={team0} />
-          </span>
-        </Banded>
+        <Line>
+          {strong(t('全局标签'))}
+          {entry.type === 16 ? null : <span>{entry.type === 17 ? t('移除') : t('倒置')}</span>}
+          <Tag effect={entry.message} team={team0} from={char0} seat={source} />
+        </Line>
       )
-    }
     default:
       return null
   }
@@ -291,9 +195,9 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
 function Together({ entries, title }: { entries: GameLogEntry[]; title: string }) {
   const z = useSize()
   return (
-    <div style={{ ...boxed(z), width: '100%', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: '8px 10px', margin: '3px 0', boxSizing: 'border-box' }}>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
       <span style={{ ...rounded(z.font, 800), color: 'var(--ink)' }}>{title}</span>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
         {entries.map((e, i) => (
           <Who key={e.id ?? i} num={e.type === 0 ? e.messager : undefined} name={(e.playerCharacters ?? [])[0] ?? ''} team={(e.playerTeams ?? [])[0] ?? 5} />
         ))}
@@ -308,7 +212,7 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
   start?: number
   end?: number
   fixed?: boolean
-  /** 手机版：字小一号，放不下就换行 */
+  /** 手机版：字小一号 */
   compact?: boolean
 }) {
   const last = end ?? allLogs.length - 1
@@ -343,6 +247,6 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
       </div>,
     )
   }
-  const list = <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>{items}</div>
+  const list = <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>{items}</div>
   return compact ? <SizeCtx.Provider value={PHONE}>{list}</SizeCtx.Provider> : list
 }
