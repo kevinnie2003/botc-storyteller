@@ -21,6 +21,8 @@ export interface LibraryEntry {
   logo?: string
   /** 上传的时间（毫秒） */
   at: number
+  /** 大家用它开过几局（2026-12-10 开始记），没开过不写 */
+  plays?: number
 }
 
 /** 分类，按显示顺序。导入剧本大全时按文件夹分 */
@@ -153,4 +155,13 @@ export function matchedRoles(e: LibraryEntry, query: string): string[] {
 export function libraryOrder(a: LibraryEntry, b: LibraryEntry): number {
   const rank = (e: LibraryEntry) => (e.tag === 'official' ? -2 : e.uploaded ? -1 : LIBRARY_TAGS.indexOf(e.tag as never))
   return rank(a) - rank(b) || (a.uploaded && b.uploaded ? b.at - a.at : a.name.localeCompare(b.name, 'zh'))
+}
+
+/** 列表怎么排：默认（libraryOrder）、最新、最热 */
+export type LibrarySort = 'default' | 'new' | 'hot'
+/** 一批导入的（剧本大全那八百多份，前后差一分钟）算同时加的，不按导入的先后排 */
+const SAME_TIME = 10 * 60 * 1000
+export function sortLibrary(list: LibraryEntry[], by: LibrarySort): LibraryEntry[] {
+  const batch = (e: LibraryEntry) => Math.floor(e.at / SAME_TIME)
+  return [...list].sort((a, b) => (by === 'new' ? batch(b) - batch(a) : by === 'hot' ? (b.plays ?? 0) - (a.plays ?? 0) : 0) || libraryOrder(a, b))
 }

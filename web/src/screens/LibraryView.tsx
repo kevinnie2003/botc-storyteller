@@ -5,7 +5,7 @@ import { loadGameData, type LoadedScript } from '../game/loadScript'
 import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { favorites, recentScripts, toggleFavorite, usedScript } from '../game/libraryShelf'
-import { FEEDBACK_KINDS, guessTag, libraryOrder, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry } from '../game/scriptLibrary'
+import { FEEDBACK_KINDS, guessTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, sortLibrary, UPLOAD_TAGS, type LibraryEntry, type LibrarySort } from '../game/scriptLibrary'
 import { shrinkIcons } from '../game/shrinkIcons'
 import { shrinkLogo } from '../game/shrinkLogo'
 import { useAccount } from '../net/account'
@@ -87,6 +87,8 @@ function shareScript(entry: LibraryEntry) {
     .catch(() => showAlert({ title: t('剧本链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
+const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')]]
+
 function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: string; upload?: Item[]; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
@@ -95,6 +97,7 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
   const [mine, setMine] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('')
+  const [sort, setSort] = useState<LibrarySort>('default')
   const [shown, setShown] = useState(PAGE)
   const [openEntry, setOpenEntry] = useState<LibraryEntry | null>(null)
   // 链接打开的：目录还没取回来，先不显示列表
@@ -108,7 +111,7 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
   const load = async () => {
     setError('')
     try {
-      const l = (await fetchLibrary()).sort(libraryOrder)
+      const l = sortLibrary(await fetchLibrary(), 'default')
       setList(l)
       return l
     } catch (e) {
@@ -133,9 +136,10 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const found = useMemo(() => {
-    const all = list ?? []
+    // 收藏按收藏的先后排；搜的时候先看对得上多少，一样的再按选的排
+    const all = sortLibrary(list ?? [], sort)
     return searchLibrary(tag === 'star' ? pick(all, stars) : tag === 'mine' ? all.filter((e) => mine.has(e.id)) : tag === 'user' ? all.filter((e) => e.uploaded) : tag ? all.filter((e) => e.tag === tag) : all, query)
-  }, [list, tag, query, mine, stars])
+  }, [list, tag, query, mine, stars, sort])
   const change = (fn: () => void) => { fn(); setShown(PAGE); if (scroller.current) scroller.current.scrollTop = 0 }
 
   const startDraft = async (raw: Item[], fallback: string, all: LibraryEntry[]) => {
@@ -231,9 +235,14 @@ function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: s
                 </div>
               </div>
             ))}
-            {shelf.length ? <div style={heading}>{t('全部剧本')}</div> : null}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '0 0 8px' }}>
+              <div style={{ ...heading, margin: 0, flex: 1, minWidth: 0 }}>{shelf.length ? t('全部剧本') : t('{n} 份', { n: found.length })}</div>
+              {tag === 'star' ? null : SORTS.map(([v, label]) => (
+                <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'hot' ? -7 : 0 }}>{label}</button>
+              ))}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? 8 : 14 }}>
-              {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} onClick={() => setOpenEntry(e)} />)}
+              {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} plays={sort === 'hot' && tag !== 'star'} onClick={() => setOpenEntry(e)} />)}
             </div>
           </>)}
         </div>
@@ -262,7 +271,7 @@ function roleColor(e: LibraryEntry, role: string): string {
 const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 
 /** 一份剧本的封面。搜角色时写出对上的是哪个角色 */
-function ScriptCard({ entry: e, roles = [], onClick }: { entry: LibraryEntry; roles?: string[]; onClick?: () => void }) {
+function ScriptCard({ entry: e, roles = [], plays = false, onClick }: { entry: LibraryEntry; roles?: string[]; /** 按最热排时写开过几局 */ plays?: boolean; onClick?: () => void }) {
   const compact = useCompact()
   return (
     <button onClick={onClick} disabled={!onClick} style={{
@@ -273,6 +282,7 @@ function ScriptCard({ entry: e, roles = [], onClick }: { entry: LibraryEntry; ro
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: compact ? '6px 7px 7px' : '7px 10px 8px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
         <span style={{ ...rounded(compact ? 14 : 16, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
         <span style={{ ...rounded(compact ? 12 : 13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
+        {plays && e.plays ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('开过 {n} 局', { n: e.plays })}</span> : null}
         {roles.length ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{roles.map((r, i) => <span key={r} style={{ color: roleColor(e, r), marginLeft: i ? 6 : 0 }}>{r}</span>)}</span> : null}
       </span>
     </button>

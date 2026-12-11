@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanScript, guessTag, libraryOrder, matchedRoles, scriptKey, scriptSummary, searchLibrary, type LibraryEntry } from './scriptLibrary'
+import { cleanScript, guessTag, libraryOrder, matchedRoles, scriptKey, scriptSummary, searchLibrary, sortLibrary, type LibraryEntry } from './scriptLibrary'
 
 const entry = (name: string, author: string, roles: string[], more: Partial<LibraryEntry> = {}): LibraryEntry => ({ id: name, name, author, roles, counts: [0, 0, 0, 0], demonIcons: [], tag: 'other', at: 0, ...more })
 
@@ -45,6 +45,19 @@ describe('剧本库', () => {
   it('没在搜时官方的在前，再是新上传的', () => {
     const list = [entry('普通', '', []), entry('旧的', '', [], { tag: 'user', uploaded: true, at: 1 }), entry('新的', '', [], { tag: 'folk', uploaded: true, at: 2 }), entry('暗流涌动', '', [], { tag: 'official' })]
     expect(list.sort(libraryOrder).map((e) => e.name)).toEqual(['暗流涌动', '新的', '旧的', '普通'])
+  })
+
+  it('最新：同一批导入的不分先后；最热：开过的局数多的在前，没开过的照默认', () => {
+    const day = 24 * 60 * 60 * 1000
+    const list = [
+      entry('乙', '', [], { at: day + 1000 }), entry('甲', '', [], { at: day, plays: 2 }), entry('暗流涌动', '', [], { tag: 'official', at: day + 60_000 }),
+      entry('新加的', '', [], { at: day * 2 }), entry('热门', '', [], { at: day, plays: 9 }),
+    ]
+    const names = (by: 'default' | 'new' | 'hot') => sortLibrary(list, by).map((e) => e.name)
+    expect(names('new')).toEqual(['新加的', '暗流涌动', '甲', '热门', '乙'])
+    expect(names('hot')).toEqual(['热门', '甲', '暗流涌动', '新加的', '乙'])
+    expect(names('default')[0]).toBe('暗流涌动')
+    expect(list[0].name).toBe('乙')
   })
 
   it('上传时猜分类：没见过的角色多是全原创，人少是小型局，有一两个没见过的是部分原创', () => {

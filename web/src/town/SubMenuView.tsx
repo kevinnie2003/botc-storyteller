@@ -1,11 +1,13 @@
 // 齿轮面板：玩家人数、随机分配、开始游戏、隐藏阵营颜色、存档、设置。对应 iPad 版 SubViews/menus/SubMenuView.swift
-import { useGame, setGame } from '../game/store'
+import { game, useGame, setGame } from '../game/store'
 import { useSettings, settings } from '../settings/store'
 import { addPlayer, canRemoveLastPlayer, randomAssign, removeLastPlayer, startGame } from '../game/actions'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { changedRoleSeats, useHost } from '../net/host'
+import { reportPlay } from '../net/library'
+import { useNav } from '../nav'
 import { confirmEndGame, winnerText } from '../online/endGame'
 import { t } from '../i18n'
 
@@ -81,7 +83,7 @@ export function SubMenuView() {
             <Row title={t('随机分配角色')} icon="shuffle" onClick={randomAssign} />
             <button
               data-tour="gear.start"
-              onClick={startGame}
+              onClick={() => { startGame(); if (!useNav.getState().demo) void reportPlay(game().playableCharacters) }}
               disabled={seatCount < 5}
               style={{ padding: '0 6px 6px', opacity: seatCount < 5 ? 0.4 : 1, cursor: seatCount < 5 ? 'default' : 'pointer' }}
             >

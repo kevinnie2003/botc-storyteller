@@ -2,7 +2,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { LibraryEntry } from '../../web/src/game/scriptLibrary'
+import { cleanScript, scriptKey, type LibraryEntry } from '../../web/src/game/scriptLibrary'
 import { UPLOADS_PER_DAY } from '../src/library'
 
 const BASE = 'https://relay.test'
@@ -116,6 +116,29 @@ describe('剧本库', () => {
     expect((await call('/me/library', { token: me.token, body: { name: mark, items: '不是数组' } })).status).toBe(400)
     for (let i = 0; i < UPLOADS_PER_DAY; i++) expect((await call('/me/library', { token: me.token, body: { name: `${mark}${i}`, items: roles(`${mark}-${i}-`) } })).status).toBe(200)
     expect((await call<{ error: string }>('/me/library', { token: me.token, body: { name: `${mark}x`, items: roles(`${mark}x`) } })).body.error).toContain('明天')
+  })
+
+  it('有人用它开了一局就记一次，库里没有的不记；备份里有，删掉时一起删', async () => {
+    const mark = uniq(), me = await login(), items = roles(mark)
+    const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, author: '', items } })).body
+    const entry = async () => (await list()).find((e) => e.id === id)!
+    const key = async (x: unknown[]) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(x, '', ''))))), (b) => b.toString(16).padStart(2, '0')).join('')
+    expect(await entry()).not.toHaveProperty('plays')
+    for (let i = 0; i < 2; i++) expect((await call('/library/played', { body: { key: await key(items) } })).status).toBe(200)
+    await call('/library/played', { body: { key: await key(roles(`${mark}别的`)) } })
+    await call('/library/played', { body: { key: 'x' } })
+    expect((await entry()).plays).toBe(2)
+    // 改版以后次数还在
+    await call('/me/library', { token: me.token, body: { name: mark, author: '', items: roles(mark, 8) } })
+    expect((await entry()).plays).toBe(2)
+    const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
+    const gz = await lib.exportGz()
+    await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
+    const rows = () => runInDurableObject(lib, async (_o, state) => state.storage.sql.exec('SELECT n FROM plays WHERE id = ?', id).toArray())
+    expect(await rows()).toEqual([])
+    await lib.importGz(gz)
+    expect(await rows()).toEqual([{ n: 2 }])
+    await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
   })
 
   it('目录没变过回 304', async () => {
