@@ -1,6 +1,7 @@
 // 小镇（主界面），对应 iPad 版 StoryTellerView.swift
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { warmIcons } from '../ui/iconData'
+import { preloadIcon } from '../ui/iconThumb'
 import { useNav } from '../nav'
 import { initialGameState, setGame, useGame } from '../game/store'
 import { defaultCharacter } from '../game/types'
@@ -89,9 +90,7 @@ function prefetchImages(urls: string[]) {
   for (const url of urls) {
     if (!url || prefetched.has(url)) continue
     prefetched.add(url)
-    const img = new Image()
-    img.referrerPolicy = 'no-referrer'
-    img.src = url
+    preloadIcon(url)
   }
 }
 

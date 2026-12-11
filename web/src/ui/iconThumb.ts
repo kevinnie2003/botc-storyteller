@@ -15,3 +15,12 @@ export const iconFor = (url: string, size: number): string => (size * (globalThi
 
 /** 小图取不到时用的原图；不是小图就照原样 */
 export const iconFull = (url: string): string => (url.endsWith(OSS_QUERY) ? url.slice(0, -OSS_QUERY.length) : url.replace(WIKI_THUMB, '$1/$2$3'))
+
+/** 先把图标下载好（和 CachedImage 画 size 这么大时取的是同一张），显示时不用等 */
+export function preloadIcon(url: string, size = 50) {
+  if (!url) return
+  const img = new Image(), full = iconFull(url), first = iconFor(url, size)
+  img.referrerPolicy = 'no-referrer'
+  if (first !== full) img.onerror = () => { img.onerror = null; img.src = full }
+  img.src = first
+}

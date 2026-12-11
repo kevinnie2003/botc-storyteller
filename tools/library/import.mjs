@@ -2,6 +2,7 @@
 //   node tools/library/import.mjs --dry                           只看会导入什么
 //   node tools/library/import.mjs http://localhost:8787 <口令文件>   本地（口令文件里是 relay/.dev.vars 的 ADMIN_TOKEN）
 //   node tools/library/import.mjs https://storyteller-relay.storytellerplus.workers.dev relay/.admin-token   线上，先问用户
+//   后面加 --only=剧本名,剧本名                                     只导入这几份
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,8 +12,9 @@ import { closePage, webPage } from './page.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '../../test-assets/剧本JSON')
-const [base, tokenFile] = process.argv.slice(2).filter((a) => a !== '--dry')
+const [base, tokenFile] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const dry = process.argv.includes('--dry')
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',')
 
 /** 不是剧本：角色合集 */
 const SKIP = /角色大全/
@@ -129,8 +131,10 @@ if (dry || !base) process.exit(0)
 
 const token = fs.readFileSync(tokenFile, 'utf8').trim().replace(/^ADMIN_TOKEN=/, '')
 let added = 0, existed = 0, failed = 0
-for (let i = 0; i < scripts.length; i += 20) {
-  const part = scripts.slice(i, i + 20).map(({ renamed: _, loose: __, ...s }) => s)
+const chosen = only ? scripts.filter((s) => only.includes(s.name)) : scripts
+if (only) console.log('只导入：', chosen.map((s) => `${s.name}（${s.author}，${s.tag}${s.logo ? '，有 logo' : ''}）`))
+for (let i = 0; i < chosen.length; i += 20) {
+  const part = chosen.slice(i, i + 20).map(({ renamed: _, loose: __, ...s }) => s)
   const res = await fetch(`${base.replace(/\/$/, '')}/admin/library`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ scripts: part }),
   })

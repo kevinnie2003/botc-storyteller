@@ -10,9 +10,12 @@ import { useCompact } from '../ui/compact'
 import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
 import { AIScriptImport } from '../ai/AIScriptImport'
+import { OPEN_IMPORT, resetImport } from '../ai/imageImport'
 import { startTutorial } from '../tutorial'
 import { AccountCard } from '../account/AccountCard'
 import { clearLinkedScript, linkedScript } from '../net/library'
+import { useAccount } from '../net/account'
+import { askLogin } from './askLogin'
 import { archiveLoad, loadLastGame, saveLastGame } from '../game/persistence'
 import { setupPWA } from '../pwa'
 import { showAlert } from '../ui/Alert'
@@ -61,6 +64,14 @@ export function StartScreen() {
   // 点别人分享的链接进来的：直接打开那份剧本
   const [linked] = useState(linkedScript)
   const [showLibrary, setShowLibrary] = useState(linked !== '')
+  // 从图片生成剧本那里过来的：看库里现成的那份，或者上传做好的
+  const [fromImage, setFromImage] = useState<{ id: string; upload?: Record<string, unknown>[] } | null>(null)
+  const openFromImage = (v: { id: string; upload?: Record<string, unknown>[] }) => { setShowAIImport(false); setFromImage(v); setShowLibrary(true) }
+  useEffect(() => {
+    const on = () => setShowAIImport(true)
+    window.addEventListener(OPEN_IMPORT, on)
+    return () => window.removeEventListener(OPEN_IMPORT, on)
+  }, [])
   const fileInput = useRef<HTMLInputElement>(null)
   const chooser = usePresence(showStartChooser, 200)
   const compact = useCompact()
@@ -179,8 +190,8 @@ export function StartScreen() {
       />
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
-      <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} />
-      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={linkedScript()} onClose={() => { clearLinkedScript(); setShowLibrary(false) }} onUse={(items) => { clearLinkedScript(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} onLibrary={(id) => openFromImage({ id })} onUpload={(upload) => { if (useAccount.getState().user) openFromImage({ id: '', upload }); else askLogin(() => setShowAccount(true)) }} />
+      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || linkedScript()} upload={fromImage?.upload} onClose={() => { clearLinkedScript(); setShowLibrary(false); if (fromImage) { setFromImage(null); setShowAIImport(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </div>

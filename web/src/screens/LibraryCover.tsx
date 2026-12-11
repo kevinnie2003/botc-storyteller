@@ -41,15 +41,16 @@ function Moon({ name, url, size, first }: { name: string; url: string; size: num
   )
 }
 
-/** 封面上的画。big 是点开以后页面顶上那张 */
-export function LibraryCover({ entry, big = false, children, style }: {
+/** 封面上的画。big 是点开以后页面顶上那张，compact 是手机上一行三份的小封面 */
+export function LibraryCover({ entry, big = false, compact = false, children, style }: {
   entry: Pick<LibraryEntry, 'id' | 'at' | 'roles' | 'counts' | 'demonIcons' | 'tag'>
   big?: boolean
+  compact?: boolean
   children?: React.ReactNode
   style?: React.CSSProperties
 }) {
   const demons = entry.counts[3] ? entry.roles.slice(-entry.counts[3]).slice(0, 4) : []
-  const size = (big ? [104, 92, 84, 72] : [62, 56, 48, 42])[Math.max(0, demons.length - 1)]
+  const size = (big ? [104, 92, 84, 72] : compact ? [42, 38, 32, 26] : [50, 46, 40, 34])[Math.max(0, demons.length - 1)]
   return (
     <div style={{ background: sky(entry.tag), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

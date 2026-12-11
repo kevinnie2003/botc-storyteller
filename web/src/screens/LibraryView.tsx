@@ -19,6 +19,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
 import { t } from '../i18n'
 import { LibraryCover } from './LibraryCover'
+import { askLogin } from './askLogin'
 
 type Item = Record<string, unknown>
 const dim = (n: number) => `color-mix(in srgb, var(--ink) ${n}%, transparent)`
@@ -35,10 +36,12 @@ const PAGE = 60
 
 const fail = (title: string, e: unknown) => showAlert({ title, message: (e as Error).message, buttons: [{ label: t('好') }] })
 
-export function LibraryView({ open, openId = '', onClose, onUse, onLogin }: {
+export function LibraryView({ open, openId = '', upload, onClose, onUse, onLogin }: {
   open: boolean
   /** 一打开就看这份（别人分享的链接） */
   openId?: string
+  /** 一打开就上传这份（图片生成剧本做好的） */
+  upload?: Item[]
   onClose: () => void
   /** 用这个剧本开一局 */
   onUse: (items: Item[]) => void
@@ -46,7 +49,7 @@ export function LibraryView({ open, openId = '', onClose, onUse, onLogin }: {
 }) {
   return (
     <Sheet open={open} onClose={onClose}>
-      {open ? <LibraryContent openId={openId} onClose={onClose} onUse={onUse} onLogin={onLogin} /> : null}
+      {open ? <LibraryContent openId={openId} upload={upload} onClose={onClose} onUse={onUse} onLogin={onLogin} /> : null}
     </Sheet>
   )
 }
@@ -84,7 +87,7 @@ function shareScript(entry: LibraryEntry) {
     .catch(() => showAlert({ title: t('剧本链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
-function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+function LibraryContent({ openId, upload, onClose, onUse, onLogin }: { openId: string; upload?: Item[]; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<LibraryEntry[] | null>(null)
@@ -95,7 +98,7 @@ function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; o
   const [shown, setShown] = useState(PAGE)
   const [openEntry, setOpenEntry] = useState<LibraryEntry | null>(null)
   // 链接打开的：目录还没取回来，先不显示列表
-  const [linking, setLinking] = useState(openId !== '')
+  const [linking, setLinking] = useState(openId !== '' || !!upload)
   const [stars, setStars] = useState(favorites)
   const [recent] = useState(recentScripts)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -114,7 +117,8 @@ function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; o
     }
   }
   useEffect(() => {
-    void load().then((l) => {
+    void load().then(async (l) => {
+      if (upload) await startDraft(upload, '', l ?? [])
       setLinking(false)
       if (!openId || !l) return
       const entry = l.find((e) => e.id === openId)
@@ -134,24 +138,24 @@ function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; o
   }, [list, tag, query, mine, stars])
   const change = (fn: () => void) => { fn(); setShown(PAGE); if (scroller.current) scroller.current.scrollTop = 0 }
 
+  const startDraft = async (raw: Item[], fallback: string, all: LibraryEntry[]) => {
+    const meta = raw.find((x) => x.id === '_meta')
+    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+    const items = await shrinkIcons(raw)
+    const tag = guessTag(scriptSummary(expandOfficialRoles(items).items).roles, all)
+    setDraft({ tag, logo: await draftLogo(meta?.logo), name: (str(meta?.name) || fallback).slice(0, MAX_NAME), author: str(meta?.author).slice(0, MAX_AUTHOR), items })
+  }
   const pickFile = async (file: File) => {
     const title = t('读不了这个剧本')
     let text: string
     try { text = await file.text() } catch { fail(title, new Error(t('文件没有读出来。如果存在网盘里，先把它下载到手机上再试。'))); return }
     const parsed = parseScriptJSON(text)
     if ('error' in parsed) { fail(title, new Error(parsed.error)); return }
-    const meta = parsed.items.find((x) => x.id === '_meta')
-    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-    const items = await shrinkIcons(parsed.items)
-    const tag = guessTag(scriptSummary(expandOfficialRoles(items).items).roles, list ?? [])
-    setDraft({ tag, logo: await draftLogo(meta?.logo), name: (str(meta?.name) || file.name.replace(/\.json$/i, '')).slice(0, MAX_NAME), author: str(meta?.author).slice(0, MAX_AUTHOR), items })
+    await startDraft(parsed.items, file.name.replace(/\.json$/i, ''), list ?? [])
   }
   const startUpload = () => {
-    if (user) { if (fileRef.current) { fileRef.current.value = ''; fileRef.current.click() } return }
-    showAlert({
-      title: t('登录后才能上传'), message: t('搜剧本、用剧本不用登录。'),
-      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('去登录'), action: onLogin }],
-    })
+    if (!user) askLogin(onLogin)
+    else if (fileRef.current) { fileRef.current.value = ''; fileRef.current.click() }
   }
   const uploaded = async (id: string, exists: boolean) => {
     setDraft(null)
@@ -163,7 +167,7 @@ function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; o
       : { title: t('上传好了'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
   }
 
-  if (draft) return <UploadForm draft={draft} onCancel={() => setDraft(null)} onDone={uploaded} />
+  if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
 
   const side = compact ? 16 : 28
   const chip = (value: string, label: string) => (
@@ -220,15 +224,15 @@ function LibraryContent({ openId, onClose, onUse, onLogin }: { openId: string; o
             <Empty text={tag === 'star' && !query ? t('还没有收藏。打开一份剧本，点底下的星星收藏。') : t('没有找到')} />
           ) : (<>
             {shelf.map((s) => (
-              <div key={s.title} style={{ marginBottom: 18 }}>
+              <div key={s.title} style={{ marginBottom: 14 }}>
                 <div style={heading}>{s.title}{s.star && !user ? <span style={{ ...rounded(13), color: dim(62), marginLeft: 8 }}>{t('登录后换设备也在')}</span> : null}</div>
-                <div className="scroll-hidden" style={{ display: 'flex', gap: compact ? 12 : 18, overflowX: 'auto', margin: `0 -${side}px`, padding: `0 ${side}px` }}>
-                  {s.entries.map((e) => <div key={e.id} style={{ width: compact ? 150 : 190, flexShrink: 0, display: 'flex' }}><ScriptCard entry={e} onClick={() => setOpenEntry(e)} /></div>)}
+                <div className="scroll-hidden" style={{ display: 'flex', gap: compact ? 8 : 14, overflowX: 'auto', margin: `0 -${side}px`, padding: `0 ${side}px` }}>
+                  {s.entries.map((e) => <div key={e.id} style={{ width: compact ? 108 : 150, flexShrink: 0, display: 'flex' }}><ScriptCard entry={e} onClick={() => setOpenEntry(e)} /></div>)}
                 </div>
               </div>
             ))}
             {shelf.length ? <div style={heading}>{t('全部剧本')}</div> : null}
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${compact ? 150 : 190}px, 1fr))`, gap: compact ? 12 : 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? 8 : 14 }}>
               {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} onClick={() => setOpenEntry(e)} />)}
             </div>
           </>)}
@@ -259,16 +263,17 @@ const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellips
 
 /** 一份剧本的封面。搜角色时写出对上的是哪个角色 */
 function ScriptCard({ entry: e, roles = [], onClick }: { entry: LibraryEntry; roles?: string[]; onClick?: () => void }) {
+  const compact = useCompact()
   return (
     <button onClick={onClick} disabled={!onClick} style={{
       display: 'flex', flexDirection: 'column', textAlign: 'left', color: 'var(--ink)', background: 'var(--paper)', minWidth: 0, width: '100%',
-      border: '3px solid var(--ink)', borderRadius: 16, overflow: 'hidden', padding: 0,
+      border: '2.5px solid var(--ink)', borderRadius: 13, overflow: 'hidden', padding: 0,
     }}>
-      <LibraryCover entry={e} style={{ height: 88, width: '100%', flexShrink: 0 }} />
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '9px 11px 10px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
-        <span style={{ ...rounded(17, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
-        <span style={{ ...rounded(13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
-        {roles.length ? <span style={{ ...rounded(14, 800), ...oneLine }}>{roles.map((r, i) => <span key={r} style={{ color: roleColor(e, r), marginLeft: i ? 8 : 0 }}>{r}</span>)}</span> : null}
+      <LibraryCover entry={e} compact={compact} style={{ height: compact ? 54 : 68, width: '100%', flexShrink: 0 }} />
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: compact ? '6px 7px 7px' : '7px 10px 8px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
+        <span style={{ ...rounded(compact ? 14 : 16, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
+        <span style={{ ...rounded(compact ? 12 : 13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
+        {roles.length ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{roles.map((r, i) => <span key={r} style={{ color: roleColor(e, r), marginLeft: i ? 6 : 0 }}>{r}</span>)}</span> : null}
       </span>
     </button>
   )
@@ -452,6 +457,7 @@ function UploadForm({ draft, onCancel, onDone }: {
   const [tag, setTag] = useState(draft.tag)
   const [logo, setLogo] = useState(draft.logo)
   const [busy, setBusy] = useState(false)
+  const compact = useCompact()
   const logoRef = useRef<HTMLInputElement>(null)
   const pickLogo = async (file: File) => {
     const small = await readFile(file).then(shrinkLogo).catch(() => '')
@@ -483,7 +489,7 @@ function UploadForm({ draft, onCancel, onDone }: {
       <BackHeader title={t('上传剧本')} onBack={onCancel} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: '100%', maxWidth: 520, margin: '0 auto', paddingBottom: 24 }}>
         {/* 别人在剧本库里看到的样子 */}
-        <div style={{ width: 180, alignSelf: 'center' }}><ScriptCard entry={{ id: '', name: name.trim() || t('剧本名'), author: author.trim(), tag, at: 0, ...summary }} /></div>
+        <div style={{ width: compact ? 108 : 150, alignSelf: 'center' }}><ScriptCard entry={{ id: '', name: name.trim() || t('剧本名'), author: author.trim(), tag, at: 0, ...summary }} /></div>
         {field(t('剧本名'), name, setName, MAX_NAME)}
         {field(t('作者'), author, setAuthor, MAX_AUTHOR)}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
