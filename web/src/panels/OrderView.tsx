@@ -74,6 +74,23 @@ function NightRow({ info, isAlive, awake, done, quiet }: {
   )
 }
 
+/** 收起来的一组：一行字，点了展开、再点收起 */
+function Fold({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onToggle}
+      style={{
+        ...rounded(15, 800), color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+        margin: '12px 8px 0', padding: '10px 12px', borderRadius: 12, textAlign: 'left', flexShrink: 0,
+        border: '2px solid color-mix(in srgb, var(--ink) 35%, transparent)',
+      }}
+    >
+      {children}
+      <SFIcon name={open ? 'chevron.up' : 'chevron.down'} size={18} weight="bold" />
+    </button>
+  )
+}
+
 export function OrderView() {
   const compact = useCompact()
   const seats = useGame((s) => s.playersAssignedCharacters)
@@ -87,6 +104,8 @@ export function OrderView() {
   const set = useGame((s) => s.set)
   // 不在场的角色平时收着，要假装唤醒时再展开，展开后按顺序排在中间
   const [showAbsent, setShowAbsent] = useState(false)
+  // 在场但夜里不用唤醒的（猎手、镇长这类）也收成一行，展开才列出来
+  const [showIdle, setShowIdle] = useState(false)
 
   const { night, idle } = nightOrder(seats, playable, firstNight)
   const { woken, died } = tonight(allLogs)
@@ -94,7 +113,9 @@ export function OrderView() {
   const absentCount = [...night, ...idle].filter(absent).length
   const shown = (r: OrderInfo) => showAbsent || !absent(r)
   const rows = night.filter(shown)
-  const idleRows = idle.filter(shown)
+  const idlePresent = idle.filter((r) => !absent(r))
+  const idleRows = idlePresent.filter((r) => showIdle || r.playerID === awakeID)
+  const idleAbsent = showAbsent ? idle.filter(absent) : []
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
   // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
   const isTonight = firstNight === (gameState === 1)
@@ -145,8 +166,10 @@ export function OrderView() {
               awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
-          {idleRows.length ? (
-            <div style={{ ...rounded(15, 800), color: soft, padding: '14px 8px 4px' }}>{t('不需要唤醒')}</div>
+          {idlePresent.length ? (
+            <Fold open={showIdle} onToggle={() => setShowIdle(!showIdle)}>
+              {showIdle ? t('收起不需要唤醒的角色') : t('不需要唤醒的 {n} 个角色', { n: idlePresent.length })}
+            </Fold>
           ) : null}
           {idleRows.map((info) => (
             <NightRow
@@ -155,18 +178,16 @@ export function OrderView() {
             />
           ))}
           {absentCount ? (
-            <button
-              onClick={() => setShowAbsent(!showAbsent)}
-              style={{
-                ...rounded(15, 800), color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                margin: '12px 8px 0', padding: '10px 12px', borderRadius: 12, textAlign: 'left', flexShrink: 0,
-                border: '2px solid color-mix(in srgb, var(--ink) 35%, transparent)',
-              }}
-            >
+            <Fold open={showAbsent} onToggle={() => setShowAbsent(!showAbsent)}>
               {showAbsent ? t('收起不在场的角色') : t('不在场的 {n} 个角色', { n: absentCount })}
-              <SFIcon name={showAbsent ? 'chevron.up' : 'chevron.down'} size={18} weight="bold" />
-            </button>
+            </Fold>
           ) : null}
+          {idleAbsent.map((info) => (
+            <NightRow
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet
+              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
+            />
+          ))}
         </div>
       </div>
       {gameState === 1 || gameState === 3 ? (

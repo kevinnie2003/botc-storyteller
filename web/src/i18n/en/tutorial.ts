@@ -33,8 +33,6 @@ export default {
   '点一个标签就会加上。正在唤醒的角色，标签排在最前面。不加就点右上角的 ✕。': 'Tap one to add it. Reminders of whoever is awake come first. Tap the ✕ at the top right to add nothing.',
   '点标签，选“移除”或“倒置”。倒置可以表示效果暂时失效。': 'Tap a reminder, then "Remove" or "Flip". Flip one when its effect is paused, for example.',
   '标签显示在卡片下方，点标签可以选“移除”或“倒置”。': 'Reminders show under the card. Tap one, then "Remove" or "Flip".',
-  '左边这一栏给全场的效果挂标签。点 ⊕ 添加，点标签可以移除或倒置。': 'This column on the left holds reminders for effects on everyone. Tap ⊕ to add, tap a reminder to remove or flip it.',
-  '卡片下面的“＋ 全局标签”给全场的效果挂标签，添加后显示在最上面。点标签可以移除或倒置。': '"Global reminders" below the cards adds reminders for effects on everyone. They then show at the top. Tap one to remove or flip it.',
   '点一下计时器：开始、暂停、归零，或者选几分钟倒计时，选好直接开始。时间到会闪红，再点一下归零。': 'Tap the timer to start, pause, reset, or pick a countdown, which starts right away. It flashes red when time is up; tap again to reset.',
   '左边是当前白天或夜晚的时长。点一下右边的计时器：开始、暂停、归零，或者选几分钟倒计时。': 'On the left is how long the current day or night has run. Tap the timer on the right to start, pause, reset, or pick a countdown.',
   '点 ⊕ 选这局用的传奇角色，点已选的可以查看能力或移除。': 'Tap ⊕ to pick Fabled for this game. Tap one to read its ability or remove it.',
@@ -205,4 +203,5 @@ export default {
   '用完点一下记事本外面关闭，会自动进入下一步。': 'When done, tap outside the notepad to close it and move on.',
   '一天结束，点提名投票面板最下面的“入夜”（左上角的月亮也可以）。右边会换成“其他晚”的唤醒顺序。': 'The day is over. Tap "Night falls" at the bottom of the nominations panel (or the moon at the top left). The right side switches to the other nights\' wake order.',
   '一天结束，点提名投票面板最下面的“入夜”（上面的月亮也可以）。': 'The day is over. Tap "Night falls" at the bottom of the nominations panel (or the moon at the top).',
+  '卡片下面的“＋ 全局标签”给全场的效果挂标签，比如传奇角色、特殊规则带来的效果。添加后显示在最上面，点标签可以移除或倒置。': 'Use “+ Global tags” below the cards for effects that apply to the whole town, such as a Fabled character or a special rule. Added tags appear at the top; tap one to remove or flip it.',
 } satisfies Record<string, string>

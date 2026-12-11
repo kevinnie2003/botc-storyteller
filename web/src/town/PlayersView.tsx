@@ -58,18 +58,18 @@ function GlobalChip({ reminder, reminderIndex, compact = false }: { reminder: Re
 function GlobalTags() {
   const globalStates = useGame((s) => s.globalStates)
   const compact = useCompact()
-  // 手机上一个都没放时只是一个小按钮（排在卡片下面），不占顶上一整行
-  if (compact && globalStates.length === 0) {
+  // 一个都没放时只是一个小按钮（排在卡片下面），不占顶上一整行；大多数局用不上
+  if (globalStates.length === 0) {
     return (
       <button
         data-tour="globalTags"
         onClick={() => openTagPicker(-2)}
         style={{
-          ...rounded(14, 800), color: 'var(--ink)', background: 'var(--mainbg)', alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 5,
-          height: 34, padding: '0 14px 0 10px', borderRadius: 17, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)',
+          ...rounded(compact ? 14 : 17, 800), color: 'var(--ink)', background: 'var(--mainbg)', alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0,
+          height: compact ? 34 : 42, padding: compact ? '0 14px 0 10px' : '0 18px 0 13px', borderRadius: 21, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)',
         }}
       >
-        <SFIcon name="plus" size={16} weight="bold" />{t('全局标签')}
+        <SFIcon name="plus" size={compact ? 16 : 19} weight="bold" />{t('全局标签')}
       </button>
     )
   }
@@ -132,7 +132,7 @@ export function PlayersView({ numCols, forceGrid = false }: { numCols: number; f
   const rows = Math.ceil(total / numCols)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-      <GlobalTags />
+      {hasGlobal ? <GlobalTags /> : null}
       {circleLayout && !forceGrid ? (
         <CircleTownView />
       ) : (
@@ -151,6 +151,7 @@ export function PlayersView({ numCols, forceGrid = false }: { numCols: number; f
           </div>
         ))
       )}
+      {hasGlobal ? null : <GlobalTags />}
     </div>
   )
 }

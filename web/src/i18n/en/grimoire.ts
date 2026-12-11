@@ -176,4 +176,6 @@ export default {
   '多一张': 'One more',
   '额外的 {n} 票': '{n} extra votes',
   '{n} 张负票': '{n} minus votes',
+  '不需要唤醒的 {n} 个角色': '{n:character|characters} that do not wake',
+  '收起不需要唤醒的角色': 'Hide characters that do not wake',
 } satisfies Record<string, string>
