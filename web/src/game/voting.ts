@@ -2,12 +2,23 @@
 import { executionOf, isExile, voteCount, STORYTELLER_SEAT } from './deathRules'
 import type { GameLogEntry } from './types'
 
-/** 正在进行的一次提名：提名者、被提名者（从 0 开始，21 是说书人，-1 是还没选）、投了票的人（21 说书人票，22～24 加票，25～27 负票） */
-export interface VoteDraft { from: number; to: number; votes: number[] }
+/**
+ * 正在进行的一次提名：提名者、被提名者（从 0 开始，21 是说书人，-1 是还没选）、投了票的人（座位和 21 说书人票），
+ * 额外加了几票、减了几票（海猫王这类一次能加十几票，2026-12-11 改成数字）。以前的草稿把加票写成 22～24、减票 25～27，一个一票
+ */
+export interface VoteDraft { from: number; to: number; votes: number[]; plus?: number; minus?: number }
 export const noDraft: VoteDraft = { from: -1, to: -1, votes: [] }
 
-/** 一张负票减一，其余加一 */
-export const draftCount = (votes: readonly number[]) => votes.filter((v) => v < 25).length - votes.filter((v) => v >= 25).length
+/** 加了几票、减了几票（连同以前写在 votes 里的） */
+export const draftExtra = (d: VoteDraft) => ({
+  plus: (d.plus ?? 0) + d.votes.filter((v) => v >= 22 && v < 25).length,
+  minus: (d.minus ?? 0) + d.votes.filter((v) => v >= 25).length,
+})
+/** 座位上举手的人和说书人票各一票，再加上加票、减去减票 */
+export const draftCount = (d: VoteDraft) => {
+  const { plus, minus } = draftExtra(d)
+  return d.votes.filter((v) => v <= 21).length + plus - minus
+}
 
 export interface DayVote {
   /** 提名、投票两条记录的编号，撤销时删掉它们 */
