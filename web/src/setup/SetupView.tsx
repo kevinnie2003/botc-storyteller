@@ -1,5 +1,5 @@
 // 说书人配版 + 玩家开抽的全屏流程，对应 SubViews/setup/SetupView.swift。
-// selectionState：0/3/6/9 选数量，1/4/7/10 玩家盲选，2/5/8/11 检查，12 玩家开抽（状态在 flowState.ts）
+// 一打开就是选牌页，某一类可以让玩家盲选（选好回到选牌页），牌数够了玩家开抽（状态在 flowState.ts）
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AISetupSheet } from '../ai/AISetupSheet'
 import { game, setGame, useGame } from '../game/store'
@@ -9,16 +9,13 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { usePresence } from './cards'
 import { ExtraSetupForSetup } from './ExtraSetupForSetup'
-import { fillSetupBag, startSetupFlow, teamNames, useSetupFlow } from './flowState'
+import { fillSetupBag, startSetupFlow, teamNames, useSetupFlow, type SetupStep } from './flowState'
 import { SetupBlindPick } from './SetupBlindPick'
 import { SetupCheck } from './SetupCheck'
-import { SetupCount } from './SetupCount'
 import { SetupPlayerPick } from './SetupPlayerPick'
 import { t } from '../i18n'
 
-type Kind = 'count' | 'blind' | 'check' | 'pick'
-const kinds: Kind[] = ['count', 'blind', 'check', 'pick']
-const kindOf = (s: number): Kind => (s >= 12 ? 'pick' : (['count', 'blind', 'check'] as const)[((s % 3) + 3) % 3])
+const kinds: SetupStep[] = ['check', 'blind', 'deal']
 
 /** 换步骤时新的一页淡入、旧的一页淡出（.animation(.easeInOut(duration: 0.5), value: selectionState)） */
 function Layer({ visible, children }: { visible: boolean; children: React.ReactNode }) {
@@ -39,70 +36,29 @@ function Layer({ visible, children }: { visible: boolean; children: React.ReactN
 }
 
 /** 手机标题栏上写现在是哪一步 */
-function phoneTitle(stage: number) {
-  const kind = kindOf(stage)
-  const team = teamNames[Math.min(Math.max(Math.floor(stage / 3), 0), 3)]
-  return kind === 'count' ? t('{team}数量', { team }) : kind === 'blind' ? t('{team}盲选', { team }) : kind === 'check' ? t('检查配置') : t('玩家开抽')
-}
+const phoneTitle = (step: SetupStep, team: number) =>
+  step === 'blind' ? t('{team}盲选', { team: teamNames[team] }) : step === 'deal' ? t('玩家开抽') : t('说书人配版')
 
-function StagePage({ kind, stage }: { kind: Kind; stage: number }) {
+function StagePage({ step, team }: { step: SetupStep; team: number }) {
   const compact = useCompact()
-  // 手机：一页一列，操作条在各页自己的底部
-  if (compact) {
-    switch (kind) {
-      case 'count':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
-            <div className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ margin: 'auto 0', padding: '20px 0' }}>
-                <SetupCount stage={stage} />
-              </div>
-            </div>
-            <ExtraSetupForSetup />
-          </div>
-        )
-      case 'blind':
-        return <SetupBlindPick stage={stage} />
-      case 'check':
-        return <SetupCheck />
-      case 'pick':
-        return <SetupPlayerPick />
-    }
-  }
-  switch (kind) {
-    case 'count':
-      return (
-        <div style={{ display: 'flex', gap: 8, width: '100%', height: '100%' }}>
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <SetupCount stage={stage} />
-          </div>
-          <ExtraSetupForSetup />
-        </div>
-      )
-    case 'blind':
-      return <SetupBlindPick stage={stage} />
-    case 'check':
-      return (
-        <div style={{ display: 'flex', gap: 8, width: '100%', height: '100%' }}>
-          <SetupCheck />
-          <ExtraSetupForSetup />
-        </div>
-      )
-    case 'pick':
-      return <SetupPlayerPick />
-  }
+  if (step === 'blind') return <SetupBlindPick teamIndex={team} />
+  if (step === 'deal') return <SetupPlayerPick />
+  // 手机：一页一列，操作条在底部
+  if (compact) return <SetupCheck />
+  return (
+    <div style={{ display: 'flex', gap: 8, width: '100%', height: '100%' }}>
+      <SetupCheck />
+      <ExtraSetupForSetup />
+    </div>
+  )
 }
 
-/** 当前这一页和正在淡出的上一页。同一种页面一直是同一个组件，淡出的那页停在离开时的阶段号 */
+/** 当前这一页和正在淡出的上一页 */
 function SetupStages() {
-  const stage = useSetupFlow((s) => s.selectionState)
-  const kind = kindOf(stage)
-  const [layers, setLayers] = useState<{ cur: { kind: Kind; stage: number }; leaving: { kind: Kind; stage: number } | null }>(
-    { cur: { kind, stage }, leaving: null },
-  )
-  if (layers.cur.kind !== kind || layers.cur.stage !== stage) {
-    setLayers({ cur: { kind, stage }, leaving: layers.cur.kind !== kind ? layers.cur : layers.leaving })
-  }
+  const step = useSetupFlow((s) => s.step)
+  const team = useSetupFlow((s) => s.blindTeam)
+  const [layers, setLayers] = useState<{ cur: SetupStep; leaving: SetupStep | null }>({ cur: step, leaving: null })
+  if (layers.cur !== step) setLayers({ cur: step, leaving: layers.cur })
   const leaving = layers.leaving
   useEffect(() => {
     if (!leaving) return
@@ -112,11 +68,7 @@ function SetupStages() {
 
   return (
     <>
-      {kinds.map((k) => {
-        if (k === kind) return <Layer key={k} visible><StagePage kind={k} stage={stage} /></Layer>
-        if (leaving && leaving.kind === k) return <Layer key={k} visible={false}><StagePage kind={k} stage={leaving.stage} /></Layer>
-        return null
-      })}
+      {kinds.map((k) => (k === step || k === leaving ? <Layer key={k} visible={k === step}><StagePage step={k} team={team} /></Layer> : null))}
     </>
   )
 }
@@ -124,8 +76,9 @@ function SetupStages() {
 function SetupFlow() {
   const playableCharacters = useGame((s) => s.playableCharacters)
   const playerCount = useGame((s) => s.playerCount)
-  const stage = useSetupFlow((s) => s.selectionState)
-  const aiButton = usePresence(stage < 12, 500)
+  const step = useSetupFlow((s) => s.step)
+  const team = useSetupFlow((s) => s.blindTeam)
+  const aiButton = usePresence(step === 'check', 500)
   const [ready, setReady] = useState(false)
   const [showAISetup, setShowAISetup] = useState(false)
   // 从主界面点“AI 配版”进来时，直接弹出 AI 配版
@@ -159,11 +112,11 @@ function SetupFlow() {
     return (
       <>
         <MobilePage
-          title={phoneTitle(stage)}
+          title={phoneTitle(step, team)}
           onClose={() => setGame({ showSetup: false })}
           zIndex={117}
           scroll={false}
-          right={stage < 12 ? <HeaderButton icon="sparkles" label={t('AI 配版')} onClick={() => setShowAISetup(true)} /> : null}
+          right={step === 'check' ? <HeaderButton icon="sparkles" label={t('AI 配版')} onClick={() => setShowAISetup(true)} /> : null}
           bodyStyle={{ paddingBottom: 0, paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
         >
           <div className="dot-bg" style={{ position: 'relative', flex: '1 1 0', minHeight: 0, lineHeight: 1.2 }}>
@@ -192,7 +145,7 @@ function SetupFlow() {
                 display: 'flex', alignItems: 'center', gap: 6, ...rounded(20, 700), color: 'var(--ink)',
                 padding: '10.5px 16.5px', background: 'var(--paper)', borderRadius: 30, border: '3px solid var(--ink)',
                 opacity: aiButton.shown ? 1 : 0, transition: 'opacity .5s ease-in-out',
-                pointerEvents: stage < 12 ? 'auto' : 'none',
+                pointerEvents: step === 'check' ? 'auto' : 'none',
               }}
             >
               <SFIcon name="sparkles" size={20} weight="bold" />

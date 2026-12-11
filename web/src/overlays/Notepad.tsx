@@ -49,7 +49,8 @@ function NotepadView() {
     if (game().predefinedTags.length === 0 && notepadTags.length > 0) setGame({ predefinedTags: [...notepadTags] })
   }, [notepadTags])
 
-  const withPlayerInfo = players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name])
+  const seatWords = players.map((_, i) => t('{n}号', { n: i + 1 }))
+  const inPlay = players.map((p) => p.name).filter((n) => n !== '')
   const assigned = new Set(players.map((p) => p.name))
   const withCharacterInfo = playable.map((c) => c.name).filter((n) => !assigned.has(n))
   const add = (w: string) => setNoteText((text) => `${text}${w} `)
@@ -72,7 +73,7 @@ function NotepadView() {
   )
 
   if (compact) {
-    const groups = [withPlayerInfo, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
+    const groups = [seatWords, inPlay, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
     const btn = (): React.CSSProperties => ({
       ...rounded(17, 700), flex: '1 1 0', minWidth: 0, height: 46, borderRadius: 14, display: 'flex', alignItems: 'center',
       justifyContent: 'center', gap: 5, whiteSpace: 'nowrap',
@@ -146,7 +147,9 @@ function NotepadView() {
             transform: showPredefinedTags ? 'none' : 'translateX(-100%)', transition: 'transform .5s ease-in-out',
           }}>
             <div className="scroll-hidden" style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <WordGroup words={withPlayerInfo} onAdd={add} />
+              <WordGroup words={seatWords} onAdd={add} />
+              {divider}
+              <WordGroup words={inPlay} onAdd={add} />
               {divider}
               <WordGroup words={bluffs.map((c) => c.name).filter((n) => n !== '')} onAdd={add} />
               {divider}

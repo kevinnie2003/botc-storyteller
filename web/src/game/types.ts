@@ -1,6 +1,7 @@
 // 和原版 iPad app（txstc55/storytellerplus 的 Structs）一一对应的数据结构，字段名保持一致，方便对照移植
 
 import type { AchievementNote } from '../net/protocol'
+import type { VoteDraft } from './voting'
 
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 
@@ -67,6 +68,10 @@ export interface GameLogEntry {
   playerTeams: number[]
   /** 提名（type 4）：被提名的是旅行者，这是流放。拿着镇民、爪牙牌但挂着“是学徒”这类标记的也算，所以不能只看 playerTeams */
   exile?: boolean
+  /** 投票（type 5）：当时活着几个、一共几个玩家（算过半用），哪些座位（从 0 开始）用掉了死人票（撤销时还回去） */
+  alive?: number
+  players?: number
+  ghosts?: number[]
   /** 说书人从联机发给玩家手机的（type 3，messager 21）：发给了几号（从 1 开始）、发的是什么（信息、让他选、魔典、角色） */
   sentTo?: number
   sentKind?: SentKind
@@ -116,6 +121,8 @@ export interface GameSaveData {
   gameID?: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
+  /** 白天正在进行的一次提名（还没记下），刷新以后接着投 */
+  voteDraft?: VoteDraft
   /** 点“开始游戏”的时刻、点“结束游戏”的时刻（毫秒）。以前的存档没有，读的时候从记录里认（persistence 的 gameStartedAt、gameEndedAt） */
   startedAt?: number
   endedAt?: number

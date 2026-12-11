@@ -56,6 +56,7 @@ export interface PerfTotals {
 export interface MateTally {
   id: string
   name: string
+  avatar?: string
   games: number
   /** 同阵营时我的输赢、对立时我的输赢 */
   same: Tally
@@ -115,7 +116,7 @@ export function playStats(plays: PlayRecord[]): PlayStats {
     for (const m of p.mates ?? []) {
       // 删了账号的（查不到名字）不显示
       if (!m.name) continue
-      const x = mates.get(m.id) ?? { id: m.id, name: m.name, games: 0, same: tally(), against: tally(), evilWins: 0 }
+      const x = mates.get(m.id) ?? { id: m.id, name: m.name, ...(m.avatar ? { avatar: m.avatar } : {}), games: 0, same: tally(), against: tally(), evilWins: 0 }
       x.games += 1
       add(m.evil === p.evil ? x.same : x.against, p.win)
       if (m.evil && p.evil && p.win) x.evilWins += 1

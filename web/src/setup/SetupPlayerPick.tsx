@@ -8,7 +8,8 @@ import { usePress } from '../ui/gestures'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { boxButton, cardColorOf, CardBack, CardFront, CardGrid, HFlow, usePresence } from './cards'
-import { setFlow, setSelectionState, shuffled, useSetupFlow } from './flowState'
+import { dealRest } from './dealRest'
+import { setFlow, setSetupStep, shuffled, useSetupFlow } from './flowState'
 import { MobileBar } from './MobileBar'
 import { barButton, phoneHint } from './mobileStyles'
 import { SpecialCare } from './SpecialCare'
@@ -163,6 +164,19 @@ export function SetupPlayerPick() {
     setGame({ playersAssignedCharacters: assigned })
   }
 
+  // 不想一个个抽：还没抽的座位一次随机发好，直接回小镇。抽过的、提前定好的都不变
+  const dealAll = () => {
+    const next = dealRest(useSetupFlow.getState().playerChoices, merged.length, specialCarePlayerChoices, shuffled)
+    setFlow({ playerChoices: next })
+    setGame({
+      playersAssignedCharacters: game().playersAssignedCharacters.map((c, seat) => merged[next[seat] ?? -1] ?? c),
+      showSetup: false,
+    })
+  }
+  const drawn = playerChoices.filter((c) => c !== -1).length
+  const dealLabel = drawn ? t('其余随机发') : t('一键随机发')
+  const allDrawn = drawn >= playerChoices.length
+
   // 选中座位的高亮框在座位之间滑动（matchedGeometryEffect）
   const rowRefs = useRef<(HTMLDivElement | null)[]>([])
   const [highlight, setHighlight] = useState<{ top: number; height: number; slide: boolean } | null>(null)
@@ -180,7 +194,7 @@ export function SetupPlayerPick() {
       setShowSpecialCare(true)
     }
   }
-  const back = () => setSelectionState(Math.max(useSetupFlow.getState().selectionState - 1, 0))
+  const back = () => setSetupStep('check')
 
   const compact = useCompact()
   if (compact) {
@@ -235,6 +249,7 @@ export function SetupPlayerPick() {
           buttonsTour="deal.buttons"
         >
           <button style={barButton()} onClick={back}>{t('返回')}</button>
+          {allDrawn ? null : <button style={{ ...barButton(), flex: '1.5 1 0' }} onClick={dealAll}>{dealLabel}</button>}
           <button style={barButton(true)} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>
         </MobileBar>
       </div>
@@ -295,6 +310,7 @@ export function SetupPlayerPick() {
               ))}
             </div>
           </div>
+          {allDrawn ? null : <button style={{ ...btn, width: '100%' }} onClick={dealAll}>{dealLabel}</button>}
           <div data-tour="deal.buttons" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
             <button style={btn} onClick={back}>{t('返回')}</button>
             <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('确认')}</button>

@@ -98,10 +98,10 @@ async function verifyFor(accounts: DurableObjectStub<Accounts>, token: string, c
 }
 const forgetUser = (id: string) => { for (const [k, v] of verified) if (v.user.id === id) verified.delete(k) }
 
-/** 同桌的人显示现在的用户名（改过名的显示新名字，删了账号的不显示） */
+/** 同桌的人显示现在的用户名和头像（改过名的显示新名字，删了账号的不显示） */
 async function withMateNames(accounts: DurableObjectStub<Accounts>, plays: PlayRecord[]): Promise<PlayRecord[]> {
-  const names = await accounts.usernames(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
-  return plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...(names[m.id] ? { name: names[m.id] } : {}) })) } : p))
+  const people = await accounts.profiles(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
+  return plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...people[m.id] })) } : p))
 }
 
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {

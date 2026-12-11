@@ -157,7 +157,6 @@ export default {
   '提名了': 'nominates',
   '投票结果:': 'Votes:',
   '死亡': 'Died',
-  '死亡##投票分组': 'Dead',
   '被处决': 'Executed',
   '被流放': 'Exiled',
   '复活': 'Revived',

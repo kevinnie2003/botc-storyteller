@@ -344,8 +344,8 @@ export interface PlayRecord {
   peerVoters?: number
   /** 在手机上看了说书人发的魔典（间谍、寡妇） */
   sawGrimoire?: boolean
-  /** 同桌也登录了账号的人：账号编号、是不是邪恶。name 是读战绩时按编号查的现在的用户名，删了账号的没有 */
-  mates?: { id: string; evil: boolean; name?: string }[]
+  /** 同桌也登录了账号的人：账号编号、是不是邪恶。name、avatar 是读战绩时按编号查的现在的用户名、头像，删了账号的没有 */
+  mates?: { id: string; evil: boolean; name?: string; avatar?: string }[]
 }
 
 /** 一个座位一局的表现（记录里算出来的） */

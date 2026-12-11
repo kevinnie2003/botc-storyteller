@@ -8,7 +8,7 @@ import { useCompact } from '../ui/compact'
 import { changedRoleSeats, useHost } from '../net/host'
 import { reportPlay } from '../net/library'
 import { useNav } from '../nav'
-import { confirmEndGame, winnerText } from '../online/endGame'
+import { confirmEndGame } from '../online/endGame'
 import { t } from '../i18n'
 
 function Row({ title, icon, onClick, tour }: { title: string; icon: string; onClick: () => void; tour?: string }) {
@@ -99,7 +99,7 @@ export function SubMenuView() {
         ) : winner ? (
           <>
             <Divider />
-            <Row title={t('已结束 · {winner} · 看复盘', { winner: winnerText(winner) })} icon="flag.fill" onClick={() => setGame({ showMenu: false, showEndReview: true })} />
+            <Row title={winner === 'evil' ? t('邪恶胜利 · 看复盘') : t('善良胜利 · 看复盘')} icon="flag.fill" onClick={() => setGame({ showMenu: false, showEndReview: true })} />
           </>
         ) : (
           <>

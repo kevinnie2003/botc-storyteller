@@ -94,7 +94,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
   - An Alchemist holding a Minion token and marked "Is The Alchemist" is good, as is a Minion marked Good: they get no Minion info and the Demon doesn't see them.
   - With the Poppy Grower in play, Minions and Demon don't learn each other, and the Demon only learns the bluffs.
   - With the Magician in play, the Magician is mixed into what Minions and the Demon see, sorted by seat, so nobody can tell who it is.
-- Tap a player's nickname in the room panel to see everything between you and them this game: what you sent, who they chose, what they replied and messaged, grouped by night. Handy when you're making up info for a drunk or poisoned player.
+- Tap "Message" next to a seat in the room panel to see everything between you and them this game: what you sent, who they chose, what they replied and messaged, grouped by night. Handy when you're making up info for a drunk or poisoned player.
 - If the network drops when you tap send, a banner says the message wasn't sent. Send it again once you're back online.
 
 ![First-night info](docs/images/en/draft.jpg)
@@ -103,10 +103,10 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 ### On a player's phone
 
-- Long press to see your character; it shows once the bar fills and hides when you let go. After the game starts there is a lock next to it, so nothing shows by accident.
-- Players can always see the player list (nicknames, who is dead, who has used their dead vote), every character on the script with abilities and night order, and the info they've received. Night deaths only update after the Storyteller calls dawn. Nobody can see who else is online, so nobody can guess who is awake.
+- Long press to see your character; it shows once the bar fills and hides when you let go. It locks when the game starts, so nothing shows by accident; tap the lock next to it to open it.
+- Players can always see the player list (nicknames, who is dead, who has used their dead vote), and every character on the script with abilities and night order. Night deaths only update after the Storyteller calls dawn. Nobody can see who else is online, so nobody can guess who is awake.
 - The Storyteller's timers show too: game length, the current day or night, and any count-up or countdown the Storyteller starts.
-- "Message Storyteller" sends the Storyteller a private message. When an ability needs a decision, the Storyteller asks. Messages show as a banner at the top of the Storyteller's screen without blocking anything; they can reply right away or later in the room panel, and everything goes into the game log.
+- "Message Storyteller" is a private chat with the Storyteller. Replies, the info they've received and who they picked each night are all in there. When an ability needs a decision, the Storyteller asks. Messages show as a banner at the top of the Storyteller's screen without blocking anything; they can reply right away or later in the room panel, and everything goes into the game log.
 - "Notes" is a notepad for who claimed what. It saves on the player's own phone as they type.
 
 ![Receiving info](docs/images/en/player-night.jpg)
@@ -179,7 +179,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 **Night and day**
 - First-night and other-night wake order with only characters in play, and a prompt for each step.
 - Notepad: build sentences quickly from word tiles ("You are", "They are", seat numbers, character names and so on). Tiles can be edited in Settings.
-- Nominations and votes: count from any seat, see when a majority is reached, then execute.
+- Nominations and votes: tap the nominator and the nominee, then count from the right seat. It shows how many more votes are needed and who is on the block, and a page reload loses nothing.
 - Travellers: a Traveller token, or another token marked "Is the ..." for a Traveller, counts as a Traveller for exile. Dying from an exile (majority vote) means no dead vote; dying at night or for other reasons during the day keeps it.
 - Timers: game length, current day or night, and a countdown timer that flashes red at zero.
 

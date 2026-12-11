@@ -2,6 +2,7 @@
 import { noDeathVoteOnDeath } from './traveler'
 import type { Character, GameLogEntry, Reminder } from './types'
 import { defaultCharacter } from './types'
+import { noDraft } from './voting'
 import { game, setGame } from './store'
 import { makeLog } from './log'
 import { registerUndo } from './undo'
@@ -208,6 +209,7 @@ export function goDay() {
     allLogs: [...s.allLogs, makeLog({ message: '白天', messager: 0, source: '说书人', type: 10, characterName: '' })], // i18n-ignore 记录的字段是数据
     votingPhase: 0,
     nominationPhase: 0,
+    voteDraft: noDraft,
   })
 }
 

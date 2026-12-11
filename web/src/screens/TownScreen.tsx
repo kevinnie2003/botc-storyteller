@@ -191,6 +191,9 @@ export function TownScreen() {
       } else if (nameKey(s) !== nameKey(prev)) {
         // 发角色、换角色、加减人时存一次，保证配完版就有存档
         saveGame()
+      } else if (s.allLogs !== prev.allLogs && s.allLogs.at(-1)?.type === 5) {
+        // 记下一次投票就存，网页突然没了也不丢
+        saveGame()
       }
       // 打开存档前先存一次，列表里就是最新的状态
       if (s.showArchive && !prev.showArchive) saveGame()

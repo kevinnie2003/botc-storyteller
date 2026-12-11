@@ -276,6 +276,9 @@ describe('玩家战绩', () => {
     // 同桌也登录了的人：显示现在的用户名
     expect(a[0].mates).toEqual([{ id: bob.user.id, evil: true, name: bob.username }])
     expect(b[0].mates).toEqual([{ id: alice.user.id, evil: false, name: alice.username }])
+    // 挑了头像的带上头像
+    await call('/me/prefs', { token: bob.token, body: { avatar: 'owl' } })
+    expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body[0].mates).toEqual([{ id: bob.user.id, evil: true, name: bob.username, avatar: 'owl' }])
     expect(a[0].perf).toMatchObject({ nominations: 0, votes: 0, days: 0 })
     expect(a[0].mvp).toEqual([])
   })

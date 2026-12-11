@@ -31,17 +31,6 @@ export function TabCell({ title, active, border, onTap, font = 'mono' }: {
   )
 }
 
-/** ——— 文字 ——— 这样的分隔 */
-export function LabeledDivider({ title, style }: { title: string; style?: React.CSSProperties }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', ...style }}>
-      <div style={{ flex: 1, height: 2, background: 'var(--ink)' }} />
-      <span style={{ ...mono(20, 700), whiteSpace: 'nowrap' }}>{title}</span>
-      <div style={{ flex: 1, height: 2, background: 'var(--ink)' }} />
-    </div>
-  )
-}
-
 /** 图标 + 标题 + 说明的一行（相克、提名相关角色等列表） */
 export function IconTextRow({ imageURL, showImage = true, title, text, style }: {
   imageURL: string
