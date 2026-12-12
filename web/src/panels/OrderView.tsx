@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdColor } from '../game/teams'
-import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight } from '../game/nightOrder'
+import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight, wakesWhenDying } from '../game/nightOrder'
+import { isDeathTag } from '../game/phasePrompts'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
 import { CachedImage } from '../ui/CachedImage'
@@ -55,9 +56,11 @@ function RowTags({ tags }: { tags: Reminder[] }) {
   )
 }
 
-function NightRow({ info, isAlive, awake, done, quiet, tags = [] }: {
+function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] }: {
   info: OrderInfo
   isAlive: boolean
+  /** 今晚刚死的、挂着“死亡”标签等天亮再死的 */
+  dying?: boolean
   /** 这个座位身上的标签 */
   tags?: Reminder[]
   awake: boolean
@@ -82,7 +85,7 @@ function NightRow({ info, isAlive, awake, done, quiet, tags = [] }: {
       <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} /></span>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: faded ? soft : 'var(--ink)' }}>
         <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
-          {rowTitle(info)}{isAlive ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${t('已死亡')}`}</span>}
+          {rowTitle(info)}{isAlive && !dying ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${dying ? t('今晚死亡') : t('已死亡')}`}</span>}
         </div>
         {quiet ? null : <RowTags tags={tags} />}
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
@@ -141,10 +144,15 @@ export function OrderView() {
   const isTonight = firstNight === (gameState === 1)
   // 七人以下的局没有爪牙信息、恶魔信息
   const small = seats.filter((c) => c.team !== 'traveler').length < 7
+  // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
+  const dying = (id: number) => isTonight && id >= 0 && (died.has(id) || (aliveOf(id) && (states[id] ?? []).some(isDeathTag)))
   const skip = (r: OrderInfo) => {
     if (r.playerID === -2 || r.playerID === -3) return small
-    if (r.playerID < 0 || aliveOf(r.playerID) || died.has(r.playerID)) return false
-    return restsWhenDead(seats[r.playerID]?.ability ?? '', (states[r.playerID] ?? []).map((x) => x.effect))
+    if (r.playerID < 0) return false
+    const ability = seats[r.playerID]?.ability ?? ''
+    const effects = (states[r.playerID] ?? []).map((x) => x.effect)
+    if (dying(r.playerID)) return !wakesWhenDying(ability, effects)
+    return !aliveOf(r.playerID) && restsWhenDead(ability, effects)
   }
   const next = isTonight ? nextToWake(rows, awakeID, woken, skip) : undefined
 
@@ -182,7 +190,7 @@ export function OrderView() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>
           {rows.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
               awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
@@ -193,7 +201,7 @@ export function OrderView() {
           ) : null}
           {idleRows.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
               awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
@@ -204,7 +212,7 @@ export function OrderView() {
           ) : null}
           {idleAbsent.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} quiet
+              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
               awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}

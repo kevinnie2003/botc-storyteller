@@ -69,13 +69,26 @@ export function tonight(logs: GameLogEntry[]): { woken: Set<string>; died: Set<n
   return { woken, died }
 }
 
+/** 挂着“保留能力”这类标记（亡骨魔杀死的爪牙）：死了也照样有能力 */
+const keepsAbility = (effects: string[]) => effects.some((e) => /(保留|恢复|有).{0,2}能力|(has|keeps?|regains?) ability/i.test(e) && !/没有/.test(e)) // i18n-ignore 比较的是剧本里的字
+
 /**
- * 点“下一个”时跳过的死人：入夜前就死了、能力也不是死后用的。今晚刚死的（守鸦人）、能力写着死后还有用的、
- * 挂着“保留能力”这类标记的（亡骨魔杀死的爪牙）不跳。只是不自动叫到，列表里照样能点
+ * 点“下一个”时跳过的死人：入夜前就死了、能力也不是死后用的。能力写着死后还有用的、
+ * 挂着“保留能力”这类标记的不跳。只是不自动叫到，列表里照样能点
  */
 export function restsWhenDead(ability: string, effects: string[]): boolean {
-  if (effects.some((e) => /(保留|恢复|有).{0,2}能力|(has|keeps?|regains?) ability/i.test(e) && !/没有/.test(e))) return false // i18n-ignore 比较的是剧本里的字
+  if (keepsAbility(effects)) return false
   return !/死亡后|死后|即使.{0,6}死|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 同上
+}
+
+/**
+ * 今晚刚死的、挂上“死亡”标签等天亮再死的人，夜里还叫不叫：能力写着自己死的时候（守鸦人“如果你在夜晚死亡”、
+ * 空中飞人“你死亡的当晚”）、死后还有用的、挂着“保留能力”的照样叫，别的（被恶魔杀了的纹章官）“下一个”跳过
+ * （2026-12-12，冰与火之歌里说书人把信息发给了刚被杀的纹章官）
+ */
+export function wakesWhenDying(ability: string, effects: string[]): boolean {
+  if (keepsAbility(effects)) return true
+  return /你[^，。；：:,]{0,8}?(?:死亡|死去|死于|被杀)|即使.{0,6}死|\byou (?:die|are killed)\b|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 比较的是剧本里的字
 }
 
 /** “下一个”是谁：正在叫的那行往后找；没有正在叫的，就从今晚叫过的最后一个往后。叫过的不再叫（回头点了前面的人也一样） */
