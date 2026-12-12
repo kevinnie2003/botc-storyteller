@@ -1,20 +1,53 @@
 // 入夜、天亮按钮：先弹确认框，免得误点（开着联机房间时玩家手机会跟着弹入夜、天亮的卡片）。
-// 新手教程里不问，教程要玩家点一下就切过去
-import { goDay, goNight } from '../game/actions'
+// 处决台上的人还活着、有人挂着“死亡”标签还活着时，确认框多一个“顺便让他死”的选项（不自动做，说书人自己选）。
+// 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
+import { goDay, goNight, toggleAlive } from '../game/actions'
 import { game } from '../game/store'
+import { markedDead, waitingExecution } from '../game/phasePrompts'
 import { useNav } from '../nav'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
+const seatList = (seats: number[]) => seats.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
+
 export function askGoNight() {
-  if (game().gameState !== 2) return
-  if (useNav.getState().demo) { goNight(); return }
-  showAlert({ title: t('确定入夜？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('入夜'), action: goNight }] })
+  const s = game()
+  if (s.gameState !== 2) return
+  const seat = waitingExecution(s.allLogs, s.playersIsAlive, s.aliveCount)
+  // 新手教程里普通的确认不问；有人要处决时照样提醒，教程里也要教这个
+  if (seat < 0 && useNav.getState().demo) { goNight(); return }
+  if (seat < 0) {
+    showAlert({ title: t('确定入夜？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('入夜'), action: goNight }] })
+    return
+  }
+  showAlert({
+    title: t('确定入夜？'),
+    message: t('处决台上是 {who}，还没有处决。', { who: seatList([seat]) }),
+    buttons: [
+      { label: t('取消'), role: 'cancel' },
+      { label: t('处决 {who} 并入夜', { who: seatList([seat]) }), role: 'destructive', action: () => { toggleAlive(seat); goNight() } },
+      { label: t('直接入夜'), action: goNight },
+    ],
+  })
 }
 
 export function askGoDay() {
-  const s = game().gameState
-  if (s !== 1 && s !== 3) return
-  if (useNav.getState().demo) { goDay(); return }
-  showAlert({ title: t('确定天亮？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('天亮'), action: goDay }] })
+  const s = game()
+  if (s.gameState !== 1 && s.gameState !== 3) return
+  const seats = markedDead(s.playersStates, s.playersIsAlive)
+  if (!seats.length && useNav.getState().demo) { goDay(); return }
+  if (!seats.length) {
+    showAlert({ title: t('确定天亮？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('天亮'), action: goDay }] })
+    return
+  }
+  // 先点死再天亮：死亡记在夜里，算昨晚死的
+  showAlert({
+    title: t('确定天亮？'),
+    message: t('{who} 挂着“死亡”标签，还活着。', { who: seatList(seats) }),
+    buttons: [
+      { label: t('取消'), role: 'cancel' },
+      { label: t('天亮，{who} 死亡', { who: seatList(seats) }), role: 'destructive', action: () => { seats.forEach((i) => toggleAlive(i)); goDay() } },
+      { label: t('只天亮'), action: goDay },
+    ],
+  })
 }
