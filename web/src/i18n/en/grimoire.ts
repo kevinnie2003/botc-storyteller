@@ -180,4 +180,11 @@ export default {
   '收起不需要唤醒的角色': 'Hide characters that do not wake',
   '只看 {n}号': 'Only seat {n}',
   '还没有和这个座位有关的记录': 'Nothing about this seat yet',
+  '处决台上是 {who}，还没有处决。': '{who} is on the block and has not been executed.',
+  '直接入夜': 'Just night',
+  '处决 {who} 并入夜': 'Execute {who}, then night',
+  '{who} 挂着“死亡”标签，还活着。': '{who} has a “Dead” tag but is still alive.',
+  '只天亮': 'Just day',
+  '天亮，{who} 死亡': 'Day, {who} dies',
+  '处决 {who}': 'Execute {who}',
 } satisfies Record<string, string>

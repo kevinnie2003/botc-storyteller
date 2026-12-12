@@ -32,6 +32,10 @@ export interface TourStep {
   phoneCard?: 'top' | 'middle' | 'bottom'
   /** 手机上这个标记的元素出现时（比如全屏的草稿、记事本），说明卡片自动收成一行，免得挡住 */
   autoMini?: string
+  /** 主线最后一步：除了“完成”，再给一个按钮接着看后面的补充步骤，按钮上写这个 */
+  branch?: string
+  /** 补充步骤（主线之后可选看的），步数另外数 */
+  extra?: boolean
 }
 
 interface Rect { x: number; y: number; w: number; h: number }
@@ -200,6 +204,14 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
   }, [])
 
   const last = index === steps.length - 1
+  // 主线和补充步骤分开数：主线“3 / 25”，补充“补充 2 / 5”
+  const mainCount = steps.filter((s) => !s.extra).length
+  const counter = step.extra ? `${t('补充')} ${index - mainCount + 1} / ${steps.length - mainCount}` : `${index + 1} / ${mainCount}`
+  const back = index > 0 ? (
+    <button onClick={() => go(index - 1)} style={{ ...rounded(15, 700), display: 'flex', alignItems: 'center', gap: 2, padding: '6px 2px', color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>
+      <SFIcon name="chevron.left" size={14} weight="bold" />{t('上一步')}
+    </button>
+  ) : null
 
   let cardStyle: React.CSSProperties
   if (compact) {
@@ -271,7 +283,7 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
           borderRadius: 18, outline: '3px solid var(--ink)', outlineOffset: -1.5, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', color: 'var(--ink)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{index + 1} / {steps.length}</span>
+            <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{counter}</span>
             <span style={{ opacity: 0.35, marginLeft: 6 }}><SFIcon name="arrow.up.and.down.and.arrow.left.and.right" size={12} weight="bold" /></span>
             <span style={{ flex: 1 }} />
             {mini ? null : <button onClick={onFinish} style={{ ...rounded(14, 700), opacity: 0.6 }}>{t('退出教程')}</button>}
@@ -287,9 +299,19 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
           <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 5 : 8 }}>
             {(typeof step.lines === 'function' ? step.lines() : step.lines).map((line, i) => <div key={i} style={{ ...rounded(compact ? 15 : 17), lineHeight: 'calc(1.2em + 3px)' /* .lineSpacing(3) */ }}>{line}</div>)}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+            {back}
             <span style={{ flex: 1 }} />
-            {step.done ? (
+            {step.branch && !last ? (
+              <>
+                <STChoice selected={false} onClick={() => go(index + 1)}>
+                  <span style={rounded(16, 700)}>{step.branch}</span>
+                </STChoice>
+                <STChoice selected onClick={onFinish}>
+                  <span style={rounded(16, 700)}>{t('完成')}</span>
+                </STChoice>
+              </>
+            ) : step.done ? (
               <>
                 <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
                 <STChoice selected={false} onClick={() => go(Math.min(index + 1, steps.length - 1))}>
