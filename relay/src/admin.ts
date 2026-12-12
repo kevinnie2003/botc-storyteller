@@ -2,6 +2,7 @@
 // 要带请求头 Authorization: Bearer <ADMIN_TOKEN>（`wrangler secret put ADMIN_TOKEN`，本地放 .dev.vars）；没设就当没有这些接口。
 //   GET    /admin/plays?name=<剧本名>&id=<gameId>   找出这一局记在了哪些账号上：手机上的座位、昵称、记的角色
 //   POST   /admin/games/<gameId>?uid=<账号编号> {存档}  换掉这个账号里的一局存档（修坏了的），保存时间记成现在
+//   GET    /admin/games/<gameId>/versions?uid=<账号编号>   这一局被换掉之前的旧版本（每局最多 3 份、留 7 天）；/versions/<n> 拿整份，再用上面的 POST 写回去
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
 //   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
@@ -326,6 +327,13 @@ async function adminGames(env: Env, parts: string[], url: URL, post: Request | n
     if (!save || typeof save !== 'object' || save.gameID !== id) return json({ error: '存档的 gameID 和编号对不上' }, 400)
     const res = await data.putGame(id, Date.now(), JSON.stringify(save), true)
     return 'error' in res ? json(res, 400) : json({ ok: true })
+  }
+  // 这一局被换掉之前的旧版本：/versions 列出来，/versions/<n> 拿整份（找回后用上面的 POST 写回去）
+  if (id && parts[3] === 'versions') {
+    if (parts.length === 4) return json(await data.gameVersions(id))
+    const v = parts.length === 5 ? await data.gameVersion(id, Number(parts[4])) : null
+    if (!v) return json({ error: '没有这个版本' }, 404)
+    return new Response(`{"savedAt":${v.savedAt},"save":${v.data}}`, { headers: { 'Content-Type': 'application/json' } })
   }
   const game = id && parts.length === 3 ? await data.getGame(id) : null
   if (!game) return json({ error: '没有这一局' }, 404)

@@ -424,6 +424,9 @@ function summaryEnded(json: string | null): { ended?: boolean } {
   } catch { return {} }
 }
 /** UserData 的所有表（备份、恢复用；加了表要加进来） */
+/** 存档的旧版本每局留几份、留几天（见 UserData 的 game_versions） */
+const GAME_VERSIONS = 3
+const VERSION_DAYS = 7
 const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites']
 
 export class UserData extends DurableObject<object> {
@@ -441,6 +444,9 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS hidden_games (id TEXT PRIMARY KEY)`)
     // 剧本库里收藏的剧本（library.ts 的编号），n 大的是新收藏的
     sql.exec(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE)`)
+    // 存档被换掉之前的旧版本（2026-12-12：冰与火之歌被旧页面盖掉，只能靠战绩拼回来）：每局最多留 GAME_VERSIONS 份、留 VERSION_DAYS 天，
+    // 只给管理接口找回用，不同步、不进每天的备份
+    sql.exec(`CREATE TABLE IF NOT EXISTS game_versions (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, saved_at INTEGER NOT NULL, replaced_at INTEGER NOT NULL, data BLOB NOT NULL)`)
   }
 
   private get sql() { return this.ctx.storage.sql }
@@ -478,9 +484,41 @@ export class UserData extends DurableObject<object> {
     }
     const blob = await gzip(data)
     if (blob.byteLength > MAX_BLOB) return { error: '这一局的存档太大了，没有同步' }
+    this.keepVersion(id)
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, ?, NULL, ?)', id, savedAt, blob)
     this.summarize(id, savedAt, data)
     return { ok: true }
+  }
+
+  /** 换掉存档之前把旧的那份留下（每局最多 GAME_VERSIONS 份，VERSION_DAYS 天后删） */
+  private keepVersion(id: string) {
+    const now = Date.now()
+    const old = this.sql.exec<{ saved_at: number; data: ArrayBuffer | null }>('SELECT saved_at, data FROM games WHERE id = ? AND deleted_at IS NULL', id).toArray()[0]
+    if (old?.data) this.sql.exec('INSERT INTO game_versions (id, saved_at, replaced_at, data) VALUES (?, ?, ?, ?)', id, old.saved_at, now, old.data)
+    this.sql.exec('DELETE FROM game_versions WHERE replaced_at < ?', now - VERSION_DAYS * 86_400_000)
+    this.sql.exec('DELETE FROM game_versions WHERE id = ? AND n NOT IN (SELECT n FROM game_versions WHERE id = ? ORDER BY n DESC LIMIT ?)', id, id, GAME_VERSIONS)
+  }
+
+  /** 这一局留着的旧版本，新的在前（管理接口用）：n 拿来取整份 */
+  async gameVersions(id: string): Promise<{ n: number; savedAt: number; replacedAt: number; winner?: string; logs: number }[]> {
+    const rows = this.sql.exec<{ n: number; saved_at: number; replaced_at: number; data: ArrayBuffer }>('SELECT n, saved_at, replaced_at, data FROM game_versions WHERE id = ? ORDER BY n DESC', id).toArray()
+    const out = []
+    for (const r of rows) {
+      let winner: string | undefined
+      let logs = 0
+      try {
+        const g = JSON.parse(await gunzip(r.data)) as { winner?: string; allLogs?: unknown[] }
+        winner = g.winner || undefined
+        logs = Array.isArray(g.allLogs) ? g.allLogs.length : 0
+      } catch { /* 坏了就只列时间 */ }
+      out.push({ n: r.n, savedAt: r.saved_at, replacedAt: r.replaced_at, ...(winner ? { winner } : {}), logs })
+    }
+    return out
+  }
+
+  async gameVersion(id: string, n: number): Promise<{ savedAt: number; data: string } | null> {
+    const row = this.sql.exec<{ saved_at: number; data: ArrayBuffer }>('SELECT saved_at, data FROM game_versions WHERE id = ? AND n = ?', id, n).toArray()[0]
+    return row ? { savedAt: row.saved_at, data: await gunzip(row.data) } : null
   }
 
   async getGame(id: string): Promise<{ savedAt: number; data: string } | null> {
@@ -491,6 +529,7 @@ export class UserData extends DurableObject<object> {
 
   /** 删一局：内容删掉，留下删除时间，别的设备同步时跟着删 */
   async deleteGame(id: string): Promise<void> {
+    this.keepVersion(id) // 删错了也能找回
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, 0, ?, NULL)', id, Date.now())
     this.sql.exec('DELETE FROM recaps WHERE id = ?', id)
     this.sql.exec('DELETE FROM game_summaries WHERE id = ?', id)

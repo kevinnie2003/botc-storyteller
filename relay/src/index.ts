@@ -1300,6 +1300,10 @@ export class Room extends DurableObject<Env> {
         if (msg.up === null) return
         rating[token] = !!msg.up
         data.rating = rating
+        // 打了这局、还坐着的人都评了就自动公布（和 MVP 一样；评了不能改，结果不会再变）
+        const played = this.playedEnd(data)
+        const seated = data.seats.filter((s) => s.token && played(s.token))
+        if (seated.length > 0 && seated.every((s) => rating[s.token!] !== undefined)) data.ratingClosed = true
         await this.save()
         this.send(ws, { type: 'ratePick', up: rating[token] })
         this.broadcastRoom(data)

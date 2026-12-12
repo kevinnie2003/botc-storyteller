@@ -503,6 +503,21 @@ describe('拉群', () => {
   })
 })
 
+describe('赞踩自动公布', () => {
+  it('坐着的人都评完就自动公布，大家看得到数量', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'rateHost', up: true })
+    players[1].send({ type: 'rateHost', up: false })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1 && m.room.ended?.rating?.down === 1)
+    expect(host.room()?.ended?.ratingClosed).toBeFalsy()
+    players[2].send({ type: 'rateHost', up: true })
+    const done = await players[0].waitFor('room', (m) => !!m.room.ended?.ratingClosed)
+    expect(done.room.ended?.rating).toEqual({ up: 2, down: 1 })
+  })
+})
+
 describe('下一局的新房间', () => {
   it('说书人开了新房间，旧房间里的人看得到新房间号；只认说书人口令', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
@@ -519,12 +534,13 @@ describe('下一局的新房间', () => {
 
 describe('给说书人点赞点踩', () => {
   it('游戏结束后才能打分，评了就不能改；只有说书人看到数量，看不到谁打的；新的一局清掉', async () => {
-    const { code, hostToken, host, players } = await openRoom(3)
+    // 4 个人、只有 3 个人评：还没评完，不自动公布
+    const { code, hostToken, host, players } = await openRoom(4)
     players[0].send({ type: 'rateHost', up: true })
     await host.settle()
     expect(players[0].log.some((m) => m.type === 'ratePick')).toBe(false)
 
-    await endGame(code, hostToken, 3)
+    await endGame(code, hostToken, 4)
     await host.waitFor('room', (m) => !!m.room.ended)
     players[0].send({ type: 'rateHost', up: true })
     expect((await players[0].waitFor('ratePick')).up).toBe(true)

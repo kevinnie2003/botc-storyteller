@@ -605,6 +605,13 @@ describe('说书人战绩', () => {
     expect(plan.push).toEqual([])
     // 管理接口修存档：照样写进去
     expect((await call(`/admin/games/k1?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('', 3)) })).status).toBe(200)
+    // 换掉之前的旧版本留着（新的在前，最多 3 份），能取回整份
+    const versions = (await call<{ n: number; savedAt: number; winner?: string; logs: number }[]>(`/admin/games/k1/versions?uid=${alice.user.id}`, { token: 'test-admin' })).body
+    expect(versions.map((v) => [v.savedAt, v.winner, v.logs])).toEqual([[60, 'good', 12], [10, 'evil', 9]])
+    const back = (await call<{ savedAt: number; save: { winner: string; allLogs: unknown[] } }>(`/admin/games/k1/versions/${versions[0].n}?uid=${alice.user.id}`, { token: 'test-admin' })).body
+    expect([back.savedAt, back.save.winner, back.save.allLogs.length]).toEqual([60, 'good', 12])
+    for (let i = 0; i < 4; i++) await call(`/admin/games/k1?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('good', 20 + i)) })
+    expect((await call<unknown[]>(`/admin/games/k1/versions?uid=${alice.user.id}`, { token: 'test-admin' })).body.length).toBe(3)
     expect((await call(`/admin/games/k2?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('', 3)) })).status).toBe(400)
   })
   it('旧版本的摘要读的时候重算', async () => {
