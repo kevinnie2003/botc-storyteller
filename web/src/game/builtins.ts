@@ -529,6 +529,18 @@ export const fabledCharactersGlobal: Character[] = [
     "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/1689518692_197011_1078.png"
   },
   {
+    "id": "失败的上帝",
+    "name": "失败的上帝",
+    "ability": "每局游戏至少一次，说书人将会出现失误，但会纠正并公开承认自己曾处理有误。",
+    "firstNightOrder": 0,
+    "otherNightOrder": 0,
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/4/4d/Deusexfiasco_new.png/200px-Deusexfiasco_new.png"
+  },
+  {
     "id": "麒麟",
     "name": "麒麟",
     "ability": "在游戏的最后一天，最幸运的玩家身上会发生一些好的事情。",
@@ -623,10 +635,74 @@ export const fabledCharactersGlobal: Character[] = [
     "setup": false,
     "team": "fabled",
     "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/9/97/Bootlegger.png/200px-Bootlegger.png"
+  },
+  {
+    "id": "园丁",
+    "name": "园丁",
+    "ability": "由说书人来为所有玩家派发角色。",
+    "firstNightOrder": 0,
+    "otherNightOrder": 0,
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/1/19/Gardener.png/200px-Gardener.png"
+  },
+  {
+    "id": "腹语师",
+    "name": "腹语师",
+    "ability": "如果一名玩家在被提名时“疯狂”地证明自己是一个新的角色，他可能不会死于当天的处决。",
+    "firstNightOrder": 0,
+    "otherNightOrder": 0,
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/3/35/Ventriloquist.png/200px-Ventriloquist.png"
+  },
+  {
+    "id": "诡诈杰克",
+    "name": "诡诈杰克",
+    "ability": "场上有两位说书人：一人说真话，一人说假话。每局游戏限一次，他们可能会在黄昏互换。",
+    "firstNightOrder": 0,
+    "otherNightOrder": 0,
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/5/5d/Knaves.png/200px-Knaves.png"
+  },
+  {
+    "id": "讷神",
+    "name": "讷神",
+    "ability": "会有一顶讷帽。当玩家戴着讷帽的时候，只能说单音节词，但投票算作两票。如果违反规则，讷帽会被转移。",
+    "firstNightOrder": 0,
+    "otherNightOrder": 0,
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/f/f7/Godofug.png/200px-Godofug.png"
   }
 ]
 
 export const fabledRemindersGlobal: Reminder[] = [
+  {
+    "from": "腹语师",
+    "effect": "疯狂",
+    "team": 5,
+    "isGlobal": false,
+    "playerId": -2,
+    "isReversed": false
+  },
+  {
+    "from": "失败的上帝",
+    "effect": "哎呀",
+    "team": 5,
+    "isGlobal": false,
+    "playerId": -2,
+    "isReversed": false
+  },
   {
     "from": "天使",
     "effect": "庇护",
