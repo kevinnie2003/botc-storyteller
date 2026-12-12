@@ -73,7 +73,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 
 ### Open a room and join
 
-1. In the gear panel choose "Online play" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
+1. In the gear panel choose "Open online room" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
 2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
 3. Reuse the room for the next game: in the room panel choose to keep using the room. Players don't need to enter the code again, they just pick the seat they're sitting in now.
 

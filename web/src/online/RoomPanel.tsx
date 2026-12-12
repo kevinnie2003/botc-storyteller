@@ -113,7 +113,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
-      <STPageHeader title={t('说书人联机')} onClose={onClose} />
+      <STPageHeader title={t('联机房间')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {!code ? (
           <STSection title={t('线下联机')}>
