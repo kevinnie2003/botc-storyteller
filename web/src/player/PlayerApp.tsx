@@ -3,7 +3,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from '
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
@@ -534,6 +534,7 @@ function WatchScreen() {
         {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>}
       </div>
       {!ended ? <TimerBar /> : null}
+      <NextRoomBar />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (
           <>
@@ -714,6 +715,7 @@ function SeatedScreen() {
       {!pending && !ended ? parkedMessages.map((m) => <ParkedBar key={m.id} m={m} onOpen={() => setParked((v) => v.filter((x) => x !== m.id))} />) : null}
       {!pending && !ended ? <FirstHint /> : null}
       {!pending && !ended ? <PushPrompt /> : null}
+      {!pending ? <NextRoomBar /> : null}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
       </div>
@@ -1540,6 +1542,21 @@ function EndView() {
       {!final?.game ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
+    </div>
+  )
+}
+
+/**
+ * 说书人为下一局开了新房间（2026-12-12 删掉沿用房间后加的）：顶上一条，点“进入”离开这里的座位、进新房间。
+ * 没登录、看不到好友房间的人也能直接过去
+ */
+function NextRoomBar() {
+  const next = usePlayer((s) => s.room?.nextRoom)
+  if (!next) return null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 16, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
+      <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0 }}>{t('说书人开了新房间 {code}', { code: next })}</span>
+      <button onClick={() => moveToRoom(next)} style={{ ...rounded(15, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)', flexShrink: 0 }}>{t('进入')}</button>
     </div>
   )
 }

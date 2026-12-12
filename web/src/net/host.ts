@@ -16,7 +16,7 @@ import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
-import { createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
+import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
@@ -248,6 +248,7 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
       message: w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => openWhisper(w.seat),
       markRead: () => markWhispersRead([w.id]),
+      onSeen: () => markWhispersRead([w.id]),
     })
   }
 }
@@ -595,6 +596,9 @@ export async function openRoom() {
   set({ error: '', status: 'connecting' })
   try {
     const { code, hostToken } = await createRoom(s.playersAssignedCharacters.length)
+    // 上一局开过房间：告诉那个房间，还停在结算页的玩家点一下就进这个新房间
+    const prev = readSaved()
+    if (prev && prev.gameID !== s.gameID && prev.code !== code) void announceNextRoom(prev.code, prev.hostToken, code)
     writeSaved({ code, hostToken, gameID: s.gameID })
     connect(code, hostToken)
   } catch (e) {

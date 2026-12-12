@@ -202,6 +202,13 @@ export default {
         const final = await stub.getFinal()
         return final ? new Response(final, { headers: { 'Content-Type': 'application/json', ...cors } }) : json({ error: '还没有复盘' }, 404)
       }
+      // 说书人为下一局开了新房间：带这个房间的说书人口令，body 是 { code: 新房间号 }
+      if (parts[2] === 'next' && request.method === 'POST') {
+        const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+        const body = await request.json().catch(() => null) as { code?: unknown } | null
+        const res = await stub.setNext(token, String(body?.code ?? ''))
+        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '不是这个房间的说书人' ? 403 : 400)
+      }
       // 剧本里嵌着的角色小图（web/src/net/icons.ts）：说书人上传（带说书人口令），玩家读取
       if (parts[2] === 'icons') {
         if (request.method === 'POST') {
@@ -270,6 +277,8 @@ interface RoomData {
   rating?: Record<string, boolean>
   /** 说书人公布了赞踩，不能再改 */
   ratingClosed?: boolean
+  /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
+  nextRoom?: string
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
   endIds?: Record<string, string>
   /**
@@ -363,6 +372,19 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 剧本里嵌着的角色小图：存下，房间信息里带上编号，玩家手机看到就来取 */
+  /** 说书人为下一局开了新房间（带这个房间的说书人口令）：告诉还在这个房间的人 */
+  async setNext(token: string, next: string): Promise<string> {
+    const data = await this.load()
+    if (!data) return '没有这个房间'
+    if (!token || token !== data.hostToken) return '不是这个房间的说书人'
+    const code = normalizeCode(next)
+    if (code.length !== CODE_LENGTH || code === data.code) return '房间号不对'
+    data.nextRoom = code
+    await this.save(false)
+    this.broadcastRoom(data)
+    return 'ok'
+  }
+
   async setIcons(token: string, body: string): Promise<string> {
     const data = await this.load()
     if (!data) return '没有这个房间'
@@ -682,6 +704,7 @@ export class Room extends DurableObject<Env> {
       seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i), ...(s.avatar ? { avatar: s.avatar } : {}) })),
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
       watchGrimoire: !!data.watchGrimoire,
+      ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
     }
   }
 
@@ -945,6 +968,7 @@ export class Room extends DurableObject<Env> {
     delete data.achievements
     delete data.rating
     delete data.ratingClosed
+    delete data.nextRoom
     data.groups = []
     data.groupAsks = []
     data.timer = null

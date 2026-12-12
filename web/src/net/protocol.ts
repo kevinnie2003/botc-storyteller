@@ -746,6 +746,8 @@ export interface RoomInfo {
   spectators?: SpectatorInfo[]
   /** 说书人允许旁观的人看魔典 */
   watchGrimoire?: boolean
+  /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
+  nextRoom?: string
 }
 
 /** 剧本里的一个角色：能力加上夜晚顺序（0 是不在夜里行动） */

@@ -408,6 +408,8 @@ export default {
   '你给说书人点了踩，匿名的': 'You gave the Storyteller a thumbs down (anonymous)',
   '匿名的，确认后不能再改': "Anonymous. You can't change it after confirming",
   '先选赞或踩': 'Pick thumbs up or down first',
+  '说书人开了新房间 {code}': 'The Storyteller opened a new room {code}',
+  '进入': 'Join',
   '说书人这局得到 {up} 个赞、{down} 个踩': 'The Storyteller got {up} thumbs up and {down} thumbs down this game',
   '确认点赞': 'Confirm thumbs up',
   '确认点踩': 'Confirm thumbs down',

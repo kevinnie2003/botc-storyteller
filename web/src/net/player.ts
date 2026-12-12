@@ -448,6 +448,12 @@ export function changeSeat() {
   return true
 }
 
+/** 去说书人开的新房间：空出这里的座位，再进那个房间 */
+export function moveToRoom(code: string) {
+  leaveRoom(true)
+  window.setTimeout(() => joinRoom(code), 200)
+}
+
 export function leaveRoom(freeSeat = false) {
   if (freeSeat) socket?.send({ type: usePlayer.getState().watching ? 'unwatch' : 'leave' })
   window.setTimeout(() => { socket?.stop(); socket = null }, freeSeat ? 150 : 0)
