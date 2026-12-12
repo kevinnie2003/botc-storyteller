@@ -1,10 +1,12 @@
 // 入夜、天亮按钮：先弹确认框，免得误点（开着联机房间时玩家手机会跟着弹入夜、天亮的卡片）。
 // 处决台上的人还活着、有人挂着“死亡”标签还活着时，确认框多一个“顺便让他死”的选项（不自动做，说书人自己选）。
+// 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）。
 // 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
 import { goDay, goNight, toggleAlive } from '../game/actions'
 import { game } from '../game/store'
 import { markedDead, waitingExecution } from '../game/phasePrompts'
 import { useNav } from '../nav'
+import { unansweredChoose } from '../net/host'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
@@ -35,15 +37,22 @@ export function askGoDay() {
   const s = game()
   if (s.gameState !== 1 && s.gameState !== 3) return
   const seats = markedDead(s.playersStates, s.playersIsAlive)
-  if (!seats.length && useNav.getState().demo) { goDay(); return }
+  const demo = useNav.getState().demo
+  const waiting = demo ? [] : unansweredChoose()
+  const waitLine = waiting.length ? t('{who} 还没回应“让他选”。', { who: seatList(waiting) }) : ''
+  if (!seats.length && demo) { goDay(); return }
   if (!seats.length) {
-    showAlert({ title: t('确定天亮？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('天亮'), action: goDay }] })
+    showAlert({
+      title: t('确定天亮？'),
+      message: waitLine || undefined,
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: waitLine ? t('仍然天亮') : t('天亮'), action: goDay }],
+    })
     return
   }
   // 先点死再天亮：死亡记在夜里，算昨晚死的
   showAlert({
     title: t('确定天亮？'),
-    message: t('{who} 挂着“死亡”标签，还活着。', { who: seatList(seats) }),
+    message: [t('{who} 挂着“死亡”标签，还活着。', { who: seatList(seats) }), waitLine].filter(Boolean).join('\n'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('天亮，{who} 死亡', { who: seatList(seats) }), role: 'destructive', action: () => { seats.forEach((i) => toggleAlive(i)); goDay() } },
