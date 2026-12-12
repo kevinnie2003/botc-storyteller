@@ -31,18 +31,28 @@ describe('开始游戏时自动锁一次身份', () => {
 })
 
 describe('每局开始清空笔记', () => {
+  const before = T - 60_000
   it('新的一局开始时清，同一局不清，结束后不清', () => {
-    expect(notesReset('', room('第一夜', T), SETUP)).toEqual({ mark: `ABCD ${T}`, clear: true })
-    expect(notesReset(`ABCD ${T}`, room('第2夜', T + 8000), SETUP)).toEqual({ clear: false })
-    expect(notesReset(`ABCD ${T}`, { ...room('第1天', T + 3_600_000), ended: { winner: 0 } as never }, SETUP)).toEqual({ clear: false })
-    expect(notesReset(`ABCD ${T}`, room(SETUP), SETUP)).toEqual({ mark: '', clear: false })
-    expect(notesReset(`ABCD ${T}`, room('第一夜', T + 3_600_000), SETUP).clear).toBe(true)
+    expect(notesReset('', room('第一夜', T), SETUP, before)).toEqual({ mark: `ABCD ${T}`, clear: true })
+    expect(notesReset(`ABCD ${T}`, room('第2夜', T + 8000), SETUP, before)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, { ...room('第1天', T + 3_600_000), ended: { winner: 0 } as never }, SETUP, before)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, room(SETUP), SETUP, before)).toEqual({ mark: '', clear: false })
+    expect(notesReset(`ABCD ${T}`, room('第一夜', T + 3_600_000), SETUP, before).clear).toBe(true)
   })
   it('第一次记（以前就有的笔记）不清', () => {
-    expect(notesReset(null, room('第2夜', T), SETUP)).toEqual({ mark: `ABCD ${T}`, clear: false })
-    expect(notesReset(null, room(SETUP), SETUP)).toEqual({ mark: '', clear: false })
-    expect(notesReset(null, room('第一夜'), SETUP)).toEqual({ clear: false })
-    expect(notesReset(null, room(''), SETUP)).toEqual({ clear: false })
-    expect(notesReset(`ABCD ${T}`, room(''), SETUP)).toEqual({ clear: false })
+    expect(notesReset(null, room('第2夜', T), SETUP, before)).toEqual({ mark: `ABCD ${T}`, clear: false })
+    expect(notesReset(null, room(SETUP), SETUP, before)).toEqual({ mark: '', clear: false })
+    expect(notesReset(null, room('第一夜'), SETUP, before)).toEqual({ clear: false })
+    expect(notesReset(null, room(''), SETUP, before)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, room(''), SETUP, before)).toEqual({ clear: false })
+  })
+  it('半路才认出新的一局（网页刚更新、开始时间被重置）：这一局写的笔记不清，只记下是哪一局', () => {
+    // 上一局在同一个房间记下的标记，这一局开始一小时后网页才更新
+    const old = T - 3 * 3_600_000
+    expect(notesReset(`ABCD ${old}`, room('第2天', T), SETUP, T + 1_800_000)).toEqual({ mark: `ABCD ${T}`, clear: false })
+    // 不知道什么时候写的（这个版本以前写的）也不清
+    expect(notesReset(`ABCD ${old}`, room('第2天', T), SETUP, null)).toEqual({ mark: `ABCD ${T}`, clear: false })
+    // 上一局写的照样清
+    expect(notesReset(`ABCD ${old}`, room('第2天', T), SETUP, old + 600_000).clear).toBe(true)
   })
 })

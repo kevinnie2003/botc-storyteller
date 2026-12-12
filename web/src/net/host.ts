@@ -80,6 +80,22 @@ interface Saved { code: string; hostToken: string; gameID: string }
 function readSaved(): Saved | null {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Saved | null } catch { return null }
 }
+const savedRaw = () => { try { return localStorage.getItem(SAVE_KEY) } catch { return null } }
+
+/**
+ * 同一个浏览器里，这个房间已经被别的页面沿用到了另一局（别的标签页，或者 Safari 左滑返回时从缓存里恢复的旧页面，里面还是上一局）：
+ * 这一页不能再连，不然重新连上会把上一局的死活、剧本、计时发给玩家（2026-12-12）。
+ * seen 是这一页连房间时本机记下的；本机存不进去（空间满了）时一直没变，不算
+ */
+function superseded(code: string, seen: string | null): boolean {
+  const raw = savedRaw()
+  if (!raw || raw === seen) return false
+  try {
+    const now = JSON.parse(raw) as Saved
+    return now.code === code && now.gameID !== game().gameID
+  } catch { return false }
+}
+
 function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
@@ -536,7 +552,15 @@ function connect(code: string, hostToken: string, demo = false) {
       if (!demo) void syncHostPush()
     }
   }
-  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID, ...(pendingReset ? { reset: true as const } : {}) }), onMessage, onStatus)
+  const seen = savedRaw()
+  let mine: typeof socket = null
+  const canConnect = () => {
+    if (!superseded(code, seen)) return true
+    window.setTimeout(() => { if (socket === mine) { stopHost(); set({ error: t('这个房间已经用来开新的一局了') }) } }, 0)
+    return false
+  }
+  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID, ...(pendingReset ? { reset: true as const } : {}) }), onMessage, onStatus, canConnect)
+  mine = socket
 }
 
 /** 说书人在不在看魔典：不在看时玩家私信、回复才推送。电脑上切到别的程序也算不在看 */

@@ -489,10 +489,11 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
 }
 
 const SHOWN_BADGES = 8
-/** 成就按达成的在前、没达成的按进度排 */
+/** 成就按达成的在前（稀有的排最前，2026-12-12 用户要的）、没达成的按进度排 */
+const rareFirst = (x: Achievement, y: Achievement) => Number(isRare(y.id, y.level)) - Number(isRare(x.id, x.level))
 const sortBadges = (list: Achievement[]) => list
   .map((a, i) => ({ a, i }))
-  .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? 0 : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
+  .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? rareFirst(x.a, y.a) : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
   .map((x) => x.a)
   .filter((a) => BADGES[a.id])
 

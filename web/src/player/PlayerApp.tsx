@@ -13,7 +13,7 @@ import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { preloadIcon } from '../ui/iconThumb'
-import { autoClearNotes, autoLock, setRoleLocked, useNotesEpoch, useRoleLock } from './roleLock'
+import { autoClearNotes, autoLock, noteEdited, setRoleLocked, useNotesEpoch, useRoleLock } from './roleLock'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
@@ -530,7 +530,7 @@ function WatchScreen() {
         </div>
         <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button>
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
-        <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>
+        {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>}
       </div>
       {!ended ? <TimerBar /> : null}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -675,6 +675,7 @@ function SeatedScreen() {
             <StatusDot />
           </div>
         </div>
+        {ended ? <ExitRoomButton /> : null}
       </div>
       {/* 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看 */}
       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -1530,6 +1531,17 @@ function EndView() {
   )
 }
 
+/** 游戏结束后右上角一个“退出房间”：以前要到账号页里点“离开座位”，不好找（2026-12-12 用户要的） */
+function ExitRoomButton() {
+  const seated = usePlayer((s) => s.seat >= 0)
+  return (
+    <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => showAlert({
+      title: t('退出房间？'), message: seated ? t('座位会空出来，回到输入房间号的页面。') : t('回到输入房间号的页面。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出'), role: 'destructive', action: () => leaveRoom(true) }],
+    })}>{t('退出房间')}</button>
+  )
+}
+
 /** 结尾的感叹号挂在外面，不占居中的宽度：“胜利！”的“胜利”和下面一行对齐（全角“！”右边还空着半个字） */
 function HangingMark({ text }: { text: string }) {
   const m = /^(.*?)([！!]+)$/.exec(text)
@@ -1677,6 +1689,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
   const change = (v: string) => {
     setText(v)
     try { localStorage.setItem(NOTES_KEY, v); setSaved(true) } catch { setSaved(false) }
+    noteEdited(usePlayer.getState().clockOffset)
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 12 }}>

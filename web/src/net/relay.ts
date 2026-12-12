@@ -80,12 +80,15 @@ export class RoomSocket {
   private readonly hello: () => ClientMessage
   private readonly onMessage: (msg: ServerMessage) => void
   private readonly onStatus: (s: SocketStatus) => void
+  /** 每次连之前问一下还能不能连（说书人页：这个房间被别的页面沿用到了另一局就不连） */
+  private readonly canConnect: () => boolean
 
-  constructor(code: string, hello: () => ClientMessage, onMessage: (msg: ServerMessage) => void, onStatus: (s: SocketStatus) => void) {
+  constructor(code: string, hello: () => ClientMessage, onMessage: (msg: ServerMessage) => void, onStatus: (s: SocketStatus) => void, canConnect: () => boolean = () => true) {
     this.code = code
     this.hello = hello
     this.onMessage = onMessage
     this.onStatus = onStatus
+    this.canConnect = canConnect
     document.addEventListener('visibilitychange', this.wake)
     window.addEventListener('online', this.wake)
     window.addEventListener('pageshow', this.wake)
@@ -130,7 +133,7 @@ export class RoomSocket {
   }
 
   private connect() {
-    if (this.stopped) return
+    if (this.stopped || !this.canConnect()) return
     const base = relayURL()
     if (!base) { this.onStatus('offline'); return }
     this.onStatus('connecting')

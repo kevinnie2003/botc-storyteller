@@ -323,6 +323,16 @@ describe('MVP 评选', () => {
     expect((await empty.host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp).toMatchObject({ voted: 0, winners: [] })
   })
 
+  it('没沿用过的房间不按 gameId 拒绝（以前记下的可能是很早以前那一局的）', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    host.send({ type: 'hello', hostToken, gameId: 'old-game' })
+    await host.waitFor('host')
+    const now = await connect(code)
+    now.send({ type: 'hello', hostToken, gameId: 'this-game' })
+    await now.waitFor('host')
+    expect(now.log.some((m) => m.type === 'error')).toBe(false)
+  })
+
   it('沿用房间开新的一局：上一局的说书人页面连不上来，不会把上一局的死活发回来', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     host.send({ type: 'hello', hostToken, gameId: 'game-1' })
