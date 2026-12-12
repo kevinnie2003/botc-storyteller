@@ -13,7 +13,7 @@ import { takeFriendLink } from '../account/friendLink'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { preloadIcon } from '../ui/iconThumb'
-import { autoLock, setRoleLocked, useRoleLock } from './roleLock'
+import { autoClearNotes, autoLock, setRoleLocked, useNotesEpoch, useRoleLock } from './roleLock'
 import { SFIcon } from '../ui/SFIcon'
 import { mono, rounded, STChoice, STSection } from '../ui/kit'
 import { Confetti } from '../ui/Confetti'
@@ -632,8 +632,9 @@ function SeatedScreen() {
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
   usePrefetchIcons()
-  // 每局开始游戏时自动锁一次身份
-  useEffect(() => { if (room) autoLock(room, SETUP_PHASE) }, [room])
+  // 每局开始游戏时自动锁一次身份，清空上一局的笔记
+  useEffect(() => { if (room) { autoLock(room, SETUP_PHASE); autoClearNotes(room, SETUP_PHASE) } }, [room])
+  const notesEpoch = useNotesEpoch((s) => s.epoch)
 
   // 还没回复的，最早的那条先处理；点了“退出”的先放一边（parked），顶上留一条能点回去
   const [parked, setParked] = useState<string[]>([])
@@ -714,7 +715,7 @@ function SeatedScreen() {
           <button style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
         </div>
       ) : null}
-      {showNotes ? <NotesPage onClose={() => setShowNotes(false)} /> : null}
+      {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} /> : null}
       {showGroup ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
@@ -1661,7 +1662,7 @@ function IntroSheet({ onClose }: { onClose: () => void }) {
 
 /**
  * 笔记：两页。圆盘：座位围成一圈，点座位标角色、阵营、备注（SeatNotes）；文字：像备忘录一样随手记。
- * 都自动存在这台手机上（文字换了房间也还在，圆盘按房间存），可以清空。上次看的哪页存在 RoomNotesTab
+ * 都自动存在这台手机上，每局开始游戏时清空（roleLock.ts 的 autoClearNotes），也可以自己清空。上次看的哪页存在 RoomNotesTab
  */
 const NOTES_KEY = 'RoomPlayerNotes'
 const NOTES_TAB_KEY = 'RoomNotesTab'

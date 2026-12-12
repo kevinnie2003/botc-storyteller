@@ -1,5 +1,5 @@
 // 笔记里的玩家圆盘：座位围成一圈（和桌上一样），点一个座位给他标角色、像善良还是邪恶、写一句备注。
-// 只存在这台手机上（localStorage 的 RoomSeatNotes），按房间号存，进了别的房间就是新的一份；可以清空。
+// 只存在这台手机上（localStorage 的 RoomSeatNotes），按房间号存，进了别的房间就是新的一份，每局开始游戏时清空（roleLock.ts 的 autoClearNotes）；可以清空。
 // 圆盘能转（转一格、我在最下面），转到哪也按房间号存（RoomSeatNotesTurn）
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'

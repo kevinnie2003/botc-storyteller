@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TimerInfo } from '../net/protocol'
-import { nextLock } from './roleLock'
+import { nextLock, notesReset } from './roleLock'
 
 const SETUP = '配版'
 const T = 1_800_000_000_000
@@ -27,5 +27,22 @@ describe('开始游戏时自动锁一次身份', () => {
   it('计时还没同步过来先等着，游戏结束了不锁', () => {
     expect(nextLock('', room('第一夜'), SETUP)).toBeNull()
     expect(nextLock('', { ...room('第1天', T), ended: { winner: 0 } as never }, SETUP)).toBeNull()
+  })
+})
+
+describe('每局开始清空笔记', () => {
+  it('新的一局开始时清，同一局不清，结束后不清', () => {
+    expect(notesReset('', room('第一夜', T), SETUP)).toEqual({ mark: `ABCD ${T}`, clear: true })
+    expect(notesReset(`ABCD ${T}`, room('第2夜', T + 8000), SETUP)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, { ...room('第1天', T + 3_600_000), ended: { winner: 0 } as never }, SETUP)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, room(SETUP), SETUP)).toEqual({ mark: '', clear: false })
+    expect(notesReset(`ABCD ${T}`, room('第一夜', T + 3_600_000), SETUP).clear).toBe(true)
+  })
+  it('第一次记（以前就有的笔记）不清', () => {
+    expect(notesReset(null, room('第2夜', T), SETUP)).toEqual({ mark: `ABCD ${T}`, clear: false })
+    expect(notesReset(null, room(SETUP), SETUP)).toEqual({ mark: '', clear: false })
+    expect(notesReset(null, room('第一夜'), SETUP)).toEqual({ clear: false })
+    expect(notesReset(null, room(''), SETUP)).toEqual({ clear: false })
+    expect(notesReset(`ABCD ${T}`, room(''), SETUP)).toEqual({ clear: false })
   })
 })
