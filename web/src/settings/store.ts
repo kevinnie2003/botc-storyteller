@@ -3,6 +3,9 @@ import { create } from 'zustand'
 import { isEnglish } from '../i18n'
 
 /** 记事本常用词的默认值。英文界面给一套英文的；用户存过的（settings.notepadTags）照旧，不改 */
+/** 记事本和私信词块里的一排数字：共情者、厨师、调查员这类信息常常就是一个数字 */
+export const NUMBER_WORDS = ['0', '1', '2', '3', '4', '5']
+
 export const defaultNotepadTags: string[] = isEnglish
   ? [
     'You are', 'They are', 'Is', 'Alive', 'Dead', 'Evil', 'Good',

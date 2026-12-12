@@ -2,7 +2,7 @@
 // “收起”把常用词收起来，只剩大字，直接拿给玩家看。记事本不往玩家手机发东西，发文字用联机面板里的私信
 import { useEffect, useState } from 'react'
 import { game, setGame, useGame } from '../game/store'
-import { settings, useSettings } from '../settings/store'
+import { NUMBER_WORDS, settings, useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
 import { HFlow } from '../setup/cards'
 import { useCompact } from '../ui/compact'
@@ -91,7 +91,7 @@ function NotepadView() {
   )
 
   if (compact) {
-    const groups = [seatWords, inPlay, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
+    const groups = [seatWords, NUMBER_WORDS, inPlay, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
     const btn = (): React.CSSProperties => ({
       ...rounded(17, 700), flex: '1 1 0', minWidth: 0, height: 46, borderRadius: 14, display: 'flex', alignItems: 'center',
       justifyContent: 'center', gap: 5, whiteSpace: 'nowrap',
@@ -167,6 +167,8 @@ function NotepadView() {
           }}>
             <div className="scroll-hidden" style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <WordGroup words={seatWords} onAdd={add} />
+              {divider}
+              <WordGroup words={NUMBER_WORDS} onAdd={add} />
               {divider}
               <WordGroup words={inPlay} onAdd={add} />
               {divider}

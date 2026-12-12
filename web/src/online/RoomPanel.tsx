@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
-import { useSettings } from '../settings/store'
+import { NUMBER_WORDS, useSettings } from '../settings/store'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -470,6 +470,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const assigned = new Set(players.map((p) => p.name))
   const words: [string, string[]][] = ([
     [t('座位'), players.map((_, i) => t('{n}号', { n: i + 1 }))],
+    [t('数字'), NUMBER_WORDS],
     [t('在场的角色'), players.map((p) => p.name).filter(Boolean)],
     [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
     [t('不在场的角色'), playable.map((c) => c.name).filter((n) => n && !assigned.has(n))],

@@ -4,6 +4,7 @@ export default {
   '说书人联机': 'Online play',
   '开联机房间': 'Open online room',
   '联机房间': 'Online room',
+  '数字': 'Numbers',
   '夜里用手机收说书人的信息': 'Get the Storyteller\'s night info on your phone',
   '房间号（问说书人要）': 'Room code (ask the Storyteller)',
   '4位房间号': '4-letter code',
