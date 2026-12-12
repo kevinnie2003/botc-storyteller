@@ -1002,10 +1002,11 @@ export class Room extends DurableObject<Env> {
               try { other.close(1000, 'reused') } catch { /* 已经断了 */ }
             }
             await this.save(false)
-          } else if (gameId ? data.hostGameId && gameId !== data.hostGameId : data.gameLocked) {
+          } else if (data.gameLocked && gameId !== data.hostGameId) {
+            // 只有带着 gameId 沿用过的房间才认：以前的房间里 hostGameId 只有登录了账号才更新，可能是很早以前那一局的，不能拿来拒绝
             this.send(ws, REUSED)
             return
-          } else if (gameId && !data.hostGameId) {
+          } else if (gameId && gameId !== data.hostGameId) {
             data.hostGameId = gameId
             await this.save(false)
           }

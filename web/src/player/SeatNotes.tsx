@@ -13,6 +13,7 @@ import { useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 import { teamColor } from '../game/teams'
 import { ringPoint, seatRing } from './seatRing'
+import { noteEdited } from './roleLock'
 
 type Side = 'good' | 'evil' | 'unsure'
 interface SeatNote { role?: string; icon?: string; team?: string; side?: Side; note?: string }
@@ -27,6 +28,7 @@ function read(code: string): Record<number, SeatNote> {
 }
 function write(code: string, seats: Record<number, SeatNote>) {
   try { localStorage.setItem(KEY, JSON.stringify({ code, seats } satisfies Saved)) } catch { /* 存不了就算了 */ }
+  noteEdited(usePlayer.getState().clockOffset)
 }
 
 /**

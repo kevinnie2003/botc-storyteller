@@ -41,14 +41,23 @@ export function autoLock(room: RoomInfo, setupPhase: string) {
 // 笔记（文字、座位圆盘、圆盘转到哪）也是每局开始游戏时清空（2026-12-11 用户要的，以前文字一直留着，圆盘按房间号存，沿用房间时跨局）
 const NOTES_GAME_KEY = 'RoomNotesGame'
 const NOTE_KEYS = ['RoomPlayerNotes', 'RoomSeatNotes', 'RoomSeatNotesTurn']
+/**
+ * 笔记最后一次改动的时刻（按中转的时钟）。只清这一局开始以前写的：
+ * 手机上的网页半路才更新到会清笔记的版本、或者开始时间被说书人那边重置了，半路才认出“新的一局”，
+ * 这时笔记是这一局写的，不能清（2026-12-12，玩家第二个白天笔记没了）
+ */
+const NOTES_EDITED_KEY = 'RoomNotesEdited'
+export function noteEdited(clockOffset = 0) { write(NOTES_EDITED_KEY, String(Date.now() + clockOffset)) }
+
 /** 清空后加一，开着的笔记页按它重新读 */
 export const useNotesEpoch = create<{ epoch: number }>(() => ({ epoch: 0 }))
 
 /**
  * 笔记要不要清：返回要记下的标记（undefined 是不用改）和要不要清。
- * saved 是 null 时是这台手机第一次记（这个功能上线前就有的笔记）：只记下现在是哪一局，不清，免得正在玩的这局的笔记丢了
+ * saved 是 null 时是这台手机第一次记（这个功能上线前就有的笔记）：只记下现在是哪一局，不清，免得正在玩的这局的笔记丢了。
+ * edited 是笔记最后一次改动的时刻，比这局开始晚的（这一局写的）不清
  */
-export function notesReset(saved: string | null, room: Pick<RoomInfo, 'code' | 'phase' | 'timer' | 'ended'>, setupPhase: string): { mark?: string; clear: boolean } {
+export function notesReset(saved: string | null, room: Pick<RoomInfo, 'code' | 'phase' | 'timer' | 'ended'>, setupPhase: string, edited: number | null): { mark?: string; clear: boolean } {
   // 还不知道在哪个阶段（刚连上、房间信息还没到齐）：先不动，免得把标记清成配版、阶段一到就把这局的笔记清了
   if (!room.phase) return { clear: false }
   const next = nextLock(saved ?? '', room, setupPhase)
@@ -56,13 +65,16 @@ export function notesReset(saved: string | null, room: Pick<RoomInfo, 'code' | '
     if (next) return { mark: next.mark, clear: false }
     return room.phase === setupPhase ? { mark: '', clear: false } : { clear: false }
   }
-  return next ? { mark: next.mark, clear: next.lock } : { clear: false }
+  if (!next) return { clear: false }
+  // 不知道什么时候写的（这个版本以前写的）也不清
+  return { mark: next.mark, clear: next.lock && edited !== null && edited < (room.timer?.gameStart ?? 0) }
 }
 
 export function autoClearNotes(room: RoomInfo, setupPhase: string) {
-  const r = notesReset(read(NOTES_GAME_KEY), room, setupPhase)
+  const edited = Number(read(NOTES_EDITED_KEY))
+  const r = notesReset(read(NOTES_GAME_KEY), room, setupPhase, edited > 0 ? edited : null)
   if (r.mark !== undefined) write(NOTES_GAME_KEY, r.mark)
   if (!r.clear) return
-  for (const k of NOTE_KEYS) { try { localStorage.removeItem(k) } catch { /* 删不了就算了 */ } }
+  for (const k of [...NOTE_KEYS, NOTES_EDITED_KEY]) { try { localStorage.removeItem(k) } catch { /* 删不了就算了 */ } }
   useNotesEpoch.setState((s) => ({ epoch: s.epoch + 1 }))
 }

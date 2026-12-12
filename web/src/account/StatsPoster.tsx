@@ -8,7 +8,7 @@ import { teamColor } from '../game/teams'
 import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { isEnglish, locale, t } from '../i18n'
 import { winRate, type PlayStats, type RoleTally, type Tally } from './stats'
-import { BADGES, type Achievement } from './achievements'
+import { BADGES, isRare, type Achievement } from './achievements'
 import { Star } from 'lucide-react'
 import { badgeOf, longWord } from './StatsView'
 import { badgeFace, rareRing } from './badgeLook'
@@ -25,12 +25,12 @@ const card: React.CSSProperties = {
 const label: React.CSSProperties = { ...rounded(17, 700), color: dim(60) }
 const SITE = 'kevinnie2003.github.io/botc-storyteller'
 
-/** 分享图上放的成就：达成了的，级别高的、次数多的在前，最多 8 个 */
+/** 分享图上放的成就：达成了的，稀有的、级别高的、次数多的在前，最多 8 个 */
 function topBadges(list: Achievement[]): Achievement[] {
   return list
     .filter((a) => a.done && BADGES[a.id])
     .map((a, i) => ({ a, i }))
-    .sort((x, y) => y.a.level / y.a.levels - x.a.level / x.a.levels || y.a.levels - x.a.levels || (y.a.times ?? 0) - (x.a.times ?? 0) || x.i - y.i)
+    .sort((x, y) => Number(isRare(y.a.id, y.a.level)) - Number(isRare(x.a.id, x.a.level)) || y.a.level / y.a.levels - x.a.level / x.a.levels || y.a.levels - x.a.levels || (y.a.times ?? 0) - (x.a.times ?? 0) || x.i - y.i)
     .slice(0, 8)
     .map((x) => x.a)
 }
