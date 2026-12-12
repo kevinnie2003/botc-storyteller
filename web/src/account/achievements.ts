@@ -175,7 +175,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'farmerPass', cat: 'roles', badge: B('GiWheat', () => t('薪火相传'), () => t('当农夫在夜里死了，同一晚有善良玩家变成了农夫')), calc: (c) => c.many(c.perf((f) => !!f.farmerPass)) },
   { id: 'ravenkeeper', cat: 'roles', badge: B('GiRaven', () => t('死不瞑目'), () => t('当守鸦人在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '守鸦人') && f.death === 'night')) }, // i18n-ignore
   { id: 'sage', cat: 'roles', badge: B('GiScrollUnfurled', () => t('临终遗言'), () => t('当贤者在夜里死了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '贤者') && f.death === 'night')) }, // i18n-ignore
-  { id: 'teaLady', cat: 'roles', badge: B('GiTeapotLeaves', () => t('茶香四溢'), () => t('当茶艺师，你和两边邻座都活到了最后，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '茶艺师') && !p.evil && p.win && !!f.neighborsAlive)) }, // i18n-ignore
+  { id: 'teaLady', cat: 'roles', badge: B('GiTeapotLeaves', () => t('茶香四溢'), () => t('当茶艺师，两边邻座都是善良，你们三个都活到了最后，善良赢了')), calc: (c) => c.many(c.perf((f, p) => isRoleName(p.role, '茶艺师') && !p.evil && p.win && !!f.neighborsAlive)) }, // i18n-ignore
   { id: 'alchemist', cat: 'roles', badge: B('GiFizzingFlask', () => t('偷师学艺'), () => t('当一次炼金术士')), calc: (c) => c.many(c.isRole('炼金术士')) }, // i18n-ignore
   { id: 'banshee', cat: 'roles', rare: true, badge: B('GiFloatingGhost', () => t('阴魂不散'), () => t('当报丧女妖在夜里死了，之后同一天里提名了两次')), calc: (c) => c.many(c.perf((f) => !!f.bansheeNoms)) },
   { id: 'princess', cat: 'roles', rare: true, badge: B('GiTiara', () => t('金枝玉叶'), () => t('当公主，第一天你提名的人被处决了，当晚没人死')), calc: (c) => c.many(c.perf((f) => !!f.princessSave)) },

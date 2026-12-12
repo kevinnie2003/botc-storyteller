@@ -45,7 +45,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 13
+export const PERF_VERSION = 14
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 4
 
@@ -413,10 +413,11 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   give(mine()?.end?.(c))
   if (lastDayClean && c.day > 0) p.noExecEnd = true
   if (alive) p.aliveEnd = alive.filter(Boolean).length
-  // 我和左右两边邻座都活着（茶艺师）
+  // 我和左右两边邻座都活着，邻座都是善良（茶艺师护得住的才算；2026-12-12 横行霸道v5 里邻座是投毒者也给了）
   if (alive && alive.length >= 3) {
     const n = alive.length
-    if (alive[seat] === true && alive[(seat + n - 1) % n] === true && alive[(seat + 1) % n] === true) p.neighborsAlive = true
+    const sides = [(seat + n - 1) % n, (seat + 1) % n]
+    if (alive[seat] === true && sides.every((i) => alive[i] === true && c.evilOf(i + 1) === false)) p.neighborsAlive = true
   }
   // 善良阵营只剩我一个活着
   if (alive && alive[seat] === true && c.evilOf(me) === false

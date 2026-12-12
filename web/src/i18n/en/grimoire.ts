@@ -3,6 +3,7 @@ export default {
   // 撤销、确认死亡
   '{n} 号已复活': '#{n} revived',
   '{n} 号已死亡': '#{n} died',
+  '{who} 已死亡': '{who} died',
   '让 {n} 号死亡吗？': 'Mark #{n} as dead?',
   '让 {n} 号复活吗？': 'Revive #{n}?',
   '已移除 {n}号 的标签“{effect}”': 'Removed "{effect}" from #{n}',
