@@ -346,11 +346,8 @@ function onMessage(msg: ServerMessage) {
       set({ groupAsks: msg.asks })
       return
     case 'host': {
-      // 沿用上一局的房间：连上后先清掉上一局的东西
-      if (pendingReset) {
-        socket?.send({ type: 'reset' })
-        pendingReset = false
-      }
+      // 沿用上一局的房间：hello 里带了 reset，中转已经清掉上一局的东西，重连时不再清
+      pendingReset = false
       sendHostAccount()
       const whispers = msg.whispers ?? []
       if (primed) logResponses(useHost.getState().messages, msg.messages)
@@ -365,6 +362,13 @@ function onMessage(msg: ServerMessage) {
     }
     case 'error':
       if (msg.moved) { movedAway(msg.message); return }
+      if (msg.code === 'reused') {
+        // 这个房间已经沿用到新的一局（多半是别的标签页、别的设备），这一局不能再连
+        stopHost()
+        if (readSaved()?.gameID === game().gameID) writeSaved(null)
+        set({ error: t(msg.message) })
+        return
+      }
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
@@ -532,7 +536,7 @@ function connect(code: string, hostToken: string, demo = false) {
       if (!demo) void syncHostPush()
     }
   }
-  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken }), onMessage, onStatus)
+  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID, ...(pendingReset ? { reset: true as const } : {}) }), onMessage, onStatus)
 }
 
 /** 说书人在不在看魔典：不在看时玩家私信、回复才推送。电脑上切到别的程序也算不在看 */
@@ -556,7 +560,7 @@ export async function syncHostPush(): Promise<boolean> {
   }
 }
 
-/** 沿用上一局的房间时，连上后要发的 reset（null 是不用） */
+/** 沿用上一局的房间：连上时 hello 里带 reset，收到房间信息后就不再带 */
 let pendingReset = false
 
 /** 上一局开过、现在还在的房间（这一局还没开房间时可以接着用） */

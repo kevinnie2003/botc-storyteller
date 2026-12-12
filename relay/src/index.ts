@@ -62,6 +62,8 @@ const MAX_GROUPS = 12
 const MAX_GROUP_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
+/** 这个房间已经沿用到新的一局：上一局的说书人页面不能再连 */
+const REUSED: ServerMessage = { type: 'error', code: 'reused', message: '这个房间已经用来开新的一局了' }
 const MOVED: ServerMessage = { type: 'error', code: 'bad-token', message: '这个房间已经在另一台设备上接着带了', moved: true }
 
 export const cors = {
@@ -248,6 +250,8 @@ interface RoomData {
   hostUserId?: string
   /** 说书人带的是哪个存档、以前的口令（换了设备接着带，旧设备连上来要告诉它） */
   hostGameId?: string
+  /** 沿用房间开过新的一局（新网页带着 gameId 清的）：以后说书人连上必须带 gameId，旧版网页的上一局页面也连不上 */
+  gameLocked?: true
   oldHostTokens?: string[]
   seats: SeatData[]
   /** 剧本里嵌着的角色小图的编号（图另存在 icons 键下） */
@@ -922,6 +926,38 @@ export class Room extends DurableObject<Env> {
     this.ctx.waitUntil(task)
   }
 
+  /** 沿用房间开新的一局：清掉信息、私信、结果和复盘，大家重新选座位 */
+  private async resetRoom(data: RoomData) {
+    // 上一局 MVP 还没公布、有人投了：先公布，记进战绩，免得票白投
+    if (data.ended && !data.mvp?.result && this.mvpVotes(data).length) await this.revealMvp(data)
+    // 新的一局：清掉信息、私信、结果和复盘，大家重新选座位。
+    // 以前可以沿用座位，但大家换了位置、手机上还是上一局的座位号，结算和战绩就记到别的座位上了，所以一律重新选
+    data.messages = []
+    data.whispers = []
+    delete data.ended
+    delete data.endSeats
+    delete data.mvp
+    delete data.mvpDetail
+    delete data.alive
+    delete data.deadVote
+    delete data.deaths
+    delete data.achievements
+    delete data.rating
+    delete data.ratingClosed
+    data.groups = []
+    data.groupAsks = []
+    data.timer = null
+    await this.ctx.storage.delete('final')
+    data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
+    data.seats = data.seats.map(() => ({ token: null, name: '' }))
+    await this.save()
+    this.broadcastRoom(data)
+    data.seats.forEach((_, i) => this.pushInbox(data, i))
+    this.pushHost(data)
+    this.pushGroups(data)
+    this.pushGroupAsks(data)
+  }
+
   private closeAll() {
     for (const ws of this.sockets()) {
       this.send(ws, { type: 'error', code: 'closed', message: '说书人关闭了房间' })
@@ -951,6 +987,27 @@ export class Room extends DurableObject<Env> {
           if (msg.hostToken !== data.hostToken) {
             this.send(ws, data.oldHostTokens?.includes(msg.hostToken) ? MOVED : { type: 'error', code: 'bad-token', message: '不是这个房间的说书人' })
             return
+          }
+          // 房间认这一局的存档：沿用房间开了新的一局以后，上一局还开着的说书人页面（别的标签页、别的设备）再连上来，
+          // 会把上一局的死活、阶段又发过来，玩家列表里一堆人死了，所以不让它连
+          const gameId = typeof msg.gameId === 'string' ? msg.gameId.slice(0, 80) : ''
+          if (gameId && msg.reset) {
+            await this.resetRoom(data)
+            data.hostGameId = gameId
+            data.gameLocked = true
+            for (const other of this.sockets(ws)) {
+              if (this.who(other).role !== 'host') continue
+              other.serializeAttachment({ role: 'guest' } satisfies Who)
+              this.send(other, REUSED)
+              try { other.close(1000, 'reused') } catch { /* 已经断了 */ }
+            }
+            await this.save(false)
+          } else if (gameId ? data.hostGameId && gameId !== data.hostGameId : data.gameLocked) {
+            this.send(ws, REUSED)
+            return
+          } else if (gameId && !data.hostGameId) {
+            data.hostGameId = gameId
+            await this.save(false)
           }
           ws.serializeAttachment({ role: 'host' } satisfies Who)
           this.send(ws, this.hostMsg(data))
@@ -1504,34 +1561,11 @@ export class Room extends DurableObject<Env> {
 
       case 'reset': {
         if (who.role !== 'host') return
-        // 上一局 MVP 还没公布、有人投了：先公布，记进战绩，免得票白投
-        if (data.ended && !data.mvp?.result && this.mvpVotes(data).length) await this.revealMvp(data)
-        // 新的一局：清掉信息、私信、结果和复盘，大家重新选座位。
-        // 以前可以沿用座位，但大家换了位置、手机上还是上一局的座位号，结算和战绩就记到别的座位上了，所以一律重新选
-        data.messages = []
-        data.whispers = []
-        delete data.ended
-        delete data.endSeats
-        delete data.mvp
-        delete data.mvpDetail
-        delete data.alive
-        delete data.deadVote
-        delete data.deaths
-        delete data.achievements
-        delete data.rating
-        delete data.ratingClosed
-        data.groups = []
-        data.groupAsks = []
-        data.timer = null
-        await this.ctx.storage.delete('final')
-        data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
-        data.seats = data.seats.map(() => ({ token: null, name: '' }))
-        await this.save()
-        this.broadcastRoom(data)
-        data.seats.forEach((_, i) => this.pushInbox(data, i))
-        this.pushHost(data)
-        this.pushGroups(data)
-        this.pushGroupAsks(data)
+        await this.resetRoom(data)
+        // 以前的网页不在 hello 里带是哪一局：不知道新的一局是哪个存档，下次说书人连上时再认
+        delete data.hostGameId
+        delete data.gameLocked
+        await this.save(false)
         return
       }
 

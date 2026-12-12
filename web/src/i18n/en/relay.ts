@@ -7,6 +7,7 @@ export default {
   '今天收到的反馈太多了，明天再试吧': 'Too much feedback today. Please try again tomorrow.',
   '房间号不对': 'Wrong room code',
   '不是这个房间的说书人': 'You are not the Storyteller of this room',
+  '这个房间已经用来开新的一局了': 'This room has moved on to a new game',
   '需要 WebSocket': 'WebSocket required',
   '没有这个房间': 'Room not found',
   '没有这个房间，可能已经关闭或者过期了': 'Room not found. It may have been closed or expired.',
