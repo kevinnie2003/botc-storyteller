@@ -1,4 +1,4 @@
-// 把截图排成原作者 preview 那种样子：白底、大标题、小字说明、下面是设备
+// 把截图排成 README 用的图：白底、大标题、小字说明、下面是设备
 import { chromium } from 'playwright-core'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,7 +17,7 @@ const phone = (src, w = 380) => `<div class="phone"><img src="${dir}/${src}" sty
 const english = {
   'start.jpg': ['Start screen', 'Storytellers open it in a browser; players join on their phone with the room code'],
   'grimoire.jpg': ['Grimoire', 'Cards, reminders, Demon bluffs and jinxes, all on one screen'],
-  'night.jpg': ['Night order', 'Only characters in play, a hint for every step, and a dark theme at night'],
+  'night.jpg': ['Night order', 'Only characters in play; tap a row to wake them and see their reminders at a glance'],
   'phone.jpg': ['Storytelling on a phone', 'Its own phone layout; build a line in the notepad and show it to a player'],
   'online.jpg': ['Online play', 'Open a room, players join with the code, and night info goes to their phones'],
   'choose.jpg': ['Night choices', 'Players choose players and characters on their phone; one tap puts Poisoned or Safe on the grimoire'],
@@ -30,19 +30,19 @@ const english = {
   'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs and achievements'],
 }
 const slides = [
-  ['start.jpg', '开局，easy', '说书人打开网页就能带局，玩家用手机打开联机页，输入房间号加入', ipad('ipad-start.png', 900) + phone('p-start.png', 340)],
-  ['grimoire.jpg', '魔典，easy', '卡片、标记、恶魔伪装、相克提示，一屏看全', ipad('ipad-day.png')],
-  ['night.jpg', '夜晚顺序，easy', '只列在场角色，附上每一步的提示，入夜自动换成深色', ipad('ipad-night.png')],
-  ['phone.jpg', '手机说书，easy', '手机上单独一套布局，记事本拼好一句话直接举给玩家看', phone('phone-day.png') + phone('phone-night.png') + phone('phone-notepad.png')],
-  ['online.jpg', '说书人联机，easy', '开一个房间，玩家用手机输入房间号入座，夜里的信息直接发到手机上', ipad('ipad-room.png', 1000) + phone('phone-room.png', 340)],
-  ['choose.jpg', '夜里选人，easy', '玩家在手机上选人、选角色，选完一点就给魔典放上中毒、保护', ipad('ipad-choose.png', 700) + phone('p-choose-role.png', 330) + phone('phone-mark.png', 330)],
-  ['whisper.jpg', '私信，easy', '私信列表里有群聊，点词块拼一句话发过去，或者点展示变成大字举给他看', phone('phone-whispers.png') + phone('phone-chat.png') + phone('phone-show.png')],
-  ['draft.jpg', '首夜信息，easy', '爪牙和恶魔信息按场上情况写好，提线木偶、罂粟种植者、魔术师都算进去，改完再发', ipad('ipad-draft.png')],
-  ['player-night.jpg', '收信息，easy', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
-  ['player-day.jpg', '记笔记，easy', '随手记谁报了什么身份，也能在座位圆盘上标，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png', 310) + phone('p-notes.png', 310) + phone('p-notes-circle.png', 310) + phone('p-script.png', 310)],
-  ['ending.jpg', '结束和复盘，easy', '胜利方放礼炮，大家评 MVP、给说书人打分，复盘推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
-  ['perf.jpg', '看表现，easy', '每一夜选了谁、收到什么信息，每一天提名投票，全场一张图看完', phone('p-perf-mine.png') + phone('p-perf-all.png')],
-  ['stats.jpg', '查战绩，easy', '登录后每局自动记战绩，胜率、提名投票、MVP 一目了然，还能解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
+  ['start.jpg', '开局', '说书人打开网页就能带局，玩家用手机打开联机页，输入房间号加入', ipad('ipad-start.png', 900) + phone('p-start.png', 340)],
+  ['grimoire.jpg', '魔典', '卡片、标记、恶魔伪装、相克提示，一屏看全', ipad('ipad-day.png')],
+  ['night.jpg', '夜晚顺序', '只列在场角色，点一行就唤醒，身上的中毒、醉酒一眼看到', ipad('ipad-night.png')],
+  ['phone.jpg', '用手机说书', '手机上单独一套布局，记事本拼好一句话直接举给玩家看', phone('phone-day.png') + phone('phone-night.png') + phone('phone-notepad.png')],
+  ['online.jpg', '说书人联机', '开一个房间，玩家用手机输入房间号入座，夜里的信息直接发到手机上', ipad('ipad-room.png', 1000) + phone('phone-room.png', 340)],
+  ['choose.jpg', '夜里选人', '玩家在手机上选人、选角色，选完一点就给魔典放上中毒、保护', ipad('ipad-choose.png', 700) + phone('p-choose-role.png', 330) + phone('phone-mark.png', 330)],
+  ['whisper.jpg', '私信', '私信列表里有群聊，点词块拼一句话发过去，或者点展示变成大字举给他看', phone('phone-whispers.png') + phone('phone-chat.png') + phone('phone-show.png')],
+  ['draft.jpg', '首夜信息', '爪牙和恶魔信息按场上情况写好，提线木偶、罂粟种植者、魔术师都算进去，改完再发', ipad('ipad-draft.png')],
+  ['player-night.jpg', '玩家收信息', '夜里看手机选人、收信息、长按看身份，不用闭眼，也不怕场外', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
+  ['player-day.jpg', '记笔记', '随手记谁报了什么身份，也能在座位圆盘上标，身份可以上锁防误触，全部角色能力随时查', phone('p-day-locked.png', 310) + phone('p-notes.png', 310) + phone('p-notes-circle.png', 310) + phone('p-script.png', 310)],
+  ['ending.jpg', '结束和复盘', '胜利方放礼炮，大家评 MVP、给说书人打分，复盘推到每个人的手机上', ipad('ipad-review.png', 720) + phone('p-win.png', 310) + phone('p-lose.png', 310)],
+  ['perf.jpg', '看表现', '每一夜选了谁、收到什么信息，每一天提名投票，全场一张图看完', phone('p-perf-mine.png') + phone('p-perf-all.png')],
+  ['stats.jpg', '查战绩', '登录后每局自动记战绩，胜率、提名投票、MVP 一目了然，还能解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
 ]
 
 const page = (title, sub, devices) => `<!doctype html><html><head><meta charset="utf-8"><style>
