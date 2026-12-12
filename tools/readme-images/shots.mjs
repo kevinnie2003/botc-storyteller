@@ -211,6 +211,9 @@ await pA.waitForTimeout(3000)
 for (const p of [pA, pB]) await p.getByText(T('记住了')).click().catch(() => {})
 // ——— 夜里 ———
 await step('night role', async () => {
+  // 开始游戏后身份自动锁住，先点锁解开
+  const unlock = pA.locator(`[aria-label="${T('解锁身份')}"]`)
+  if (await unlock.count()) { await unlock.click(); await pA.waitForTimeout(400) }
   const btn = pA.getByText(T('长按查看我的角色')).first(); await btn.waitFor({ state: 'visible' }); const box = await btn.boundingBox()
   await pA.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pA.mouse.down(); await pA.waitForTimeout(2500)
   await snap(pA, { path: D + 'p-role.png' }); await pA.mouse.up()
@@ -320,7 +323,11 @@ await step('ipad room', async () => {
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: false }) })
 })
 await step('player day locked', async () => {
-  await pA.locator(`[aria-label="${T('锁住身份')}"]`).click(); await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
+  // 先关掉“天亮了”的提示卡
+  for (const pg of [pA, pB]) await pg.getByText(T('知道了'), { exact: true }).click({ timeout: 3000 }).catch(() => {})
+  const lock = pA.locator(`[aria-label="${T('锁住身份')}"]`)
+  if (await lock.count()) await lock.click()
+  await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
 })
 await step('player notes', async () => {
   // 圆盘：几个座位标了报的身份、像善良还是邪恶（存在手机上，按房间号存）
@@ -415,11 +422,18 @@ await step('stats', async () => {
     const g = usePlayer.getState().final?.game ?? {}
     return { gameID: g.gameID, playName: g.playName, chars: (g.playersAssignedCharacters ?? []).map((c) => ({ name: c.name, team: c.team, imageURL: c.imageURL })) }
   })
-  const me = { id: 'readme-me', username: L.names[1], createdAt: Date.now() - 1000 * 86400 * 200 }
+  const me = { id: 'readme-me', username: L.names[1], createdAt: Date.now() - 1000 * 86400 * 200, avatar: 'crystalball' }
   const plays = statsPlays(info, me)
+  // 好友：一起玩过的人自动加上，其中一个正在别的房间里
+  const day = 86400 * 1000
+  const friends = [
+    { id: 'readme-f1', name: L.names[0], avatar: 'laundry', since: Date.now() - 120 * day, room: { code: 'K7QP', role: 'player', at: Date.now() - 600000 } },
+    { id: 'readme-f2', name: L.names[5], avatar: 'raven', since: Date.now() - 90 * day },
+    { id: 'readme-f3', name: L.names[2], avatar: 'tophat', since: Date.now() - 30 * day },
+  ]
   await pA.context().route((url) => url.port === '8787' && url.pathname.startsWith('/me'), (route) => {
     const path = new URL(route.request().url()).pathname
-    const body = path === '/me' ? me : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : null
+    const body = path === '/me' ? me : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : path === '/me/friends' ? friends : null
     return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body ?? {}) })
   })
   // 先登录，等中转回过“账号不对”（拍图用的口令是假的），再说这个座位记进了账号
@@ -493,20 +507,21 @@ await step('pit-hag', async () => {
   await p.locator(`[data-placeholder="${T('大家都认得的名字')}"]`).fill(names[hag])
   await p.locator('button', { hasText: new RegExp(`^${hag + 1}`) }).first().click()
   await p.waitForTimeout(1200)
-  // 和夜晚顺序里点“让他选”一样：按能力预先选好（一名玩家、一个角色），提示写“麻脸巫婆：请选择 1 名玩家、1 个角色”
+  // 和夜晚顺序里点“让他选”一样：按能力预先选好（一名玩家、一个角色），说明默认空着
   await host.evaluate(async (seat) => {
-    const h = await import('/src/net/host.ts'); const { t } = await import('/src/i18n/index.ts'); const ch = await import('/src/net/choose.ts')
+    const h = await import('/src/net/host.ts')
     const { guessChoose } = await import('/src/net/guessChoose.ts')
     const { useGame } = await import('/src/game/store.ts')
     const c = useGame.getState().playersAssignedCharacters[seat]
     const o = guessChoose(c.ability, '')
-    h.sendChoose(seat, o, t('{name}：请选择 {what}', { name: c.name, what: ch.chooseWhat(o) }))
+    h.sendChoose(seat, o, '')
   }, hag)
   await p.waitForTimeout(1500)
-  await p.locator('button', { hasText: /^3/ }).first().click()
-  await p.locator('button', { hasText: new RegExp(`^${sv.pick}$`) }).first().click()
-  // 滑到最下面：看得到外来者、爪牙、恶魔几组（选了方古），底下的按钮写着“确认 3号、方古”
-  await p.getByText(T('恶魔'), { exact: true }).last().evaluate((el) => el.parentElement.scrollIntoView({ block: 'end' }))
+  // 点完座位页面会自己平滑滚到“选角色”，等它滚完再选、再往下滑，不然会被拉回镇民那一组
+  await p.locator('button', { hasText: /^3/ }).first().click(); await p.waitForTimeout(1200)
+  await p.locator('button', { hasText: new RegExp(`^${sv.pick}$`) }).first().click(); await p.waitForTimeout(600)
+  // 滑到选中的方古：看得到外来者、爪牙、恶魔几组，底下的按钮写着“确认 3号、方古”
+  await p.locator('button', { hasText: new RegExp(`^${sv.pick}$`) }).first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
   await p.waitForTimeout(400); await snap(p, { path: D + 'p-choose-role.png' })
   ws.forEach((w) => w.close())
   await host.evaluate(async () => { (await import('/src/net/host.ts')).closeRoom() })
