@@ -65,6 +65,23 @@ function globalExtras(team: 'traveler' | 'fabled'): { characters: Character[]; r
   }
 }
 
+/**
+ * 打开以前的存档时，补上后来才加进内置列表的传奇角色和它们的标记（比如失败的上帝），不然进行中的局选不到。
+ * 只在存档里已经有这一种语言的内置传奇角色时补，免得中文的局在英文界面打开，又混进一整套英文的
+ */
+export function withNewFabled(characters: Character[], allReminders: Reminder[]): { characters: Character[]; allReminders: Reminder[] } {
+  const extras = globalExtras('fabled')
+  const names = new Set(characters.map((c) => c.name))
+  if (!extras.characters.some((c) => names.has(c.name))) return { characters, allReminders }
+  const added = extras.characters.filter((c) => !names.has(c.name))
+  if (added.length === 0) return { characters, allReminders }
+  const addedNames = new Set(added.map((c) => c.name))
+  return {
+    characters: [...characters, ...added],
+    allReminders: [...allReminders, ...extras.reminders.filter((r) => addedNames.has(r.from))],
+  }
+}
+
 /** 善良、邪恶、爪牙、恶魔这几个说书人用的通用角色和标记，英文模式换成英文名字 */
 function translated<T extends Character | Reminder>(x: T): T {
   if ('name' in x) return { ...x, name: t(x.name), ability: t(x.ability) }
