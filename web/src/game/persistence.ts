@@ -7,6 +7,7 @@ import { uuid } from './uuid'
 import { dayState, noDraft } from './voting'
 import { defaultInfoOrder, setInfoOrder } from './nightOrder'
 import { withNewFabled } from './loadScript'
+import { isStale, recordSave, type SavedBy } from './savedBy'
 
 export const archiveDB = createStore('storytellerplus', 'archive')
 export const recapDB = createStore('storytellerplus-recap', 'recap')
@@ -173,7 +174,38 @@ export async function archiveSave(d: GameSaveData, unchanged = false) {
   if (!d.gameID || !shouldArchive(d)) return
   if (unchanged && await get(d.gameID, archiveDB)) return
   await set(d.gameID, { data: d, savedAt: Date.now() } satisfies ArchiveRecord, archiveDB)
+  noteSaved(d.gameID)
   emit({ kind: 'saved', id: d.gameID })
+}
+
+// 认出旧页面（见 savedBy.ts）：每个页面一个编号，记着自己最后一次载入、存这一局的时刻
+const PAGE_ID = uuid()
+let knownAt = 0
+function readSavedBy(): SavedBy {
+  try { return JSON.parse(localStorage.getItem('GameSavedBy') ?? '{}') as SavedBy } catch { return {} }
+}
+/** 记一笔：这一局刚被存过（page 是 'cloud' 时是云端同步换成了别的设备上的版本） */
+export function noteSaved(id: string, page = PAGE_ID) {
+  const at = Date.now()
+  if (page === PAGE_ID && id === useGame.getState().gameID) knownAt = at
+  try { localStorage.setItem('GameSavedBy', JSON.stringify(recordSave(readSavedBy(), id, at, page))) } catch { /* 空间满了就算了 */ }
+}
+/** 我手里这一局是旧的：载入、存过之后，别的页面或云端同步又存过 */
+export function isStaleCopy(): boolean {
+  const id = useGame.getState().gameID
+  return !!id && id !== 'demo' && isStale(readSavedBy(), id, PAGE_ID, knownAt)
+}
+let reloading = false
+/** 手里的是旧的就重新加载（载入的是最新存下的那份），不拿旧的接着存、接着连房间 */
+export function reloadIfStale(): boolean {
+  if (!isStaleCopy()) return false
+  if (!reloading) { reloading = true; location.reload() }
+  return true
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadIfStale() })
+  // Safari 左滑返回、前进恢复出来的旧页面
+  window.addEventListener('pageshow', (e) => { if (e.persisted) reloadIfStale() })
 }
 
 export async function archiveLoad(id: string): Promise<GameSaveData | null> {
@@ -218,6 +250,8 @@ export async function archiveList(): Promise<ArchiveEntry[]> {
 export async function saveGame(): Promise<void> {
   const s = useGame.getState()
   if (s.gameID === 'demo') return
+  // 手里的是旧的：别存（会盖掉新的），重新加载
+  if (reloadIfStale()) return
   const d = makeSaveData(s)
   saveLastGame(d)
   const text = JSON.stringify(d)
@@ -231,7 +265,7 @@ export async function saveGame(): Promise<void> {
  * 不然同一局在两台设备上开着时，放着没动的那台每分钟存一次，云端同步会当它是更新的，盖掉正在带的那台
  */
 let savedText = ''
-export function markLoaded() { savedText = JSON.stringify(makeSaveData()) }
+export function markLoaded() { savedText = JSON.stringify(makeSaveData()); knownAt = Date.now() }
 
 // 复盘：AI 生成的复盘内容和画好的复盘图
 export async function recapLoad<T>(id: string): Promise<T | null> { return (await get<T>(id, recapDB)) ?? null }

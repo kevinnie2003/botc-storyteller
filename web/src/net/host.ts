@@ -2,7 +2,7 @@
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
-import { applySaveData, archiveLoad, makeSaveData, markLoaded, recapLoad, recapPosterDelete, recapSave, saveGame, saveLastGame } from '../game/persistence'
+import { applySaveData, archiveLoad, makeSaveData, markLoaded, recapLoad, recapPosterDelete, recapSave, reloadIfStale, saveGame, saveLastGame } from '../game/persistence'
 import { syncNow, useSync } from '../game/cloudSync'
 import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
@@ -16,7 +16,7 @@ import { team2Int } from '../game/loadScript'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
-import { createRoom, encodeForRelay, fetchRoom, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
+import { createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
 import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
@@ -362,8 +362,6 @@ function onMessage(msg: ServerMessage) {
       set({ groupAsks: msg.asks })
       return
     case 'host': {
-      // 沿用上一局的房间：hello 里带了 reset，中转已经清掉上一局的东西，重连时不再清
-      pendingReset = false
       sendHostAccount()
       const whispers = msg.whispers ?? []
       if (primed) logResponses(useHost.getState().messages, msg.messages)
@@ -555,11 +553,13 @@ function connect(code: string, hostToken: string, demo = false) {
   const seen = savedRaw()
   let mine: typeof socket = null
   const canConnect = () => {
+    // 手里这一局是旧的（别的页面后来又存过）：不连，重新加载，免得把旧的死活、阶段发给玩家
+    if (reloadIfStale()) return false
     if (!superseded(code, seen)) return true
     window.setTimeout(() => { if (socket === mine) { stopHost(); set({ error: t('这个房间已经用来开新的一局了') }) } }, 0)
     return false
   }
-  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID, ...(pendingReset ? { reset: true as const } : {}) }), onMessage, onStatus, canConnect)
+  socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID }), onMessage, onStatus, canConnect)
   mine = socket
 }
 
@@ -584,25 +584,8 @@ export async function syncHostPush(): Promise<boolean> {
   }
 }
 
-/** 沿用上一局的房间：连上时 hello 里带 reset，收到房间信息后就不再带 */
-let pendingReset = false
-
-/** 上一局开过、现在还在的房间（这一局还没开房间时可以接着用） */
-export async function previousRoom(): Promise<string> {
-  const saved = readSaved()
-  if (!saved || saved.gameID === game().gameID || game().gameID === 'demo') return ''
-  try { return (await fetchRoom(saved.code)) ? saved.code : '' } catch { return '' }
-}
-
-/** 下一局继续用上一局的房间：玩家不用重新输房间号，大家按现在坐的位置重新选座位，上一局的东西全清掉 */
-export function reuseRoom() {
-  const saved = readSaved()
-  if (!saved) return
-  writeSaved({ ...saved, gameID: game().gameID })
-  writeDealt(saved.code, {})
-  pendingReset = true
-  connect(saved.code, saved.hostToken)
-}
+// 沿用上一局的房间（“接着用这个房间”）2026-12-12 删掉了：旧页面连回来会把上一局的状态发给玩家，好友列表里点一下就能进新房间，不值得。
+// 中转那边的 reset 还留着，给没更新的旧版网页用
 
 /** 开一个新房间 */
 export async function openRoom() {

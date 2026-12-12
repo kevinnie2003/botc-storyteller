@@ -265,7 +265,7 @@ describe('选人、选角色', () => {
 })
 
 describe('MVP 评选', () => {
-  it('游戏结束前不能投；公布前只看得到几个人投了；可以改票、投自己；都投完自动公布，平票并列；公布后不能再改', async () => {
+  it('游戏结束前不能投；公布前只看得到几个人投了；投了就不能改、可以投自己；都投完自动公布，平票并列', async () => {
     const { code, hostToken, host, players } = await openRoom(4)
     players[0].send({ type: 'mvpVote', seat: 1 })
     await host.settle()
@@ -278,10 +278,13 @@ describe('MVP 评选', () => {
     // 写着结束的是哪一局（说书人打开别的存档时不拿这一局的 MVP、成就）
     expect(host.room()?.ended?.gameId).toBe('mvp-game')
 
-    players[0].send({ type: 'mvpVote', seat: 1 })
-    expect((await players[0].waitFor('mvpPick')).seat).toBe(1)
     players[0].send({ type: 'mvpVote', seat: 2 })
-    await players[0].waitFor('mvpPick', (m) => m.seat === 2)
+    expect((await players[0].waitFor('mvpPick')).seat).toBe(2)
+    // 投了就锁住：再改、再撤回都不算，只回他原来投的
+    const since0 = players[0].log.length
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    players[0].send({ type: 'mvpVote', seat: null })
+    await players[0].waitFor('mvpPick', (m) => m.seat === 2, since0)
     players[1].send({ type: 'mvpVote', seat: 1 })
     players[2].send({ type: 'mvpVote', seat: 2 })
     await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 3)
@@ -501,7 +504,7 @@ describe('拉群', () => {
 })
 
 describe('给说书人点赞点踩', () => {
-  it('游戏结束后才能打分，可以改、可以取消；只有说书人看到数量，看不到谁打的；新的一局清掉', async () => {
+  it('游戏结束后才能打分，评了就不能改；只有说书人看到数量，看不到谁打的；新的一局清掉', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     players[0].send({ type: 'rateHost', up: true })
     await host.settle()
@@ -514,13 +517,13 @@ describe('给说书人点赞点踩', () => {
     players[1].send({ type: 'rateHost', up: false })
     players[2].send({ type: 'rateHost', up: true })
     await host.waitFor('room', (m) => m.room.ended?.rating?.up === 2 && m.room.ended?.rating?.down === 1)
-    // 改成踩、再取消
+    // 评了就锁住：改成踩、取消都不算
+    const since2 = players[2].log.length
     players[2].send({ type: 'rateHost', up: false })
-    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1 && m.room.ended?.rating?.down === 2)
     players[2].send({ type: 'rateHost', up: null })
-    expect((await players[2].waitFor('ratePick', (m) => m.up === null)).up).toBeNull()
-    const r = await host.waitFor('room', (m) => m.room.ended?.rating?.down === 1)
-    expect(r.room.ended?.rating).toEqual({ up: 1, down: 1 })
+    await players[2].waitFor('ratePick', (m) => m.up === true, since2)
+    await host.settle()
+    expect(host.room()?.ended?.rating).toEqual({ up: 2, down: 1 })
     // 玩家看不到数量
     await players[0].settle()
     for (const p of players) expect(p.room()?.ended?.rating).toBeUndefined()

@@ -4,7 +4,7 @@ import { chatStamps, chatTimeText } from '../online/gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
-import { MvpCard } from '../online/MvpCard'
+import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
 import { accountAvailable, fetchFriends, useAccount } from '../net/account'
@@ -566,35 +566,47 @@ function WatchScreen() {
   )
 }
 
-/** 游戏结束后给说书人点赞、点踩，再点一下撤回。匿名，只有几个赞、几个踩：说书人公布以后大家都看得到数量 */
+/**
+ * 游戏结束后给说书人点赞、点踩：先点一个，再点“确认”，评了就不能改（2026-12-12 用户定的）。
+ * 匿名，只有几个赞、几个踩：说书人公布以后大家都看得到数量，在按钮下面写一行小字，不放大（2026-12-12 用户要的）
+ */
 function RateHost() {
   const pick = usePlayer((s) => s.ratePick)
   const closed = usePlayer((s) => !!s.room?.ended?.ratingClosed)
   const rating = usePlayer((s) => (s.room?.ended?.ratingClosed ? s.room.ended.rating : undefined))
+  const [draft, setDraft] = useState<boolean | null>(null)
+  const done = pick !== null
   const button = (up: boolean) => {
-    const on = pick === up
+    const on = (done ? pick : draft) === up
     const Icon = up ? ThumbsUp : ThumbsDown
     return (
       <button
         aria-label={up ? t('点赞') : t('点踩')}
-        disabled={closed}
-        onClick={() => { rateHost(on ? null : up) }}
+        disabled={closed || done}
+        onClick={() => { setDraft(on ? null : up) }}
         style={{
-          opacity: closed && !on && !rating ? 0.4 : 1,
+          opacity: (closed || done) && !on ? 0.4 : 1,
           flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14,
           border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
         }}
       >
         <Icon size={20} strokeWidth={2.4} /><span style={rounded(16, 800)}>{up ? t('赞') : t('踩')}</span>
-        {rating ? <span style={rounded(20, 900)}>{up ? rating.up : rating.down}</span> : null}
       </button>
     )
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
-      {closed ? <div style={{ ...rounded(13, 700), opacity: 0.6, marginTop: -4 }}>{rating ? t('说书人公布了大家的评价，不能再改') : t('说书人已经公布，不能再改')}</div> : null}
+      {closed ? (done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div> : null)
+        : done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div>
+        : <div style={{ ...rounded(14, 700), opacity: 0.65, marginTop: -4 }}>{t('匿名的，确认后不能再改')}</div>}
       <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
+      {!closed && !done ? (
+        <ConfirmButton disabled={draft === null} onClick={() => { if (draft !== null) rateHost(draft) }}>
+          {draft === null ? t('先选赞或踩') : draft ? t('确认点赞') : t('确认点踩')}
+        </ConfirmButton>
+      ) : null}
+      {rating ? <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('说书人这局得到 {up} 个赞、{down} 个踩', { up: rating.up, down: rating.down })}</div> : null}
     </div>
   )
 }
@@ -1507,8 +1519,7 @@ function EndView() {
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
         <span style={{ ...rounded(16, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)' }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
-      {seat >= 0 ? <AccountLine when="end" /> : null}
-      {/* 玩家评选 MVP：入座的人投票，公布后显示结果 */}
+      {/* 玩家评选 MVP：入座的人投票，公布后显示结果；和给说书人打分一起放在最上面，结束后第一眼就看到 */}
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (
         <MvpCard
           mvp={ended.mvp}
@@ -1520,6 +1531,7 @@ function EndView() {
       ) : null}
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
       {seat >= 0 ? <RateHost /> : null}
+      {seat >= 0 ? <AccountLine when="end" /> : null}
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={seats?.map((x) => x.name)} /></Suspense> : null}
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}

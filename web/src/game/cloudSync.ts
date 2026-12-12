@@ -7,7 +7,7 @@ import { AccountError, accountAPI, accountToken, useAccount } from '../net/accou
 import { syncEach } from '../net/accountSync'
 import { t } from '../i18n'
 import type { SyncPlan } from '../net/protocol'
-import { archiveDB, archiveDeleteLocal, onArchiveEvent, recapDB, type ArchiveRecord } from './persistence'
+import { archiveDB, archiveDeleteLocal, loadLastGame, noteSaved, onArchiveEvent, recapDB, reloadIfStale, saveLastGame, type ArchiveRecord } from './persistence'
 
 interface SyncState {
   syncing: boolean
@@ -51,7 +51,7 @@ async function run() {
   try {
     const games = (await entries<string, ArchiveRecord>(archiveDB)).filter(([, r]) => r?.data)
     const recapIDs = (await entries<string, unknown>(recapDB)).map(([id]) => id).filter((id) => !id.endsWith('.png'))
-    const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt })), recaps: recapIDs } })
+    const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt, ended: !!r.data.winner })), recaps: recapIDs } })
     const byID = new Map(games)
     let changed = false
     const skipped: { id: string; reason: string }[] = []
@@ -74,9 +74,14 @@ async function run() {
     })
     await each(plan.pull, async (id) => {
       const g = await accountAPI<{ savedAt: number; data: string }>(`/me/games/${encodeURIComponent(id)}`)
-      await set(id, { data: JSON.parse(g.data), savedAt: g.savedAt } satisfies ArchiveRecord, archiveDB)
+      const data = JSON.parse(g.data) as ArchiveRecord['data']
+      await set(id, { data, savedAt: g.savedAt } satisfies ArchiveRecord, archiveDB)
+      // 换成了别的设备上更新的版本：“继续上一局”也换掉；正开着这一局的页面手里的是旧的，重新加载
+      if (loadLastGame()?.gameID === id) saveLastGame(data)
+      noteSaved(id, 'cloud')
       changed = true
     })
+    reloadIfStale()
     for (const id of plan.remove) { await archiveDeleteLocal(id); changed = true }
     await each(plan.recapPush, async (id) => {
       const recap = await get(id, recapDB)

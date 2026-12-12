@@ -160,6 +160,13 @@ describe('同步规则', () => {
     expect(plan.recapPull).toEqual(['d'])
   })
   it('别的设备上删掉的局：这台没有再玩过就跟着删，又玩过就留着重新上传', () => {
+    // 一边结束了、一边没结束：留结束了的，不管保存时间（停在半路的旧页面醒来存了一次，不能盖掉结束了的）
+    const ended = planSync(
+      { games: [{ id: 'a', savedAt: 50, ended: false }, { id: 'b', savedAt: 5, ended: true }, { id: 'c', savedAt: 50, ended: false }, { id: 'd', savedAt: 50, ended: true }, { id: 'e', savedAt: 50 }], recaps: [] },
+      { games: [{ id: 'a', savedAt: 10, ended: true }, { id: 'b', savedAt: 10, ended: false }, { id: 'c', savedAt: 10, ended: false }, { id: 'd', savedAt: 10, ended: true }, { id: 'e', savedAt: 10, ended: true }], recaps: [] },
+    )
+    expect(ended.pull).toEqual(['a'])
+    expect(ended.push).toEqual(['b', 'c', 'd', 'e'])
     const plan = planSync(
       { games: [{ id: 'a', savedAt: 5 }, { id: 'b', savedAt: 20 }], recaps: ['a'] },
       { games: [{ id: 'a', savedAt: 0, deletedAt: 10 }, { id: 'b', savedAt: 0, deletedAt: 10 }, { id: 'c', savedAt: 0, deletedAt: 10 }], recaps: [] },
@@ -581,6 +588,24 @@ describe('说书人战绩', () => {
     expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body.map((g) => [g.id, !!g.hidden])).toEqual([['h2', false], ['h1', true]])
     await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: false } })
     expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body[1].hidden).toBeUndefined()
+  })
+  it('云端结束了的局，不收没结束的旧版本；同步计划留结束了的', async () => {
+    const alice = await register()
+    const game = (winner: string, logs: number) => JSON.stringify({ gameID: 'k1', playName: '冰与火之歌', winner, playersAssignedCharacters: [{}, {}, {}], allLogs: Array(logs).fill({ type: 3 }) })
+    expect((await call('/me/games/k1', { method: 'PUT', token: alice.token, body: { savedAt: 10, data: game('evil', 9) } })).status).toBe(200)
+    // 停在第 3 天的旧页面醒来，保存时间更新，但没有胜负：不收
+    const stale = await call<{ error: string }>('/me/games/k1', { method: 'PUT', token: alice.token, body: { savedAt: 50, data: game('', 5) } })
+    expect(stale.status).toBe(400)
+    expect((await call<{ savedAt: number }>('/me/games/k1', { token: alice.token })).body.savedAt).toBe(10)
+    // 结束后接着玩、再结束：照常收
+    expect((await call('/me/games/k1', { method: 'PUT', token: alice.token, body: { savedAt: 60, data: game('good', 12) } })).status).toBe(200)
+    // 新版网页带 ended：本机没结束、比云端新，改成下载云端结束了的
+    const plan = (await call<SyncPlan>('/me/sync', { token: alice.token, body: { games: [{ id: 'k1', savedAt: 90, ended: false }], recaps: [] } })).body
+    expect(plan.pull).toEqual(['k1'])
+    expect(plan.push).toEqual([])
+    // 管理接口修存档：照样写进去
+    expect((await call(`/admin/games/k1?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('', 3)) })).status).toBe(200)
+    expect((await call(`/admin/games/k2?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('', 3)) })).status).toBe(400)
   })
   it('旧版本的摘要读的时候重算', async () => {
     const alice = await register()

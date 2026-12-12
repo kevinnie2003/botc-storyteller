@@ -672,7 +672,8 @@ export interface HostedGame {
 
 /** 说书人同步存档：本机有哪些局（保存时间）和哪些复盘 */
 export interface SyncRequest {
-  games: { id: string; savedAt: number }[]
+  /** ended：这一局点过结束游戏（有胜负）。没结束的版本不能盖掉结束了的，见 accountSync 的 planSync */
+  games: { id: string; savedAt: number; ended?: boolean }[]
   recaps: string[]
 }
 
