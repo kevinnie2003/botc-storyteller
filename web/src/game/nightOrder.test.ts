@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextToWake, restsWhenDead, tonight } from './nightOrder'
+import { nextToWake, restsWhenDead, tonight, wakesWhenDying } from './nightOrder'
 import type { GameLogEntry, OrderInfo } from './types'
 
 const row = (playerID: number, characterName: string): OrderInfo => ({ order: 1, reminder: '', playerID, imageURL: '', characterName, team: 'townsfolk' })
@@ -37,5 +37,21 @@ describe('夜晚顺序“下一个”', () => {
     expect(restsWhenDead('The 1st time you die, you live but register as dead.', [])).toBe(false)
     // 守鸦人只在死的那晚叫（那晚算今晚刚死的，本来就不跳）
     expect(restsWhenDead('If you die at night, you are woken to choose a player.', [])).toBe(true)
+  })
+})
+
+describe('今晚刚死的人还叫不叫', () => {
+  it('能力和自己死有关的照样叫，别的跳过', () => {
+    // 冰与火之歌：纹章官、捕虫少年被杀了就不该再叫
+    expect(wakesWhenDying('每局游戏限一次，在夜晚时，你可以选择一名其他玩家：你会得知两名玩家。这三名玩家的角色类型各不相同。[+1外来者]', [])).toBe(false)
+    expect(wakesWhenDying('如果你提名了一名其他玩家，在当晚你会被唤醒并得知他是否为恶魔。', [])).toBe(false)
+    expect(wakesWhenDying('每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式自杀，一名爪牙会变成小恶魔。', [])).toBe(false)
+    // 守鸦人、空中飞人、死后还有用的、保留能力的
+    expect(wakesWhenDying('如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。', [])).toBe(true)
+    expect(wakesWhenDying('你死亡的当晚会知所有角色类型的玩家各一名。你死于善良玩家发起的提名处决或能力时，你醉酒。', [])).toBe(true)
+    expect(wakesWhenDying('每个夜晚，你能查看魔典。你可能会被当作善良阵营、镇民角色或外来者角色，即使你已死亡。', [])).toBe(true)
+    expect(wakesWhenDying('每个夜晚，你要选择一名玩家：他中毒。', ['保留能力'])).toBe(true)
+    expect(wakesWhenDying('If you die at night, you are woken to choose a player: you learn their character.', [])).toBe(true)
+    expect(wakesWhenDying('Each night, choose a player: they are poisoned tonight and tomorrow day.', [])).toBe(false)
   })
 })

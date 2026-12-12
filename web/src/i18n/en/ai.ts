@@ -191,6 +191,7 @@ export default {
   '善良获胜': 'Good wins',
   '邪恶获胜': 'Evil wins',
   '已死亡': 'Dead',
+  '今晚死亡': 'Died tonight',
   '关键转折': 'Turning points',
   '关键信息': 'Key info',
   '推测': 'Inferred',
