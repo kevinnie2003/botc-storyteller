@@ -556,7 +556,7 @@ export default {
   '发角色到玩家手机': 'Deal characters to phones',
   '移出座位': 'Remove from seat',
   '把 {who} 移出座位？': 'Remove {who} from their seat?',
-  '在场的角色': 'In play',
+  '座位和角色': 'Seats and roles',
   '移除 {seats} 的“{effect}”': 'Remove "{effect}" from {seats}',
   '倒计时已暂停': 'Countdown paused',
   '时间到': 'Time is up',

@@ -67,8 +67,8 @@ function NotepadView() {
     if (game().predefinedTags.length === 0 && notepadTags.length > 0) setGame({ predefinedTags: [...notepadTags] })
   }, [notepadTags])
 
-  const seatWords = players.map((_, i) => t('{n}号', { n: i + 1 }))
-  const inPlay = players.map((p) => p.name).filter((n) => n !== '')
+  // 座位号后面紧跟他的角色（1号 投毒者 2号 小恶魔……），写的时候看得出谁是谁（2026-12-12 用户要的，恢复以前的样子）
+  const seatWords = players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter((n) => n !== '')
   const assigned = new Set(players.map((p) => p.name))
   const withCharacterInfo = playable.map((c) => c.name).filter((n) => !assigned.has(n))
   const add = (w: string) => setNoteText((text) => `${text}${w} `)
@@ -91,7 +91,7 @@ function NotepadView() {
   )
 
   if (compact) {
-    const groups = [seatWords, NUMBER_WORDS, inPlay, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
+    const groups = [seatWords, NUMBER_WORDS, bluffs.map((c) => c.name).filter((n) => n !== ''), withCharacterInfo, predefinedTags]
     const btn = (): React.CSSProperties => ({
       ...rounded(17, 700), flex: '1 1 0', minWidth: 0, height: 46, borderRadius: 14, display: 'flex', alignItems: 'center',
       justifyContent: 'center', gap: 5, whiteSpace: 'nowrap',
@@ -169,8 +169,6 @@ function NotepadView() {
               <WordGroup words={seatWords} onAdd={add} />
               {divider}
               <WordGroup words={NUMBER_WORDS} onAdd={add} />
-              {divider}
-              <WordGroup words={inPlay} onAdd={add} />
               {divider}
               <WordGroup words={bluffs.map((c) => c.name).filter((n) => n !== '')} onAdd={add} />
               {divider}

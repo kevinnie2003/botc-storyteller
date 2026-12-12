@@ -459,9 +459,9 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   }
   const assigned = new Set(players.map((p) => p.name))
   const words: [string, string[]][] = ([
-    [t('座位'), players.map((_, i) => t('{n}号', { n: i + 1 }))],
+    // 座位号后面紧跟他的角色（1号 投毒者 2号 小恶魔……），写的时候看得出谁是谁（2026-12-12 用户要的，恢复以前的样子）
+    [t('座位和角色'), players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter(Boolean)],
     [t('数字'), NUMBER_WORDS],
-    [t('在场的角色'), players.map((p) => p.name).filter(Boolean)],
     [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
     [t('不在场的角色'), playable.map((c) => c.name).filter((n) => n && !assigned.has(n))],
     [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
