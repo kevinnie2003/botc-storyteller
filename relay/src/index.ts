@@ -311,6 +311,7 @@ const PUSH_TEXT = {
   reply: { zh: '有玩家回复了你', en: 'A player replied' },
   call: { zh: '有玩家在找你', en: 'A player is looking for you' },
   group: { zh: '群里有新消息', en: 'New group message' },
+  ended: { zh: '游戏结束了，去评选本局 MVP', en: 'Game over. Vote for the MVP' },
 } as const
 const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
 /** 存订阅时只留需要的字段 */
@@ -462,7 +463,7 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names }))
     await this.save()
     this.broadcastRoom(data)
-    if (first) data.seats.forEach((_, seat) => this.notify(data, seat))
+    if (first) data.seats.forEach((_, seat) => this.notify(data, seat, 'ended'))
     await this.recordPlays(data, final, results)
     return 'ok'
   }
@@ -892,7 +893,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 给不在看页面的人推送一条提醒；订阅失效了就删掉 */
-  private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' = 'nudge') {
+  private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' | 'ended' = 'nudge') {
     const sub = data.seats[seat]?.push
     if (!sub || this.watching(seat) || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
@@ -1235,10 +1236,11 @@ export class Room extends DurableObject<Env> {
         const token = data.seats[who.seat]?.token
         if (!token) return
         const votes = { ...(data.mvp?.votes ?? {}) }
+        // 投了就不能改（2026-12-12 用户定的：玩家点“确认”才投，投完锁住），再发来的只回他投的是谁
+        if (votes[token] !== undefined) { this.send(ws, { type: 'mvpPick', seat: votes[token] }); return }
         const pick = msg.seat === null ? null : Math.floor(Number(msg.seat))
-        if (pick === null) delete votes[token]
-        else if (pick >= 0 && pick < (data.endSeats?.seats ?? data.seats).length) votes[token] = pick
-        else return
+        if (pick === null || !(pick >= 0 && pick < (data.endSeats?.seats ?? data.seats).length)) return
+        votes[token] = pick
         data.mvp = { votes }
         this.send(ws, { type: 'mvpPick', seat: pick })
         // 打了这局、还坐着的人都投了就公布
@@ -1269,11 +1271,13 @@ export class Room extends DurableObject<Env> {
         const token = data.seats[who.seat]?.token
         if (!token) return
         const rating = { ...(data.rating ?? {}) }
-        if (msg.up === null) delete rating[token]
-        else rating[token] = !!msg.up
+        // 评过就不能改（和 MVP 一样，点“确认”才发）
+        if (rating[token] !== undefined) { this.send(ws, { type: 'ratePick', up: rating[token] }); return }
+        if (msg.up === null) return
+        rating[token] = !!msg.up
         data.rating = rating
         await this.save()
-        this.send(ws, { type: 'ratePick', up: msg.up === null ? null : !!msg.up })
+        this.send(ws, { type: 'ratePick', up: rating[token] })
         this.broadcastRoom(data)
         return
       }

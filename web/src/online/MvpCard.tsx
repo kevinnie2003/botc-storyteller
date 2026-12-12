@@ -1,5 +1,6 @@
 // 玩家评选 MVP 的卡片（和 AI 复盘的 MVP 分开）：玩家结算页上投票，说书人在复盘页、联机面板里看进度、公布。
 // 只管画，不连中转（玩家页和说书人页都用）。规则见 net/protocol.ts 的 MvpInfo
+import { useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { MvpInfo, SeatRole } from '../net/protocol'
 import { CachedImage } from '../ui/CachedImage'
@@ -21,8 +22,8 @@ export interface MvpSeat {
 const seatName = (i: number, s?: MvpSeat) => (s?.nick ? t('{n}号 {name}', { n: i + 1, name: s.nick }) : t('{n}号', { n: i + 1 }))
 
 /**
- * mine：我投了谁；onPick 有就能投（入座的玩家，公布前）；onReveal 有就显示“公布结果”（说书人）。
- * me：我的座位，当选了写“你是本局 MVP”
+ * mine：我投了谁；onPick 有就能投（入座的玩家，公布前）：先点一个人，再点“确认”才投出去，投了就不能改（2026-12-12 用户定的）；
+ * onReveal 有就显示“公布结果”（说书人）。me：我的座位，当选了写“你是本局 MVP”
  */
 export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: {
   mvp: MvpInfo
@@ -33,6 +34,8 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
   onReveal?: () => void
 }) {
   const revealed = !!mvp.winners
+  const [draft, setDraft] = useState<number | null>(null)
+  const voting = !!onPick && mine === null
   return (
     <div style={{ ...card, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -43,12 +46,18 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
       {revealed ? <Result mvp={mvp} seats={seats} me={me} /> : (
         <>
           {onPick ? null : <div style={{ ...rounded(13), color: dim(60), lineHeight: 1.45 }}>{t('玩家在手机上投票，都投完自动揭晓，也可以提前公布。')}</div>}
-          {onPick ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
-              {seats.map((s, i) => <SeatChip key={i} i={i} s={s} selected={mine === i} onClick={() => onPick(i)} />)}
-            </div>
+          {voting ? (
+            <>
+              <div style={{ ...rounded(14, 700), color: dim(65), marginTop: -4 }}>{t('选一名玩家，确认后不能再改，可以投自己')}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
+                {seats.map((s, i) => <SeatChip key={i} i={i} s={s} selected={draft === i} onClick={() => setDraft(draft === i ? null : i)} />)}
+              </div>
+              <ConfirmButton disabled={draft === null} onClick={() => { if (draft !== null) onPick(draft) }}>
+                {draft === null ? t('先选一名玩家') : t('确认投给 {seat}', { seat: seatName(draft, seats[draft]) })}
+              </ConfirmButton>
+            </>
           ) : null}
-          {onPick && mine !== null ? <div style={{ ...rounded(14, 800) }}>{t('你投了 {seat}', { seat: seatName(mine, seats[mine]) })}</div> : null}
+          {onPick && mine !== null ? <div style={{ ...rounded(16, 800) }}>{t('你投给了 {seat}，都投完或者说书人公布后揭晓', { seat: seatName(mine, seats[mine]) })}</div> : null}
           {onReveal ? (
             <div style={{ display: 'flex' }}>
               <STChoice selected onClick={onReveal}><span style={rounded(16, 800)}>{t('公布结果')}</span></STChoice>
@@ -57,6 +66,17 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
         </>
       )}
     </div>
+  )
+}
+
+/** 大的“确认”按钮：MVP 投票、给说书人打分都用 */
+export function ConfirmButton({ disabled, onClick, children }: { disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button disabled={disabled} onClick={onClick} style={{
+      ...rounded(17, 900), width: '100%', minHeight: 50, padding: '10px 14px', borderRadius: 14, border: '2.5px solid var(--ink)',
+      background: disabled ? 'transparent' : 'var(--ink)', color: disabled ? dim(45) : 'var(--paper)',
+      borderColor: disabled ? dim(30) : 'var(--ink)',
+    }}>{children}</button>
   )
 }
 

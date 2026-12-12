@@ -408,6 +408,21 @@ export class Accounts extends DurableObject<object> {
 }
 
 type GameRow = { id: string; saved_at: number; deleted_at: number | null }
+/** 传上来的存档有没有胜负 */
+function savedWinner(data: string): boolean {
+  try {
+    const w = (JSON.parse(data) as { winner?: unknown }).winner
+    return w === 'good' || w === 'evil'
+  } catch { return false }
+}
+/** 摘要里有没有胜负：有摘要才知道，算不出摘要的（存档坏了）也当不知道 */
+function summaryEnded(json: string | null): { ended?: boolean } {
+  if (!json) return {}
+  try {
+    const s = JSON.parse(json) as { winner?: string | null } | null
+    return s ? { ended: !!s.winner } : {}
+  } catch { return {} }
+}
 /** UserData 的所有表（备份、恢复用；加了表要加进来） */
 const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites']
 
@@ -442,18 +457,25 @@ export class UserData extends DurableObject<object> {
   }
 
   async plan(req: SyncRequest): Promise<SyncPlan> {
-    const games = this.sql.exec<GameRow>('SELECT id, saved_at, deleted_at FROM games').toArray()
-      .map((r) => ({ id: r.id, savedAt: r.saved_at, ...(r.deleted_at ? { deletedAt: r.deleted_at } : {}) }))
+    // 结束了没有：看同步上来时算好的摘要（有胜负就是结束了）；没有摘要的（以前同步的）不知道，按保存时间比
+    const games = this.sql.exec<GameRow & { json: string | null }>('SELECT g.id AS id, g.saved_at AS saved_at, g.deleted_at AS deleted_at, s.json AS json FROM games g LEFT JOIN game_summaries s ON s.id = g.id').toArray()
+      .map((r) => ({ id: r.id, savedAt: r.saved_at, ...(r.deleted_at ? { deletedAt: r.deleted_at } : {}), ...summaryEnded(r.json) }))
     const recaps = this.sql.exec<{ id: string }>('SELECT id FROM recaps').toArray().map((r) => r.id)
     const local = {
-      games: (Array.isArray(req?.games) ? req.games : []).filter((g) => typeof g?.id === 'string' && typeof g.savedAt === 'number').slice(0, 5000),
+      games: (Array.isArray(req?.games) ? req.games : []).filter((g) => typeof g?.id === 'string' && typeof g.savedAt === 'number').slice(0, 5000)
+        .map((g) => ({ id: g.id, savedAt: g.savedAt, ...(typeof g.ended === 'boolean' ? { ended: g.ended } : {}) })),
       recaps: (Array.isArray(req?.recaps) ? req.recaps : []).filter((id) => typeof id === 'string').slice(0, 5000),
     }
     return planSync(local, { games, recaps })
   }
 
   /** 存一局：body 是 { savedAt, data }（data 是存档的 JSON 文本） */
-  async putGame(id: string, savedAt: number, data: string): Promise<Result<{ ok: true }>> {
+  async putGame(id: string, savedAt: number, data: string, force = false): Promise<Result<{ ok: true }>> {
+    // 云端这局已经结束了，传上来的却没结束：多半是停在半路的旧页面醒来存了一次，不收（旧版网页不带 ended，规则只能在这里挡）
+    if (!force && !savedWinner(data)) {
+      const row = this.sql.exec<{ json: string | null }>('SELECT s.json AS json FROM games g JOIN game_summaries s ON s.id = g.id WHERE g.id = ? AND g.deleted_at IS NULL', id).toArray()[0]
+      if (row && summaryEnded(row.json).ended) return { error: '这一局在别的设备上已经结束了，这台设备上的是结束前的旧版本，没有同步' }
+    }
     const blob = await gzip(data)
     if (blob.byteLength > MAX_BLOB) return { error: '这一局的存档太大了，没有同步' }
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, ?, NULL, ?)', id, savedAt, blob)

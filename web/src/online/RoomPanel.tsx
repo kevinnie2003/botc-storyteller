@@ -14,7 +14,7 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazy(() => import('../account/Friends').then((m) => ({ default: m.InviteFriends })))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, previousRoom, reuseRoom, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
@@ -76,14 +76,11 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   // 登录了账号的说书人能邀请好友进这个房间（推送到好友手机上）
   const signedIn = useAccount((s) => !!s.token)
   const [inviting, setInviting] = useState(false)
-  // 上一局的房间还在的话，这一局可以接着用
-  const [prev, setPrev] = useState('')
   // 这一局的房间开在另一台设备上（同一个账号）：可以接过来
   const [elsewhere, setElsewhere] = useState('')
   useEffect(() => {
     if (code) return
     let alive = true
-    void previousRoom().then((c) => { if (alive) setPrev(c) })
     void roomElsewhere().then((r) => { if (alive) setElsewhere(r?.code ?? '') })
     return () => { alive = false }
   }, [code])
@@ -129,18 +126,10 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                   </STChoice>
                 </div>
               </STRow>
-            ) : prev ? (
-              <STRow title={t('接着用上一局的房间 {code}', { code: prev })} hint={t('玩家不用重新输房间号，按现在坐的位置重新选座位。上一局的信息、结果和赞踩会清空，没公布的 MVP 评选先公布。')}>
-                <div style={{ display: 'flex' }}>
-                  <STChoice selected disabled={players.length === 0} onClick={() => reuseRoom()}>
-                    <span style={rounded(16, 800)}>{t('接着用这个房间')}</span>
-                  </STChoice>
-                </div>
-              </STRow>
             ) : null}
             <div data-tour="room.open" style={{ alignSelf: 'flex-start' }}>
-              <STChoice selected={!prev && !elsewhere} disabled={status === 'connecting' || players.length === 0} onClick={() => { void openRoom() }}>
-                <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : prev || elsewhere ? t('开一个新房间') : t('开房间')}</span>
+              <STChoice selected={!elsewhere} disabled={status === 'connecting' || players.length === 0} onClick={() => { void openRoom() }}>
+                <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : elsewhere ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
             {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先在齿轮面板里定好玩家人数')}</div> : null}

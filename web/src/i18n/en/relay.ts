@@ -49,4 +49,5 @@ export default {
   '这个剧本太大了': 'This script is too large',
   '今天传得太多了，明天再传吧': 'Too many uploads today. Try again tomorrow',
   '剧本库放不下了': 'The library is full',
+  '这一局在别的设备上已经结束了，这台设备上的是结束前的旧版本，没有同步': 'This game already ended on another device. The copy on this device is from before the end, so it was not synced',
 } satisfies Record<string, string>

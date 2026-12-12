@@ -1,5 +1,7 @@
 // 说书人存档同步的规则（纯函数）：中转用它算出哪些要上传、下载、删掉。测试在 relay/test/account.test.ts
-// 规则和存档导入一样：同一局两边都有，留保存时间更新的那份。别的设备上删掉的局，这台设备上的没有更新过就跟着删
+// 规则和存档导入一样：同一局两边都有，留保存时间更新的那份。别的设备上删掉的局，这台设备上的没有更新过就跟着删。
+// 例外：一边结束了（有胜负）、一边没结束，留结束了的那份，不管保存时间（2026-12-12：一个停在第 3 天的旧页面醒来后存了一次，
+// 保存时间最新，盖掉了云端结束了的冰与火之歌）。结束后接着玩、再结束，胜负一直在，不受影响
 import type { SyncPlan } from './protocol'
 
 /**
@@ -17,10 +19,10 @@ export async function syncEach(ids: string[], one: (id: string) => Promise<void>
   return skipped
 }
 
-export interface CloudGame { id: string; savedAt: number; deletedAt?: number }
+export interface CloudGame { id: string; savedAt: number; deletedAt?: number; ended?: boolean }
 
 export function planSync(
-  local: { games: { id: string; savedAt: number }[]; recaps: string[] },
+  local: { games: { id: string; savedAt: number; ended?: boolean }[]; recaps: string[] },
   cloud: { games: CloudGame[]; recaps: string[] },
 ): SyncPlan {
   const plan: SyncPlan = { push: [], pull: [], remove: [], recapPush: [], recapPull: [] }
@@ -33,6 +35,10 @@ export function planSync(
       // 删掉以后在这台设备上又接着玩过：留着，重新传上去
       if (g.savedAt > c.deletedAt) plan.push.push(g.id)
       else plan.remove.push(g.id)
+    } else if (c.ended === true && g.ended === false) {
+      if (g.savedAt !== c.savedAt) plan.pull.push(g.id)
+    } else if (g.ended === true && c.ended === false) {
+      if (g.savedAt !== c.savedAt) plan.push.push(g.id)
     } else if (g.savedAt > c.savedAt) plan.push.push(g.id)
     else if (c.savedAt > g.savedAt) plan.pull.push(g.id)
   }

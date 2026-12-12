@@ -324,7 +324,7 @@ async function adminGames(env: Env, parts: string[], url: URL, post: Request | n
     if (!id || parts.length !== 3) return json({ error: '要写局的编号' }, 400)
     const save = await post.json().catch(() => null) as { gameID?: unknown } | null
     if (!save || typeof save !== 'object' || save.gameID !== id) return json({ error: '存档的 gameID 和编号对不上' }, 400)
-    const res = await data.putGame(id, Date.now(), JSON.stringify(save))
+    const res = await data.putGame(id, Date.now(), JSON.stringify(save), true)
     return 'error' in res ? json(res, 400) : json({ ok: true })
   }
   const game = id && parts.length === 3 ? await data.getGame(id) : null
