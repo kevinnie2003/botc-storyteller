@@ -101,7 +101,11 @@ function cardCenter(rects: Rect[], W: number, H: number, cardH = CARD_H): { x: n
   return candidates.reduce((best, c) => (overlap(c) < overlap(best) ? c : best), candidates[0])
 }
 
-export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: () => void }) {
+/**
+ * capture：进入一步时存一份演示小镇，返回恢复它的函数。“上一步”先恢复那一步进入时的样子再 prepare，
+ * 不然开始游戏、天亮、记下的票这些往前走了的状态退不回去，上一步要点的按钮已经没了
+ */
+export function TourOverlay({ steps, onFinish, capture }: { steps: TourStep[]; onFinish: () => void; capture?: () => () => void }) {
   const [index, setIndex] = useState(0)
   const [rects, setRects] = useState<Rect[]>([])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -112,13 +116,19 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
   const [cardH, setCardH] = useState(260)
   const dragStart = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
   const doneAtEntry = useRef(false)
+  const indexRef = useRef(0)
   const step = steps[index]
   const compact = useCompact()
 
+  const snaps = useRef<(() => void)[]>([])
   const go = useCallback((to: number) => {
     if (to < 0 || to >= steps.length) return
     // 换步骤时收起顶上的通知条（演示玩家的私信），免得挡着下一步
     clearToasts()
+    // 往前走存一份进入时的样子；往回退恢复它
+    if (to < indexRef.current) snaps.current[to]?.()
+    else if (capture) snaps.current[to] = capture()
+    indexRef.current = to
     steps[to].prepare?.()
     doneAtEntry.current = true
     // prepare 改的状态要等一下才生效，再看条件
@@ -126,9 +136,12 @@ export function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     setDrag({ x: 0, y: 0 })
     setMini(false)
     setIndex(to)
-  }, [steps])
+  }, [steps, capture])
 
-  useEffect(() => { steps[0].prepare?.() }, [steps])
+  useEffect(() => {
+    if (capture) snaps.current[0] = capture()
+    steps[0].prepare?.()
+  }, [steps, capture])
 
   // 每 0.3 秒看一次“照着做”的步骤做完没有
   useEffect(() => {

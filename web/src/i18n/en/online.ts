@@ -545,4 +545,7 @@ export default {
   '移除 {seats} 的“{effect}”': 'Remove "{effect}" from {seats}',
   '倒计时已暂停': 'Countdown paused',
   '时间到': 'Time is up',
+  '写进记事本': 'Write on notepad',
+  '{who} 写进记事本': 'Write {who} on notepad',
+  '爪牙：{seats}': 'Minions: {seats}',
 } satisfies Record<string, string>

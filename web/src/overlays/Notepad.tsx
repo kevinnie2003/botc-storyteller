@@ -38,6 +38,14 @@ const divider = <div style={{ height: 3, background: 'var(--ink)', flexShrink: 0
 /** 撤销关闭时，把字带回重新打开的记事本 */
 let restored = ''
 
+/** 打开记事本，里面先写好这段字（举设备的局，首夜的爪牙、恶魔信息） */
+export function openNotepadWith(text: string) {
+  restored = text
+  // 已经开着的先关掉，重新打开才会换成这段字
+  setGame({ showNotepad: false, selectNewReminder: false, showConversation: false })
+  window.setTimeout(() => setGame({ showNotepad: true }), 0)
+}
+
 function NotepadView() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const playable = useGame((s) => s.playableCharacters)

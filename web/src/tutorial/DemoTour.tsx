@@ -6,7 +6,7 @@ import { setGame } from '../game/store'
 import { TourOverlay } from './TourOverlay'
 import { stopHost, useHost } from '../net/host'
 import { clearToasts } from '../ui/Toasts'
-import { finishDemoState, setupDemo, tourSteps } from './demo'
+import { captureDemo, finishDemoState, setupDemo, tourSteps } from './demo'
 
 export function DemoTour() {
   const [ready, setReady] = useState(false)
@@ -27,5 +27,5 @@ export function DemoTour() {
     setGame({ showSetup: false, showNotepad: false, showConversation: false, selectNewReminder: false, selectNewCharacter: false, showMenu: false })
     useNav.setState({ viewNumber: 0, demo: false })
   }
-  return <TourOverlay steps={steps} onFinish={finish} />
+  return <TourOverlay steps={steps} onFinish={finish} capture={captureDemo} />
 }

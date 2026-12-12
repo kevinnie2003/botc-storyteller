@@ -352,10 +352,12 @@ export function VotingView() {
     const need = Math.ceil((exile ? playersAssignedCharacters.length : aliveCount) / 2)
     const count = draftCount(draft)
     const extra = draftExtra(draft)
-    const groups: [string, number[]][] = exile ? [['', seats]] : [
-      ['', seats.filter((i) => playersIsAlive[i])],
-      [t('死了，还有一票'), seats.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i])],
-      [t('死了，票用掉了'), seats.filter((i) => !playersIsAlive[i] && !playersHasDeathVote[i])],
+    // 按数票的顺序排：从被提名者顺时针的下一位开始，被提名者最后
+    const order = draft.to < playerCount ? seats.map((k) => (draft.to + 1 + k) % playerCount) : seats
+    const groups: [string, number[]][] = exile ? [['', order]] : [
+      ['', order.filter((i) => playersIsAlive[i])],
+      [t('死了，还有一票'), order.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i])],
+      [t('死了，票用掉了'), order.filter((i) => !playersIsAlive[i] && !playersHasDeathVote[i])],
     ]
     body = (
       <>
