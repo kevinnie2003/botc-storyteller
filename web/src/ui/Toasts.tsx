@@ -1,6 +1,7 @@
 // 屏幕顶上的通知条：玩家私信、回复发动能力时用。不挡操作（不压暗屏幕、不用先点掉），
 // 过一会儿自己收起；说书人可以晚点再到房间面板里看、回复。
 // 同一个人连发的合并成一条（显示最新一句和条数），屏幕上最多两条，多的只写“还有几条”
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
@@ -20,6 +21,11 @@ export interface Toast {
   replyLabel?: string
   /** 点“回复”或 × 时调用（比如把私信标成已读）；合并时每一条的都会调用。自己收起时不调用 */
   markRead?: () => void
+  /**
+   * 页面开着、这一条在屏幕上显示满 3 秒（内容看得到了）时调用：私信算已读（2026-12-12，玩家那边一直显示“未读”）。
+   * 只管屏幕上显示的这一句，合并进来的前几句看不到，不算
+   */
+  onSeen?: () => void
 }
 
 interface Shown extends Toast {
@@ -28,6 +34,8 @@ interface Shown extends Toast {
 }
 
 const SHOW_MS = 12_000
+/** 显示满多久算看过了 */
+const SEEN_MS = 3_000
 /** 屏幕上最多同时显示几条，多的只写“还有几条” */
 const MAX_SHOWN = 2
 /** 最多记几条（自己收起的就不记了） */
@@ -83,6 +91,7 @@ export function ToastHost() {
           padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
           border: '2.5px solid var(--ink)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
         }}>
+          {item.onSeen ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
             <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {item.count > 1 && item.titleFor ? item.titleFor(item.count) : item.title}
@@ -115,4 +124,21 @@ export function ToastHost() {
     </div>,
     document.body,
   )
+}
+
+/** 页面在前台时显示满 SEEN_MS 就调用一次 onSeen；切到后台重新计时 */
+function SeenTimer({ onSeen }: { onSeen: () => void }) {
+  useEffect(() => {
+    let timer = 0
+    let done = false
+    const start = () => {
+      window.clearTimeout(timer)
+      if (done || document.visibilityState !== 'visible') return
+      timer = window.setTimeout(() => { done = true; onSeen() }, SEEN_MS)
+    }
+    start()
+    document.addEventListener('visibilitychange', start)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', start) }
+  }, [onSeen])
+  return null
 }

@@ -503,6 +503,20 @@ describe('拉群', () => {
   })
 })
 
+describe('下一局的新房间', () => {
+  it('说书人开了新房间，旧房间里的人看得到新房间号；只认说书人口令', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await players[0].waitFor('room', (m) => !!m.room.ended)
+    const post = (token: string, next: string) => exports.default.fetch(`${BASE}/rooms/${code}/next`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ code: next }) })
+    expect((await post('wrong', 'ABCD')).status).toBe(403)
+    expect((await post(hostToken, code)).status).toBe(400)
+    expect((await post(hostToken, 'abcd')).status).toBe(200)
+    expect((await players[0].waitFor('room', (m) => !!m.room.nextRoom)).room.nextRoom).toBe('ABCD')
+    expect((await host.waitFor('room', (m) => !!m.room.nextRoom)).room.nextRoom).toBe('ABCD')
+  })
+})
+
 describe('给说书人点赞点踩', () => {
   it('游戏结束后才能打分，评了就不能改；只有说书人看到数量，看不到谁打的；新的一局清掉', async () => {
     const { code, hostToken, host, players } = await openRoom(3)

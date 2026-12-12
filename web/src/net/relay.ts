@@ -24,6 +24,13 @@ const need = () => {
   return url
 }
 
+/** 说书人为下一局开了新房间：告诉上一局的房间（带那个房间的说书人口令），还停在那里的人点一下就过去。失败了就算了 */
+export async function announceNextRoom(oldCode: string, oldToken: string, code: string): Promise<void> {
+  try {
+    await fetch(`${need()}/rooms/${encodeURIComponent(oldCode)}/next`, { method: 'POST', headers: { Authorization: `Bearer ${oldToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+  } catch { /* 上一局的房间没了、断网：不管 */ }
+}
+
 export async function createRoom(seats: number): Promise<{ code: string; hostToken: string }> {
   let res: Response
   try {
