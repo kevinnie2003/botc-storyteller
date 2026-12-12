@@ -121,7 +121,7 @@ export function SubMenuView() {
           icon={hideTeamColors ? 'eye' : 'eye.slash'}
           onClick={() => settings().set('hideTeamColors', !hideTeamColors)}
         />
-        <Row title={roomCode ? `${t('说书人联机')} · ${roomCode}${unread ? ` · ${t('{n}条私信', { n: unread })}` : ''}${changed ? ` · ${t('{n}人角色变了', { n: changed })}` : ''}` : t('说书人联机')} icon="person.2" tour="gear.room" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
+        <Row title={roomCode ? `${t('联机房间')} · ${roomCode}${unread ? ` · ${t('{n}条私信', { n: unread })}` : ''}${changed ? ` · ${t('{n}人角色变了', { n: changed })}` : ''}` : t('开联机房间')} icon="person.2" tour="gear.room" onClick={() => { setGame({ showMenu: false }); useHost.setState({ showPanel: true }) }} />
         <Row title={t('存档')} icon="tray.full" onClick={() => setGame({ showMenu: false, showArchive: true })} />
         <Row title={t('设置')} icon="gearshape" onClick={() => setGame({ showMenu: false, showSettings: true })} />
       </div>
