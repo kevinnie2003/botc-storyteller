@@ -786,7 +786,8 @@ export interface PushSub {
 
 // ——— 网页发给中转 ———
 export type ClientMessage =
-  | { type: 'hello'; hostToken?: string; seatToken?: string; watchToken?: string }
+  /** 说书人带上这是哪一局（gameID）：房间只认这一局，上一局还开着的说书人页面连不上来；reset 是沿用房间开新的一局 */
+  | { type: 'hello'; hostToken?: string; seatToken?: string; watchToken?: string; gameId?: string; reset?: true }
   | { type: 'ping' }
   // 玩家（还没入座）
   | { type: 'claim'; seat: number; name: string }
@@ -852,7 +853,7 @@ export interface TakenRoom { code: string; hostToken: string; online: boolean }
 
 export type ServerMessage =
   | { type: 'room'; room: RoomInfo }
-  | { type: 'error'; code: 'no-room' | 'bad-token' | 'seat-taken' | 'bad-seat' | 'closed'; message: string; /** 说书人在另一台设备上把房间接过去了 */ moved?: true }
+  | { type: 'error'; code: 'no-room' | 'bad-token' | 'seat-taken' | 'bad-seat' | 'closed' | 'reused'; message: string; /** 说书人在另一台设备上把房间接过去了 */ moved?: true }
   | { type: 'pong' }
   | { type: 'script'; script: ScriptInfo | null }
   // 给玩家

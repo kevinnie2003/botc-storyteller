@@ -323,6 +323,39 @@ describe('MVP 评选', () => {
     expect((await empty.host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp).toMatchObject({ voted: 0, winners: [] })
   })
 
+  it('沿用房间开新的一局：上一局的说书人页面连不上来，不会把上一局的死活发回来', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    host.send({ type: 'hello', hostToken, gameId: 'game-1' })
+    await host.settle()
+    host.send({ type: 'status', alive: [false, true, false], deadVote: [true, true, true] })
+    await players[0].waitFor('room', (m) => m.room.alive[0] === false)
+    // 新的一局在另一个标签页里沿用这个房间
+    const fresh = await connect(code)
+    fresh.send({ type: 'hello', hostToken, gameId: 'game-2', reset: true })
+    await fresh.waitFor('host')
+    expect((await host.waitFor('error')).code).toBe('reused')
+    expect((await players[0].waitFor('kicked')).reason).toBe('reset')
+    expect(fresh.room()?.alive).toEqual([])
+    // 旧的那页重新连上：不让连，它发的死活不算
+    const stale = await connect(code)
+    stale.send({ type: 'hello', hostToken, gameId: 'game-1' })
+    expect((await stale.waitFor('error')).code).toBe('reused')
+    // 没更新的旧版网页不带 gameId，也不让连
+    const old = await connect(code)
+    old.send({ type: 'hello', hostToken })
+    expect((await old.waitFor('error')).code).toBe('reused')
+    old.send({ type: 'status', alive: [false, false, false], deadVote: [true, true, true] })
+    stale.send({ type: 'status', alive: [false, false, false], deadVote: [true, true, true] })
+    await fresh.settle()
+    expect(fresh.room()?.alive).toEqual([])
+    // 新的一局自己重连照常，不再清一遍
+    const again = await connect(code)
+    again.send({ type: 'hello', hostToken, gameId: 'game-2' })
+    await again.waitFor('host')
+    again.send({ type: 'status', alive: [true, false, true], deadVote: [true, true, true] })
+    expect((await again.waitFor('room', (m) => m.room.alive[1] === false)).room.alive).toEqual([true, false, true])
+  })
+
   it('重新连上收到自己投了谁；新的一局清掉评选', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     await endGame(code, hostToken, 2)
