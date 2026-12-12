@@ -1,6 +1,7 @@
 // 管理接口：修正记错了的战绩（比如沿用房间时大家换了位置，战绩记到了别人的座位上）。
 // 要带请求头 Authorization: Bearer <ADMIN_TOKEN>（`wrangler secret put ADMIN_TOKEN`，本地放 .dev.vars）；没设就当没有这些接口。
 //   GET    /admin/plays?name=<剧本名>&id=<gameId>   找出这一局记在了哪些账号上：手机上的座位、昵称、记的角色
+//   POST   /admin/games/<gameId>?uid=<账号编号> {存档}  换掉这个账号里的一局存档（修坏了的），保存时间记成现在
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
 //   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
@@ -108,7 +109,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (!env.ADMIN_TOKEN || !same(token, env.ADMIN_TOKEN)) return json({ error: 'not found' }, 404)
   const method = request.method
-  if (parts[1] === 'games' && method === 'GET') return adminGames(env, parts, url)
+  if (parts[1] === 'games' && (method === 'GET' || method === 'POST')) return adminGames(env, parts, url, method === 'POST' ? request : null)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
@@ -305,8 +306,9 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
 /**
  * 说书人同步上来的存档（不开房间的局也有，记录带时间）：
  * GET /admin/games?user=名字 列出这个账号的存档摘要；GET /admin/games/<编号>?user=名字 拿整份存档和 AI 复盘。只读；同名的账号用 uid=<账号编号>
+ * POST /admin/games/<编号>?uid=<账号编号> {整份存档} 换掉这一局的存档（修坏了的），保存时间记成现在；改生产数据，先问用户
  */
-async function adminGames(env: Env, parts: string[], url: URL): Promise<Response> {
+async function adminGames(env: Env, parts: string[], url: URL, post: Request | null): Promise<Response> {
   const name = url.searchParams.get('user') ?? ''
   // 同名的账号不止一个时用 uid（账号编号）
   const uid = url.searchParams.get('uid') ?? ''
@@ -314,9 +316,17 @@ async function adminGames(env: Env, parts: string[], url: URL): Promise<Response
   const user = uid ? users.find((u) => u.id === uid) : users.find((u) => u.name === name)
   if (!user) return json({ error: '没有这个账号' }, 404)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
-  if (parts.length === 2) return json(await data.hosted())
+  if (parts.length === 2 && !post) return json(await data.hosted())
   let id = ''
   try { id = decodeURIComponent(parts[2] ?? '') } catch { /* 下面报错 */ }
+  // 换掉这个账号里的一局（修坏了的存档）：body 是整份存档，保存时间记成现在，设备同步时拿到这份
+  if (post) {
+    if (!id || parts.length !== 3) return json({ error: '要写局的编号' }, 400)
+    const save = await post.json().catch(() => null) as { gameID?: unknown } | null
+    if (!save || typeof save !== 'object' || save.gameID !== id) return json({ error: '存档的 gameID 和编号对不上' }, 400)
+    const res = await data.putGame(id, Date.now(), JSON.stringify(save))
+    return 'error' in res ? json(res, 400) : json({ ok: true })
+  }
   const game = id && parts.length === 3 ? await data.getGame(id) : null
   if (!game) return json({ error: '没有这一局' }, 404)
   const recap = await data.getRecap(id)
