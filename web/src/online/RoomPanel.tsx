@@ -1,5 +1,6 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { chatStamps, chatTimeText } from './gameTime'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
 import { NUMBER_WORDS, useSettings } from '../settings/store'
@@ -815,6 +816,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
   useEffect(() => { if (!g) onClose() }, [g, onClose])
   if (!g) return null
   const send = () => { if (text.trim() && sayInGroup(g.id, text.trim())) setText('') }
+  const stamps = chatStamps(g.messages.map((m) => m.at))
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
       <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
@@ -824,16 +826,22 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {g.messages.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
-        {g.messages.map((m) => {
+        {g.messages.map((m, i) => {
           const me = m.from < 0
+          // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次
+          const stamp = stamps[i]
+          const named = !me && (stamp || g.messages[i - 1]?.from !== m.from)
           return (
-            <div key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
-              {me ? null : <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span>}
+            <Fragment key={m.id}>
+              {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
+            <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
+              {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span> : null}
               <span style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
               }}>{m.text}</span>
             </div>
+            </Fragment>
           )
         })}
       </div>

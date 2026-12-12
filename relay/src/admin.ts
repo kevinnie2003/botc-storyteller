@@ -304,12 +304,14 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
 
 /**
  * 说书人同步上来的存档（不开房间的局也有，记录带时间）：
- * GET /admin/games?user=名字 列出这个账号的存档摘要；GET /admin/games/<编号>?user=名字 拿整份存档和 AI 复盘。只读
+ * GET /admin/games?user=名字 列出这个账号的存档摘要；GET /admin/games/<编号>?user=名字 拿整份存档和 AI 复盘。只读；同名的账号用 uid=<账号编号>
  */
 async function adminGames(env: Env, parts: string[], url: URL): Promise<Response> {
   const name = url.searchParams.get('user') ?? ''
+  // 同名的账号不止一个时用 uid（账号编号）
+  const uid = url.searchParams.get('uid') ?? ''
   const users = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).allUsers()
-  const user = users.find((u) => u.name === name)
+  const user = uid ? users.find((u) => u.id === uid) : users.find((u) => u.name === name)
   if (!user) return json({ error: '没有这个账号' }, 404)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
   if (parts.length === 2) return json(await data.hosted())

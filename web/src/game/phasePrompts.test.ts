@@ -1,6 +1,6 @@
 // 入夜、天亮时的提醒：npm test
 import { describe, expect, it } from 'vitest'
-import { markedDead, waitingExecution } from './phasePrompts'
+import { markedDead, waitingExecution, withoutDeathTags } from './phasePrompts'
 import type { GameLogEntry, Reminder } from './types'
 
 let n = 0
@@ -26,5 +26,12 @@ describe('天亮时挂着死亡标签的人', () => {
   it('活着、挂着没倒置的“死亡”才算；“死于今日”这类不算', () => {
     const states = [[tag('死亡')], [tag('Dead')], [tag('死亡', true)], [tag('死于今日')], [tag('死亡')]]
     expect(markedDead(states, [true, true, true, true, false])).toEqual([0, 1])
+  })
+})
+
+describe('天亮点死后移除“死亡”标签', () => {
+  it('只移除点死的座位上没倒置的“死亡”，别的标签、别的座位不动', () => {
+    const states = [[tag('死亡'), tag('中毒')], [tag('死亡')], [tag('死亡', true)]]
+    expect(withoutDeathTags(states, [0, 2])).toEqual([[tag('中毒')], [tag('死亡')], [tag('死亡', true)]])
   })
 })

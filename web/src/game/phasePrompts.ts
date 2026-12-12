@@ -20,3 +20,8 @@ export const isDeathTag = (r: Reminder) => !r.isReversed && (r.effect === '死�
 export function markedDead(states: readonly Reminder[][], alive: readonly boolean[]): number[] {
   return alive.flatMap((a, i) => (a && (states[i] ?? []).some(isDeathTag) ? [i] : []))
 }
+
+/** 天亮时点死的座位，身上的“死亡”标签用完了，移除（倒置的、别的标签不动） */
+export function withoutDeathTags(states: readonly Reminder[][], seats: readonly number[]): Reminder[][] {
+  return states.map((list, i) => (seats.includes(i) ? list.filter((r) => !isDeathTag(r)) : list))
+}

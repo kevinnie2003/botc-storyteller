@@ -312,7 +312,7 @@ export default {
   '随波逐流': 'Go with the flow',
   '当莽夫，游戏中途换了阵营': 'As the Goon, change alignment during the game',
   '茶香四溢': 'Tea time',
-  '当茶艺师，你和两边邻座都活到了最后，善良赢了': 'As the Tea Lady, you and both neighbors survive to the end and good wins',
+  '当茶艺师，两边邻座都是善良，你们三个都活到了最后，善良赢了': 'As the Tea Lady with good players on both sides, all three of you survive to the end and good wins',
   '偷师学艺': 'Borrowed powers',
   '当一次炼金术士': 'Play the Alchemist once',
   '当间谍或寡妇，看了魔典': 'As the Spy or Widow, see the Grimoire',

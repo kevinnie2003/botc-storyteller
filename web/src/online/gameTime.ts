@@ -21,3 +21,16 @@ export function lengthText(ms: number): string {
 
 /** 两个时刻是不是同一天（跨了零点的局，结束时间也写上日期） */
 export const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
+
+/** 聊天里像微信那样，隔了这么久的两条消息中间写一个时间 */
+const CHAT_GAP = 5 * 60_000
+
+/** 每条消息上面要不要写时间：第一条、和上一条隔了 5 分钟以上的写 */
+export const chatStamps = (times: readonly number[]): boolean[] => times.map((at, i) => i === 0 || at - times[i - 1] >= CHAT_GAP)
+
+/** 聊天里的时间：今天写“20:05”，昨天写“昨天 20:05”，更早的写日期 */
+export function chatTimeText(ms: number, now = Date.now()): string {
+  if (sameDay(ms, now)) return clockText(ms)
+  if (sameDay(ms, now - 86_400_000)) return t('昨天 {time}', { time: clockText(ms) })
+  return `${dayText(ms)} ${clockText(ms)}`
+}

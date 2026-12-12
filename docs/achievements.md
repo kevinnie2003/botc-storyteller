@@ -53,7 +53,7 @@
 | 薪火相传 | 当农夫在夜里死了，同一晚有善良玩家变成了农夫 | 多次 |  | Sowing seeds | `farmerPass` | GiWheat |
 | 死不瞑目 | 当守鸦人在夜里死了 | 多次 |  | Eyes wide open | `ravenkeeper` | GiRaven |
 | 临终遗言 | 当贤者在夜里死了 | 多次 |  | Last words | `sage` | GiScrollUnfurled |
-| 茶香四溢 | 当茶艺师，你和两边邻座都活到了最后，善良赢了 | 多次 |  | Tea time | `teaLady` | GiTeapotLeaves |
+| 茶香四溢 | 当茶艺师，两边邻座都是善良，你们三个都活到了最后，善良赢了 | 多次 |  | Tea time | `teaLady` | GiTeapotLeaves |
 | 偷师学艺 | 当一次炼金术士 | 多次 |  | Borrowed powers | `alchemist` | GiFizzingFlask |
 | 阴魂不散 | 当报丧女妖在夜里死了，之后同一天里提名了两次 | 多次 | ★ | Restless spirit | `banshee` | GiFloatingGhost |
 | 金枝玉叶 | 当公主，第一天你提名的人被处决了，当晚没人死 | 多次 | ★ | Royal favor | `princess` | GiTiara |

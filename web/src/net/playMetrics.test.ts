@@ -94,10 +94,13 @@ describe('个人表现', () => {
     // 畸形秀演员：白天没被投票就死了；投票处决的不算
     expect(seatPerf(g(card(5, '畸形秀演员', 1), log(8), log(9), log(10), log(6, 5, [5])), 4).mutantExecuted).toBe(true)
     expect(seatPerf(g(card(5, '畸形秀演员', 1), log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4, 6]), log(6, 5, [5])), 4).mutantExecuted).toBeUndefined()
-    // 茶艺师：我和两边邻座（1号的邻座是 8号、2号）都活着
+    // 茶艺师：我和两边邻座（1号的邻座是 8号、2号）都活着，邻座都是善良
     const alive = [true, true, false, true, true, true, false, true]
-    expect(seatPerf({ ...g(log(8)), playersIsAlive: alive }, 0).neighborsAlive).toBe(true)
-    expect(seatPerf({ ...g(log(8)), playersIsAlive: alive }, 1).neighborsAlive).toBeUndefined()
+    const side = (evil: number[]) => alive.map((_, i) => ({ name: '', team: 'townsfolk', evil: evil.includes(i + 1) }))
+    expect(seatPerf({ ...g(log(8)), playersIsAlive: alive }, 0, side([5])).neighborsAlive).toBe(true)
+    expect(seatPerf({ ...g(log(8)), playersIsAlive: alive }, 1, side([5])).neighborsAlive).toBeUndefined()
+    // 横行霸道v5：邻座是投毒者，茶艺师护不住，不算
+    expect(seatPerf({ ...g(log(8)), playersIsAlive: alive }, 0, side([8])).neighborsAlive).toBeUndefined()
   })
   it('角色专属（第四批）：珀、屠夫、报丧女妖、公主、维齐尔、沙巴洛斯、吟游诗人、修补匠、理发师、巡山人、落难少女、召唤师', () => {
     const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
