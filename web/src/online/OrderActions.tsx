@@ -16,6 +16,7 @@ import { guessChoose } from '../net/guessChoose'
 import { addSeatReminder, staleSeats, takeSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
+import { openNotepadWith } from '../overlays/Notepad'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 11px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
@@ -54,6 +55,36 @@ export function closeOrderSheets() {
 }
 const CLOSE_EVENT = 'st-close-order-sheets'
 
+/**
+ * 不开房间（举设备给玩家看）时，首夜的爪牙信息、恶魔信息一键写进记事本。
+ * 爪牙一起唤醒，写一份：恶魔是谁，爪牙不止一个时再写全部爪牙；恶魔和疯子各写一份
+ */
+function NotepadInfo({ kind, stop }: { kind: 'minion' | 'demon'; stop: (e: React.PointerEvent | React.MouseEvent) => void }) {
+  const players = useGame((s) => s.playersAssignedCharacters)
+  const states = useGame((s) => s.playersStates)
+  const alive = useGame((s) => s.playersIsAlive)
+  const bluffs = useGame((s) => s.notPresentedGoodCharacters)
+  const { items, notes, poppy } = firstNightInfo(kind, { players, states, alive, bluffs })
+  const seats = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
+  const texts = kind === 'minion'
+    ? (items.length ? [{ label: '', text: items[0].text.split('\n')[0] + (items.length > 1 ? '\n' + t('爪牙：{seats}', { seats: seats(items.map((x) => x.seat)) }) : '') }] : [])
+    : items.map((x) => ({ label: items.length > 1 ? t('{n}号', { n: x.seat + 1 }) : '', text: x.text }))
+  const dim: React.CSSProperties = { ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }
+  return (
+    <div onPointerDown={stop} onPointerUp={stop} onClick={stop} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 5 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {texts.map((x, i) => (
+          <button key={i} style={chip} onClick={() => openNotepadWith(x.text)}>
+            {x.label ? t('{who} 写进记事本', { who: x.label }) : t('写进记事本')}
+          </button>
+        ))}
+        {!texts.length ? <span style={dim}>{poppy && kind === 'minion' ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
+      </div>
+      {texts.length ? notes.map((n, i) => <span key={i} style={dim}>{n}</span>) : null}
+    </div>
+  )
+}
+
 export function OrderActions({ info }: { info: OrderInfo }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [choosing, setChoosing] = useState(false)
@@ -70,8 +101,8 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   const firstNight = useGame((s) => s.firstNightOrder)
-  if (!online) return null
   const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation()
+  if (!online) return info.playerID === -2 || info.playerID === -3 ? <NotepadInfo kind={info.playerID === -2 ? 'minion' : 'demon'} stop={stop} /> : null
 
   // 首夜：爪牙信息、恶魔信息
   if (info.playerID === -2 || info.playerID === -3) {

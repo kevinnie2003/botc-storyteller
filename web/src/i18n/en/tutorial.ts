@@ -216,4 +216,6 @@ export default {
   '开着房间时会多出“私信”按钮（手机在底栏，电脑在左侧），红色数字是未读条数。点开后每名玩家一行，点进去即可回复。': 'With a room open there is a "Message" button (in the bottom bar on phones, on the left on computers); the red number counts unread messages. It lists one row per player; open a row to reply.',
   '一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。': 'When the game is over, tap "End game" in the gear panel and choose the winner. Every player\'s phone shows the result and the game timeline.',
   '下一局开房间时可以继续使用这个房间，玩家无需重新输入房间号。': 'For the next game you can keep this room, so players do not need to enter the code again.',
+  '夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。': 'In the night order, the Minion info and Demon info rows have "Write on notepad", which fills in the notepad from the grimoire.',
+  '房间已经开好，房间号显示在上方。': 'The room is already open; its code is shown above.',
 } satisfies Record<string, string>

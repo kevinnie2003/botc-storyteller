@@ -1,5 +1,5 @@
 // 新手教程的演示小镇，对应 iPad 版 StoryTellerView 里“新手教程的演示小镇”那一段
-import { game, setGame } from '../game/store'
+import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { defaultCharacter, type Character } from '../game/types'
 import { team2Int } from '../game/loadScript'
@@ -8,7 +8,7 @@ import { fillSetupBag, setSetupStep, useSetupFlow, type SetupStep } from '../set
 import { useSettings } from '../settings/store'
 import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
-import { setMobileUI } from '../mobile/uiStore'
+import { setMobileUI, useMobileUI } from '../mobile/uiStore'
 import { openRoom, roleInfo, sendChoose, sendRoles, useHost } from '../net/host'
 import { closeOrderSheets } from '../online/OrderActions'
 import { demoSeatAll, demoWhisper } from '../net/demoRoom'
@@ -200,6 +200,24 @@ function closePanels(menu = false, scroll: 'top' | 'setup' = 'top') {
   setMobileUI({ info: false, sheetExpanded: false })
 }
 
+/**
+ * 新手教程“上一步”用：存下演示小镇此刻的样子（魔典、配版进行到哪、手机版面板开没开），返回恢复它的函数。
+ * 演示房间（联机路线）不恢复：本机模拟的玩家有自己的状态，已经发出去的就留着
+ */
+export function captureDemo(): () => void {
+  const g = useGame.getState()
+  const flow = useSetupFlow.getState()
+  const ui = useMobileUI.getState()
+  return () => {
+    const reopen = g.showSetup && !game().showSetup
+    useGame.setState(g)
+    useSetupFlow.setState(flow)
+    useMobileUI.setState(ui)
+    // 配版页重新打开时会洗牌、清空（startSetupFlow），等它打开后再放回去
+    if (reopen) window.setTimeout(() => useSetupFlow.setState(flow), 150)
+  }
+}
+
 export function finishDemoState() {
   useSettings.getState().set('gameIsNight', false)
 }
@@ -271,6 +289,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().allLogs.some((l) => l.type === 2) },
     { targets: ['menu.notepad'], title: t('给玩家看信息：打开记事本'), lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙，并给他三个不在场的角色作为伪装。这类信息可以用记事本拼好，举给玩家看。'),
+      t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
       t('请点左侧的记事本图标。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().showNotepad },
     { targets: ['notepad.panel'], title: t('给玩家看信息：拼一句话'), lines: [], prepare: () => {
@@ -459,8 +478,9 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       t('让玩家用手机接收信息，需要先开一个房间。'),
       compact ? t('请打开右上角的齿轮面板，点“说书人联机”。') : t('请打开左侧的齿轮面板，点“说书人联机”。'),
     ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => host().showPanel },
-    { targets: ['room.open'], title: t('开房间'), lines: [
-      t('请点“开房间”。'),
+    // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去），圈房间号
+    { targets: ['room.open', 'room.code'], title: t('开房间'), lines: () => [
+      host().code ? t('房间已经开好，房间号显示在上方。') : t('请点“开房间”。'),
       t('演示房间只在本机模拟，不会联网，演示玩家会自动入座和回复。'),
     ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
@@ -621,6 +641,7 @@ function applyPhone(steps: TourStep[]) {
     ], after: expandSheet },
     [t('给玩家看信息：打开记事本')]: { lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙和三个伪装角色。这类信息可以用记事本拼好，举给玩家看。'),
+      t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
       t('请点底部的“记事本”。'),
     ] },
     [t('选一个标签')]: { phoneCard: 'middle' },
