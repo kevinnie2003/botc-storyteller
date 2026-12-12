@@ -844,6 +844,14 @@ export function lastPicks(seat: number, all = false): number[] {
   return []
 }
 
+/** 这个阶段让他选了、还没回应（没选、没点不发动、没收回）的座位，天亮前提醒说书人。没开房间是空的 */
+export function unansweredChoose(): number[] {
+  const { code, messages, room } = useHost.getState()
+  if (!code || !room) return []
+  const seats = messages.filter((m) => m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === room.phase).map((m) => m.seat)
+  return [...new Set(seats)].sort((a, b) => a - b)
+}
+
 export function sendChoose(seat: number, settings: ChooseOptions, prompt: string): boolean {
   // “不能选上一晚选过的”“不能选以前选过的”在这里换成具体的座位
   const { notLast, notUsed, ...opts } = settings

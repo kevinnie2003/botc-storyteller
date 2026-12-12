@@ -6,6 +6,9 @@ import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { registerUndo } from '../game/undo'
 import { team2Int } from '../game/loadScript'
+import { evilReminder, goodReminder } from '../game/builtins'
+import { showAlert } from '../ui/Alert'
+import { addSeatReminder } from './TagPicker'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
@@ -41,6 +44,7 @@ function assignWithUndo(character: Character) {
     added = entry.id
   }
   setGame({ playersAssignedCharacters: players, notPresentedGoodCharacters: bluffs, allLogs: logs, selectNewCharacter: false })
+  if (slot < players.length && character.team === 'traveler' && !(previous && sameCharacter(previous, character))) askTravelerTeam(slot, character.name)
 
   if (!previous || sameCharacter(previous, character)) return
   const old = previous
@@ -60,6 +64,26 @@ function assignWithUndo(character: Character) {
       if (added) next.allLogs = st.allLogs.filter((l) => l.id !== added)
       return next
     })
+  })
+}
+
+/**
+ * 座位换成旅行者时问阵营，选了就挂“善良”或“邪恶”标签（旅行者的阵营由说书人定，忘了挂结算会算成善良）。
+ * 已经挂着阵营标签的不问；“稍后再定”什么都不做
+ */
+function askTravelerTeam(slot: number, name: string) {
+  const states = game().playersStates[slot] ?? []
+  const good = t(goodReminder.effect), evil = t(evilReminder.effect)
+  if (states.some((r) => r.effect === good || r.effect === evil)) return
+  const tag = (r: typeof goodReminder) => () => addSeatReminder([slot], { ...r, from: t(r.from), effect: t(r.effect) })
+  showAlert({
+    title: t('{n}号 {name} 是哪个阵营？', { n: slot + 1, name }),
+    message: t('选了会给他加上对应的阵营标签。'),
+    buttons: [
+      { label: t('善良'), action: tag(goodReminder) },
+      { label: t('邪恶'), action: tag(evilReminder) },
+      { label: t('稍后再定'), role: 'cancel' },
+    ],
   })
 }
 

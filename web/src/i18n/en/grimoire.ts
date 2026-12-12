@@ -187,4 +187,9 @@ export default {
   '只天亮': 'Just day',
   '天亮，{who} 死亡': 'Day, {who} dies',
   '处决 {who}': 'Execute {who}',
+  '{n}号 {name} 是哪个阵营？': 'Which team is {name} in seat {n} on?',
+  '选了会给他加上对应的阵营标签。': 'The matching team reminder will be added to their seat.',
+  '稍后再定': 'Decide later',
+  '{who} 还没回应“让他选”。': '{who} has not answered your “Choose” request yet.',
+  '仍然天亮': 'Start the day anyway',
 } satisfies Record<string, string>
