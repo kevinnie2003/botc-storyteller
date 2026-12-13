@@ -906,7 +906,11 @@ describe('两个人坐同一个座位', () => {
     await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'm1'))
     await b.waitFor('inbox', (m) => m.messages.some((x) => x.id === 'm1'))
     b.send({ type: 'reply', id: 'm1', text: '发动' })
-    await host.waitFor('host', (m) => m.messages.some((x) => x.id === 'm1' && x.reply === '发动'))
+    // 同座位时写上是谁回的、谁发的私信
+    await host.waitFor('host', (m) => m.messages.some((x) => x.id === 'm1' && x.reply === '发动' && x.by === '小红'))
+    players[0].send({ type: 'whisper', id: 'w1', kind: 'text', text: '我是1号' })
+    const w = await host.waitFor('host', (m) => m.whispers.some((x) => x.id === 'w1'))
+    expect(w.whispers.find((x) => x.id === 'w1')?.by).toBe('玩家1')
 
     // 先坐下的走了，一起坐的顶上
     const since = host.log.length

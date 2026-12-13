@@ -93,6 +93,8 @@ export interface RoomMessage {
   id: string
   seat: number
   kind: MessageKind
+  /** 同座位（两个人坐一个座位）时是谁回的：那个人的昵称 */
+  by?: string
   /** 文字信息的内容，或者选人时的提示 */
   text: string
   /** 选几个人（选人时可以是 0：只选角色） */
@@ -152,6 +154,8 @@ export interface Whisper {
   sentAt: number
   /** 说书人看过了 */
   readAt?: number
+  /** 同座位（两个人坐一个座位）时是谁发的：那个人的昵称；一个人坐的没有 */
+  by?: string
 }
 
 export interface SeatInfo {
@@ -250,6 +254,8 @@ export interface GroupMessage {
   from: number
   text: string
   at: number
+  /** 同座位（两个人坐一个座位）时是谁发的：那个人的昵称；一个人坐的没有 */
+  by?: string
 }
 
 /**

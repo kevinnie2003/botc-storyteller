@@ -1387,13 +1387,16 @@ const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊')
 function WhisperPage({ onClose }: { onClose: () => void }) {
   const sent = usePlayer((s) => s.sent)
   const sending = usePlayer((s) => s.sending)
+  const myName = usePlayer((s) => s.name)
   const [text, setText] = useState('')
   const inbox = usePlayer((s) => s.inbox)
   const scroller = useRef<HTMLDivElement>(null)
   // 和说书人的往来排在一起：我发的、他发来的文字、他让我选人、打字回答的问题和我的回答。发角色、看魔典只在中间写一行，不写是什么角色
   const lines = useMemo(() => {
+    /** 同座位时，和我一起坐的人发的：写上是他发的 */
+    const byMate = (by: string | undefined, state?: string) => (by && by !== myName ? [t('{name} 发的', { name: by }), state].filter(Boolean).join(' · ') : state)
     const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean }[] = sent.map((w) => ({
-      id: w.id, at: w.sentAt, phase: w.phase, mine: true, state: w.readAt ? t('说书人已读') : t('未读'),
+      id: w.id, at: w.sentAt, phase: w.phase, mine: true, state: byMate(w.by, w.readAt ? t('说书人已读') : t('未读')),
       body: w.kind !== 'text' && w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind] || w.text,
     }))
     for (const m of inbox) {
@@ -1406,11 +1409,11 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
         const what = m.kind === 'ask' || isTextChoose(m) ? t('说书人请你发动能力') : t('请选 {what}', { what: chooseWhat(m) })
         out.push({ ...said, body: m.kind === 'choose' && !isTextChoose(m) && m.text ? `${what}\n${m.text}` : m.text || what })
         const answer = m.kind === 'ask' ? (m.reply === undefined ? undefined : m.reply || t('这次不发动')) : m.picks && chooseResult(m)
-        if (answer !== undefined) out.push({ id: `${m.id}-reply`, at: m.readAt ?? m.sentAt, phase: m.phase, mine: true, body: answer })
+        if (answer !== undefined) out.push({ id: `${m.id}-reply`, at: m.readAt ?? m.sentAt, phase: m.phase, mine: true, body: answer, state: byMate(m.by) })
       }
     }
     return out.sort((a, b) => a.at - b.at)
-  }, [sent, inbox])
+  }, [sent, inbox, myName])
   // 开着这一页时发来的文字，显示出来就算看过了（页面在前台才算）
   useEffect(() => {
     const fresh = inbox.filter((m) => m.kind === 'text' && !m.readAt && !m.cancelled)
@@ -2045,6 +2048,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
   const seats = usePlayer((s) => s.room?.seats)
+  const myName = usePlayer((s) => s.name)
   const [asking, setAsking] = useState(false)
   const [current, setCurrent] = useState(groups[0]?.id ?? '')
   const [version, setVersion] = useState(0)
@@ -2081,7 +2085,11 @@ function GroupPage({ onClose }: { onClose: () => void }) {
       </div>
     )
   }
-  const who = (from: number) => (from < 0 ? t('说书人') : seats?.[from]?.name ? t('{n}号 {name}', { n: from + 1, name: seats[from].name }) : t('{n}号', { n: from + 1 }))
+  // 同座位时写发消息的那个人（by），不写合起来的“小明、小红”
+  const who = (from: number, by?: string) => {
+    const name = by || seats?.[from]?.name
+    return from < 0 ? t('说书人') : name ? t('{n}号 {name}', { n: from + 1, name }) : t('{n}号', { n: from + 1 })
+  }
   const stamps = chatStamps(g.messages.map((m) => m.at))
   const send = () => {
     const body = text.trim()
@@ -2116,14 +2124,16 @@ function GroupPage({ onClose }: { onClose: () => void }) {
         {g.messages.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {g.messages.map((m, i) => {
           const me = m.from === seat
-          // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次
+          // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次；和我同座位的人发的也写名字
           const stamp = stamps[i]
-          const named = !me && (stamp || g.messages[i - 1]?.from !== m.from)
+          const prev = g.messages[i - 1]
+          const mate = me && !!m.by && m.by !== myName
+          const named = (!me || mate) && (stamp || prev?.from !== m.from || prev?.by !== m.by)
           return (
             <Fragment key={m.id}>
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
-              {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m.from)}</span> : null}
+              {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{mate ? m.by : who(m.from, m.by)}</span> : null}
               <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',

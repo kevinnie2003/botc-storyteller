@@ -308,6 +308,8 @@ interface HistoryLine {
   fromPlayer: boolean
   text: string
   note: string
+  /** 同座位时是谁发的 */
+  by?: string
 }
 
 /** 和某个座位的全部往来：说书人发给他的、他的回应、他的私信，按时间排 */
@@ -320,12 +322,14 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
       : m.kind === 'choose' ? (m.text ? t('让他选 {what}：{text}', { what: chooseWhat(m), text: m.text }) : t('让他选 {what}', { what: chooseWhat(m) }))
       : m.kind === 'grimoire' ? t('发魔典')
       : m.text
-    const note = m.cancelled ? t('已收回') : messageStatus(m)
+    const status = m.cancelled ? t('已收回') : messageStatus(m)
+    // 同座位时写上是谁回的
+    const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
     lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
-    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: whisperText(w), note: w.readAt ? '' : t('未读') })
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by })
   }
   return lines.sort((a, b) => a.at - b.at)
 }
@@ -377,7 +381,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   {g.name || t('群聊')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
                 </span>
                 <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
+                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, last.by || roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
                 </span>
               </span>
               {last ? <span style={listTime}>{listTimeText(last.at)}</span> : null}
@@ -431,7 +435,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   </span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? (last.fromPlayer ? last.text : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
+                  {last ? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
                 </span>
               </span>
               {/* 右边：最后一条的时间，底下是未读条数（像微信的聊天列表，2026-12-12 用户要的） */}
@@ -513,6 +517,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
             {g.lines.map((l, i) => (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
                 {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
+                {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
                 <div className="selectable-text" style={{
                   ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                   border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--mainbg)',
@@ -854,12 +859,13 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
           const me = m.from < 0
           // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次
           const stamp = stamps[i]
-          const named = !me && (stamp || g.messages[i - 1]?.from !== m.from)
+          const prev = g.messages[i - 1]
+          const named = !me && (stamp || prev?.from !== m.from || prev?.by !== m.by)
           return (
             <Fragment key={m.id}>
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
-              {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span> : null}
+              {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
               <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',

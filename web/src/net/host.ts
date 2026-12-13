@@ -123,9 +123,9 @@ function seatName(seat: number): string {
   return game().playersAssignedCharacters[seat]?.name ?? ''
 }
 
-/** 通知里怎么称呼这个座位：“3号 小红 · 占卜师” */
-function who(seat: number): string {
-  const nick = useHost.getState().room?.seats[seat]?.name ?? ''
+/** 通知里怎么称呼这个座位：“3号 小红 · 占卜师”；同座位时 by 是发消息的那个人 */
+function who(seat: number, by?: string): string {
+  const nick = by || (useHost.getState().room?.seats[seat]?.name ?? '')
   const role = seatName(seat)
   return `${t('{n}号', { n: seat + 1 })}${nick ? ` ${nick}` : ''}${role ? ` · ${role}` : ''}`
 }
@@ -155,7 +155,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const reply = m.reply
       showToast({
         id: `reply-${m.id}`,
-        title: reply ? t('{who} 回复了', { who: who(m.seat) }) : t('{who} 这次不发动', { who: who(m.seat) }),
+        title: reply ? t('{who} 回复了', { who: who(m.seat, m.by) }) : t('{who} 这次不发动', { who: who(m.seat, m.by) }),
         message: reply || t('他选择这次不发动能力'),
         onReply: () => openWhisper(m.seat),
       })
@@ -167,7 +167,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       if (isTextChoose(m)) {
         showToast({
           id: `reply-${m.id}`,
-          title: m.skipped ? t('{who} 这次不发动', { who: who(m.seat) }) : t('{who} 回复了', { who: who(m.seat) }),
+          title: m.skipped ? t('{who} 这次不发动', { who: who(m.seat, m.by) }) : t('{who} 回复了', { who: who(m.seat, m.by) }),
           message: m.skipped ? t('他选择这次不发动能力') : m.reply ?? '',
           onReply: () => openWhisper(m.seat),
         })
@@ -247,7 +247,7 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
     showToast({
       id: `whisper-${w.id}`,
       group: `whisper-seat-${w.seat}`,
-      title: t('{label}：{text}', { label: who(w.seat), text: whisperLabel[w.kind] }),
+      title: t('{label}：{text}', { label: who(w.seat, w.by), text: whisperLabel[w.kind] }),
       titleFor: (n) => t('{who}：{n} 条私信', { who: who(w.seat), n }),
       message: w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => openWhisper(w.seat),

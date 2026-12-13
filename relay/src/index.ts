@@ -966,6 +966,12 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 这条连接是座位上的哪个人（以前的连接没记口令，算坐下的那个） */
+  /** 同座位时发消息的人的昵称（私信、回复、群聊写上是谁），一个人坐的返回 undefined */
+  private sharedBy(data: RoomData, who: PlayerWho): string | undefined {
+    if (peopleOf(data.seats[who.seat]).length < 2) return undefined
+    return this.personOf(data, who)?.name || undefined
+  }
+
   private personOf(data: RoomData, who: PlayerWho): SeatData | undefined {
     const s = data.seats[who.seat]
     if (!s || s.token === null) return undefined
@@ -1284,6 +1290,11 @@ export class Room extends DurableObject<Env> {
           }
         }
         if (msg.type === 'reply' && m.kind === 'ask') m.reply = String(msg.text ?? '').slice(0, 500)
+        if (msg.type !== 'ack') {
+          const by = this.sharedBy(data, who)
+          if (by) m.by = by
+          else delete m.by
+        }
         await this.save()
         this.pushInbox(data, who.seat)
         this.pushHost(data)
@@ -1297,7 +1308,8 @@ export class Room extends DurableObject<Env> {
         // 重新连上后补发的：已经有了就只回一份 inbox
         if (list.some((w) => w.id === msg.id)) { this.pushInbox(data, who.seat); return }
         const kind = msg.kind === 'ability' || msg.kind === 'talk' ? msg.kind : 'text'
-        list.push({ id: String(msg.id).slice(0, 64), seat: who.seat, kind, text: String(msg.text ?? '').slice(0, 500), phase: data.phase, sentAt: Date.now() })
+        const by = this.sharedBy(data, who)
+        list.push({ id: String(msg.id).slice(0, 64), seat: who.seat, kind, text: String(msg.text ?? '').slice(0, 500), phase: data.phase, sentAt: Date.now(), ...(by ? { by } : {}) })
         if (list.length > MAX_MESSAGES) data.whispers = list.slice(-MAX_MESSAGES)
         await this.save()
         this.pushInbox(data, who.seat)
@@ -1512,7 +1524,8 @@ export class Room extends DurableObject<Env> {
         const text = String(msg.text ?? '').trim().slice(0, 500)
         const id = String(msg.id ?? '').slice(0, 64)
         if (!g || !text || !id || (from >= 0 && !g.seats.includes(from)) || g.messages.some((m) => m.id === id)) return
-        g.messages.push({ id, from, text, at: Date.now() })
+        const by = who.role === 'player' ? this.sharedBy(data, who) : undefined
+        g.messages.push({ id, from, text, at: Date.now(), ...(by ? { by } : {}) })
         if (g.messages.length > MAX_GROUP_MESSAGES) g.messages = g.messages.slice(-MAX_GROUP_MESSAGES)
         await this.save()
         this.pushGroups(data)

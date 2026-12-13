@@ -110,6 +110,8 @@ export default {
   '全局标记：{names}': 'Global reminders: {names}',
   '{label}：': '{label}: ',
   '{label}：{text}': '{label}: {text}',
+  '{name}：{text}': '{name}: {text}',
+  '{name} 发的': 'Sent by {name}',
   // 私信说书人
   '申请发动能力': 'Asks to use ability',
   '申请私聊': 'Asks for a private chat',
