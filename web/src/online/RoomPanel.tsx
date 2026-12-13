@@ -1,6 +1,7 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { chatStamps, chatTimeText } from './gameTime'
+import { PhaseDivider } from './PhaseDivider'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
 import { NUMBER_WORDS, useSettings } from '../settings/store'
@@ -24,7 +25,6 @@ import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
-import { phaseText } from '../game/phase'
 
 /** 玩家打开的网址 */
 export function playerURL(code?: string): string {
@@ -451,12 +451,14 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
     if (el) el.scrollTop = el.scrollHeight
   }, [lines.length, seat])
   // 按阶段分段（第一夜、第1天……），顺序跟着时间走
-  const groups: { phase: string; lines: HistoryLine[] }[] = []
-  for (const l of lines) {
+  // 和群聊一样写时间：第一条、隔了 5 分钟以上的写一行（2026-12-12 用户要的）；每段第一条的时间写在阶段后面
+  const stamps = chatStamps(lines.map((l) => l.at))
+  const groups: { phase: string; at: number; lines: (HistoryLine & { stamp: boolean })[] }[] = []
+  lines.forEach((l, i) => {
     const last = groups.at(-1)
-    if (last && last.phase === l.phase) last.lines.push(l)
-    else groups.push({ phase: l.phase, lines: [l] })
-  }
+    if (last && last.phase === l.phase) last.lines.push({ ...l, stamp: stamps[i] })
+    else groups.push({ phase: l.phase, at: l.at, lines: [{ ...l, stamp: false }] })
+  })
   const assigned = new Set(players.map((p) => p.name))
   const words: [string, string[]][] = ([
     // 座位号后面紧跟他的角色（1号 投毒者 2号 小恶魔……），写的时候看得出谁是谁（2026-12-12 用户要的，恢复以前的样子）
@@ -475,9 +477,10 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
         {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
           <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ ...rounded(14, 900), opacity: 0.55 }}>{g.phase ? phaseText(g.phase) : t('开局前')}</div>
+            <PhaseDivider phase={g.phase} at={g.at} />
             {g.lines.map((l, i) => (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
+                {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
                 <div style={{
                   ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                   border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--mainbg)',

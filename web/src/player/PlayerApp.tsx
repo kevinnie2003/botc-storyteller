@@ -1,6 +1,7 @@
 // 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { chatStamps, chatTimeText } from '../online/gameTime'
+import { PhaseDivider } from '../online/PhaseDivider'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
 import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
@@ -1282,6 +1283,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('visibilitychange', mark)
   }, [inbox])
   const count = lines.length + sending.length
+  const stamps = useMemo(() => chatStamps(lines.map((l) => l.at)), [lines])
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
@@ -1313,9 +1315,11 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {count === 0 ? <div style={{ ...rounded(15, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('还没有往来')}</div> : null}
         {lines.map((w, i) => {
-          // 换了阶段（第一夜、第1天……）写一行
-          const phase = w.phase && w.phase !== lines[i - 1]?.phase ? <span key={`${w.id}-phase`} style={{ ...note, alignSelf: 'center', paddingTop: 4 }}>{phaseText(w.phase)}</span> : null
-          return [phase, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state)]
+          // 换了阶段（第一夜、第1天……）写一行，后面带时间；同一阶段里隔了 5 分钟以上也写时间，和群聊一样（2026-12-12 用户要的）
+          const newPhase = !!w.phase && w.phase !== lines[i - 1]?.phase
+          const time = newPhase ? <PhaseDivider key={`${w.id}-phase`} phase={w.phase} at={w.at} />
+            : stamps[i] ? <span key={`${w.id}-time`} style={{ ...note, alignSelf: 'center', paddingTop: 4 }}>{chatTimeText(w.at)}</span> : null
+          return [time, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state)]
         })}
         {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
       </div>
