@@ -2,7 +2,7 @@
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
 import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
 import { tidyGame } from '../game/tidyLogs'
-import { alignment, picksOf, rolePicksOf } from './playMetrics'
+import { PSEUDO, alignment, picksOf, rolePicksOf } from './playMetrics'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
 
 type Obj = Record<string, unknown>
@@ -120,7 +120,16 @@ export function timelineOf(game: unknown): Timeline {
   const curCard = new Map<number, string>()
   const side = new Map<number, Side>()
   let start: (Side | undefined)[] | null = null
-  const begin = () => { if (!start) start = Array.from({ length: seats }, (_, i) => side.get(i + 1)); started = true }
+  /** 开局前挂着角色自己的同名标记（拿着镇民牌的双生花）：开局时没人拿着这张牌，就按那个角色定阵营（见 playMetrics.ts） */
+  const secret = new Map<number, { name: string; team: number }>(), aligned = new Set<number>()
+  const begin = () => {
+    if (!start) {
+      const held = new Set(curCard.values())
+      for (const [who, r] of secret) if (!held.has(r.name)) side.set(who, r.team === MINION || r.team === DEMON ? 'evil' : 'good')
+      start = Array.from({ length: seats }, (_, i) => side.get(i + 1))
+    }
+    started = true
+  }
   /**
    * 这个阶段换角色换了阵营的（比如被麻脸巫婆变成爪牙）：之后又挂上原来那边的阵营标记，是保持阵营，不算换阵营
    */
@@ -198,7 +207,12 @@ export function timelineOf(game: unknown): Timeline {
         const who = e.messager
         if (!valid(who)) break
         const s = alignment(e.message)
-        if (!started) { if (s) side.set(who, s); break }
+        if (!started) {
+          if (s) { side.set(who, s); secret.delete(who); aligned.add(who) }
+          const team = nums(e.playerTeams)[1], name = String(e.source ?? '').trim()
+          if (!s && !aligned.has(who) && name && String(e.message ?? '').trim() === name && !PSEUDO.has(name) && team !== undefined && team < TRAVELER) secret.set(who, { name, team })
+          break
+        }
         if (s) {
           // 旅行者头一次挂阵营标记是入场时定阵营；挂上和现在一样的不算换阵营
           if (traveler.has(who) && !travelerSet.has(who)) {

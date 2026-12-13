@@ -45,7 +45,7 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-export const PERF_VERSION = 14
+export const PERF_VERSION = 15
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 4
 
@@ -60,6 +60,9 @@ function aliveAtEnd(game: unknown): number | undefined {
   const alive = obj(game).playersIsAlive
   return Array.isArray(alive) && alive.length ? alive.filter((x) => x === true).length : undefined
 }
+
+/** 魔典自带的“爪牙”“恶魔”这类标记（来源也写自己），不是角色 */
+export const PSEUDO = new Set(['善良', '邪恶', '爪牙', '恶魔', 'Good', 'Evil', 'Minion', 'Demon']) // i18n-ignore
 
 /**
  * 一个座位（seat 从 0 开始）这一局的表现。记录里的座位号从 1 开始。
@@ -133,6 +136,8 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   const travelerAligned = new Set<number>()
   /** 开局前挂在我身上的“善良”“邪恶”（比如善良的爪牙）：开局时我是哪边 */
   let setupSide: 'good' | 'evil' | null = null
+  /** 开局前挂在我身上、和角色同名的那个角色自己的标记（拿着镇民牌的双生花）：那个角色和它的类型，开局时没人拿着这张牌才算我的真实身份 */
+  let secretRole: { name: string; team: number } | null = null
   /** 我现在是哪边（开局时按牌和开局前的标记定，之后跟着阵营标记变）：挂上和现在一样的标记不算换阵营，比如被麻脸巫婆变成爪牙、挂“善良”保持阵营 */
   let mySide: 'good' | 'evil' | null = null
 
@@ -152,6 +157,10 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
   /** 开始游戏那一刻定下我是哪边 */
   const startSide = () => {
     if (started || mySide) return
+    if (!setupSide && secretRole && ![...startCards.values()].includes(secretRole.name)) {
+      startTeams.set(me, secretRole.team)
+      setupSide = secretRole.team === MINION || secretRole.team === DEMON ? 'evil' : 'good'
+    }
     const team = startTeams.get(me)
     mySide = setupSide ?? (team === undefined ? null : team === MINION || team === DEMON ? 'evil' : 'good')
   }
@@ -238,7 +247,12 @@ export function seatPerf(game: unknown, seat: number, roles?: SeatRole[]): SeatP
         break
       }
       case 1: {
-        if (!started && e.messager === me) setupSide = alignment(e.message) ?? setupSide
+        if (!started && e.messager === me) {
+          const aligned = alignment(e.message)
+          setupSide = aligned ?? setupSide
+          const team = nums(e.playerTeams)[1], name = String(e.source ?? '').trim()
+          if (!aligned && name && String(e.message ?? '').trim() === name && !PSEUDO.has(name) && team !== undefined && team < TRAVELER) secretRole = { name, team }
+        }
         let side = started ? alignment(e.message) : null
         // 旅行者头一次挂上阵营标记是入场时定阵营
         if (side && (curTeams.get(e.messager) === TRAVELER || teamOf(e.messager) === 'traveler') && !travelerAligned.has(e.messager)) {

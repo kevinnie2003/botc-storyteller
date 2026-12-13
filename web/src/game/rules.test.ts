@@ -406,6 +406,12 @@ describe('真实身份（记战绩用）', () => {
   it('说书人手写的“是某某”也算', () => {
     expect(trueRoleName(char('小恶魔', 'demon'), [makeReminder('说书人', '是疯子')], names)).toBe('疯子')
   })
+  it('角色自己放的同名标记也算（拿着镇民牌的双生花），有人拿着那张牌时不算', () => {
+    const all = new Set([...names, '双生花'])
+    expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('双生花', '双生花', 2, true)], all, new Set(['洗衣妇']))).toBe('双生花')
+    expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('双生花', '双生花', 2, true)], all, new Set(['洗衣妇', '双生花']))).toBe('洗衣妇')
+    expect(isEvil(char('洗衣妇', 'townsfolk'), [], 'minion')).toBe(true)
+  })
   it('“是恶魔”这类不是角色名的标记不算', () => {
     expect(trueRoleName(char('红唇女郎', 'minion'), [makeReminder('红唇女郎', '是恶魔', 2, true)], names)).toBe('红唇女郎')
   })

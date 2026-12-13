@@ -3,8 +3,8 @@
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'
-import { namesOf, ROLES } from './roleNames'
-export { isRoleName } from './roleNames'
+import { isMarkerTarget, markedRoleName, namesOf, ROLES } from './roleNames'
+export { isMarkerTarget, isRoleName } from './roleNames'
 
 /** 这张牌是不是这个角色（只看牌，不看标记） */
 export function cardIs(c: Character | undefined, name: string): boolean {
@@ -12,14 +12,6 @@ export function cardIs(c: Character | undefined, name: string): boolean {
   if (namesOf(name).includes(c.name)) return true
   const role = ROLES[name]
   return !!role && normalizeRoleId(c.id) === role[0]
-}
-
-/** 标记写的是不是“是某某”（中文“是酒鬼”，英文 "Is The Drunk" / "Is Drunk"），是的话返回某某 */
-export function isMarkerTarget(effect: string): string | null {
-  const zh = /^是(.+)$/.exec(effect.trim()) // i18n-ignore
-  if (zh) return zh[1]
-  const en = /^is (?:the |a |an )?(.+)$/i.exec(effect.trim())
-  return en ? en[1] : null
 }
 
 /**
@@ -40,14 +32,17 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
 
 /**
  * 这个座位真正是什么角色（记战绩用）：挂着“是某某”、某某是这个剧本里的角色，就是那个角色（比如拿着镇民牌、挂“是酒鬼”的是酒鬼），
- * 否则就是手里的牌。“是恶魔”这类不是角色名的标记不算
+ * 否则就是手里的牌。“是恶魔”这类不是角色名的标记不算。
+ * 角色给自己放的同名标记（双生花）也算，只要没人直接拿着这张牌（held：场上的牌名；有人拿着就是他放在别人身上的效果）
  */
-export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>): string {
+export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>, held?: Set<string>): string {
   const byLower = new Map([...roleNames].map((n) => [n.toLowerCase(), n]))
   for (const r of states ?? []) {
-    const target = isMarkerTarget(r.effect)
-    const name = target ? byLower.get(target.toLowerCase()) : undefined
-    if (name && name !== c?.name) return name
+    const m = markedRoleName(r.effect, r.from)
+    const name = m ? byLower.get(m.name.toLowerCase()) : undefined
+    if (!name || name === c?.name) continue
+    if (m?.same && held?.has(name)) continue
+    return name
   }
   return c?.name ?? ''
 }
@@ -59,10 +54,11 @@ export function trueRoleName(c: Character | undefined, states: Reminder[] | unde
 export function withTrueRoles(game: GameSaveData, roles?: { name: string; team?: string; icon?: string }[] | null): GameSaveData {
   const all = [...(game.playableCharacters ?? []), ...(game.travelers ?? []), ...(game.characters ?? [])]
   const names = new Set(all.map((c) => c.name).filter(Boolean))
+  const held = new Set((game.playersAssignedCharacters ?? []).map((c) => c?.name).filter(Boolean))
   let changed = false
   const seats = (game.playersAssignedCharacters ?? []).map((c, i) => {
     const r = roles?.[i]
-    const name = r?.name || trueRoleName(c, game.playersStates?.[i], names)
+    const name = r?.name || trueRoleName(c, game.playersStates?.[i], names, held)
     if (!name || name === c.name) return c
     const real = all.find((x) => x.name === name)
     changed = true
@@ -83,9 +79,11 @@ const marked = (states: Reminder[] | undefined, word: '善良' | '邪恶') => { 
  * - 其他角色（镇民、外来者、旅行者）是善良，除非挂了“邪恶”标记。
  *   拿着恶魔牌、挂“是疯子”的疯子，拿着爪牙牌、挂“是炼金术士”的炼金术士，也是善良的
  */
-export function isEvil(c: Character, states: Reminder[] = []): boolean {
+export function isEvil(c: Character, states: Reminder[] = [], trueTeam?: string): boolean {
   const secretlyGood = seatIs(c, states, '疯子') || seatIs(c, states, '炼金术士')
-  const evilCharacter = !secretlyGood && (c.team === 'minion' || c.team === 'demon' || seatIs(c, states, '提线木偶'))
+  // trueTeam：真实身份（trueRoleName）的类型，拿着镇民牌的双生花是爪牙
+  const evilTeam = (team?: string) => team === 'minion' || team === 'demon'
+  const evilCharacter = !secretlyGood && (evilTeam(c.team) || evilTeam(trueTeam) || seatIs(c, states, '提线木偶'))
   return evilCharacter ? !marked(states, '善良') : marked(states, '邪恶')
 }
 

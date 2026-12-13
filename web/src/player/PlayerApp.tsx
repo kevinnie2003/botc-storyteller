@@ -3,8 +3,8 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from '
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter } from '../net/protocol'
-import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter, type WatchMessage } from '../net/protocol'
+import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sayToWatchers, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
@@ -509,7 +509,7 @@ function SeatScreen() {
               try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
               watchRoom(name.trim())
             }}>{t('旁观')}</button>
-            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能发言和投票；说书人允许后能看魔典、夜晚顺序和记录')}</div>
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能投票；能和说书人、其他旁观的人聊天，说书人允许后能看魔典、夜晚顺序和记录')}</div>
           </div>
         </div>
       )}
@@ -526,6 +526,7 @@ function WatchScreen() {
   const story = usePlayer((s) => s.story)
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
+  const [showChat, setShowChat] = useState(false)
   // 说书人允许后：魔典、夜晚顺序、记录（和说书人看到的一样）
   const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
   const scroller = useRef<HTMLDivElement>(null)
@@ -541,6 +542,7 @@ function WatchScreen() {
             <StatusDot />
           </div>
         </div>
+        <WatchChatButton onClick={() => setShowChat(true)} />
         <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button>
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
         {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>}
@@ -575,6 +577,110 @@ function WatchScreen() {
       </div>
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
+      {showChat ? <WatchChatPage onClose={() => setShowChat(false)} /> : null}
+    </div>
+  )
+}
+
+// ——— 旁观聊天室：旁观的人和说书人聊，玩家看不到（2026-12-13） ———
+/** 看到了旁观聊天室的哪一条（时间），按房间号存，算有没有新消息 */
+const WATCH_READ_KEY = 'RoomWatchRead'
+const WATCH_SEEN_EVENT = 'watch-seen'
+function readWatchSeen(code: string): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(WATCH_READ_KEY) ?? 'null') as { code: string; at: number } | null
+    return v && v.code === code ? v.at : 0
+  } catch { return 0 }
+}
+function markWatchSeen(code: string, at: number) {
+  if (readWatchSeen(code) >= at) return
+  try { localStorage.setItem(WATCH_READ_KEY, JSON.stringify({ code, at })) } catch { /* 存不了就算了 */ }
+  window.dispatchEvent(new Event(WATCH_SEEN_EVENT))
+}
+
+/** 旁观页顶上的聊天按钮：别人发了新消息，右上角一个红点 */
+function WatchChatButton({ onClick }: { onClick: () => void }) {
+  const code = usePlayer((s) => s.code)
+  const me = usePlayer((s) => s.watchId)
+  const chat = usePlayer((s) => s.watchChat)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const bump = () => setTick((n) => n + 1)
+    window.addEventListener(WATCH_SEEN_EVENT, bump)
+    return () => window.removeEventListener(WATCH_SEEN_EVENT, bump)
+  }, [])
+  // tick：看过以后重新算
+  const fresh = useMemo(() => {
+    const seen = readWatchSeen(code)
+    return chat.some((m) => m.from !== me && m.at > seen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat, code, me, tick])
+  return (
+    <button aria-label={fresh ? t('旁观聊天，有新消息') : t('旁观聊天')} onClick={onClick} style={{ ...headerButton, position: 'relative' }}>
+      <SFIcon name="bubble.left.and.bubble.right" size={20} />
+      {fresh ? <span style={{ position: 'absolute', top: 4, right: 4, width: 9, height: 9, borderRadius: '50%', background: 'var(--warningRed)' }} /> : null}
+    </button>
+  )
+}
+
+/** 旁观聊天室：上面是还有谁在旁观，下面和说书人、其他旁观的人聊 */
+function WatchChatPage({ onClose }: { onClose: () => void }) {
+  const code = usePlayer((s) => s.code)
+  const me = usePlayer((s) => s.watchId)
+  const chat = usePlayer((s) => s.watchChat)
+  const spectators = usePlayer((s) => s.room?.spectators)
+  const [text, setText] = useState('')
+  const [flash, setFlash] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const last = chat.at(-1)?.at ?? 0
+  // 打开着就算看过了；新消息来了滑到最下面
+  useEffect(() => {
+    markWatchSeen(code, last)
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [code, last])
+  const who = (m: WatchMessage) => (m.from === 'host' ? t('说书人') : m.name || t('旁观的人'))
+  const stamps = chatStamps(chat.map((m) => m.at))
+  const send = () => {
+    const body = text.trim()
+    if (!body) return
+    setText('')
+    setFlash(sayToWatchers(body) ? '' : t('网不好，连上后会自动发出'))
+  }
+  return (
+    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('旁观聊天')}</div>
+        <CloseButton onClick={onClose} />
+      </div>
+      <div style={{ ...rounded(13, 700), opacity: 0.6, lineHeight: 1.45 }}>
+        {t('在旁观的：{names}。说书人也在，玩家看不到这里。', { names: (spectators ?? []).map((x) => (x.id === me ? t('{name}（我）', { name: x.name || t('旁观的人') }) : x.name || t('旁观的人'))).join(t('、')) || t('（没有人）') })}
+      </div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {chat.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.map((m, i) => {
+          const mine = m.from === me
+          const stamp = stamps[i]
+          const named = !mine && (stamp || chat[i - 1]?.from !== m.from)
+          return (
+            <Fragment key={m.id}>
+              {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
+              <div style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m)}</span> : null}
+                <span className="selectable-text" style={{
+                  ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                  background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                }}>{m.text}</span>
+              </div>
+            </Fragment>
+          )
+        })}
+      </div>
+      {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
+      </div>
     </div>
   )
 }

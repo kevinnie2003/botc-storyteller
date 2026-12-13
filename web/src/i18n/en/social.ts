@@ -51,7 +51,7 @@ export default {
   '这个人': 'this person',
   '他会回到选座位的页面。': 'They go back to the seat screen.',
   '说书人请你离开了旁观': 'The Storyteller removed you from spectating',
-  '不入座，不能发言和投票；说书人允许后能看魔典、夜晚顺序和记录': 'No seat, can’t chat or vote. You can see the Grimoire, night order and log once the Storyteller allows it',
+  '不入座，不能投票；能和说书人、其他旁观的人聊天，说书人允许后能看魔典、夜晚顺序和记录': 'No seat and no vote. You can chat with the Storyteller and other spectators, and see the Grimoire, night order and log once the Storyteller allows it',
   '旁观中 · {name}': 'Spectating · {name}',
   '旁观中': 'Spectating',
   '入座': 'Take a seat',

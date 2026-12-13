@@ -649,6 +649,38 @@ describe('旁观', () => {
     expect((await again.waitFor('kicked')).reason).toBe('unwatch')
     expect((await host.waitFor('room', (m) => m.room.spectators?.length === 0)).room.spectators).toEqual([])
   })
+
+  it('旁观的人看得到还有谁在旁观；旁观聊天室只有旁观的人和说书人看得到、能发', async () => {
+    const { code, host, players } = await openRoom(2)
+    const a = await connect(code)
+    a.send({ type: 'hello' })
+    a.send({ type: 'watch', name: '甲' })
+    await a.waitFor('watching')
+    expect((await a.waitFor('watchChat')).messages).toEqual([])
+    const b = await connect(code)
+    b.send({ type: 'hello' })
+    b.send({ type: 'watch', name: '乙' })
+    await b.waitFor('watching')
+    const roster = await a.waitFor('room', (m) => m.room.spectators?.length === 2)
+    expect(roster.room.spectators?.map((x) => x.name)).toEqual(['甲', '乙'])
+    expect(roster.room.spectators?.[0].online).toBeUndefined()
+    // 玩家看不到旁观名单
+    await players[0].settle()
+    expect(players[0].room()?.spectators).toBeUndefined()
+
+    a.send({ type: 'watchSay', id: 'm1', text: '  这局好看  ' })
+    const got = await b.waitFor('watchChat', (m) => m.messages.length === 1)
+    expect(got.messages[0]).toMatchObject({ id: 'm1', text: '这局好看', name: '甲' })
+    expect((await host.waitFor('watchChat', (m) => m.messages.length === 1)).messages[0].text).toBe('这局好看')
+    host.send({ type: 'watchSay', id: 'm2', text: '谢谢' })
+    expect((await a.waitFor('watchChat', (m) => m.messages.length === 2)).messages[1]).toMatchObject({ from: 'host', text: '谢谢' })
+    // 同一个 id 不重复记；玩家发不进去，也收不到
+    a.send({ type: 'watchSay', id: 'm1', text: '这局好看' })
+    players[0].send({ type: 'watchSay', id: 'p1', text: '偷看' })
+    await host.settle()
+    expect(host.log.filter((m) => m.type === 'watchChat').at(-1)).toMatchObject({ messages: [{ id: 'm1' }, { id: 'm2' }] })
+    expect(players[0].log.some((m) => m.type === 'watchChat')).toBe(false)
+  })
 })
 
 describe('死亡同步', () => {

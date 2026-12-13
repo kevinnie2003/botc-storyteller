@@ -201,11 +201,22 @@ export interface AchievementNote {
   times?: number
 }
 
-/** 旁观的人（说书人面板里看到） */
+/** 旁观的人：说书人面板里看到（带在不在线）；旁观的人也收到这份名单，只有名字（2026-12-13） */
 export interface SpectatorInfo {
   id: string
   name: string
-  online: boolean
+  online?: boolean
+}
+
+/** 旁观聊天室的一条：旁观的人和说书人都能发，玩家看不到（2026-12-13） */
+export interface WatchMessage {
+  id: string
+  /** 旁观的人的 id，说书人是 'host' */
+  from: string
+  /** 发的时候的昵称（说书人是空的） */
+  name: string
+  text: string
+  at: number
 }
 
 /** 说书人拉的群：成员是座位号（从 0 开始），成员和说书人都能发；新的一局清掉 */
@@ -827,6 +838,8 @@ export type ClientMessage =
   | { type: 'rateHost'; up: boolean | null }
   /** 在群里发言（成员和说书人） */
   | { type: 'groupSay'; group: string; id: string; text: string }
+  /** 旁观聊天室发一句（说书人或旁观的人） */
+  | { type: 'watchSay'; id: string; text: string }
   /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
   | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[] } | null }
   // 说书人
@@ -885,6 +898,8 @@ export type ServerMessage =
   | { type: 'groupAsks'; asks: GroupAsk[] }
   // 给旁观的人
   | { type: 'watching'; id: string; name: string; watchToken: string }
+  /** 旁观聊天室的全部消息（说书人和旁观的人收到） */
+  | { type: 'watchChat'; messages: WatchMessage[] }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
   // 给说书人

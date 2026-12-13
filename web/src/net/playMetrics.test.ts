@@ -688,3 +688,19 @@ describe('鹰身女妖、洗脑师：白天死的得是她昨晚选的人', () =
     expect(seatPerf(g(card(1, '洗脑师', 2), log(8), log(9), said(1, '选了 3号', [3]), log(10), log(6, 4, [4])), 0).cerenovusExec).toBeUndefined()
   })
 })
+
+describe('拿着镇民牌的双生花（花开两朵，2026-12-13）', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (seat: number, effect: string, from: string, team: number) => { const e = log(1, seat, [-1], ['x', from]); e.message = effect; e.source = from; e.playerTeams = [0, team]; return e }
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+  it('开局前挂着双生花自己的“双生花”标记：开局就是邪恶，之后挂“邪恶”不算中途变红', () => {
+    const l = [card(7, '送葬者'), mark(7, '双生花', '双生花', 2), log(8), log(9), mark(7, '邪恶', '邪恶', 3), log(10)]
+    expect(seatPerf(g(...l), 6).turned).toBeUndefined()
+  })
+  it('魔典自带的“爪牙”标记、有人拿着那张牌的同名标记不算', () => {
+    const l = [card(7, '送葬者'), mark(7, '爪牙', '爪牙', 3), log(8), log(9), mark(7, '邪恶', '邪恶', 3), log(10)]
+    expect(seatPerf(g(...l), 6).turned).toBe('evil')
+    const held = [card(4, '双生花', 2), card(7, '送葬者'), mark(7, '双生花', '双生花', 2), log(8), log(9), mark(7, '邪恶', '邪恶', 3), log(10)]
+    expect(seatPerf(g(...held), 6).turned).toBe('evil')
+  })
+})

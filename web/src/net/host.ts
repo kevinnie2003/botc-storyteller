@@ -17,7 +17,7 @@ import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/type
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -54,13 +54,17 @@ interface HostState {
   openGroup: string
   /** 玩家的拉群申请（还没回的） */
   groupAsks: GroupAsk[]
+  /** 旁观聊天室（旁观的人和说书人） */
+  watchChat: WatchMessage[]
+  /** 联机面板里开着旁观聊天室 */
+  openWatch: boolean
 }
 
 const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [],
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false,
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -301,6 +305,37 @@ function announceAsks(asks: GroupAsk[]) {
   asksPrimed = true
 }
 
+/** 旁观的人在旁观聊天室说话：顶上弹通知条，点“回复”打开聊天室。第一次收到的是以前的，不弹 */
+let watchPrimed = false
+const watchSeen = new Set<string>()
+function announceWatch(chat: WatchMessage[]) {
+  const { openWatch, showPanel } = useHost.getState()
+  for (const m of chat) {
+    if (watchSeen.has(m.id)) continue
+    watchSeen.add(m.id)
+    if (!watchPrimed || m.from === 'host' || (showPanel && openWatch)) continue
+    showToast({
+      id: `watch-${m.id}`,
+      group: 'watch',
+      title: t('旁观聊天：{who}', { who: m.name || t('旁观的人') }),
+      titleFor: (n) => t('旁观聊天：{n} 条新消息', { n }),
+      message: m.text,
+      onReply: openWatchChat,
+    })
+  }
+  watchPrimed = true
+}
+
+/** 打开联机面板里的旁观聊天室 */
+export function openWatchChat() {
+  set({ showPanel: true, openWatch: true })
+}
+
+/** 在旁观聊天室发言 */
+export function sayToWatchers(text: string): boolean {
+  return userSend({ type: 'watchSay', id: uuid(), text })
+}
+
 /** 同意（建群）或不同意玩家的拉群申请 */
 export function answerGroupAsk(id: string, ok: boolean): boolean {
   return userSend({ type: 'groupAnswer', id, ok })
@@ -361,6 +396,10 @@ function onMessage(msg: ServerMessage) {
     case 'groupAsks':
       announceAsks(msg.asks)
       set({ groupAsks: msg.asks })
+      return
+    case 'watchChat':
+      announceWatch(msg.messages)
+      set({ watchChat: msg.messages })
       return
     case 'host': {
       sendHostAccount()
@@ -717,7 +756,7 @@ export function stopHost() {
   unsubGame = null
   window.clearTimeout(liveTimer)
   liveTimer = 0
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', chatSeat: -1, chatList: false })
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', watchChat: [], openWatch: false, chatSeat: -1, chatList: false })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */

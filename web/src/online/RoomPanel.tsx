@@ -15,7 +15,7 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazy(() => import('../account/Friends').then((m) => ({ default: m.InviteFriends })))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
@@ -71,6 +71,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   /** 正在拉群（new）或者改哪个群 */
   const [editing, setEditing] = useState<GroupInfo | 'new' | null>(null)
   const openGroup = useHost((s) => s.openGroup)
+  const openWatch = useHost((s) => s.openWatch)
   const changed = new Set(changedRoleSeats(dealt, players, room))
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   // 登录了账号的说书人能邀请好友进这个房间（推送到好友手机上）
@@ -264,6 +265,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
       {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
       {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
+      {openWatch ? <WatchChat onClose={() => useHost.setState({ openWatch: false })} /> : null}
     </div>
   )
 
@@ -335,6 +337,8 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
   const roomSeats = useHost((s) => s.room?.seats)
   const groups = useHost((s) => s.groups)
   const asks = useHost((s) => s.groupAsks)
+  const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
+  const watchLast = useHost((s) => s.watchChat.at(-1))
   const players = useGame((s) => s.playersAssignedCharacters)
   const divider = '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)'
   const listTime: React.CSSProperties = { ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)', whiteSpace: 'nowrap', flexShrink: 0 }
@@ -381,6 +385,24 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
             </button>
           )
         })}
+        {/* 有人旁观（或者聊过）才有旁观聊天室 */}
+        {spectators.length || watchLast ? (
+          <button onClick={openWatchChat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
+            <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px solid var(--ink)' }}>
+              <SFIcon name="eye" size={17} />
+            </span>
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
+              <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {t('旁观聊天')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: spectators.length })}</span>
+              </span>
+              <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {watchLast ? `${watchLast.from === 'host' ? t('你') : watchLast.name || t('旁观的人')}：${watchLast.text}` : t('只有旁观的人和你看得到')}
+              </span>
+            </span>
+            {watchLast ? <span style={listTime}>{listTimeText(watchLast.at)}</span> : null}
+            <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} />
+          </button>
+        ) : null}
         <button onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
           <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px dashed var(--ink)', opacity: 0.7 }}>
             <SFIcon name="plus" size={16} weight="bold" />
@@ -855,6 +877,52 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
   )
 }
 
+/** 说书人在旁观聊天室聊天：只有旁观的人和说书人看得到（2026-12-13） */
+function WatchChat({ onClose }: { onClose: () => void }) {
+  const chat = useHost((s) => s.watchChat)
+  const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
+  const [text, setText] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [chat.length])
+  const send = () => { if (text.trim() && sayToWatchers(text.trim())) setText('') }
+  const stamps = chatStamps(chat.map((m) => m.at))
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
+      <STPageHeader title={t('旁观聊天')} onClose={onClose} />
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>
+        {spectators.length ? t('旁观的人：{names}。玩家看不到这里。', { names: spectators.map((x) => x.name || t('（没填昵称）')).join(t('、')) }) : t('现在没有人旁观。玩家看不到这里。')}
+      </div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {chat.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.map((m, i) => {
+          const me = m.from === 'host'
+          const stamp = stamps[i]
+          const named = !me && (stamp || chat[i - 1]?.from !== m.from)
+          return (
+            <Fragment key={m.id}>
+              {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
+              <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
+                {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{m.name || t('旁观的人')}</span> : null}
+                <span className="selectable-text" style={{
+                  ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                  background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                }}>{m.text}</span>
+              </div>
+            </Fragment>
+          )
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
+      </div>
+    </div>
+  )
+}
+
 /** 两个人坐同一个座位（人多时两个人玩同一个角色）：存在房间里，关掉后已经一起坐的不动 */
 function ShareSeats() {
   const on = useHost((s) => !!s.room?.shareSeats)
@@ -885,7 +953,11 @@ function Spectators() {
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
         </div>
       </STRow>
-      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人旁观')}</div> : null}
+      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人旁观')}</div> : (
+        <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)' }}>
+          <SFIcon name="bubble.left.and.bubble.right" size={15} />{t('旁观聊天')}
+        </button>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {spectators.map((s) => (
           <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

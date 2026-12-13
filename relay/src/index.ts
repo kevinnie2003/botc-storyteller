@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom,
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
@@ -62,6 +62,8 @@ const MAX_SPECTATORS = 30
 const MAX_PER_SEAT = 2
 const MAX_GROUPS = 12
 const MAX_GROUP_MESSAGES = 300
+/** 旁观聊天室最多留几条 */
+const MAX_WATCH_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 /** 这个房间已经沿用到新的一局：上一局的说书人页面不能再连 */
@@ -330,6 +332,8 @@ interface RoomData {
   whispers?: Whisper[]
   /** 旁观的人：id 给说书人看（移出旁观用），token 是旁观的人自己存着重连用的 */
   spectators?: { id: string; token: string; name: string }[]
+  /** 旁观聊天室：旁观的人和说书人能看、能发，玩家看不到；新的一局清掉 */
+  watchChat?: WatchMessage[]
   /** 说书人允许旁观的人看魔典（魔典、夜晚顺序、记录单独存在 live 键里）；live 字段是旧版本存的，不再用 */
   watchGrimoire?: boolean
   /** 说书人允许两个人坐同一个座位（见 SeatData 的 mates） */
@@ -811,9 +815,11 @@ export class Room extends DurableObject<Env> {
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     const pub: RoomInfo = { ...room, ended, spectators: undefined }
     const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
+    // 旁观的人看得到还有谁在旁观（只有名字，不带在不在线）
+    const watcher: RoomInfo = { ...hidden, spectators: (room.spectators ?? []).map((x) => ({ id: x.id, name: x.name })) }
     for (const ws of this.sockets(except)) {
       const role = this.who(ws).role
-      this.send(ws, { type: 'room', room: role === 'host' ? room : role === 'guest' ? pub : hidden })
+      this.send(ws, { type: 'room', room: role === 'host' ? room : role === 'guest' ? pub : role === 'spectator' ? watcher : hidden })
     }
   }
 
@@ -878,6 +884,16 @@ export class Room extends DurableObject<Env> {
     this.send(ws, { type: 'watching', id: s.id, name: s.name, watchToken: s.token })
     this.send(ws, { type: 'script', script: data.script ?? null })
     this.send(ws, this.liveMsg(data, await this.loadLive()))
+    this.send(ws, { type: 'watchChat', messages: data.watchChat ?? [] })
+  }
+
+  /** 旁观聊天室变了：发给说书人和旁观的人 */
+  private pushWatchChat(data: RoomData) {
+    const msg: ServerMessage = { type: 'watchChat', messages: data.watchChat ?? [] }
+    for (const ws of this.sockets()) {
+      const role = this.who(ws).role
+      if (role === 'host' || role === 'spectator') this.send(ws, msg)
+    }
   }
 
   /** 魔典、夜晚顺序、记录发给旁观的人（说书人不允许时是 null） */
@@ -1056,6 +1072,7 @@ export class Room extends DurableObject<Env> {
     delete data.nextRoom
     data.groups = []
     data.groupAsks = []
+    delete data.watchChat
     data.timer = null
     await this.ctx.storage.delete('final')
     data.seats.forEach((s, i) => { if (s.token) this.unseat(i, 'reset') })
@@ -1124,6 +1141,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, this.hostMsg(data))
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, -1) })
           this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, -1) })
+          this.send(ws, { type: 'watchChat', messages: data.watchChat ?? [] })
           this.broadcastRoom(data)
           await this.backfillMvp(data)
           return
@@ -1496,6 +1514,22 @@ export class Room extends DurableObject<Env> {
         this.pushGroups(data)
         for (const seat of g.seats) if (seat !== from) this.notify(data, seat, 'group')
         if (from >= 0) this.notifyHost(data, 'group')
+        return
+      }
+
+      case 'watchSay': {
+        if (who.role !== 'host' && who.role !== 'spectator') return
+        const me = who.role === 'spectator' ? (data.spectators ?? []).find((x) => x.id === who.id) : null
+        if (who.role === 'spectator' && !me) return
+        const text = String(msg.text ?? '').trim().slice(0, 500)
+        const id = String(msg.id ?? '').slice(0, 64)
+        const chat = data.watchChat ?? (data.watchChat = [])
+        if (!text || !id || chat.some((m) => m.id === id)) return
+        chat.push({ id, from: me ? me.id : 'host', name: me ? me.name : '', text, at: Date.now() })
+        if (chat.length > MAX_WATCH_MESSAGES) data.watchChat = chat.slice(-MAX_WATCH_MESSAGES)
+        await this.save()
+        this.pushWatchChat(data)
+        if (me) this.notifyHost(data, 'group')
         return
       }
 

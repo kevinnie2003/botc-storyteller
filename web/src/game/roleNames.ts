@@ -159,3 +159,22 @@ export const isRoleName = (name: string, role: string) => namesOf(role).includes
 const byEnglish = new Map<string, string>([...Object.entries(ROLES).map(([zh, [, en]]): [string, string] => [en, zh]), ...Object.entries(ALIASES).flatMap(([zh, l]) => l.map((a): [string, string] => [a, zh]))])
 /** 角色名（中文名、英文名或别的译名）对应的中文名，就是 ROLES 的键；不认识的原样返回 */
 export const roleKey = (name: string): string => (Object.hasOwn(ROLES, name) ? name : byEnglish.get(name) ?? name)
+
+/** 标记写的是不是“是某某”（中文“是酒鬼”，英文 "Is The Drunk" / "Is Drunk"），是的话返回某某 */
+export function isMarkerTarget(effect: string): string | null {
+  const zh = /^是(.+)$/.exec(effect.trim()) // i18n-ignore
+  if (zh) return zh[1]
+  const en = /^is (?:the |a |an )?(.+)$/i.exec(effect.trim())
+  return en ? en[1] : null
+}
+
+/**
+ * 这个标记说的是不是“他其实是某某”，是的话返回某某：“是某某”，或者角色给自己放的同名标记（“花开两朵”的双生花：
+ * 拿着镇民牌，挂着双生花自己的“双生花”标记，2026-12-13）。同名标记要再看某某是不是有人直接拿着这张牌（那是放在别人身上的效果），调用的地方判断
+ */
+export function markedRoleName(effect: string, from?: string): { name: string; same: boolean } | null {
+  const target = isMarkerTarget(effect)
+  if (target) return { name: target, same: false }
+  const e = effect.trim()
+  return e && from && e === from.trim() ? { name: e, same: true } : null
+}
