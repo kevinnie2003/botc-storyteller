@@ -1,8 +1,10 @@
 // 小镇里需要组合几个状态的操作，对应 iPad 版 Town/TownActions.swift、MenuView、SubMenuView、PlayersView 里的函数
 import { noDeathVoteOnDeath } from './traveler'
-import type { Character, GameLogEntry, Reminder } from './types'
+import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { defaultCharacter } from './types'
 import { noDraft } from './voting'
+import { nightRowKey, tonight } from './nightOrder'
+import { isNight } from './rules'
 import { game, setGame } from './store'
 import { makeLog } from './log'
 import { registerUndo } from './undo'
@@ -389,4 +391,31 @@ export function applyAIPostDraw(tags: AIPostDrawTagLike[], bluffs: Character[]) 
 /** 按名字找角色图标，对应 Helpers.getImageURL */
 export function getImageURL(name: string, characters: Character[]): string {
   return characters.find((c) => c.name === name)?.imageURL ?? ''
+}
+
+/** 夜晚顺序里唤醒一行：标成正在唤醒的人，记进记录。今晚已经唤醒过他的（回头再点）只是移过去，不再记一条 */
+export function wake(info: OrderInfo) {
+  const s = game()
+  if (tonight(s.allLogs).woken.has(nightRowKey(info))) {
+    setGame({ currentlyAwakePlayerIndex: info.playerID })
+    return
+  }
+  setGame({
+    allLogs: [...s.allLogs, makeLog({
+      message: info.reminder, messager: info.playerID + 1, source: '', type: 2,
+      characterName: info.characterName, playerTeams: [team2Int(info.team)],
+    })],
+    currentlyAwakePlayerIndex: info.playerID,
+  })
+}
+
+/**
+ * 从夜晚顺序的某一行“让他选”：夜里、看的是今晚的顺序，就顺便算唤醒了这一行（以前常常先发了才回头点唤醒，
+ * “下一个”跟不上，2026-12-13 用户要的）。白天、看的不是今晚那张时不动
+ */
+export function wakeIfTonight(info: OrderInfo) {
+  const s = game()
+  if (!isNight(s.gameState) || s.firstNightOrder !== (s.gameState === 1)) return
+  if (s.currentlyAwakePlayerIndex === info.playerID && tonight(s.allLogs).woken.has(nightRowKey(info))) return
+  wake(info)
 }

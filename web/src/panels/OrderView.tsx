@@ -5,8 +5,7 @@ import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdColor } from '../game/teams'
 import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight, wakesWhenDying } from '../game/nightOrder'
 import { isDeathTag } from '../game/phasePrompts'
-import { team2Int } from '../game/loadScript'
-import { makeLog } from '../game/log'
+import { wake } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -19,22 +18,6 @@ import { OrderActions } from '../online/OrderActions'
 import { t } from '../i18n'
 
 const soft = 'color-mix(in srgb, var(--ink) 50%, transparent)'
-
-/** 标成正在叫的人，记进记录。今晚已经叫过他的（回头再点）只是移过去，不再记一条 */
-function wake(info: OrderInfo) {
-  const s = useGame.getState()
-  if (tonight(s.allLogs).woken.has(nightRowKey(info))) {
-    s.set({ currentlyAwakePlayerIndex: info.playerID })
-    return
-  }
-  s.set({
-    allLogs: [...s.allLogs, makeLog({
-      message: info.reminder, messager: info.playerID + 1, source: '', type: 2,
-      characterName: info.characterName, playerTeams: [team2Int(info.team)],
-    })],
-    currentlyAwakePlayerIndex: info.playerID,
-  })
-}
 
 /** “4号 投毒者”，没有座位的（所有爪牙、恶魔）只写名字 */
 const rowTitle = (info: OrderInfo) =>

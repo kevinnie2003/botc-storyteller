@@ -165,6 +165,8 @@ export interface HostedStats {
   mixed: number
   /** 挂了传奇角色“失败的上帝”的局数 */
   fiasco: number
+  /** 没有无神论者，说书人被处决、邪恶赢了的局数 */
+  innocentGod: number
   /** 结束了的局里最长的几天、打到第 6 天以上的局数 */
   maxDays: number
   longGames: number
@@ -174,6 +176,8 @@ export interface HostedStats {
   /** 至少两个平安夜的局数；至少 5 个人中途换过角色的局数 */
   calmGames: number
   swapGames: number
+  /** 有一晚死了至少 4 个人的局数 */
+  bloodGames: number
 }
 
 export function hostedStats(list: HostedGame[]): HostedStats {
@@ -195,10 +199,12 @@ export function hostedStats(list: HostedGame[]): HostedStats {
     praised: list.filter((g) => (g.up ?? 0) >= 5 && !g.down).length,
     mixed: list.filter((g) => (g.up ?? 0) >= 2 && (g.down ?? 0) >= 2).length,
     fiasco: list.filter((g) => g.fiasco).length,
+    innocentGod: list.filter((g) => g.innocentGod).length,
     maxDays: Math.max(0, ...done.map((g) => g.days)), longGames: done.filter((g) => g.days >= LONG).length,
     allLikes: list.filter((g) => g.players >= 5 && (g.up ?? 0) >= g.players && !g.down).length,
     epicGames: done.filter((g) => (g.minutes ?? 0) >= EPIC_MINUTES).length,
     calmGames: done.filter((g) => (g.calmNights ?? 0) >= 2).length, swapGames: done.filter((g) => (g.swapped ?? 0) >= 5).length,
+    bloodGames: done.filter((g) => (g.bloodiest ?? 0) >= 4).length,
   }
 }
 

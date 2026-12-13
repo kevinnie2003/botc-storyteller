@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 253 个成就（分级的算一个），手挑的稀有成就 59 个。
+一共 263 个成就（分级的算一个），手挑的稀有成就 65 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -74,10 +74,11 @@
 | 情报之王 | 当 F4 玩满 30 局 | 分级 4/4 | ★ | Master of secrets |  | GiSpiderWeb |
 | 腹背受敌 | 当共情者，开局两边邻座都是邪恶 | 多次 |  | Surrounded | `empathFlanked` | GiTwoShadows |
 | 验明正身 | 当送葬者，恶魔被处决了 | 多次 |  | Positive ID | `undertaker` | GiTombstone |
-| 佛光普照 | 当僧侣，你守护的那晚是平安夜 | 多次 |  | Sanctuary | `monk` | GiPrayer |
+| 正中下怀 | 当僧侣，守护的正好是恶魔那晚要杀的人 | 多次 | ★ | Right on Target | `monk` | GiPrayer |
 | 宾至如归 | 当旅店老板，你保护人的那晚是平安夜 | 多次 |  | Safe lodging | `innkeeper` | GiTavernSign |
 | 驱邪 | 当驱魔人选中了恶魔，那晚是平安夜 | 多次 | ★ | Cast out | `exorcist` | GiHolyWater |
 | 咬钩了 | 当占卜师，红鲱鱼被处决了 | 多次 |  | Took the bait | `redHerring` | GiFishingHook |
+| 一眼看穿 | 当占卜师，第一晚就验到了恶魔 | 多次 | ★ | Seen Through | `ftFirstDemon` | GiCrystalEye |
 | 真假难辨 | 当占卜师，一晚同时验了恶魔和红鲱鱼 | 多次 | ★ | Double yes | `ftBoth` | GiThirdEye |
 | 灌醉 | 当侍臣，灌醉了爪牙或恶魔 | 多次 |  | One for the road | `courtier` | GiWineBottle |
 | 食物中毒 | 当食人族，吃到了邪恶，中毒了 | 多次 |  | Food poisoning | `cannibal` | GiRoastChicken |
@@ -216,6 +217,8 @@
 | 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 多次 | ★ | Betrayal | `betrayal` | GiBackstab |
 | 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 |  | Ghost vote | `ghostVote` | GiGhostAlly |
 | 关键一票 | 你这一票刚好够处决 | 多次 |  | Deciding vote | `keyVote` | GiKey |
+| 毒奶 | 一局里投了至少 5 次票，一次都没处决成 | 多次 |  | Jinx | `jinx` | GiMilkCarton |
+| 死后复仇 | 死了以后用死人票，处决了以前提名过你的人 | 多次 | ★ | Revenge from the Grave | `deadRevenge` | GiDrippingBlade |
 | 弹无虚发 | 一局里投了至少 3 次票，每一票都处决了人 | 多次 |  | Sharpshooter | `sharpshooter` | GiBullseye |
 | 明察秋毫 | 你是善良，一局里投了至少 3 次票，投的全是邪恶 | 多次 |  | Clear-sighted | `evilOnlyVotes` | GiBinoculars |
 | 自投罗网 | 投票处决了自己 | 多次 |  | Own goal | `selfVote` | GiWolfTrap |
@@ -247,6 +250,8 @@
 | 心有灵犀 | 夜里你选了一个人，同一晚他也选了你 | 多次 |  | Telepathy | `mutualPick` | GiTelepathy |
 | 带进棺材 | 死后又有至少 3 次提名，你的死人票却一直没用 | 多次 |  | Took it to the grave | `ticketKept` | GiHastyGrave |
 | 吃瓜群众 | 一整局没提名、没被提名，活到了最后 | 多次 |  | Popcorn eater | `bystander` | GiPopcorn |
+| 被队友卖了 | 你是邪恶，投票处决你的人里有至少 2 个邪恶队友 | 多次 |  | Thrown Under the Bus | `soldOut` | GiPayMoney |
+| 挥泪斩马谡 | 你是邪恶，投票处决了自己的队友，邪恶最后赢了 | 多次 |  | Tearful Sacrifice | `tearfulCut` | GiSwordBreak |
 | 队友祭天 | 你是善良，被处决时投你的大多是善良的人 | 多次 |  | Thrown under the bus | `teamSacrifice` | GiCampfire |
 | 全票打飞 | 被全票处决，连你自己和有死人票的人都投了 | 多次 | ★ | Landslide | `unanimousOut` | GiBootKick |
 | 第一刀 | 第一天就被处决 | 多次 |  | First blood | `firstBlood` | GiBattleAxe |
@@ -254,6 +259,8 @@
 | 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 多次 | ★ | Shed skin | `goldenCicada` | GiCloak |
 | 隐身大师 | 当恶魔赢，整局没被提名过 | 多次 |  | Invisible | `invisible` | GiInvisible |
 | 完美伪装 | 当爪牙赢，整局没被提名过 | 多次 |  | Perfect disguise | `disguise` | GiDominoMask |
+| 命不该绝 | 夜里被恶魔选中，却活过了这一晚 | 多次 | ★ | Not My Time | `dodgedDemon` | GiDodging |
+| 九命猫 | 一局里被恶魔选中两次，两次都活了下来 | 多次 | ★ | Nine Lives | `nineLives` | GiCat |
 | 起死回生 | 死了又被救活 | 多次 | ★ | Back from the dead | `revive` | GiSprout |
 | 虽死犹荣 | 自己死了，但阵营赢了，一共 5 次 | 一次 |  | Died for the cause | `martyr` | GiAngelWings |
 | 幸存者 | 活到最后 10 次 | 一次 |  | Survivor | `survivor` | GiHeartBeats |
@@ -313,6 +320,7 @@
 | 宿敌 | 和同一个人对立 10 局 | 一次 | ★ | Nemesis | `nemesis` | GiCrossedSwords |
 | 相爱相杀 | 和同一个人连着 3 局在对立阵营（要对方也登录） | 一次 |  | Frenemies | `rivals` | GiAngryEyes |
 | 生死之交 | 和同一个人连着 3 局同阵营，都赢了（要对方也登录） | 一次 |  | Ride or die | `allies` | GiChainedHeart |
+| 同舟共济 | 和另一个人坐同一个座位，赢了一局 | 多次 |  | Same Boat | `sharedWin` | GiCanoe |
 | 黑暗同盟 | 和同一个人一起当邪恶赢 3 局 | 一次 | ★ | Dark alliance | `evilPact` | GiLinkedRings |
 
 ## 说书人
@@ -328,6 +336,7 @@
 | 势均力敌 | 带的一局打到只剩 3 人才分胜负 | 多次 |  | Down to the wire | `hostClose` | GiScales |
 | 平衡大师 | 带的局里善良、邪恶各赢 5 局 | 一次 |  | Balanced | `hostBalance` | GiLifeInTheBalance |
 | 熬鹰 | 带的一局打了至少 3 小时 | 多次 |  | Marathon session | `hostEpic` | GiEagleHead |
+| 血流成河 | 带的一局有一晚死了至少 4 个人 | 多次 |  | Bloodbath | `hostBlood` | GiBlood |
 | 平安无事 | 带的一局有至少两个平安夜 | 多次 |  | All is well | `hostCalm` | GiDove |
 | 百变魔典 | 带的一局至少有 5 个人中途换了角色 | 多次 |  | Ever-changing Grimoire | `hostSwaps` | GiChameleonGlyph |
 | 本命剧本 | 同一个剧本带 20 次 | 一次 |  | Signature script | `hostMainScript` | GiBlackBook |
@@ -339,4 +348,5 @@
 | 好评如潮 | 带的一局收到至少 5 个赞，一个踩都没有 | 多次 | ★ | Rave reviews | `hostPraised` | GiWaves |
 | 众星捧月 | 带的一局全桌都点了赞（至少 5 人） | 多次 | ★ | Standing ovation | `hostAllLikes` | GiStarFormation |
 | 众口难调 | 带的一局赞和踩都至少有 2 个 | 多次 |  | Can’t please everyone | `hostMixed` | GiConversation |
+| 无辜的上帝 | 带的一局没有无神论者，你被处决了，邪恶赢了 | 多次 | ★ | Innocent God | `innocentGod` | GiAngelOutfit |
 | 失败的上帝 | 带的一局挂上了传奇角色“失败的上帝” | 多次 | ★ | Deus ex Fiasco | `hostFiasco` | GiThunderStruck |

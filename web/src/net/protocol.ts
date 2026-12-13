@@ -364,6 +364,8 @@ export interface PlayRecord {
   peerVoters?: number
   /** 在手机上看了说书人发的魔典（间谍、寡妇） */
   sawGrimoire?: boolean
+  /** 和另一个人坐同一个座位 */
+  shared?: boolean
   /** 同桌也登录了账号的人：账号编号、是不是邪恶。name、avatar 是读战绩时按编号查的现在的用户名、头像，删了账号的没有 */
   mates?: { id: string; evil: boolean; name?: string; avatar?: string }[]
 }
@@ -553,6 +555,16 @@ export interface SeatPerf {
   mezTurn?: boolean
   /** 当无神论者时，说书人被提名、票数过半（说书人被处决） */
   atheistExec?: boolean
+  /** 没有无神论者的局，说书人被提名、票数过半、得票最多（说书人成就“无辜的上帝”用，胜负看这一局） */
+  godExec?: boolean
+  /** 第二晚起恶魔在手机上选了我（我活着），我没在那晚死（普卡、哈迪寂亚、痢蛭这类选人不当晚杀的除外；那晚我换了角色的不算） */
+  dodgedDemon?: number
+  /** 我是邪恶，被处决时投票的人里至少 2 个邪恶队友 */
+  soldOut?: boolean
+  /** 我是邪恶，投票处决了邪恶队友（不是恶魔） */
+  votedMinion?: boolean
+  /** 我死了以后，用死人票处决了以前提名过我的人 */
+  deadRevenge?: boolean
   /** 当巫毒师时，有人被处决，投票的除了我都是死人 */
   voudonExec?: boolean
   /** 当鹰身女妖（活着）时，白天有人死了：不是被处决、不是提名当场死的 */
@@ -579,14 +591,17 @@ export interface SeatPerf {
   beggarVote?: boolean
   /** 当戏法师（活着），游戏在白天结束，那天没有处决，恶魔都活着 */
   alsaahirCall?: boolean
-  /** 当僧侣、旅店老板、驱魔人（驱魔人选的是恶魔）：第二晚起你放了标记的那一晚是平安夜（要说书人在魔典上放了标记） */
-  monkSave?: boolean
+  /** 当僧侣：第二晚起你守护的人正好是恶魔那晚在手机上选的人，他没死 */
+  monkBlock?: boolean
+  /** 当旅店老板、驱魔人（驱魔人选的是恶魔）：第二晚起你放了标记的那一晚是平安夜（要说书人在魔典上放了标记），恶魔没点“这次不发动” */
   innkeeperSave?: boolean
   exorcistSave?: boolean
   /** 当占卜师时，红鲱鱼（占卜师的标记）被处决了 */
   redHerringExec?: boolean
   /** 当占卜师时，一晚同时验了恶魔和红鲱鱼 */
   ftDemonHerring?: boolean
+  /** 当占卜师，第一晚就选中了恶魔 */
+  ftFirstDemon?: boolean
   /** 当侍臣时，你的标记放在了爪牙或恶魔身上 */
   courtierEvil?: boolean
   /** 当食人族，你被放上了食人族的“中毒” */
@@ -682,8 +697,12 @@ export interface HostedGame {
   down?: number
   /** 挂过传奇角色“失败的上帝” */
   fiasco?: boolean
+  /** 没有无神论者的局，说书人被处决了，邪恶赢了 */
+  innocentGod?: boolean
   /** 有几个平安夜（第二晚起，没人死，天亮后第一次提名前也没点死人） */
   calmNights?: number
+  /** 死人最多的一晚死了几个 */
+  bloodiest?: number
   /** 几个人中途换过角色（旅行者入场不算） */
   swapped?: number
   /** 算法的版本（HOSTED_VERSION）：旧的读的时候重算 */

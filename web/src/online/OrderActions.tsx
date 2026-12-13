@@ -4,6 +4,7 @@ import { game, useGame } from '../game/store'
 import type { OrderInfo } from '../game/types'
 import { team2Int } from '../game/loadScript'
 import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
+import { wakeIfTonight } from '../game/actions'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
@@ -143,7 +144,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       {last?.kind === 'choose' && last.picks?.length ? <MarkButtons seat={seat} info={info} picks={last.picks} /> : null}
       {choosing ? (
         <ChooseSheet
-          seat={seat} name={info.characterName}
+          info={info} seat={seat} name={info.characterName}
           guess={guess} remembered={rememberedChoose(seat, info.characterName, guess)}
           onClose={() => setChoosing(false)}
         />
@@ -204,7 +205,7 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
 }
 
 /** 让他在手机上选：选几个人、几个角色，能选哪种角色，不能选自己、只选活的或死的、不能选上一晚的，可以不发动、附带一句话 */
-function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number; name: string; guess: ChooseOptions; remembered?: ChooseOptions; onClose: () => void }) {
+function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: OrderInfo; seat: number; name: string; guess: ChooseOptions; remembered?: ChooseOptions; onClose: () => void }) {
   const compact = useCompact()
   // 这一局给这个座位发过就沿用上次的设置（说书人改过的不用每晚重调），没发过按能力猜
   const initial = remembered ?? guess
@@ -232,6 +233,8 @@ function ChooseSheet({ seat, name, guess, remembered, onClose }: { seat: number;
     notLast: count > 0 && opts.notLast, notUsed: count > 0 && opts.notUsed, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
   }
   const send = () => {
+    // 发之前先算唤醒了这一行，记录里“被唤醒”排在“发给几号”前面
+    wakeIfTonight(info)
     if (sendChoose(seat, final, prompt.trim())) { rememberChoose(seat, name, final, guess); onClose() }
   }
   // 手机上会看到的规矩，预览里列出来

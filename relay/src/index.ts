@@ -655,6 +655,8 @@ export class Room extends DurableObject<Env> {
           ...(mvpResult ? { peerVoters: mvpResult.counts.reduce((a, b) => a + b, 0) } : {}),
           // 间谍、寡妇在手机上看了魔典（看完了的，没看就被收回的不算）
           ...(data.messages.some((m) => m.kind === 'grimoire' && m.seat === seat && m.readAt && !m.cancelled) ? { sawGrimoire: true } : {}),
+          // 和另一个人坐同一个座位（成就“同舟共济”）
+          ...(peopleOf(seats[seat]).length > 1 ? { shared: true } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
           mates: people.flatMap(({ p: o, seat: i }) => (o !== s && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)

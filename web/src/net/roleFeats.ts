@@ -81,6 +81,10 @@ export interface PerfCtx {
   noms: Nomination[]
   /** 第几晚是平安夜：那一晚没人死，第二天第一次提名前也没有不是处决的死亡（说书人天亮后才点死的） */
   peaceful(night: number): boolean
+  /** 这一晚恶魔在手机上点了“这次不发动”（珀憋刀这类）：那晚的平安夜不是谁守护出来的 */
+  demonHeld(night: number): boolean
+  /** 这一晚恶魔在手机上选了谁（没选、没用手机是空的） */
+  demonPicked(night: number): number[]
   /** 第几晚死的人：夜里死的，加上第二天第一次提名前不是处决死的 */
   killedAt(night: number): number[]
 }
@@ -109,7 +113,7 @@ export interface RoleFeat {
   /** 说书人放了一个标记（开局以后） */
   mark?: (c: PerfCtx, m: Mark) => Got
   /** 我夜里用手机选了人或角色（说书人“让他选”） */
-  pick?: (c: PerfCtx, p: Pick) => Got
+  pick?: (c: PerfCtx, p: Pick) => Got | Got[]
   /** 一个白天结束（天黑、或者记录完了），today 还在 */
   dayEnd?: (c: PerfCtx) => Got
   /** 一天结束：得票最多的只有一个人（可能是说书人座位 21）、票数过半，当天却没人被处决 */
@@ -141,8 +145,8 @@ const passedOn = (c: PerfCtx, role: string) => (c.perf.death === 'night' ? c.gai
 const nightBurst = (c: PerfCtx) => !c.isDay && c.nightDeaths >= 3
 /** 某个角色放的标记（标记的 source 是角色名，中英文都认） */
 const marksFrom = (c: PerfCtx, role: string) => c.marks.filter((m) => isRoleName(m.from, role))
-/** 这个角色第二晚起夜里放的标记，那一晚是平安夜（僧侣、旅店老板、驱魔人） */
-const savedNight = (c: PerfCtx, role: string, ok: (m: Mark) => boolean) => marksFrom(c, role).some((m) => !m.isDay && m.night >= 2 && ok(m) && c.peaceful(m.night))
+/** 这个角色第二晚起夜里放的标记，那一晚是平安夜（旅店老板、驱魔人）；恶魔自己没出手（珀憋刀）的那晚不算，2026-12-13 用户说的 */
+const savedNight = (c: PerfCtx, role: string, ok: (m: Mark) => boolean) => marksFrom(c, role).some((m) => !m.isDay && m.night >= 2 && ok(m) && c.peaceful(m.night) && !c.demonHeld(m.night))
 const drunkText = (s: string) => /醉|drunk/i.test(s) // i18n-ignore
 
 export const ROLE_FEATS: Record<string, RoleFeat> = {
@@ -200,7 +204,10 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   // 占卜师的标记只有红鲱鱼（多半开局就放好）
   占卜师: {
     death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '占卜师').some((m) => m.who === who) && 'redHerringExec',
-    pick: (c, { seats }) => seats.some((n) => c.isDemon(n)) && seats.some((n) => !c.isDemon(n) && marksFrom(c, '占卜师').some((m) => m.who === n)) && 'ftDemonHerring',
+    pick: (c, { seats }) => [
+      seats.some((n) => c.isDemon(n)) && seats.some((n) => !c.isDemon(n) && marksFrom(c, '占卜师').some((m) => m.who === n)) && 'ftDemonHerring',
+      c.night === 1 && seats.some((n) => c.isDemon(n)) && 'ftFirstDemon',
+    ],
   },
   恐惧之灵: { death: (c, who, hit) => !!hit && who !== c.me && marksFrom(c, '恐惧之灵').at(-1)?.who === who && 'fearExec' },
   镜像双子: { death: (c, who, hit) => !!hit && who !== c.me && c.evilOf(who) === false && marksFrom(c, '镜像双子').some((m) => m.who === who) && 'twinExec' },
@@ -258,7 +265,8 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   乞丐: { end: (c) => c.perf.votes > 0 && 'beggarVote' },
   // 白天结束游戏，那天没有处决，恶魔都活着（戏法师公开猜中了，善良直接获胜；输赢在 achievements.ts 里看）
   戏法师: { end: (c) => c.isDay && c.day > 0 && !c.dead.has(c.me) && !c.execs.some((x) => x.day === c.day) && ![...c.dead].some((n) => c.isDemon(n)) && 'alsaahirCall' },
-  僧侣: { end: (c) => savedNight(c, '僧侣', (m) => m.who !== c.me) && 'monkSave' },
+  // 守护的正好是恶魔那晚在手机上选的人，他没死（2026-12-13 用户定的，代替以前的“守护那晚是平安夜”：珀憋刀那晚也算了）
+  僧侣: { end: (c) => marksFrom(c, '僧侣').some((m) => !m.isDay && m.night >= 2 && m.who !== c.me && c.demonPicked(m.night).includes(m.who) && !c.killedAt(m.night).includes(m.who)) && 'monkBlock' },
   旅店老板: { end: (c) => savedNight(c, '旅店老板', (m) => !drunkText(m.effect)) && 'innkeeperSave' },
   驱魔人: { end: (c) => savedNight(c, '驱魔人', (m) => c.isDemon(m.who)) && 'exorcistSave' },
   // 跟着主人（管家最后放的“主人”标记）一起举手至少 3 次

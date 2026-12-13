@@ -221,6 +221,22 @@ describe('个人表现', () => {
     // 无神论者：1号提名说书人，5 票过半；票不够不算
     expect(seatPerf(g(card(2, '无神论者'), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)), 1).atheistExec).toBe(true)
     expect(seatPerf(g(card(2, '无神论者'), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2]), log(11)), 1).atheistExec).toBeUndefined()
+    // 4号投毒者被处决：2号间谍、6号小恶魔都投了（被队友卖了；6号投了队友，挥泪斩马谡）；只有一个邪恶投票不算
+    // 阵营按结束时的真实身份（roles）认：2号间谍、4号投毒者、6号小恶魔是邪恶
+    const roles = board.map((name, i) => ({ name: i === 1 ? '间谍' : name, team: i === 1 ? 'minion' : teams[i], evil: [1, 3, 5].includes(i) }))
+    const sold = (voters: number[]) => ({ ...game, allLogs: [log(8), log(9), log(10), log(4, 1, [1, 4]), vote(1, voters), log(6, 4, [4])] })
+    expect(seatPerf(sold([1, 2, 3, 6]), 3, roles).soldOut).toBe(true)
+    expect(seatPerf(sold([1, 2, 3, 6]), 5, roles).votedMinion).toBe(true)
+    expect(seatPerf(sold([1, 3, 5, 6]), 3, roles).soldOut).toBeUndefined()
+    expect(seatPerf(sold([1, 2, 3, 6]), 0, roles).votedMinion).toBeUndefined()
+    // 死后复仇：3号提名 1号处决了；第二天 1号用死人票投 3号，3号被处决；投的不是提名过他的人不算
+    const revenge = (nominee: number) => g(log(8), log(9), log(10), log(4, 3, [3, 1]), vote(3, [2, 3, 4, 5, 6]), log(6, 1, [1]), log(11), log(10), log(4, 2, [2, nominee]), vote(2, [1, 2, 4, 5]), log(6, nominee, [nominee]))
+    expect(seatPerf(revenge(3), 0).deadRevenge).toBe(true)
+    expect(seatPerf(revenge(7), 0).deadRevenge).toBeUndefined()
+    // 说书人票数过半（说书人成就“无辜的上帝”用）：没有无神论者的局记下；有无神论者在场、票不够都不算
+    expect(seatPerf(g(card(2, '小恶魔', 3), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)), 2).godExec).toBe(true)
+    expect(seatPerf(g(card(3, '无神论者'), card(2, '小恶魔', 3), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)), 2).godExec).toBeUndefined()
+    expect(seatPerf(g(card(2, '小恶魔', 3), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2]), log(11)), 2).godExec).toBeUndefined()
     // 巫毒师（8号）：1、3号死了，只有他们和我投票处决了 7号；有活人投票的不算
     const vd = [card(8, '巫毒师', 4), log(8), log(9), log(6, 1, [1]), log(6, 3, [3]), log(10), log(4, 2, [2, 7])]
     expect(seatPerf(g(...vd, vote(2, [1, 3, 8]), log(6, 7, [7])), 7).voudonExec).toBe(true)
@@ -335,11 +351,32 @@ describe('个人表现', () => {
     const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
     const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
     const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
-    // 8号僧侣第二晚守护 1号，那晚没人死；第一晚放的不算；天亮后、提名前点死的也不算平安夜
-    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), log(10)), 7).monkSave).toBe(true)
-    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), mark(1, '僧侣', '受保护'), log(10)), 7).monkSave).toBeUndefined()
-    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), log(10), log(6, 2, [2])), 7).monkSave).toBeUndefined()
-    expect(seatPerf(g(card(8, 'Monk'), log(8), log(9), log(10), log(11), mark(1, 'Monk', 'Safe'), log(10)), 7).monkSave).toBe(true)
+    // 8号僧侣第二晚守护 1号，正好是 6号小恶魔那晚在手机上选的人，1号没死（正中下怀）
+    const kill = (...seats: number[]) => log(3, 6, seats)
+    const held = (text: string) => { const e = log(3, 6); e.message = text; return e }
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), kill(1), log(10)), 7).monkBlock).toBe(true)
+    expect(seatPerf(g(card(8, 'Monk'), log(8), log(9), log(10), log(11), kill(1), mark(1, 'Monk', 'Safe'), log(10)), 7).monkBlock).toBe(true)
+    // 恶魔选的是别人、没出手（珀憋刀）、第一晚、守护的人还是死了，都不算
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), kill(2), log(10)), 7).monkBlock).toBeUndefined()
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), held('这次不发动'), log(10)), 7).monkBlock).toBeUndefined()
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), mark(1, '僧侣', '受保护'), kill(1), log(10)), 7).monkBlock).toBeUndefined()
+    expect(seatPerf(g(card(8, '僧侣'), log(8), log(9), log(10), log(11), mark(1, '僧侣', '受保护'), kill(1), log(10), log(6, 1, [1])), 7).monkBlock).toBeUndefined()
+    // 命不该绝：第二晚起恶魔选了 1号，1号没死；第一晚、死了、普卡选的都不算
+    expect(seatPerf(g(log(8), log(9), log(10), log(11), kill(1), log(10)), 0).dodgedDemon).toBe(1)
+    expect(seatPerf(g(log(8), log(9), kill(1), log(10)), 0).dodgedDemon).toBeUndefined()
+    expect(seatPerf(g(log(8), log(9), log(10), log(11), kill(1), log(6, 1, [1]), log(10)), 0).dodgedDemon).toBeUndefined()
+    expect(seatPerf(g(card(6, '普卡', 3), log(8), log(9), log(10), log(11), kill(1), log(10)), 0).dodgedDemon).toBeUndefined()
+    expect(seatPerf(g(log(8), log(9), log(10), log(11), kill(1), log(10)), 1).dodgedDemon).toBeUndefined()
+    // 九命猫：第二、三晚都被恶魔选中，都活了下来
+    expect(seatPerf(g(log(8), log(9), log(10), log(11), kill(1), log(10), log(11), kill(1), log(10)), 0).dodgedDemon).toBe(2)
+    // 一眼看穿：占卜师第一晚验到了 6号恶魔；第二晚才验到不算
+    expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), log(3, 2, [6, 3])), 1).ftFirstDemon).toBe(true)
+    expect(seatPerf(g(card(2, '占卜师'), log(8), log(9), log(10), log(11), log(3, 2, [6, 3])), 1).ftFirstDemon).toBeUndefined()
+    // 恶魔点了“这次不发动”（珀憋刀）的那晚是平安夜，不算旅店老板保护出来的（2026-12-13）
+    expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), log(10), log(11), mark(1, '旅店老板', '受保护'), held('这次不发动'), log(10)), 7).innkeeperSave).toBeUndefined()
+    expect(seatPerf(g(card(8, 'Innkeeper'), log(8), log(9), log(10), log(11), mark(1, 'Innkeeper', 'Safe'), held('Not this time'), log(10)), 7).innkeeperSave).toBeUndefined()
+    // 别的晚上憋刀不影响
+    expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), held('这次不发动'), log(10), log(11), mark(1, '旅店老板', '受保护'), log(10)), 7).innkeeperSave).toBe(true)
     // 旅店老板放的醉酒不算保护
     expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), log(10), log(11), mark(1, '旅店老板', '受保护'), log(10)), 7).innkeeperSave).toBe(true)
     expect(seatPerf(g(card(8, '旅店老板'), log(8), log(9), log(10), log(11), mark(1, '旅店老板', '醉酒'), log(10)), 7).innkeeperSave).toBeUndefined()
@@ -560,10 +597,19 @@ describe('AI 复盘的 MVP', () => {
 
 describe('说书人带的局', () => {
   it('人数、胜方、几天几夜、多少分钟', () => {
-    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, v: HOSTED_VERSION })
+    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, bloodiest: 1, v: HOSTED_VERSION })
     expect(hostedSummary('g4', 5, { ...game, playersIsAlive: [false, true, false, true, false, false, true, false] })?.aliveEnd).toBe(3)
     expect(hostedSummary('g2', 5, { ...game, winner: '' })?.winner).toBeUndefined()
     expect(hostedSummary('g3', 5, { playersAssignedCharacters: [] })).toBeNull()
+    // 血流成河：死人最多的一晚死了几个（天亮后第一次提名前点死的算昨晚，之后白天死的不算）
+    const blood = [log(8), log(9), log(10), log(11), log(6, 1, [1]), log(6, 2, [2]), log(6, 3, [3]), log(10), log(6, 4, [4]), log(4, 5, [5, 7]), vote(5, [5]), log(6, 8, [8])]
+    expect(hostedSummary('g6', 5, { ...game, allLogs: blood })?.bloodiest).toBe(4)
+    // 无辜的上帝：没有无神论者，说书人被处决了，邪恶赢了；善良赢了、有无神论者在场都不算
+    const god = [log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)]
+    expect(hostedSummary('g5', 5, { ...game, winner: 'evil', allLogs: god })?.innocentGod).toBe(true)
+    expect(hostedSummary('g5', 5, { ...game, winner: 'good', allLogs: god })?.innocentGod).toBeUndefined()
+    const atheist = log(0, 3, [], ['无神论者']); atheist.playerTeams = [0]
+    expect(hostedSummary('g5', 5, { ...game, winner: 'evil', allLogs: [atheist, ...god] })?.innocentGod).toBeUndefined()
   })
   it('玩家的赞、踩，挂了失败的上帝', () => {
     expect(hostedSummary('g5', 5, { ...game, endSummary: { rating: { up: 4, down: 1 } } })).toMatchObject({ up: 4, down: 1 })
