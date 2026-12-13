@@ -276,6 +276,39 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     return json({ rebuilt: out })
   }
 
+  // 改某几个座位的真实身份（结束时认错了的，比如拿着镇民牌的双生花，2026-12-13）：{ roles: { "<座位，从 0 开始>": { name, team, icon?, evil? } } }
+  // 每个账号存的复盘都改，坐在这几个座位的人按新身份重算战绩；改生产数据，先问用户
+  if (parts[3] === 'roles' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { roles?: Record<string, { name?: unknown; team?: unknown; icon?: unknown; evil?: unknown }> } | null
+    const n = found[0].play.playerCount
+    const fix = new Map<number, { name: string; team: string; icon?: string; evil?: boolean }>()
+    for (const [k, v] of Object.entries(b?.roles ?? {})) {
+      const seat = Number(k)
+      const name = String(v?.name ?? '').trim().slice(0, 30)
+      const team = String(v?.team ?? '').trim().slice(0, 20)
+      if (!Number.isInteger(seat) || seat < 0 || seat >= n || !name || !team) return json({ error: `座位 ${k} 不对，要 name 和 team` }, 400)
+      const icon = v?.icon === undefined ? undefined : playIcon(v.icon)
+      if (v?.icon !== undefined && !icon) return json({ error: `座位 ${k} 的图标不对` }, 400)
+      fix.set(seat, { name, team, ...(icon ? { icon } : {}), ...(typeof v?.evil === 'boolean' ? { evil: v.evil } : {}) })
+    }
+    if (!fix.size) return json({ error: '要 roles' }, 400)
+    const out: { username: string; seat: number; role: string }[] = []
+    for (const f of found) {
+      const data = env.USERDATA.get(env.USERDATA.idFromName(f.userId))
+      const raw = await data.playDetail(gameId)
+      if (!raw) return json({ error: `${f.username} 的账号里没有这一局的复盘` }, 400)
+      const final = JSON.parse(raw) as FinalInfo
+      final.roles = final.roles?.map((r, i) => {
+        const x = fix.get(i)
+        return x ? { ...r, name: x.name, team: x.team, ...(x.icon ? { icon: x.icon } : {}), ...(x.evil !== undefined ? { evil: x.evil } : {}) } : r
+      })
+      const play = fix.has(f.play.seat) ? { ...f.play, ...seatFields(final, f.play.seat, f.play.perf?.minutes) } : f.play
+      await data.replacePlay(play, JSON.stringify(final))
+      out.push({ username: f.username, seat: play.seat, role: play.role })
+    }
+    return json({ changed: out })
+  }
+
   if (parts[3] === 'reseat' && method === 'POST') {
     type Body = { map?: Record<string, number> }
     let body: Body | null = null
