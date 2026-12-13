@@ -25,6 +25,10 @@ export interface GrimoireReminder {
   from: string
   effect: string
   reversed?: boolean
+  /** 来源角色的类型（0 镇民……4 旅行者，标签底色），旧版没有 */
+  team?: number
+  /** 标签上写的座位号（从 0 开始），没有就不写 */
+  seat?: number
 }
 
 /** 魔典上的一个座位（昵称玩家页自己有） */

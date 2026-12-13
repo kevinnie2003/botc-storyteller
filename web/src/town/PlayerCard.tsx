@@ -9,30 +9,11 @@ import { SFIcon } from '../ui/SFIcon'
 import { useChipPress } from './chipMenu'
 import { rounded } from '../ui/kit'
 import { FitText } from './FitText'
+import { CompactSeatCard, Nickname, ReminderChipView, mainColor, secondaryColor } from './SeatCardView'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { useSeatNickname } from '../net/host'
 import { t } from '../i18n'
-
-const mainColor = (team: string, hide: boolean) => {
-  if (hide && isPlayerTeam(team)) return 'var(--neutralTeam)'
-  switch (team) {
-    case 'minion': return 'var(--minion)'
-    case 'demon': return 'var(--demon)'
-    case 'townsfolk': return 'var(--townsfolk)'
-    case 'outsider': return 'var(--outsider)'
-    case 'traveler': return 'var(--traveler)'
-    default: return 'var(--mainbg)'
-  }
-}
-
-const secondaryColor = (team: string) => {
-  switch (team) {
-    case 'minion': case 'demon': return 'var(--evilTextBg)'
-    case 'townsfolk': case 'outsider': case 'traveler': return 'var(--goodTextBg)'
-    default: return 'var(--ink)'
-  }
-}
 
 /** 卡片下方的一个标签：点一下出菜单（拿掉、倒置） */
 function ReminderChip({ index, reminderIndex, reminder, fontScale, compact = false }: {
@@ -45,57 +26,17 @@ function ReminderChip({ index, reminderIndex, reminder, fontScale, compact = fal
 }) {
   const characters = useGame((s) => s.characters)
   const hide = useSettings((s) => s.hideTeamColors)
-  const fs = (b: number) => Math.round(b * fontScale)
   const tagColor = hide ? 'var(--neutralTeam)' : teamIdColor(reminder.team)
   const imageURL = getImageURL(reminder.from, characters)
   const press = useChipPress(index, reminderIndex)
-  const hasNumber = reminder.playerId >= 0
-  // 手机版：高 30，图标 26
-  const h = compact ? 30 : 42
-  const inner = compact ? 26 : 36
-  const icon = compact ? 25 : 35
-  const font = compact ? fs(14) : fs(18)
   return (
-    <div
+    <ReminderChipView
       {...press}
-      style={{
-        display: 'flex', alignItems: 'center', minWidth: compact ? 34 : 50, height: h, padding: compact ? '0 2px' : '0 3px', maxWidth: '100%',
-        background: tagColor, borderRadius: h / 2, cursor: 'pointer',
-        transform: reminder.isReversed ? 'rotate(180deg)' : undefined, transition: 'transform .3s ease-in-out',
-      }}
-    >
-      <div style={{
-        display: 'flex', alignItems: 'center', flexShrink: 0, paddingLeft: hasNumber ? (compact ? 2 : 3) : 0,
-        marginRight: hasNumber || imageURL ? 2 : 0, background: 'var(--goodTextBg)', borderRadius: h / 2,
-      }}>
-        {hasNumber ? (
-          <div style={{ ...rounded(font, 900), lineHeight: `${inner}px`, height: inner, minWidth: compact ? 16 : 24, textAlign: 'center', color: tagColor }}>
-            {reminder.playerId + 1}
-          </div>
-        ) : null}
-        {imageURL ? (
-          <div style={{ width: icon, height: icon, borderRadius: '50%', background: 'var(--goodTextBg)' }}>
-            <CachedImage url={imageURL} size={icon} grayscale={hide} />
-          </div>
-        ) : <div style={{ width: 0, height: inner }} />}
-      </div>
-      <div style={{
-        ...rounded(font, 700), color: 'var(--goodTextBg)', padding: compact ? '0 4px' : '0 5px', whiteSpace: 'nowrap',
-        overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2, flex: '1 1 auto', minWidth: 0, textAlign: 'center',
-      }}>{reminder.effect}</div>
-    </div>
+      effect={reminder.effect} imageURL={imageURL} color={tagColor} number={reminder.playerId} reversed={reminder.isReversed}
+      fontScale={fontScale} compact={compact} grayscale={hide}
+    />
   )
 }
-/** 角色名下面的玩家昵称（开着说书人联机、这个座位有人入座才显示） */
-function Nickname({ name, color, size }: { name: string; color: string; size: number }) {
-  if (!name) return null
-  return (
-    <div style={{ ...rounded(size, 700), color, opacity: 0.75, padding: '0 5px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-      {name}
-    </div>
-  )
-}
-
 export function PlayerCard({ index }: { index: number }) {
   const compact = useCompact()
   if (compact) return <CompactPlayerCard index={index} />
@@ -115,79 +56,28 @@ function CompactPlayerCard({ index }: { index: number }) {
   const hide = useSettings((s) => s.hideTeamColors)
   const fontScale = useSettings((s) => s.cardFontScale)
   if (!character) return <div style={{ flex: 1 }} />
-  const main = mainColor(character.team, hide)
   const secondary = secondaryColor(character.team)
-  const first = index === 0
-  const size = 32
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', borderRadius: 14, overflow: 'hidden' }} data-tour={first ? 'card' : undefined}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 3, height: 48, padding: '0 4px 0 6px', background: main,
-        opacity: !aliveKnown ? 0 : alive ? 1 : 0.5, transition: 'opacity .3s ease-in-out, background .3s ease-in-out',
-      }}>
-        <div
-          onClick={() => requestToggleAlive(index)}
-          data-tour={first ? 'card.number' : undefined}
-          style={{
-            position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: '50%',
-            background: secondary, color: main, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            ...rounded(18, 900), cursor: 'pointer',
-          }}
-        >
-          {index + 1}
-          <div style={{
-            position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            opacity: !aliveKnown ? 0 : alive ? 0 : 1, transition: 'opacity .3s ease-in-out', pointerEvents: 'none',
-          }}>
-            <SFIcon name="xmark" size={28} weight="black" color="var(--demon)" />
-          </div>
-        </div>
-        {/* 手机上卡片不写能力，点角色名弹出来看 */}
-        <div
-          data-tour={first ? 'card.name' : undefined}
-          onClick={() => { if (character.name) showAlert({ title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name}`, message: character.ability || t('这个角色没有能力描述'), buttons: [{ label: t('知道了') }] }) }}
-          style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: character.name ? 'pointer' : undefined }}
-        >
-          <FitText
-            text={character.name}
-            fontSize={Math.round(17 * fontScale)}
-            minScale={0.5}
-            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 1px', lineHeight: 1.2 }}
-          />
-          <Nickname name={nickname} color={secondary} size={11} />
-        </div>
-        {hide && isPlayerTeam(character.team) ? (
-          <div style={{ ...rounded(13, 700), width: 13, flexShrink: 0, textAlign: 'center', color: `color-mix(in srgb, ${secondary} 60%, transparent)` }}>
-            {teamShortName(character.team)}
-          </div>
-        ) : null}
-        <div
-          onClick={() => openCharacterSelection(index)}
-          data-tour={first ? 'card.icon' : undefined}
-          style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: secondary, cursor: 'pointer' }}
-        >
-          <CachedImage url={character.imageURL} size={size} grayscale={hide} />
-        </div>
+    <CompactSeatCard
+      index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
+      alive={!!alive} aliveKnown={aliveKnown} hide={hide} fontScale={fontScale} first={index === 0}
+      onNumber={() => requestToggleAlive(index)}
+      onName={() => { if (character.name) showAlert({ title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name}`, message: character.ability || t('这个角色没有能力描述'), buttons: [{ label: t('知道了') }] }) }}
+      onIcon={() => openCharacterSelection(index)}
+      extra={(
         <button
           aria-label={t('加标签')}
           onClick={() => openTagPicker(index)}
-          data-tour={first ? 'card.plus' : undefined}
+          data-tour={index === 0 ? 'card.plus' : undefined}
           style={{ width: 30, height: 48, color: secondary, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
         >
           <SFIcon name="plus" size={24} weight="bold" />
         </button>
-      </div>
-      {reminders?.length ? (
-        <div
-          data-tour={first ? 'card.tags' : undefined}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '6px 4px', background: 'var(--mainbg)' }}
-        >
-          {reminders.map((r, i) => (
-            <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
-          ))}
-        </div>
-      ) : null}
-    </div>
+      )}
+      chips={(reminders ?? []).map((r, i) => (
+        <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
+      ))}
+    />
   )
 }
 

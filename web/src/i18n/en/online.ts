@@ -114,7 +114,6 @@ export default {
   '申请发动能力': 'Asks to use ability',
   '申请私聊': 'Asks for a private chat',
   '没连上，等一下再发': 'Not connected. Try again in a moment.',
-  '只有说书人能看到，打字时注意遮挡屏幕。': 'Only the Storyteller sees this. Cover your screen while typing.',
   '想和说书人说的话': 'What you want to tell the Storyteller',
   '说书人已读': 'Seen by Storyteller',
   // 玩家列表、收到的信息
@@ -584,4 +583,8 @@ export default {
   '在旁观的：{names}。说书人也在，玩家看不到这里。': 'Spectating: {names}. The storyteller is here too; players can\'t see this.',
   '{name}（我）': '{name} (me)',
   '说点什么': 'Say something',
+  '没有死人票': 'No ghost vote',
+  '请勿截图，也不要把屏幕或聊天记录展示给其他玩家，这属于场外信息。': 'Do not take screenshots or show your screen or chat to other players. That is outside the game.',
+  '别截图，别给别人看': 'No screenshots, no showing',
+  '角色、信息、私信都只给你一个人看。拿屏幕或截图给别人看，线下对局里做不到，算场外；有提线木偶、疯子、双生花这类角色时，恶魔、爪牙的信息一给别人看就是铁证。': 'Your character, info and messages are for you alone. Showing your screen or a screenshot is something you could never do at a real table, so it counts as outside the game. With characters like the Marionette or the Lunatic, showing Demon or Minion info to someone is hard proof.',
 } satisfies Record<string, string>

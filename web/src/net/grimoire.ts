@@ -13,7 +13,10 @@ export const isGrimoireViewer = (name: string, ability = '', reminder = '') =>
   GRIMOIRE_VIEWERS.some((role) => isRoleName(name, role)) || VIEWS_GRIMOIRE.test(ability) || VIEWS_GRIMOIRE.test(reminder)
 
 const role = (c: Character | undefined) => ({ name: c?.name ?? '', imageURL: c?.imageURL ?? '', team: c?.team ?? '' })
-const reminder = (r: Reminder): GrimoireReminder => ({ from: r.from, effect: r.effect, ...(r.isReversed ? { reversed: true } : {}) })
+const reminder = (r: Reminder): GrimoireReminder => ({
+  from: r.from, effect: r.effect, ...(r.isReversed ? { reversed: true } : {}),
+  ...(Number.isInteger(r.team) ? { team: r.team } : {}), ...(r.playerId >= 0 ? { seat: r.playerId } : {}),
+})
 
 /** 魔典此刻的样子：每个座位的角色、死活、死人票、标记，加上恶魔伪装和全局标记。说书人看到什么，他就看到什么 */
 export function grimoireSnapshot(s: Pick<GameState,

@@ -29,14 +29,14 @@ describe('grimoireSnapshot：魔典快照', () => {
   })
   it('身上的标记全都在，包括“是酒鬼”这类，倒置的标出来', () => {
     expect(grimoireSnapshot(base).seats[0].reminders).toEqual([
-      { from: '投毒者', effect: '中毒' },
-      { from: '说书人', effect: '是酒鬼', reversed: true },
+      { from: '投毒者', effect: '中毒', team: 2, seat: 0 },
+      { from: '说书人', effect: '是酒鬼', reversed: true, team: 5, seat: 0 },
     ])
   })
   it('恶魔伪装（没选的空位不算）和全局标记', () => {
     const g = grimoireSnapshot(base)
     expect(g.bluffs.map((b) => b.name)).toEqual(['士兵', '僧侣'])
-    expect(g.globals).toEqual([{ from: '说书人', effect: '今晚没人死' }])
+    expect(g.globals).toEqual([{ from: '说书人', effect: '今晚没人死', team: 5 }])
   })
   it('没有记录死活、死人票的座位算活着、有票', () => {
     const g = grimoireSnapshot({ ...base, playersIsAlive: [], playersHasDeathVote: [], playersStates: [] })

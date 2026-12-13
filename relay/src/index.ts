@@ -117,6 +117,8 @@ function cleanGrimoire(g: unknown): GrimoireInfo | undefined {
   }
   const reminders = (list: unknown): GrimoireReminder[] => (Array.isArray(list) ? list : []).slice(0, 30).map((r) => ({
     from: String(r?.from ?? '').slice(0, 30), effect: String(r?.effect ?? '').slice(0, 40), ...(r?.reversed ? { reversed: true } : {}),
+    ...(Number.isInteger(r?.team) && r.team >= 0 && r.team <= 9 ? { team: r.team } : {}),
+    ...(Number.isInteger(r?.seat) && r.seat >= 0 && r.seat < MAX_SEATS ? { seat: r.seat } : {}),
   }))
   if (!Array.isArray(src.seats)) return undefined
   return {
