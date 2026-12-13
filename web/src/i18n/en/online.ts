@@ -125,6 +125,7 @@ export default {
   '离开座位？': 'Leave your seat?',
   '退出房间': 'Leave room',
   '昨天 {time}': 'Yesterday {time}',
+  '昨天': 'Yesterday',
   '退出房间？': 'Leave the room?',
   '座位会空出来，回到输入房间号的页面。': 'Your seat will be freed and you will go back to the room code page.',
   '回到输入房间号的页面。': 'You will go back to the room code page.',

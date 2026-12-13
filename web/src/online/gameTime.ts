@@ -28,6 +28,13 @@ const CHAT_GAP = 5 * 60_000
 /** 每条消息上面要不要写时间：第一条、和上一条隔了 5 分钟以上的写 */
 export const chatStamps = (times: readonly number[]): boolean[] => times.map((at, i) => i === 0 || at - times[i - 1] >= CHAT_GAP)
 
+/** 私信列表、群聊列表每行右边的时间：今天写“20:05”，昨天写“昨天”，更早的写日期（像微信的聊天列表） */
+export function listTimeText(ms: number, now = Date.now()): string {
+  if (sameDay(ms, now)) return clockText(ms)
+  if (sameDay(ms, now - 86_400_000)) return t('昨天')
+  return dayText(ms)
+}
+
 /** 聊天里的时间：今天写“20:05”，昨天写“昨天 20:05”，更早的写日期 */
 export function chatTimeText(ms: number, now = Date.now()): string {
   if (sameDay(ms, now)) return clockText(ms)

@@ -1,6 +1,6 @@
 // 说书人联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { chatStamps, chatTimeText } from './gameTime'
+import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
 import { createPortal } from 'react-dom'
 import { useGame } from '../game/store'
@@ -335,6 +335,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
   const asks = useHost((s) => s.groupAsks)
   const players = useGame((s) => s.playersAssignedCharacters)
   const divider = '1.5px solid color-mix(in srgb, var(--ink) 14%, transparent)'
+  const listTime: React.CSSProperties = { ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)', whiteSpace: 'nowrap', flexShrink: 0 }
   /** 拉群申请里的一个人：座位、昵称、角色（说书人好判断这群该不该建） */
   const member = (x: number) => `${seatLabel(x, roomSeats?.[x]?.name)}${players[x]?.name ? ` · ${players[x].name}` : ''}`
   return (
@@ -373,6 +374,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
                 </span>
               </span>
+              {last ? <span style={listTime}>{listTimeText(last.at)}</span> : null}
               <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} />
             </button>
           )
@@ -408,8 +410,14 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   {last ? (last.fromPlayer ? last.text : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
                 </span>
               </span>
-              {unread ? (
-                <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: 'var(--warningRed)', color: '#fff', ...rounded(13, 900), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{unread}</span>
+              {/* 右边：最后一条的时间，底下是未读条数（像微信的聊天列表，2026-12-12 用户要的） */}
+              {last || unread ? (
+                <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                  {last ? <span style={listTime}>{listTimeText(last.at)}</span> : null}
+                  {unread ? (
+                    <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: 'var(--warningRed)', color: '#fff', ...rounded(13, 900), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{unread}</span>
+                  ) : null}
+                </span>
               ) : null}
               {taken ? <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} /> : null}
             </button>
