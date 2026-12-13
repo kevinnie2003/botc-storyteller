@@ -435,11 +435,17 @@ function SeatScreen() {
   const lastSeat = usePlayer((s) => s.lastSeat)
   const [name, setName] = useState(() => { try { return localStorage.getItem('RoomPlayerName') ?? '' } catch { return '' } })
   const named = name.trim() !== ''
-  const pick = (i: number) => {
+  const pick = (i: number, share = false) => {
     if (!named) return
     try { localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
-    claimSeat(i, name.trim())
+    claimSeat(i, name.trim(), share)
   }
+  // 说书人允许两个人坐同一个座位：坐着一个人的座位也能点，先问一句
+  const askShare = (i: number, who: string) => showAlert({
+    title: t('和 {who} 一起坐 {n} 号？', { who, n: i + 1 }),
+    message: t('你们两个人玩同一个角色，两个人的手机都收到这个座位的信息，谁回都算。'),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('一起坐'), action: () => pick(i, true) }],
+  })
   return (
     <div className="dot-bg" style={{ ...page, gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -464,22 +470,27 @@ function SeatScreen() {
           ) : null}
           <AccountLine when="seat" />
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>
+          {room.shareSeats ? <div style={{ ...rounded(14, 600), opacity: 0.6, marginTop: -8 }}>{t('说书人允许两个人坐同一个座位：虚线框的座位坐着一个人，点了可以和他一起坐。')}</div> : null}
           {room.seats.length === 0 ? (
             <div style={{ ...rounded(15, 600), opacity: 0.7 }}>{t('说书人还没定人数，请稍等')}</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 10 }}>
               {room.seats.map((s, i) => {
-                // 昵称和你一样、那台手机又不在线：是你自己的座位，可以坐回去（比如从 Safari 换到主屏幕）
-                const mine = s.taken && named && !s.online && s.name.trim() === name.trim()
+                // 昵称和你一样、那台手机又不在线：是你自己的座位，可以坐回去（比如从 Safari 换到主屏幕）。
+                // 两个人坐一起时看不出谁在线，昵称对上就让点，中转再认
+                const mine = s.taken && named && (s.names ? s.names.some((n) => n.trim() === name.trim()) : !s.online && s.name.trim() === name.trim())
+                // 还能一起坐：说书人允许了，这里只坐着一个人
+                const canShare = !!room.shareSeats && s.taken && !mine && !s.names
+                const open = !s.taken || mine || canShare
                 return (
                   <button
                     key={i}
-                    disabled={(s.taken && !mine) || !named}
-                    onClick={() => pick(i)}
+                    disabled={!open || !named}
+                    onClick={() => (canShare ? askShare(i, s.name || t('有人')) : pick(i))}
                     style={{
                       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                      height: 72, borderRadius: 16, border: '3px solid var(--ink)', color: 'var(--ink)',
-                      background: s.taken && !mine ? 'transparent' : 'var(--paper)', opacity: s.taken && !mine ? 0.4 : named ? 1 : 0.6,
+                      height: 72, borderRadius: 16, border: canShare ? '3px dashed var(--ink)' : '3px solid var(--ink)', color: 'var(--ink)',
+                      background: !open || canShare ? 'transparent' : 'var(--paper)', opacity: !open ? 0.4 : named ? 1 : 0.6,
                     }}
                   >
                     <span style={rounded(24, 900)}>{i + 1}</span>
@@ -1298,7 +1309,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
   const note: React.CSSProperties = { ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }
   const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false) => (
     <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      <span style={{
+      <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         ...(pending ? { border: '2px dashed var(--ink)', color: 'var(--ink)' } : !mine ? { border: '2px solid var(--ink)', color: 'var(--ink)' } : { border: '2px solid var(--ink)', background: 'var(--ink)', color: 'var(--mainbg)' }),
       }}>{body}</span>
@@ -1723,7 +1734,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
   const change = (v: string) => {
     setText(v)
     try { localStorage.setItem(NOTES_KEY, v); setSaved(true) } catch { setSaved(false) }
-    noteEdited(usePlayer.getState().clockOffset)
+    noteEdited(usePlayer.getState().clockOffset, usePlayer.getState().room?.code)
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
@@ -1984,7 +1995,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m.from)}</span> : null}
-              <span style={{
+              <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
               }}>{m.text}</span>

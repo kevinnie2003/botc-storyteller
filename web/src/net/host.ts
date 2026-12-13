@@ -753,6 +753,11 @@ export function sayInGroup(group: string, text: string): boolean {
   return userSend({ type: 'groupSay', group, id: uuid(), text })
 }
 
+/** 允许两个人坐同一个座位（存在房间里） */
+export function setShareSeats(on: boolean) {
+  userSend({ type: 'shareSeats', on })
+}
+
 /** 允许旁观的人看魔典（允许了魔典一变就发过去） */
 export function setWatchGrimoire(allow: boolean) {
   userSend({ type: 'watchGrimoire', allow })

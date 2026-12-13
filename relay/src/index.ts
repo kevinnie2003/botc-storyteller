@@ -58,6 +58,8 @@ function deaths(v: unknown, alive: boolean[]): PublicDeath[] {
 }
 const MAX_MESSAGES = 500
 const MAX_SPECTATORS = 30
+/** 说书人开了“允许两个人坐同一个座位”时，一个座位最多坐几个人 */
+const MAX_PER_SEAT = 2
 const MAX_GROUPS = 12
 const MAX_GROUP_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
@@ -249,7 +251,37 @@ export default {
 } satisfies ExportedHandler<Env>
 
 /** userId：这个座位的玩家登录了账号，战绩记到这个账号；avatar：他挑的默认头像，玩家列表、说书人联机面板里显示 */
-interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string }
+/**
+ * mates：和坐下的这个人一起坐的（说书人开了 shareSeats，人多时两个人玩同一个角色，2026-12-12 用户要的）。
+ * 每人自己的口令、推送、账号；信息、私信、群、选人都按座位，几个人的手机都收到，谁回都算这个座位的
+ */
+interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string; mates?: SeatData[] }
+
+/** 坐在这个座位上的人：坐下的那个在前，一起坐的在后。没人坐是空的 */
+function peopleOf(s: SeatData | undefined): SeatData[] {
+  if (!s || s.token === null) return []
+  return s.mates?.length ? [s, ...s.mates] : [s]
+}
+/** 显示用的昵称：几个人一起坐时合起来（“小明、小红”） */
+function seatNameOf(s: SeatData): string {
+  const ps = peopleOf(s)
+  return ps.length > 1 ? ps.map((p) => p.name).join('、') : s.name
+}
+/** 一个座位几个人的新成就合成一份（同一个成就留级别高的），说书人的成就统计按座位显示 */
+function mergeNotes(lists: (AchievementNote[] | undefined)[]): AchievementNote[] | null {
+  const have = lists.filter((x): x is AchievementNote[] => !!x)
+  if (have.length <= 1) return have[0] ?? null
+  const byId = new Map<string, AchievementNote>()
+  for (const n of have.flat()) { const o = byId.get(n.id); if (!o || n.level > o.level) byId.set(n.id, n) }
+  return [...byId.values()]
+}
+/** 存结束名单用：只留口令、昵称、账号 */
+function endPerson(s: SeatData): SeatData {
+  return {
+    token: s.token, name: s.name, ...(s.userId ? { userId: s.userId } : {}),
+    ...(s.mates?.length ? { mates: s.mates.map((m) => ({ token: m.token, name: m.name, ...(m.userId ? { userId: m.userId } : {}) })) } : {}),
+  }
+}
 interface RoomData {
   code: string
   hostToken: string
@@ -300,6 +332,8 @@ interface RoomData {
   spectators?: { id: string; token: string; name: string }[]
   /** 说书人允许旁观的人看魔典（魔典、夜晚顺序、记录单独存在 live 键里）；live 字段是旧版本存的，不再用 */
   watchGrimoire?: boolean
+  /** 说书人允许两个人坐同一个座位（见 SeatData 的 mates） */
+  shareSeats?: boolean
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
@@ -311,7 +345,9 @@ interface RoomData {
 }
 
 /** 每条连接自己记着是谁 */
-type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; hidden?: boolean } | { role: 'spectator'; id: string; hidden?: boolean }
+/** 玩家的 token 是他自己的座位口令（一个座位坐了两个人时分得清是谁）；以前的连接没记，算坐下的那个 */
+type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; token?: string; hidden?: boolean } | { role: 'spectator'; id: string; hidden?: boolean }
+type PlayerWho = Extract<Who, { role: 'player' }>
 
 /** 通知的标题统一是这一句，没有正文，不说是什么事（锁屏上旁边的人也看得到） */
 /** 推送只写这几句，不写内容；按订阅时那台设备的语言写 */
@@ -452,7 +488,7 @@ export class Room extends DurableObject<Env> {
     const key = `${typeof gameID === 'string' ? gameID.slice(0, 64) : ''}|${typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''}`
     const sameEnd = !!data.ended && data.endSeats?.key === key
     if (!sameEnd || !data.endSeats) {
-      data.endSeats = { key, seats: data.seats.map((s) => ({ token: s.token, name: s.name, ...(s.userId ? { userId: s.userId } : {}) })) }
+      data.endSeats = { key, seats: data.seats.map(endPerson) }
     }
     const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
     // 同一次结束说书人又传了一次但没带 AI 复盘：玩家代替生成的那份留着（说书人自己生成了就用说书人的）
@@ -481,7 +517,7 @@ export class Room extends DurableObject<Env> {
       } catch { /* 坏了就不管 */ }
     }
     // 结束那一刻各座位的昵称：复盘长图画在座位下面（之后大家离座、换人也还是这一局的人）
-    const names = data.endSeats.seats.map((x) => x.name)
+    const names = data.endSeats.seats.map(seatNameOf)
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names }))
     await this.save()
     this.broadcastRoom(data)
@@ -498,9 +534,11 @@ export class Room extends DurableObject<Env> {
     const list = data.achievements
     if (!list) return
     ;(data.endSeats?.seats ?? data.seats).forEach((s, seat) => {
-      const notes = s.token ? list[s.token] : undefined
-      if (!notes || !mvpOf(oldRecap, seat).length || mvpOf(newRecap, seat).length) return
-      list[s.token!] = notes.filter((n) => n.id !== 'mvp' && n.id !== 'doubleMvp')
+      if (!mvpOf(oldRecap, seat).length || mvpOf(newRecap, seat).length) return
+      for (const p of peopleOf(s)) {
+        const notes = list[p.token!]
+        if (notes) list[p.token!] = notes.filter((n) => n.id !== 'mvp' && n.id !== 'doubleMvp')
+      }
     })
   }
 
@@ -513,12 +551,15 @@ export class Room extends DurableObject<Env> {
     if (!data) return '没有这个房间'
     if (!data.ended) return '游戏还没结束'
     const ends = data.endSeats?.seats ?? []
-    let seat = token ? ends.findIndex((s) => s.token === token) : -1
-    let name = seat >= 0 ? ends[seat].name : ''
-    if (seat < 0 && token) {
-      seat = data.seats.findIndex((s) => s.token === token)
-      name = seat >= 0 ? data.seats[seat].name : ''
+    const find = (list: SeatData[]) => {
+      for (let i = 0; i < list.length; i++) {
+        const p = peopleOf(list[i]).find((x) => x.token === token)
+        if (p) return { seat: i, name: p.name }
+      }
+      return { seat: -1, name: '' }
     }
+    let { seat, name } = token ? find(ends) : { seat: -1, name: '' }
+    if (seat < 0 && token) ({ seat, name } = find(data.seats))
     if (seat < 0) return '你没有坐在这个房间里'
     const raw = await this.ctx.storage.get<string>('final')
     if (!raw) return '还没有复盘'
@@ -584,10 +625,12 @@ export class Room extends DurableObject<Env> {
     const mvpResult = data.mvp?.result
     // 按结束时的座位名单记（以前的房间没有名单，按现在的座位）
     const seats = data.endSeats?.seats ?? data.seats
-    const names = seats.map((s) => (s.token !== null ? s.name ?? '' : ''))
+    const names = seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : ''))
     const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}) }))
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
-    await Promise.all(seats.map(async (s, seat) => {
+    // 一个座位坐了两个人：两个人的战绩都记这个座位
+    const people = seats.flatMap((s, seat) => peopleOf(s).map((p) => ({ p, seat })))
+    await Promise.all(people.map(async ({ p: s, seat }) => {
       if (!s.userId || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
       const icon = playIcon(role?.icon)
@@ -607,18 +650,18 @@ export class Room extends DurableObject<Env> {
           // 间谍、寡妇在手机上看了魔典（看完了的，没看就被收回的不算）
           ...(data.messages.some((m) => m.kind === 'grimoire' && m.seat === seat && m.readAt && !m.cancelled) ? { sawGrimoire: true } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
-          mates: seats.flatMap((o, i) => (i !== seat && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
+          mates: people.flatMap(({ p: o, seat: i }) => (o !== s && o.userId ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)
       } catch (e) { console.log('record play failed', String(e)) }
     }))
     // 对照表：这一局记在了哪些账号上（说书人结算页取重算的成就用）
-    const users = seats.flatMap((s, seat) => (s.userId && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
+    const users = people.flatMap(({ p: s, seat }) => (s.userId && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
     if (users.length) {
       try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
     }
     // 一起玩了一局：说书人和登录了的玩家互相加好友（删过的不再加回来）。结束后才登录的人也加上
-    const together = [...seats.flatMap((s) => (s.userId ? [s.userId] : [])), ...(data.hostUserId ? [data.hostUserId] : [])]
-    if (together.length > 1 && (only === undefined || seats[only]?.userId)) {
+    const together = [...people.flatMap(({ p: s }) => (s.userId ? [s.userId] : [])), ...(data.hostUserId ? [data.hostUserId] : [])]
+    if (together.length > 1 && (only === undefined || peopleOf(seats[only]).some((p) => p.userId))) {
       try { await this.accounts.addFriendsAmong(together) } catch (e) { console.log('friends failed', String(e)) }
     }
   }
@@ -631,7 +674,7 @@ export class Room extends DurableObject<Env> {
     if (raw && data.endSeats) {
       try {
         const final = JSON.parse(raw) as FinalInfo
-        if (!final.names) return JSON.stringify({ ...final, names: data.endSeats.seats.map((s) => (s.token !== null ? s.name ?? '' : '')) })
+        if (!final.names) return JSON.stringify({ ...final, names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : '')) })
       } catch { /* 坏了就原样给 */ }
     }
     return raw
@@ -683,7 +726,7 @@ export class Room extends DurableObject<Env> {
     }
     const achievements = data.achievements ?? {}
     const played = this.playedEnd(data)
-    const rated = data.seats.flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
+    const rated = data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
     return {
       code: data.code,
       ...(data.icons ? { icons: data.icons } : {}),
@@ -694,16 +737,21 @@ export class Room extends DurableObject<Env> {
       deaths: data.deaths ?? [],
       ended: data.ended ? {
         ...data.ended, mvp: this.mvpInfo(data),
-        achievements: data.seats.map((s) => (s.token && achievements[s.token] ? achievements[s.token] : null)),
+        achievements: data.seats.map((s) => mergeNotes(peopleOf(s).map((p) => achievements[p.token!]))),
         rating: { up: rated.filter((x) => x).length, down: rated.filter((x) => !x).length },
         ...(data.ratingClosed ? { ratingClosed: true } : {}),
       } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
       hostOnline,
-      seats: data.seats.map((s, i) => ({ taken: s.token !== null, name: s.name, online: online.has(i), ...(s.avatar ? { avatar: s.avatar } : {}) })),
+      seats: data.seats.map((s, i) => {
+        const ps = peopleOf(s)
+        const avatar = ps.find((p) => p.avatar)?.avatar
+        return { taken: s.token !== null, name: seatNameOf(s), online: online.has(i), ...(avatar ? { avatar } : {}), ...(ps.length > 1 ? { names: ps.map((p) => p.name) } : {}) }
+      }),
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
       watchGrimoire: !!data.watchGrimoire,
+      ...(data.shareSeats ? { shareSeats: true } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
     }
   }
@@ -711,20 +759,20 @@ export class Room extends DurableObject<Env> {
   /** 现在入座的人投的票（座位口令换了的不算） */
   /** 结束时就坐着的人（座位口令认）：结束后才坐下的人没打这局，不能投 MVP、点赞点踩 */
   private playedEnd(data: RoomData): (token: string) => boolean {
-    const set = data.endSeats ? new Set(data.endSeats.seats.map((s) => s.token)) : null
+    const set = data.endSeats ? new Set(data.endSeats.seats.flatMap(peopleOf).map((s) => s.token)) : null
     return (token) => !set || set.has(token)
   }
 
   private mvpVotes(data: RoomData): number[] {
     const votes = data.mvp?.votes ?? {}
     const played = this.playedEnd(data)
-    return data.seats.flatMap((s) => (s.token && played(s.token) && votes[s.token] !== undefined ? [votes[s.token]] : []))
+    return data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && votes[s.token] !== undefined ? [votes[s.token]] : []))
   }
 
   private mvpInfo(data: RoomData): MvpInfo {
     const result = data.mvp?.result
     const played = this.playedEnd(data)
-    const total = data.seats.filter((s) => s.token && played(s.token)).length
+    const total = this.seatedPlayers(data).length
     if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: result.winners }
     return { voted: this.mvpVotes(data).length, total }
   }
@@ -897,37 +945,74 @@ export class Room extends DurableObject<Env> {
     try { await this.accounts.clearRoomPresence(code) } catch (e) { console.log('presence failed', String(e)) }
   }
 
-  private unseat(seat: number, reason?: 'reset') {
+  /** 这条连接是座位上的哪个人（以前的连接没记口令，算坐下的那个） */
+  private personOf(data: RoomData, who: PlayerWho): SeatData | undefined {
+    const s = data.seats[who.seat]
+    if (!s || s.token === null) return undefined
+    if (!who.token || who.token === s.token) return s
+    return s.mates?.find((m) => m.token === who.token)
+  }
+
+  /** 连接 w 是不是座位上的这个人 */
+  private isPerson(data: RoomData, w: Who, seat: number, token: string | null): boolean {
+    return w.role === 'player' && w.seat === seat && (w.token ?? data.seats[seat]?.token) === token
+  }
+
+  /** 一个人离开座位：一起坐的人留着；坐下的那个走了，一起坐的顶上 */
+  private removePerson(data: RoomData, seat: number, token: string | null) {
+    const s = data.seats[seat]
+    if (!s || s.token === null) return
+    if (!token || token === s.token) {
+      const [next, ...rest] = s.mates ?? []
+      data.seats[seat] = next ? { ...next, ...(rest.length ? { mates: rest } : {}) } : { token: null, name: '' }
+    } else {
+      const mates = (s.mates ?? []).filter((m) => m.token !== token)
+      if (mates.length) s.mates = mates
+      else delete s.mates
+    }
+  }
+
+  /** 结束时就坐着、现在还坐着的人（一个座位两个人算两个） */
+  private seatedPlayers(data: RoomData): SeatData[] {
+    const played = this.playedEnd(data)
+    return data.seats.flatMap(peopleOf).filter((s) => s.token && played(s.token))
+  }
+
+  /** 把坐在某个座位上的人请下去（变回没入座）；给了 token 只请这一个人 */
+  private unseat(seat: number, reason?: 'reset', token?: string, primary?: string | null) {
     for (const ws of this.sockets()) {
       const w = this.who(ws)
-      if (w.role === 'player' && w.seat === seat) {
+      if (w.role === 'player' && w.seat === seat && (!token || (w.token ?? primary) === token)) {
         ws.serializeAttachment({ role: 'guest' } satisfies Who)
         this.send(ws, reason ? { type: 'kicked', reason } : { type: 'kicked' })
       }
     }
   }
 
-  /** 这个座位的人现在有没有在看页面（在看就不用推送） */
-  private watching(seat: number): boolean {
+  /** 座位上的这个人现在有没有在看页面（在看就不用推送） */
+  private watching(data: RoomData, seat: number, token: string | null): boolean {
     return this.sockets().some((ws) => {
       const w = this.who(ws)
-      return w.role === 'player' && w.seat === seat && !w.hidden
+      return this.isPerson(data, w, seat, token) && !(w as PlayerWho).hidden
     })
   }
 
-  /** 给不在看页面的人推送一条提醒；订阅失效了就删掉 */
+  /** 给这个座位上不在看页面的人推送一条提醒（两个人坐一起就各推各的）；订阅失效了就删掉 */
   private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' | 'ended' = 'nudge') {
-    const sub = data.seats[seat]?.push
-    if (!sub || this.watching(seat) || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
-    const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
-      .then(async (gone) => {
-        if (gone && data.seats[seat]?.push?.endpoint === sub.endpoint) {
-          delete data.seats[seat].push
-          await this.save()
-        }
-      })
-      .catch((e) => console.log('push failed', String(e)))
-    this.ctx.waitUntil(task)
+    if (!this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
+    for (const p of peopleOf(data.seats[seat])) {
+      const sub = p.push
+      if (!sub || this.watching(data, seat, p.token)) continue
+      const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
+        .then(async (gone) => {
+          if (gone && p.push?.endpoint === sub.endpoint) {
+            delete p.push
+            await this.save()
+          }
+        })
+        .catch((e) => console.log('push failed', String(e)))
+      this.ctx.waitUntil(task)
+    }
   }
 
   /** 玩家找说书人：说书人没在看页面时推送提醒；订阅失效了就删掉 */
@@ -1055,14 +1140,15 @@ export class Room extends DurableObject<Env> {
           return
         }
         if (msg.seatToken) {
-          const seat = data.seats.findIndex((s) => s.token === msg.seatToken)
+          const seat = data.seats.findIndex((s) => peopleOf(s).some((p) => p.token === msg.seatToken))
           if (seat < 0) {
             this.send(ws, { type: 'error', code: 'bad-token', message: '说书人把你移出了座位，请重新选座位' })
             this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
             return
           }
-          ws.serializeAttachment({ role: 'player', seat } satisfies Who)
-          this.send(ws, { type: 'seated', seat, name: data.seats[seat].name, seatToken: msg.seatToken })
+          const me = peopleOf(data.seats[seat]).find((p) => p.token === msg.seatToken)!
+          ws.serializeAttachment({ role: 'player', seat, token: msg.seatToken } satisfies Who)
+          this.send(ws, { type: 'seated', seat, name: me.name, seatToken: msg.seatToken })
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
           this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
@@ -1106,21 +1192,32 @@ export class Room extends DurableObject<Env> {
         }
         // 坐回自己的座位：昵称一样、原来那台手机已经不在线（比如 iPhone 从 Safari 换到主屏幕）
         const name = String(msg.name ?? '').trim().slice(0, 20)
-        const seatOnline = this.sockets(ws).some((x) => { const w = this.who(x); return w.role === 'player' && w.seat === seat })
-        const reclaim = data.seats[seat].token !== null && name !== '' && data.seats[seat].name.trim() === name && !seatOnline
-        if (data.seats[seat].token !== null && !reclaim) {
-          this.send(ws, { type: 'error', code: 'seat-taken', message: `${seat + 1}号已经有人了` })
+        const target = data.seats[seat]
+        const people = peopleOf(target)
+        const online = (p: SeatData) => this.sockets(ws).some((x) => this.isPerson(data, this.who(x), seat, p.token))
+        const back = name !== '' ? people.find((p) => p.name.trim() === name && !online(p)) : undefined
+        // 和坐着的人一起坐：说书人开了，还没坐满，不是自己已经坐着的座位
+        const share = !back && people.length > 0 && msg.share === true && !!data.shareSeats && people.length < MAX_PER_SEAT && !(who.role === 'player' && who.seat === seat)
+        if (people.length && !back && !share) {
+          const full = msg.share === true && !!data.shareSeats
+          this.send(ws, { type: 'error', code: 'seat-taken', message: full ? `${seat + 1}号已经坐满了` : `${seat + 1}号已经有人了` })
           this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
           return
         }
-        // 换座位：先让出原来的；旁观的人入座了就不再旁观
-        if (who.role === 'player') data.seats[who.seat] = { token: null, name: '' }
+        // 换座位：先让出原来的（一起坐的人留着）；旁观的人入座了就不再旁观
+        if (who.role === 'player') this.removePerson(data, who.seat, this.personOf(data, who)?.token ?? null)
         if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
         const seatToken = crypto.randomUUID()
-        data.seats[seat] = { token: seatToken, name: String(msg.name ?? '').slice(0, 20) }
+        const nick = String(msg.name ?? '').slice(0, 20)
+        const cur = data.seats[seat]
+        const again = back ? peopleOf(cur).find((p) => p.token === back.token) : undefined
+        if (again === cur) data.seats[seat] = { token: seatToken, name: nick, ...(cur.mates?.length ? { mates: cur.mates } : {}) }
+        else if (again) cur.mates = cur.mates!.map((m) => (m === again ? { token: seatToken, name: nick } : m))
+        else if (cur.token === null) data.seats[seat] = { token: seatToken, name: nick }
+        else cur.mates = [...(cur.mates ?? []), { token: seatToken, name: nick }]
         await this.save()
-        ws.serializeAttachment({ role: 'player', seat } satisfies Who)
-        this.send(ws, { type: 'seated', seat, name: data.seats[seat].name, seatToken })
+        ws.serializeAttachment({ role: 'player', seat, token: seatToken } satisfies Who)
+        this.send(ws, { type: 'seated', seat, name: nick, seatToken })
         this.send(ws, this.inboxMsg(data, seat))
         this.send(ws, { type: 'script', script: data.script ?? null })
         this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
@@ -1196,11 +1293,10 @@ export class Room extends DurableObject<Env> {
           return
         }
         if (who.role !== 'player') return
-        if (sub && pushAllowed(sub)) {
-          data.seats[who.seat].push = keepSub(sub)
-        } else {
-          delete data.seats[who.seat].push
-        }
+        const me = this.personOf(data, who)
+        if (!me) return
+        if (sub && pushAllowed(sub)) me.push = keepSub(sub)
+        else delete me.push
         await this.save(false)
         return
       }
@@ -1228,21 +1324,23 @@ export class Room extends DurableObject<Env> {
         const seat = who.seat
         const user = msg.token ? await this.accounts.verify(String(msg.token)) : null
         // 等账号查完，座位可能已经换人了
-        if (this.who(ws).role !== 'player' || !data.seats[seat]?.token) return
-        const prev = data.seats[seat].userId
-        const prevAvatar = data.seats[seat].avatar
-        if (user) data.seats[seat].userId = user.id
-        else delete data.seats[seat].userId
-        if (user?.avatar) data.seats[seat].avatar = user.avatar
-        else delete data.seats[seat].avatar
+        const now = this.who(ws)
+        const me = now.role === 'player' && now.seat === seat ? this.personOf(data, now) : undefined
+        if (!me) return
+        const prev = me.userId
+        const prevAvatar = me.avatar
+        if (user) me.userId = user.id
+        else delete me.userId
+        if (user?.avatar) me.avatar = user.avatar
+        else delete me.avatar
         await this.save(false)
-        if (prevAvatar !== data.seats[seat].avatar) this.broadcastRoom(data)
+        if (prevAvatar !== me.avatar) this.broadcastRoom(data)
         if (prev && prev !== user?.id) await this.presence(prev, data.code, null)
         await this.presence(user?.id, data.code, 'player')
         this.send(ws, { type: 'account', username: user?.username ?? null })
         // 游戏结束以后才登录：这一局也记进去。只记结束时就坐在这个座位上的人（同一个座位口令），结束后才坐下的人没打这局
-        const atEnd = data.endSeats?.seats[seat]
-        if (user && data.ended && (!data.endSeats || atEnd?.token === data.seats[seat].token)) {
+        const atEnd = peopleOf(data.endSeats?.seats[seat]).find((p) => p.token === me.token)
+        if (user && data.ended && (!data.endSeats || atEnd)) {
           if (atEnd) { atEnd.userId = user.id; await this.save(false) }
           const raw = await this.ctx.storage.get<string>('final')
           if (raw) {
@@ -1257,7 +1355,7 @@ export class Room extends DurableObject<Env> {
 
       case 'mvpVote': {
         if (who.role !== 'player' || !data.ended || data.mvp?.result) return
-        const token = data.seats[who.seat]?.token
+        const token = this.personOf(data, who)?.token
         if (!token) return
         const votes = { ...(data.mvp?.votes ?? {}) }
         // 投了就不能改（2026-12-12 用户定的：玩家点“确认”才投，投完锁住），再发来的只回他投的是谁
@@ -1268,8 +1366,7 @@ export class Room extends DurableObject<Env> {
         data.mvp = { votes }
         this.send(ws, { type: 'mvpPick', seat: pick })
         // 打了这局、还坐着的人都投了就公布
-        const played = this.playedEnd(data)
-        const total = data.seats.filter((s) => s.token && played(s.token)).length
+        const total = this.seatedPlayers(data).length
         if (total > 0 && this.mvpVotes(data).length >= total) { await this.revealMvp(data); return }
         await this.save()
         this.broadcastRoom(data)
@@ -1292,7 +1389,7 @@ export class Room extends DurableObject<Env> {
 
       case 'rateHost': {
         if (who.role !== 'player' || !data.ended || data.ratingClosed) return
-        const token = data.seats[who.seat]?.token
+        const token = this.personOf(data, who)?.token
         if (!token) return
         const rating = { ...(data.rating ?? {}) }
         // 评过就不能改（和 MVP 一样，点“确认”才发）
@@ -1301,8 +1398,7 @@ export class Room extends DurableObject<Env> {
         rating[token] = !!msg.up
         data.rating = rating
         // 打了这局、还坐着的人都评了就自动公布（和 MVP 一样；评了不能改，结果不会再变）
-        const played = this.playedEnd(data)
-        const seated = data.seats.filter((s) => s.token && played(s.token))
+        const seated = this.seatedPlayers(data)
         if (seated.length > 0 && seated.every((s) => rating[s.token!] !== undefined)) data.ratingClosed = true
         await this.save()
         this.send(ws, { type: 'ratePick', up: rating[token] })
@@ -1312,7 +1408,7 @@ export class Room extends DurableObject<Env> {
 
       case 'achievements': {
         if (who.role !== 'player' || !data.ended) return
-        const token = data.seats[who.seat]?.token
+        const token = this.personOf(data, who)?.token
         if (!token || !Array.isArray(msg.list)) return
         const list = cleanNotes(msg.list)
         data.achievements = { ...(data.achievements ?? {}), [token]: list }
@@ -1404,6 +1500,15 @@ export class Room extends DurableObject<Env> {
       }
 
       // ——— 旁观 ———
+      case 'shareSeats': {
+        if (who.role !== 'host' || !!data.shareSeats === !!msg.on) return
+        if (msg.on) data.shareSeats = true
+        else delete data.shareSeats
+        await this.save(false)
+        this.broadcastRoom(data)
+        return
+      }
+
       case 'watchGrimoire': {
         if (who.role !== 'host') return
         data.watchGrimoire = !!msg.allow
@@ -1440,9 +1545,10 @@ export class Room extends DurableObject<Env> {
 
       case 'leave': {
         if (who.role !== 'player') return
-        await this.presence(data.seats[who.seat]?.userId, data.code, null)
-        data.seats[who.seat] = { token: null, name: '' }
-        this.dropAsks(data, who.seat)
+        const me = this.personOf(data, who)
+        await this.presence(me?.userId, data.code, null)
+        this.removePerson(data, who.seat, me?.token ?? null)
+        if (data.seats[who.seat]?.token === null) this.dropAsks(data, who.seat)
         await this.save()
         ws.serializeAttachment({ role: 'guest' } satisfies Who)
         this.broadcastRoom(data)
@@ -1455,7 +1561,11 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host') return
         const count = Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count)))
         const changed = count !== data.seats.length
-        for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) { this.unseat(i); await this.presence(data.seats[i].userId, data.code, null) }
+        for (let i = count; i < data.seats.length; i++) {
+          if (!data.seats[i].token) continue
+          this.unseat(i)
+          for (const p of peopleOf(data.seats[i])) await this.presence(p.userId, data.code, null)
+        }
         data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
         await this.save(changed)
         this.broadcastRoom(data)
@@ -1607,7 +1717,7 @@ export class Room extends DurableObject<Env> {
         const seat = Math.floor(msg.seat)
         if (!(seat >= 0 && seat < data.seats.length)) return
         this.unseat(seat)
-        await this.presence(data.seats[seat].userId, data.code, null)
+        for (const p of peopleOf(data.seats[seat])) await this.presence(p.userId, data.code, null)
         data.seats[seat] = { token: null, name: '' }
         this.dropAsks(data, seat)
         await this.save()

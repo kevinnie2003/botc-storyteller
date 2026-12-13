@@ -157,6 +157,11 @@ export interface SeatInfo {
   online: boolean
   /** 坐在这里的人登录了账号、挑了默认头像（account/avatars.tsx 的编号） */
   avatar?: string
+  /**
+   * 两个人坐同一个座位（说书人在设置里开了“允许两个人坐同一个座位”）：每个人的昵称。
+   * 只有一个人时没有；name 是合起来的（“小明、小红”），显示用 name 就行
+   */
+  names?: string[]
 }
 
 export type Winner = 'good' | 'evil'
@@ -746,6 +751,8 @@ export interface RoomInfo {
   spectators?: SpectatorInfo[]
   /** 说书人允许旁观的人看魔典 */
   watchGrimoire?: boolean
+  /** 说书人允许两个人坐同一个座位 */
+  shareSeats?: boolean
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
 }
@@ -793,7 +800,8 @@ export type ClientMessage =
   | { type: 'hello'; hostToken?: string; seatToken?: string; watchToken?: string; gameId?: string; reset?: true }
   | { type: 'ping' }
   // 玩家（还没入座）
-  | { type: 'claim'; seat: number; name: string }
+  /** share：和已经坐在这里的人一起坐（说书人开了 shareSeats 才行） */
+  | { type: 'claim'; seat: number; name: string; share?: boolean }
   /** 旁观（不入座，不能发言、投票）；说书人允许了才看得到魔典 */
   | { type: 'watch'; name: string }
   | { type: 'unwatch' }
@@ -844,6 +852,8 @@ export type ClientMessage =
   | { type: 'groupAnswer'; id: string; ok: boolean }
   /** 允许旁观的人看魔典；允许时说书人把魔典、夜晚顺序、记录随时发过来（grimoireLive） */
   | { type: 'watchGrimoire'; allow: boolean }
+  /** 允许两个人坐同一个座位（人多时两个人玩同一个角色）；关掉以后已经一起坐的不动 */
+  | { type: 'shareSeats'; on: boolean }
   | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory }
   | { type: 'unwatchKick'; id: string }
   | { type: 'close' }

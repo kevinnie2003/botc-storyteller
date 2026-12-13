@@ -55,4 +55,18 @@ describe('每局开始清空笔记', () => {
     // 上一局写的照样清
     expect(notesReset(`ABCD ${old}`, room('第2天', T), SETUP, old + 600_000).clear).toBe(true)
   })
+  it('笔记是在别的房间写的：不管开始时间、改动时刻，都是上一局的，清掉', () => {
+    // 昨天在 WXYZ 写的、没记改动时刻（记改动时刻以前的版本写的），今天进了 ABCD
+    expect(notesReset(`WXYZ ${T - 86_400_000}`, room('第1天', T), SETUP, null)).toEqual({ mark: `ABCD ${T}`, clear: true })
+    // 记了是哪个房间写的：配版时进了新房间也清
+    expect(notesReset('', room(SETUP), SETUP, null, 'WXYZ')).toEqual({ clear: true })
+    // 说书人那边没发计时也清
+    expect(notesReset(`WXYZ ${T}`, { ...room('第一夜'), timer: null }, SETUP, null).clear).toBe(true)
+    // 同一个房间写的不因为这条清
+    expect(notesReset(`ABCD ${T}`, room('第2夜', T + 8000), SETUP, null, 'ABCD')).toEqual({ clear: false })
+    // 回到结束了的旧房间看结算：不清现在这局的笔记
+    expect(notesReset(`ABCD ${T}`, { ...room('第3天', T - 86_400_000, 'WXYZ'), ended: { winner: 0 } as never }, SETUP, null, 'ABCD').clear).toBe(false)
+    // 还不知道阶段时先不动
+    expect(notesReset(`WXYZ ${T}`, room(''), SETUP, null, 'WXYZ')).toEqual({ clear: false })
+  })
 })

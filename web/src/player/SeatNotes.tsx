@@ -28,7 +28,7 @@ function read(code: string): Record<number, SeatNote> {
 }
 function write(code: string, seats: Record<number, SeatNote>) {
   try { localStorage.setItem(KEY, JSON.stringify({ code, seats } satisfies Saved)) } catch { /* 存不了就算了 */ }
-  noteEdited(usePlayer.getState().clockOffset)
+  noteEdited(usePlayer.getState().clockOffset, code)
 }
 
 /**

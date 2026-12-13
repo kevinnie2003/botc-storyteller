@@ -831,3 +831,81 @@ describe('房间过期', () => {
     expect(await info(code)).toBe(404)
   })
 })
+
+describe('两个人坐同一个座位', () => {
+  /** 新开一个人，和坐着的人一起坐 */
+  async function share(code: string, seat: number, name: string) {
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat, name, share: true })
+    return p
+  }
+
+  it('说书人没开就坐不下；开了以后能一起坐，最多两个人，名字合起来显示', async () => {
+    const { code, host, players } = await openRoom(2)
+    const a = await share(code, 0, '小红')
+    await a.waitFor('error', (m) => m.code === 'seat-taken')
+    expect(a.log.some((m) => m.type === 'seated')).toBe(false)
+
+    host.send({ type: 'shareSeats', on: true })
+    await players[0].waitFor('room', (m) => !!m.room.shareSeats)
+    const b = await share(code, 0, '小红')
+    expect((await b.waitFor('seated')).seat).toBe(0)
+    const room = await host.waitFor('room', (m) => !!m.room.seats[0].names)
+    expect(room.room.seats[0]).toMatchObject({ taken: true, name: '玩家1、小红', names: ['玩家1', '小红'] })
+
+    // 坐满了
+    const c = await share(code, 0, '小刚')
+    expect((await c.waitFor('error', (m) => m.code === 'seat-taken')).message).toBe('1号已经坐满了')
+
+    // 关掉以后已经一起坐的不动
+    host.send({ type: 'shareSeats', on: false })
+    await host.waitFor('room', (m) => !m.room.shareSeats)
+    expect(host.room()?.seats[0].names).toEqual(['玩家1', '小红'])
+  })
+
+  it('发给这个座位的两个人都收到，谁回都算；一个人走了另一个留着', async () => {
+    const { code, host, players } = await openRoom(2)
+    host.send({ type: 'shareSeats', on: true })
+    await host.waitFor('room', (m) => !!m.room.shareSeats)
+    const b = await share(code, 0, '小红')
+    await b.waitFor('seated')
+    send(host, [{ id: 'm1', seat: 0, kind: 'ask', text: '你要发动吗' }])
+    await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'm1'))
+    await b.waitFor('inbox', (m) => m.messages.some((x) => x.id === 'm1'))
+    b.send({ type: 'reply', id: 'm1', text: '发动' })
+    await host.waitFor('host', (m) => m.messages.some((x) => x.id === 'm1' && x.reply === '发动'))
+
+    // 先坐下的走了，一起坐的顶上
+    const since = host.log.length
+    players[0].send({ type: 'leave' })
+    const left = await host.waitFor('room', (m) => !m.room.seats[0].names, since)
+    expect(left.room.seats[0]).toMatchObject({ taken: true, name: '小红' })
+    // 他刷新页面还认得
+    const seatToken = (await b.waitFor('seated')).seatToken
+    const again = await connect(code)
+    again.send({ type: 'hello', seatToken })
+    expect((await again.waitFor('seated')).name).toBe('小红')
+  })
+
+  it('两个人各投各的 MVP、各评各的，都投完才公布', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    host.send({ type: 'shareSeats', on: true })
+    await host.waitFor('room', (m) => !!m.room.shareSeats)
+    const b = await share(code, 1, '小红')
+    await b.waitFor('seated')
+    await host.settle()
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    expect(host.room()?.ended?.mvp).toEqual({ voted: 0, total: 3 })
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    players[1].send({ type: 'mvpVote', seat: 0 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 2)
+    expect(host.room()?.ended?.mvp?.winners).toBeUndefined()
+    b.send({ type: 'mvpVote', seat: 0 })
+    const done = await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect(done.room.ended?.mvp?.counts).toEqual([2, 1])
+    b.send({ type: 'rateHost', up: true })
+    expect((await b.waitFor('ratePick')).up).toBe(true)
+  })
+})

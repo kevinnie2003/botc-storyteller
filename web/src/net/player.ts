@@ -220,7 +220,7 @@ function onMessage(msg: ServerMessage) {
     }
     case 'error': {
       // 中转写的是中文，这里翻译；“几号已经有人了”带座位号，按 code 认
-      const error = msg.code === 'seat-taken' && lastClaim >= 0 ? t('{n}号已经有人了', { n: lastClaim + 1 }) : t(msg.message)
+      const error = msg.code === 'seat-taken' && lastClaim >= 0 ? (lastShare ? t('{n}号已经坐满了', { n: lastClaim + 1 }) : t('{n}号已经有人了', { n: lastClaim + 1 })) : t(msg.message)
       if (msg.code === 'bad-token') {
         seatToken = ''
         writeSaved(null)
@@ -255,11 +255,14 @@ export function joinRoom(code: string) {
 
 /** 最后点的座位（中转说“几号已经有人了”时用） */
 let lastClaim = -1
+let lastShare = false
 
-export function claimSeat(seat: number, name: string) {
+/** share：和已经坐在这里的人一起坐（说书人在设置里允许了两个人坐同一个座位） */
+export function claimSeat(seat: number, name: string, share = false) {
   lastClaim = seat
+  lastShare = share
   set({ error: '' })
-  socket?.send({ type: 'claim', seat, name })
+  socket?.send({ type: 'claim', seat, name, ...(share ? { share: true } : {}) })
 }
 
 /** 旁观：不入座，不能发言、投票；说书人允许了才看得到魔典 */

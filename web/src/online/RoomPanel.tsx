@@ -15,7 +15,7 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazy(() => import('../account/Friends').then((m) => ({ default: m.InviteFriends })))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
@@ -236,6 +236,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 })}
               </div>
             </STSection>
+
+            <ShareSeats />
 
             <Spectators />
 
@@ -489,7 +491,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
             {g.lines.map((l, i) => (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
                 {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
-                <div style={{
+                <div className="selectable-text" style={{
                   ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                   border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--mainbg)',
                 }}>{l.text}</div>
@@ -836,7 +838,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, roomSeats?.[m.from]?.name)}</span> : null}
-              <span style={{
+              <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                 background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
               }}>{m.text}</span>
@@ -850,6 +852,21 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>
+  )
+}
+
+/** 两个人坐同一个座位（人多时两个人玩同一个角色）：存在房间里，关掉后已经一起坐的不动 */
+function ShareSeats() {
+  const on = useHost((s) => !!s.room?.shareSeats)
+  return (
+    <STSection title={t('同座位')}>
+      <STRow title={t('允许两个人坐同一个座位')} hint={t('人多时两个人玩同一个角色：玩家选座位时能和已经坐着的人一起坐，两个人的手机都收到这个座位的信息，谁回都算。')}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <STChoice selected={on} onClick={() => setShareSeats(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
+          <STChoice selected={!on} onClick={() => setShareSeats(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
+        </div>
+      </STRow>
+    </STSection>
   )
 }
 
