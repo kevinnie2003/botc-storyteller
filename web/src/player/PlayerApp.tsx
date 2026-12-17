@@ -30,7 +30,7 @@ import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { phaseText } from '../game/phase'
 import { deathCauseText, PhaseBanner } from './PhaseBanner'
 import { defaultSetup } from '../game/defaultSetup'
-import { t } from '../i18n'
+import { isEnglish, t } from '../i18n'
 
 const teamColor: Record<string, string> = {
   townsfolk: 'var(--townsfolk)', outsider: 'var(--outsider)', minion: 'var(--minion)', demon: 'var(--demon)',
@@ -507,10 +507,18 @@ function SeatScreen() {
           {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
           {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-            <button style={bigButton(false)} onClick={() => {
-              try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
-              watchRoom(name.trim())
-            }}>{t('旁观')}</button>
+            {/* 旁观能看到魔典，先让他确认自己不在这局里（2026-12-16 用户要的） */}
+            <button style={bigButton(false)} onClick={() => showAlert({
+              title: t('确认你不在这局游戏里？'),
+              message: t('说书人允许后，旁观能看到魔典。这局里的玩家不能用旁观偷看魔典，一经发现，严肃处理。'),
+              buttons: [{ label: t('取消'), role: 'cancel' }, {
+                label: t('我不在游戏中'),
+                action: () => {
+                  try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
+                  watchRoom(name.trim())
+                },
+              }],
+            })}>{t('旁观')}</button>
             <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能投票；能和说书人、其他旁观的人聊天，说书人允许后能看魔典、夜晚顺序和记录')}</div>
           </div>
         </div>
@@ -545,7 +553,8 @@ function WatchScreen() {
           </div>
         </div>
         <WatchChatButton onClick={() => setShowChat(true)} />
-        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button>
+        {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
+        {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
         {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>}
       </div>
@@ -570,10 +579,13 @@ function WatchScreen() {
             </div>
           </>
         ) : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
-            <SFIcon name="eye" size={56} />
-            <div style={rounded(24, 900)}>{t('正在旁观')}</div>
-            <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序和记录')}</div>
+          // 说书人还没允许看魔典：先看玩家列表（谁坐哪、谁死了、有没有死人票），和玩家看到的一样（2026-12-16 用户要的）
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2px dashed color-mix(in srgb, var(--ink) 40%, transparent)', flexShrink: 0 }}>
+              <SFIcon name="eye" size={24} />
+              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序和记录')}</span>
+            </div>
+            <PlayersList />
           </div>
         )}
       </div>
@@ -1479,13 +1491,6 @@ const statBox: React.CSSProperties = {
 }
 
 function PlayersPage({ onClose }: { onClose: () => void }) {
-  const room = usePlayer((s) => s.room)
-  const mySeat = usePlayer((s) => s.seat)
-  const travelers = usePlayer((s) => s.script?.travelerSeats ?? 0)
-  const seats = room?.seats ?? []
-  // 场上活着几个（说书人还没同步死活时 alive 是空的，算全活）
-  const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
-  const setup = defaultSetup(seats.length - travelers)
   return (
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -1494,15 +1499,32 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
+      <PlayersList />
+    </div>
+  )
+}
+
+/** 玩家列表的内容：活着几个、默认配置，下面每个座位一行（谁坐着、死了没、死人票）。玩家列表页和没被允许看魔典的旁观页共用 */
+function PlayersList() {
+  const room = usePlayer((s) => s.room)
+  const mySeat = usePlayer((s) => s.seat)
+  const travelers = usePlayer((s) => s.script?.travelerSeats ?? 0)
+  const seats = room?.seats ?? []
+  // 场上活着几个（说书人还没同步死活时 alive 是空的，算全活）
+  const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
+  const setup = defaultSetup(seats.length - travelers)
+  return (
+    <>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         <div style={statBox}>
           <span style={rounded(13, 700)}>{t('场上活着')}</span>
           <span style={rounded(22, 900)}>{t('{a} / {n} 人', { a: alive, n: seats.length })}</span>
         </div>
         {setup ? (
-          <div style={{ ...statBox, flex: 1.6 }}>
+          // 英文的类型名长（Townsfolk、Outsider），这一格放宽一点，左边“场上活着”只写“6 / 8”用不了那么宽
+          <div style={{ ...statBox, flex: isEnglish ? 2.4 : 1.6 }}>
             <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{travelers ? t('默认配置（+{n} 旅行者）', { n: travelers }) : t('默认配置')}</span>
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: isEnglish ? 8 : 4 }}>
               {[t('镇民'), t('外来者'), t('爪牙'), t('恶魔')].map((label, k) => (
                 <span key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
                   <span style={rounded(22, 900)}>{setup[k]}</span>
@@ -1543,7 +1565,7 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
           )
         })}
       </div>
-    </div>
+    </>
   )
 }
 
