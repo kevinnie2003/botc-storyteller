@@ -122,6 +122,8 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   let alertMessage = ''
   let writtenMinion = 0
   let writtenDemon = 0
+  // 写在角色身上的相克（官方剧本工具的写法 jinxes: [{ id, reason }]），等角色都读完再对名字
+  const roleJinxes: { from: string; id: string; reason: string }[] = []
   minionInfo.characterName = t('所有爪牙')
   minionInfo.reminder = t('如果有七名或更多玩家，唤醒所有爪牙：展示“他是恶魔”信息标记。指向恶魔。')
   demonInfo.characterName = t('恶魔')
@@ -179,7 +181,20 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
       const remindersGlobal = Array.isArray(item.remindersGlobal) ? (item.remindersGlobal as unknown[]).filter((x): x is string => typeof x === 'string') : []
       allReminders.push(...reminders.map((e) => makeReminder(name, e, team2Int(team), false)))
       allReminders.push(...remindersGlobal.map((e) => makeReminder(name, e, team2Int(team), true)))
+      for (const j of Array.isArray(item.jinxes) ? (item.jinxes as Record<string, unknown>[]) : []) {
+        if (j && typeof j === 'object' && typeof j.id === 'string' && typeof j.reason === 'string' && j.reason.trim()) roleJinxes.push({ from: name, id: j.id, reason: j.reason.trim() })
+      }
     }
+  }
+
+  // 同一条相克剧本里常常两种写法都有（单独一条 + 写在角色身上），只留一条
+  const pairKey = (a: string, b: string) => [a, b].sort().join('&')
+  const pairs = new Set(jinxList.filter((j) => j.type === 1).map((j) => { const [a, b = ''] = j.name.split(/\s*[&＆]\s*/); return pairKey(a.trim(), b.trim()) }))
+  for (const j of roleJinxes) {
+    const other = characters.find((c) => c.id === j.id)
+    if (!other || pairs.has(pairKey(j.from, other.name)) || jinxList.some((x) => x.description === j.reason)) continue
+    pairs.add(pairKey(j.from, other.name))
+    jinxList.push({ name: `${j.from} & ${other.name}`, imageURL: '', type: 1, description: j.reason })
   }
 
   const [minionDefault, demonDefault] = expanded ? [officialMinionInfo, officialDemonInfo] : defaultInfoOrder(characters)

@@ -26,6 +26,20 @@ describe('读剧本', () => {
     expect(s.allReminders.some((r) => r.effect === '受伤')).toBe(true)
   })
 
+  it('写在角色身上的相克（jinxes）也认；和单独一条的重复时只留一条', () => {
+    const a = { ...role('浪人', 'townsfolk'), id: 'x_langren', jinxes: [{ id: 'x_zuolun', reason: '第一条' }, { id: 'x_meiyou', reason: '对不上的不要' }] }
+    const b = { ...role('上膛左轮', 'demon'), id: 'x_zuolun', jinxes: [{ id: 'x_zhenjie', reason: '第二条' }] }
+    const c = { ...role('贞洁者', 'townsfolk'), id: 'x_zhenjie' }
+    expect(loadGameData([a, b, c]).jinxList).toEqual([
+      { name: '浪人 & 上膛左轮', imageURL: '', type: 1, description: '第一条' },
+      { name: '上膛左轮 & 贞洁者', imageURL: '', type: 1, description: '第二条' },
+    ])
+    // 两种写法都有：单独一条的在前，角色身上那条不再加（名字顺序反过来、文字不一样也算同一对）
+    const both = loadGameData([a, b, c, role('上膛左轮&浪人', 'a jinxed', 0, { ability: '单独写的' })])
+    expect(both.jinxList.map((j) => j.description)).toEqual(['单独写的', '第二条'])
+    expect(both.playableCharacters.slice(0, 3).map((x) => x.name)).toEqual(['浪人', '上膛左轮', '贞洁者'])
+  })
+
   it('所有爪牙、恶魔排在哪：一两位数的编号', () => {
     const names = ['哲学家', '所有爪牙', '告密者', '疯子', '恶魔', '国王', '投毒者']
     const roles = [role('投毒者', 'minion', 17), role('国王', 'townsfolk', 9), role('疯子', 'outsider', 7), role('告密者', 'outsider', 5), role('哲学家', 'townsfolk', 3)]
