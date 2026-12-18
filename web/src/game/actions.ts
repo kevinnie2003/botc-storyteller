@@ -13,6 +13,7 @@ import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
+import { offerSourceTags } from '../overlays/SourceTags'
 
 const shuffled = <T,>(a: T[]): T[] => {
   const r = [...a]
@@ -50,6 +51,8 @@ export function toggleAlive(index: number) {
       allLogs: [...st.allLogs, entry],
     }
   })
+  // 死了的人放在别人身上的标签（“受保护”“中毒”这类）问一下要不要移除、倒置
+  if (!nowAlive) offerSourceTags(index)
   registerUndo(nowAlive ? t('{n} 号已复活', { n: index + 1 }) : t('{n} 号已死亡', { n: index + 1 }), () => {
     setGame((st) => {
       if (index >= st.playersIsAlive.length) return {}

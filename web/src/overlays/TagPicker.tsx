@@ -17,6 +17,8 @@ import { MobilePage } from '../mobile/MobilePage'
 import { MenuPicker, OverlayLayer, PanelHeader, panelHeight, stroke, systemBlue } from './common'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
+import { disablingTag } from '../game/sourceTags'
+import { offerSourceTags } from './SourceTags'
 
 const getImageURL = (name: string, characters: Character[]) => characters.find((c) => c.name === name)?.imageURL ?? ''
 
@@ -64,6 +66,8 @@ export function addSeatReminder(targets: number[], selected: Reminder) {
     playersStates: s.playersStates.map((x, i) => (seats.includes(i) ? [...x, selected] : x)),
     allLogs: [...s.allLogs, ...entries],
   })
+  // 挂上“死亡”“中毒”“醉酒”：他放在别人身上的标签问一下要不要移除、倒置
+  if (disablingTag(selected)) seats.forEach((seat) => offerSourceTags(seat, selected))
   const names = seats.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
   registerUndo(t('已给 {seats} 加上“{effect}”', { seats: names, effect: selected.effect }), () => {
     setGame((st) => ({

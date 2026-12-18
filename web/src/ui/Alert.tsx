@@ -17,6 +17,8 @@ export interface AlertSpec {
   title: string
   message?: string
   buttons?: AlertButton[]
+  /** 写在说明下面的自定义内容（例如一行一个标签的选择） */
+  content?: React.ReactNode
   /** 有输入框的提示（例如自定义倒计时） */
   input?: { placeholder?: string; value: string; inputMode?: 'decimal' | 'text' }
   /** confirmationDialog：按钮竖着排，从下面弹出 */
@@ -93,6 +95,7 @@ export function AlertHost() {
       }}>
         <div style={rounded(21, 900)}>{current.title}</div>
         {current.message ? <div style={{ ...rounded(16), lineHeight: 1.4, opacity: 0.75, whiteSpace: 'pre-wrap' }}>{current.message}</div> : null}
+        {current.content ?? null}
         {current.input ? (
           // 不用 <input>：iPhone 的 Safari 会在上面弹“自动填充联系人”
           <PlainTextArea
