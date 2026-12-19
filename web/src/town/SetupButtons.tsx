@@ -11,7 +11,7 @@ const ink = (pct: number) => `color-mix(in srgb, currentColor ${pct}%, transpare
 const row: React.CSSProperties = { display: 'flex', gap: 10 }
 const pill: React.CSSProperties = {
   ...rounded(17, 800), lineHeight: 1.2, color: 'var(--ink)', minHeight: 56, padding: '10px 12px', flex: '1 1 0', minWidth: 0,
-  background: 'var(--mainbg)', borderRadius: 28, outline: '1px solid var(--line)', outlineOffset: -1.5, textAlign: 'center',
+  background: 'var(--paper)', borderRadius: 28, textAlign: 'center',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
 }
 
@@ -22,8 +22,8 @@ function Tile({ icon, title, hint, main, onClick }: { icon: string; title: strin
       onClick={onClick}
       style={{
         flex: '1 1 0', minWidth: 0, minHeight: 68, padding: '10px 12px', borderRadius: 18, textAlign: 'left', lineHeight: 1.25,
-        display: 'flex', alignItems: 'center', gap: 10, outline: '1px solid var(--line)', outlineOffset: -1.5,
-        background: main ? 'var(--accent)' : 'var(--mainbg)', color: main ? 'var(--accentInk)' : 'var(--ink)',
+        display: 'flex', alignItems: 'center', gap: 10,
+        background: main ? 'var(--accent)' : 'var(--paper)', color: main ? 'var(--accentInk)' : 'var(--ink)',
       }}
     >
       <span style={{ display: 'flex', flexShrink: 0 }}><SFIcon name={icon} size={26} weight="semibold" /></span>
@@ -42,8 +42,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
   const ready = useGame((s) => allDealt(s.playersAssignedCharacters))
   const room = useHost((s) => !!s.code)
   const small: React.CSSProperties = {
-    ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--mainbg)',
-    border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)',
+    ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--panel2)', border: 'none',
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: wide ? 30 : 16, width: '100%', maxWidth: wide ? 560 : undefined }}>

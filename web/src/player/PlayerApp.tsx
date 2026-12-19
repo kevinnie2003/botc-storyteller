@@ -1877,7 +1877,7 @@ function TimerBar() {
     </div>
   )
   return (
-    <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 14, border: '2px solid color-mix(in srgb, var(--ink) 35%, transparent)', flexShrink: 0 }}>
+    <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 14, background: 'var(--panel2)', flexShrink: 0 }}>
       {cell(t('本局'), clock((server - timer.gameStart) / 1000))}
       {cell(timer.night ? t('夜晚') : t('白天'), clock((server - timer.phaseStart) / 1000))}
       {cell(countdown ? t('倒计时') : t('计时器'), clock(shown), timeUp && now % 2000 < 1000)}

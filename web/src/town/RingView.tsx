@@ -77,8 +77,9 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
         onClick={onSelect}
         data-tour={first ? 'card.name' : undefined}
         style={{
-          ...rounded(13, 800), marginTop: -8, position: 'relative', maxWidth: '100%', padding: '2px 8px', borderRadius: 7,
-          background: ink, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25,
+          // 一个词很长的（Washerwoman）字小一点，免得从中间断开
+          ...rounded(longWord(character.name) ? 11.5 : 13, 800), marginTop: -8, position: 'relative', maxWidth: size + 56, padding: '2px 8px', borderRadius: 7,
+          background: ink, color: '#fff', lineHeight: 1.2, textAlign: 'center', overflowWrap: 'break-word', ...twoLines,
           boxShadow: selected ? '0 0 0 2px var(--mainbg), 0 0 0 4px var(--ink)' : undefined, opacity: alive ? 1 : 0.6,
         }}
       >{character.name || t('未分配')}</button>
@@ -87,18 +88,26 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
   )
 }
 
+/** 圆桌上位置窄：长的角色名、标签（英文的 Red Herring、Fortune Teller）在空格处折成最多两行，不截成省略号；
+ *  角色名可以比座位宽一点，标签也留够一个英文单词的宽度，免得单词从中间断开 */
+const twoLines: React.CSSProperties = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }
+/** 角色名里有没有一个词超过 9 个字母（只看拉丁字母，中文本来就短） */
+const longWord = (text: string) => text.split(/\s+/).some((w) => /^[\x20-\x7e]{10,}$/.test(w))
+
 /** 挂在座位朝圈里那一侧的一个标签：来源角色的小图标加字，白底、阵营色的圈，暗处也看得清。点一下出菜单（移除、倒置） */
 function RingTag({ index, i, reminder }: { index: number; i: number; reminder: Reminder }) {
   const hide = useSettings((s) => s.hideTeamColors)
   const characters = useGame((s) => s.characters)
   const press = useChipPress(index, i)
   const ink = hide ? 'var(--muted)' : teamIdInk(reminder.team)
-  const imageURL = getImageURL(reminder.from, characters)
+  // 英文的长单词（Poisoned、Townsfolk）放不下：省掉来源的小图标，字小一点，号码照留着
+  const tight = /[A-Za-z]{7,}/.test(reminder.effect)
+  const imageURL = tight ? '' : getImageURL(reminder.from, characters)
   return (
     <div
       {...press}
       style={{
-        display: 'flex', alignItems: 'center', gap: 3, height: 26, maxWidth: '100%', padding: imageURL ? '0 9px 0 2px' : '0 9px', borderRadius: 999,
+        display: 'flex', alignItems: 'center', gap: 2, minHeight: 26, maxWidth: '100%', padding: imageURL ? '2px 8px 2px 2px' : '2px 8px', borderRadius: 13,
         background: 'var(--paper)', boxShadow: `inset 0 0 0 1.5px ${ink}, 0 2px 6px rgba(0,0,0,.22)`, cursor: 'pointer',
         transform: reminder.isReversed ? 'rotate(180deg)' : undefined,
       }}
@@ -109,7 +118,7 @@ function RingTag({ index, i, reminder }: { index: number; i: number; reminder: R
           <CachedImage url={imageURL} size={20} grayscale={hide} />
         </span>
       ) : null}
-      <span style={{ ...rounded(13, 800), color: ink, lineHeight: 1.2, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reminder.effect}</span>
+      <span style={{ ...rounded(tight ? 12 : 13, 800), color: ink, lineHeight: 1.15, minWidth: 0, overflowWrap: 'break-word', ...twoLines }}>{reminder.effect}</span>
     </div>
   )
 }

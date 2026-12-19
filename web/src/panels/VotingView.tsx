@@ -346,7 +346,7 @@ export function VotingView() {
                 const box = e.currentTarget.parentElement?.parentElement // Scroll 里那层能滚的
                 requestAnimationFrame(() => box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }))
               }}
-              style={{ ...rounded(15, 800), alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 14px', margin: '4px 0 14px', borderRadius: 18, color: 'var(--ink)', border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)' }}
+              style={{ ...rounded(15, 800), alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 14px', margin: '4px 0 14px', borderRadius: 18, color: 'var(--ink)', background: 'var(--panel2)' }}
             >{t('加减票')}<SFIcon name="chevron.down" size={13} weight="bold" /></button>
           ) : (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 10px 16px' }}>

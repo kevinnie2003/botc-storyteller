@@ -296,7 +296,7 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
         )) : <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('说书人还没发剧本，角色列表要等一会儿')}</div>}
         <button
           onClick={() => { onChange(null); onClose() }}
-          style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, border: '2.5px solid var(--warningRed)', color: 'var(--warningRed)' }}
+          style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--warningRed)' }}
         >{t('清除这个座位的标记')}</button>
       </div>
     </div>

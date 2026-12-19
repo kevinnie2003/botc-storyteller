@@ -1,0 +1,2285 @@
+{
+ "errors": [],
+ "save": {
+  "aliveCount": 9,
+  "allLogs": [
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "1号玩家 获得角色 共情者",
+    "message": "获得角色：共情者",
+    "messager": 1,
+    "playerCharacters": [
+     "共情者"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "2号玩家 获得角色 洗衣妇",
+    "message": "获得角色：洗衣妇",
+    "messager": 2,
+    "playerCharacters": [
+     "洗衣妇"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "3号玩家 获得角色 投毒者",
+    "message": "获得角色：投毒者",
+    "messager": 3,
+    "playerCharacters": [
+     "投毒者"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     2
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "4号玩家 获得角色 僧侣",
+    "message": "获得角色：僧侣",
+    "messager": 4,
+    "playerCharacters": [
+     "僧侣"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "5号玩家 获得角色 小恶魔",
+    "message": "获得角色：小恶魔",
+    "messager": 5,
+    "playerCharacters": [
+     "小恶魔"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     3
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "6号玩家 获得角色 占卜师",
+    "message": "获得角色：占卜师",
+    "messager": 6,
+    "playerCharacters": [
+     "占卜师"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "7号玩家 获得角色 管家",
+    "message": "获得角色：管家",
+    "messager": 7,
+    "playerCharacters": [
+     "管家"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     1
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "8号玩家 获得角色 送葬者",
+    "message": "获得角色：送葬者",
+    "messager": 8,
+    "playerCharacters": [
+     "送葬者"
+    ],
+    "playerNumbers": [],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 0
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "------------游戏开始了------------",
+    "message": "游戏开始",
+    "messager": 0,
+    "playerCharacters": [],
+    "playerNumbers": [],
+    "playerTeams": [],
+    "source": "说书人",
+    "type": 8
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "------------第一晚开始了------------",
+    "message": "第一夜",
+    "messager": 0,
+    "playerCharacters": [],
+    "playerNumbers": [],
+    "playerTeams": [],
+    "source": "说书人",
+    "type": 9
+   },
+   {
+    "audioURL": "",
+    "characterName": "占卜师",
+    "logText": "6号玩家 占卜师 获得标签 中毒，来源为：3 投毒者",
+    "message": "中毒",
+    "messager": 6,
+    "playerCharacters": [
+     "占卜师",
+     "投毒者"
+    ],
+    "playerNumbers": [
+     2
+    ],
+    "playerTeams": [
+     0,
+     2
+    ],
+    "source": "投毒者",
+    "type": 1
+   },
+   {
+    "audioURL": "",
+    "characterName": "洗衣妇",
+    "logText": "2号玩家 洗衣妇 获得标签 镇民，来源为：2 洗衣妇",
+    "message": "镇民",
+    "messager": 2,
+    "playerCharacters": [
+     "洗衣妇",
+     "洗衣妇"
+    ],
+    "playerNumbers": [
+     1
+    ],
+    "playerTeams": [
+     0,
+     0
+    ],
+    "source": "洗衣妇",
+    "type": 1
+   },
+   {
+    "audioURL": "",
+    "characterName": "僧侣",
+    "logText": "4号玩家 僧侣 获得标签 主人，来源为：7 管家",
+    "message": "主人",
+    "messager": 4,
+    "playerCharacters": [
+     "僧侣",
+     "管家"
+    ],
+    "playerNumbers": [
+     6
+    ],
+    "playerTeams": [
+     0,
+     1
+    ],
+    "source": "管家",
+    "type": 1
+   },
+   {
+    "audioURL": "",
+    "characterName": "占卜师",
+    "logText": "6号玩家 占卜师 倒置标签 中毒，来源为：投毒者",
+    "message": "中毒",
+    "messager": 6,
+    "playerCharacters": [
+     "占卜师",
+     "投毒者"
+    ],
+    "playerNumbers": [
+     6
+    ],
+    "playerTeams": [
+     0,
+     2
+    ],
+    "source": "投毒者",
+    "type": 15
+   },
+   {
+    "audioURL": "",
+    "characterName": "占卜师",
+    "logText": "6号玩家 占卜师 倒置标签 中毒，来源为：投毒者",
+    "message": "中毒",
+    "messager": 6,
+    "playerCharacters": [
+     "占卜师",
+     "投毒者"
+    ],
+    "playerNumbers": [
+     6
+    ],
+    "playerTeams": [
+     0,
+     2
+    ],
+    "source": "投毒者",
+    "type": 15
+   },
+   {
+    "audioURL": "",
+    "characterName": "僧侣",
+    "logText": "4号玩家 僧侣 失去标签 主人，来源为：管家",
+    "message": "主人",
+    "messager": 4,
+    "playerCharacters": [
+     "僧侣",
+     "管家"
+    ],
+    "playerNumbers": [
+     4
+    ],
+    "playerTeams": [
+     0,
+     1
+    ],
+    "source": "管家",
+    "type": 14
+   },
+   {
+    "audioURL": "",
+    "characterName": "全局",
+    "logText": "添加全局标签：保护，来源为：4 僧侣",
+    "message": "保护",
+    "messager": -20,
+    "playerCharacters": [
+     "僧侣"
+    ],
+    "playerNumbers": [
+     3
+    ],
+    "playerTeams": [
+     0
+    ],
+    "source": "僧侣",
+    "type": 16
+   },
+   {
+    "audioURL": "",
+    "characterName": "全局",
+    "logText": "全局标签倒置：保护，来源为：4 僧侣",
+    "message": "保护",
+    "messager": -10,
+    "playerCharacters": [
+     "僧侣"
+    ],
+    "playerNumbers": [
+     3
+    ],
+    "playerTeams": [
+     0
+    ],
+    "source": "僧侣",
+    "type": 18
+   },
+   {
+    "audioURL": "",
+    "characterName": "共情者",
+    "logText": "1号玩家 共情者 死亡",
+    "message": "",
+    "messager": 1,
+    "playerCharacters": [
+     "共情者"
+    ],
+    "playerNumbers": [
+     1
+    ],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 6
+   },
+   {
+    "audioURL": "",
+    "characterName": "共情者",
+    "logText": "1号玩家 共情者 复活",
+    "message": "",
+    "messager": 1,
+    "playerCharacters": [
+     "共情者"
+    ],
+    "playerNumbers": [
+     1
+    ],
+    "playerTeams": [
+     0
+    ],
+    "source": "说书人",
+    "type": 12
+   },
+   {
+    "audioURL": "",
+    "characterName": "",
+    "logText": "9号玩家 加入游戏",
+    "message": "",
+    "messager": 9,
+    "playerCharacters": [],
+    "playerNumbers": [
+     9
+    ],
+    "playerTeams": [],
+    "source": "说书人",
+    "type": 7
+   }
+  ],
+  "allReminders": [
+   {
+    "effect": "负票",
+    "from": "窃贼",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "3票",
+    "from": "官员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "镇民",
+    "from": "洗衣妇",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "错误",
+    "from": "洗衣妇",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "外来者",
+    "from": "图书管理员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "错误",
+    "from": "图书管理员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "爪牙",
+    "from": "调查员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "错误",
+    "from": "调查员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "干扰项",
+    "from": "占卜师",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "死于今日",
+    "from": "送葬者",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "保护",
+    "from": "僧侣",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "失去能力",
+    "from": "贞洁者",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "失去能力",
+    "from": "猎手",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "主人",
+    "from": "管家",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 1
+   },
+   {
+    "effect": "是酒鬼",
+    "from": "酒鬼",
+    "isGlobal": true,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 1
+   },
+   {
+    "effect": "中毒",
+    "from": "投毒者",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 2
+   },
+   {
+    "effect": "是恶魔",
+    "from": "红唇女郎",
+    "isGlobal": true,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 2
+   },
+   {
+    "effect": "死亡",
+    "from": "小恶魔",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 3
+   },
+   {
+    "effect": "善良",
+    "from": "善良",
+    "isGlobal": true,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 0
+   },
+   {
+    "effect": "邪恶",
+    "from": "邪恶",
+    "isGlobal": true,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 3
+   },
+   {
+    "effect": "负票",
+    "from": "窃贼",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "3票",
+    "from": "官员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "提名善良方",
+    "from": "主教",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "提名邪恶方",
+    "from": "主教",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "失去能力",
+    "from": "法官",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "是学徒",
+    "from": "学徒",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "重获能力",
+    "from": "拾骨人",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "失去能力",
+    "from": "拾骨人",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "死亡",
+    "from": "流莺",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "清醒且健康",
+    "from": "咖啡师",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "行动两次",
+    "from": "咖啡师",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "同伴",
+    "from": "地精",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "醉酒",
+    "from": "刁民",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "不是我",
+    "from": "笑匠",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -1,
+    "team": 4
+   },
+   {
+    "effect": "疯狂",
+    "from": "腹语师",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "哎呀",
+    "from": "失败的上帝",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "庇护",
+    "from": "天使",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "不好的事",
+    "from": "天使",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "不好的事",
+    "from": "地狱藏书员",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "访客",
+    "from": "公爵夫人",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "错误信息",
+    "from": "公爵夫人",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "失去能力",
+    "from": "骗人精",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "被当作其他",
+    "from": "革命者",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "禁止邪恶",
+    "from": "圣洁之魂",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "仅死于处决",
+    "from": "暴风捕手",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "转世重生",
+    "from": "印度教教徒",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   },
+   {
+    "effect": "目标",
+    "from": "异术士",
+    "isGlobal": false,
+    "isReversed": false,
+    "playerId": -2,
+    "team": 5
+   }
+  ],
+  "characters": [
+   {
+    "ability": "你只能使用投票标记投票。死亡的玩家可以将他的投票标记给你，如果他这么做，你会得知他的阵营。你不会中毒和醉酒。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/beggar.png",
+    "name": "乞丐",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "如果你的阵营的一名玩家被处决，你可能会代替他被处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/scapegoat.png",
+    "name": "替罪羊",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/gunslinger.png",
+    "name": "枪手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天他的投票会被算作负数。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/thief.png",
+    "name": "窃贼",
+    "otherNightOrder": 1,
+    "otherNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bureaucrat.png",
+    "name": "官员",
+    "otherNightOrder": 1,
+    "otherNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个镇民角色：这两名玩家之一是该角色。",
+    "firstNightOrder": 32,
+    "firstNightReminder": "展示那个镇民角色标记。指向被你标记“镇民”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/washerwoman.png",
+    "name": "洗衣妇",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个外来者角色：这两名玩家之一是该角色（或者你会得知没有外来者在场）。",
+    "firstNightOrder": 33,
+    "firstNightReminder": "展示那个外来者角色标记。指向被你标记“外来者”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/librarian.png",
+    "name": "图书管理员",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个爪牙角色：这两名玩家之一是该角色（或者你会得知没有爪牙在场）。",
+    "firstNightOrder": 34,
+    "firstNightReminder": "展示那个爪牙角色标记。指向被你标记“爪牙”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/investigator.png",
+    "name": "调查员",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知场上邻座的邪恶玩家有多少对。",
+    "firstNightOrder": 35,
+    "firstNightReminder": "给他展示数字手势来告诉他场上邻座邪恶玩家有多少对。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/chef.png",
+    "name": "厨师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你会得知与你邻近的两名存活的玩家中邪恶玩家的数量。",
+    "firstNightOrder": 36,
+    "firstNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/empath.png",
+    "name": "共情者",
+    "otherNightOrder": 53,
+    "otherNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。会有一名善良玩家始终被你的能力当作恶魔。",
+    "firstNightOrder": 37,
+    "firstNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/fortune_teller.png",
+    "name": "占卜师",
+    "otherNightOrder": 54,
+    "otherNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚*，你会得知今天白天死于处决的玩家的角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/undertaker.png",
+    "name": "送葬者",
+    "otherNightOrder": 56,
+    "otherNightReminder": "如果有玩家今天白天死于处决，唤醒送葬者并对他展示那名玩家的角色标记。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/monk.png",
+    "name": "僧侣",
+    "otherNightOrder": 13,
+    "otherNightReminder": "让僧侣选择除自己外的一名玩家。标记那名玩家被保护。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/ravenkeeper.png",
+    "name": "守鸦人",
+    "otherNightOrder": 42,
+    "otherNightReminder": "如果守鸦人今晚死亡，唤醒他并让他选择一名玩家。对他展示那名玩家的角色标记。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "当你首次被提名时，如果提名你的玩家是镇民，他立刻被处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/virgin.png",
+    "name": "贞洁者",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每局游戏限一次，你可以在白天时公开选择一名玩家：如果他是恶魔，他死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/slayer.png",
+    "name": "猎手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "恶魔的负面能力对你无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/soldier.png",
+    "name": "士兵",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "如果只有三名玩家存活且白天没有人被处决，你的阵营获胜。如果你在夜晚即将死亡，可能会有一名其他玩家代替你死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/mayor.png",
+    "name": "镇长",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。",
+    "firstNightOrder": 38,
+    "firstNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/butler.png",
+    "name": "管家",
+    "otherNightOrder": 55,
+    "otherNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "你不知道你是酒鬼。你以为你是一个镇民角色，但其实你不是。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/drunk.png",
+    "name": "酒鬼",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": true,
+    "team": "outsider"
+   },
+   {
+    "ability": "你可能会被当作邪恶阵营、爪牙角色或恶魔角色，即使你已死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/recluse.png",
+    "name": "陌客",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "如果你死于处决，你的阵营落败。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/saint.png",
+    "name": "圣徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。",
+    "firstNightOrder": 17,
+    "firstNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/poisoner.png",
+    "name": "投毒者",
+    "otherNightOrder": 8,
+    "otherNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "每个夜晚，你能查看魔典。你可能会被当作善良阵营、镇民角色或外来者角色，即使你已死亡。",
+    "firstNightOrder": 48,
+    "firstNightReminder": "将魔典展示给间谍，他想看多久就看多久。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/spy.png",
+    "name": "间谍",
+    "otherNightOrder": 68,
+    "otherNightReminder": "将魔典展示给间谍，他想看多久就看多久。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "如果大于等于五名玩家存活时（旅行者不计算在内）恶魔死亡，你变成那个恶魔。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/scarlet_woman.png",
+    "name": "红唇女郎",
+    "otherNightOrder": 20,
+    "otherNightReminder": "如果红唇女郎今天变成了小恶魔，对她展示“你是”信息标记，和小恶魔角色标记。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "会有额外的外来者在场。[+2 外来者]",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/baron.png",
+    "name": "男爵",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": true,
+    "team": "minion"
+   },
+   {
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式自杀，一名爪牙会变成小恶魔。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/imp.png",
+    "name": "小恶魔",
+    "otherNightOrder": 24,
+    "otherNightReminder": "让小恶魔选择一名玩家。标记那名玩家死亡。如果小恶魔选择了自己：用一个备用的小恶魔标记替换一个存活的爪牙角色标记。让原来的小恶魔重新入睡。唤醒新的小恶魔。对他展示“你是”信息标记，和小恶魔角色标记。",
+    "setup": false,
+    "team": "demon"
+   },
+   {
+    "ability": "你是善良的。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/web/icons/good.png",
+    "name": "善良",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "misc"
+   },
+   {
+    "ability": "你是邪恶的。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/web/icons/evil.png",
+    "name": "邪恶",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "misc"
+   },
+   {
+    "ability": "你是邪恶的。",
+    "firstNightOrder": 20,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/8/85/Mi.png/180px-Mi.png",
+    "name": "爪牙",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "misc"
+   },
+   {
+    "ability": "你是邪恶的。",
+    "firstNightOrder": 30,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/1/18/Di.png/180px-Di.png",
+    "name": "恶魔",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "misc"
+   },
+   {
+    "ability": "只有你和死亡的玩家可以投票，且投票不需要使用投票标记。忽略票数需要过半的要求。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/voudon.png",
+    "name": "巫毒师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "只有说书人可以发起提名。每个白天说书人至少要提名一名你对立阵营的玩家。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bishop.png",
+    "name": "主教",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每局游戏限一次，如果其他玩家发起了提名，你可以选择让本次提名直接执行处决或让投票无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/judge.png",
+    "name": "法官",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，你可以选择至多三对玩家交换座位。玩家不能离开座位私聊。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/matron.png",
+    "name": "女舍监",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "在你的首个夜晚，如果你是善良的，你会获得一个镇民角色的能力；如果你是邪恶的，你会获得一个爪牙角色的能力。",
+    "firstNightOrder": 1.2,
+    "firstNightReminder": "对学徒展示一个镇民或爪牙标记。在魔典中，用那个角色标记代替学徒标记，并在一旁标识该玩家是学徒。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/apprentice.png",
+    "name": "学徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "如果你表现得很有趣，当天你不能被流放。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/deviant.png",
+    "name": "怪咖",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：他重新获得能力直到下个黄昏。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bone_collector.png",
+    "name": "集骨者",
+    "otherNightOrder": 1.4,
+    "otherNightReminder": "集骨者选择不使用能力，或指向一名死亡玩家。放置恢复能力标记提示，并且该玩家当晚可能会因此醒来并使用能力。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，首次处决后，你可以再次发起提名。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/butcher.png",
+    "name": "屠夫",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/harlot.png",
+    "name": "流莺",
+    "otherNightOrder": 1.3,
+    "otherNightReminder": "流莺选择一名玩家，将其唤醒，那名玩家选择同意或拒绝。如果同意，将他的角色标记展示给流莺看。然后说书人可以决定两名玩家是否会一起死去。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，直至下个黄昏，由说书人二选一：1）一名玩家解除并免受醉酒和中毒影响，且会得知正确信息；2）一名玩家的能力可以生效两次。该玩家会得知是哪个效果。",
+    "firstNightOrder": 1.3,
+    "firstNightReminder": "说书人选择一名玩家唤醒，并告诉他触发了咖啡师的什么效果。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/barista.png",
+    "name": "咖啡师",
+    "otherNightOrder": 1.2,
+    "otherNightReminder": "说书人选择一名玩家唤醒，并告诉他触发了咖啡师的什么效果。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "所有玩家得知一名与你阵营相同的玩家。你可以杀死提名他的玩家。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202411/c_2576281040371_3babe7fd.jpg",
+    "name": "侏儒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天限一次，你可以杀死与你邻近的两名存活的玩家中的一名，但需要另一边那个存活的玩家同意。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/gangster.png",
+    "name": "黑帮",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天限一次，你可以公开选择一名其他玩家，让他选择一个非恶魔角色：你可能会获得这个角色的能力，直到下个黎明。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202310/c_4509255308961_63a95d5b.jpg",
+    "name": "叫花子",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "曾在白天粗暴地打断过你的发言的玩家之一会在当晚醉酒，即使你已死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202404/c_8385231943171_9383f742.jpg",
+    "name": "刁民",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，你要选择一名玩家：一名其他玩家会在当晚改变角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://www.bloodstar.xyz/p/SerraEvelyn/yueyeyueyouji/4_yueyeyueyouji.png",
+    "name": "笑匠",
+    "otherNightOrder": 1.5,
+    "otherNightReminder": "用一个不同的角色标记替换任意一个玩家的角色标记。唤醒那名玩家，依次向他展示“你是”提示标记和新的角色标记，然后让他们重新入睡。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "对新玩家的死亡负最大责任的人，可能会遭遇一些不好的事情。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/angel.png",
+    "name": "天使",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每个白天的前两分钟老玩家不能发言。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/buddhist.png",
+    "name": "佛教徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "使用灯神的相克规则。所有玩家都会知道其内容。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/djinn.png",
+    "name": "灯神",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "当说书人宣布安静时，仍在说话的玩家可能会遭遇一些不好的事情。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/hells_librarian.png",
+    "name": "地狱藏书员",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每个白天，三名玩家可以一起拜访你。当晚*，他们会得知他们之中有几个是邪恶的，但其中一人的信息是错的。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/duchess.png",
+    "name": "公爵夫人",
+    "otherNightOrder": 1.5,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每局游戏限一次，一名善良玩家可能会得知“有问题”的信息。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/fibbin.png",
+    "name": "骗人精",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每局游戏限一次，恶魔可以秘密选择一名对立阵营的玩家，所有玩家要表决：这两名玩家中谁的阵营获胜。（平局邪恶阵营获胜）",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/fiddler.png",
+    "name": "小提琴手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "如果大于等于四名玩家存活，每名当前存活的玩家可以公开要求你杀死一名与他阵营相同的玩家（每名玩家限一次）。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/doomsayer.png",
+    "name": "末日预言者",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "公开声明一对邻座玩家本局游戏一直保持同一阵营。每局游戏限一次，他们中的一人可能被当作其他的角色/阵营。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/revolutionary.png",
+    "name": "革命者",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "在初始设置时，可能会额外增加或减少一个外来者。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/sentinel.png",
+    "name": "哨兵",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "游戏过程中邪恶玩家的总数最多能比初始设置多一名。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/spirit_of_ivory.png",
+    "name": "圣洁之魂",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "游戏开始时，你要宣布一个善良角色。如果该角色在场，他只能死于处决，但所有邪恶玩家会在首个夜晚得知他是哪一名玩家。",
+    "firstNightOrder": 2.05,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/stormcatcher.png",
+    "name": "暴风捕手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "恶魔可以在夜晚选择放弃攻击（每局游戏至少一次）。邪恶玩家照常获取初始信息。",
+    "firstNightOrder": 1.9,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/toymaker.png",
+    "name": "玩具匠",
+    "otherNightOrder": 45,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "这个剧本包含有自制角色或自制规则。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/1689518692_197011_1078.png",
+    "name": "私货商人",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每局游戏至少一次，说书人将会出现失误，但会纠正并公开承认自己曾处理有误。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/4/4d/Deusexfiasco_new.png/200px-Deusexfiasco_new.png",
+    "name": "失败的上帝",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "在游戏的最后一天，最幸运的玩家身上会发生一些好的事情。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/web/icons/qilin.png",
+    "name": "麒麟",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "在游戏的最后一天，所有已死亡玩家会重新获得投票标记。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202310/c_5466274308961_88a6d609.jpg",
+    "name": "摆渡人",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "解除所有角色能力在进行选择时的限制条件。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202403/c_4414831380171_0a601ac6.jpg",
+    "name": "赦令承旨",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "最先死亡的四名玩家会立即以相同阵营的旅行者转世重生。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://patchwiki.biligame.com/images/jbzlbwgwjcygf/e/ef/kqlms0w8wp372gvh76lov0c08e6z8m3.png",
+    "name": "印度教教徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "玩家不知道自己的角色和阵营。当他们死亡时才会得知这些信息。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://www.bloodstar.xyz/p/SerraEvelyn/jubushiyi/30_jubushiyi.png",
+    "name": "遗忘之门",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "一名或多名玩家各自拥有一个目标。当达成目标后，他会获得一条正确信息。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://www.bloodstar.xyz/p/SerraEvelyn/zhixianrenwu/_zhixianrenwu.png",
+    "name": "异术士",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "会有重复的善良角色在场。他们也可能是恶魔的伪装。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://patchwiki.biligame.com/images/jbzlbwgwjcygf/b/bc/irnsk5kjolajz8gldu0kbdgmf95z9zp.png",
+    "name": "教皇",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "每个被提名者要选择一名玩家：在投票前，只有他可以发言，并且他要“疯狂”地证明被提名者是善良的，否则他可能死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/9/97/Bootlegger.png/200px-Bootlegger.png",
+    "name": "首席律师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "由说书人来为所有玩家派发角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/1/19/Gardener.png/200px-Gardener.png",
+    "name": "园丁",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "如果一名玩家在被提名时“疯狂”地证明自己是一个新的角色，他可能不会死于当天的处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/3/35/Ventriloquist.png/200px-Ventriloquist.png",
+    "name": "腹语师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "场上有两位说书人：一人说真话，一人说假话。每局游戏限一次，他们可能会在黄昏互换。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/5/5d/Knaves.png/200px-Knaves.png",
+    "name": "诡诈杰克",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   },
+   {
+    "ability": "会有一顶讷帽。当玩家戴着讷帽的时候，只能说单音节词，但投票算作两票。如果违反规则，讷帽会被转移。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://clocktower-wiki.gstonegames.com/images/thumb/f/f7/Godofug.png/200px-Godofug.png",
+    "name": "讷神",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "fabled"
+   }
+  ],
+  "currentSelectedPlayerID": 0,
+  "currentSelectedPlayerIDForReminder": -2,
+  "currentlyAwakePlayerIndex": -666,
+  "fabled": [],
+  "firstNightOrder": true,
+  "gameState": 1,
+  "globalStates": [
+   {
+    "effect": "保护",
+    "from": "僧侣",
+    "isGlobal": false,
+    "isReversed": true,
+    "playerId": 3,
+    "team": 0
+   }
+  ],
+  "infoOrder": [
+   4.5,
+   7.5
+  ],
+  "jinxList": [],
+  "notPresentedGoodCharacters": [
+   {
+    "ability": "",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "",
+    "name": "",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": ""
+   },
+   {
+    "ability": "",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "",
+    "name": "",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": ""
+   },
+   {
+    "ability": "",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "",
+    "name": "",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": ""
+   }
+  ],
+  "playAuthor": "无名作者",
+  "playName": "暗流涌动",
+  "playableCharacters": [
+   {
+    "ability": "你只能使用投票标记投票。死亡的玩家可以将他的投票标记给你，如果他这么做，你会得知他的阵营。你不会中毒和醉酒。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/beggar.png",
+    "name": "乞丐",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "如果你的阵营的一名玩家被处决，你可能会代替他被处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/scapegoat.png",
+    "name": "替罪羊",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/gunslinger.png",
+    "name": "枪手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天他的投票会被算作负数。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/thief.png",
+    "name": "窃贼",
+    "otherNightOrder": 1,
+    "otherNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bureaucrat.png",
+    "name": "官员",
+    "otherNightOrder": 1,
+    "otherNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个镇民角色：这两名玩家之一是该角色。",
+    "firstNightOrder": 32,
+    "firstNightReminder": "展示那个镇民角色标记。指向被你标记“镇民”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/washerwoman.png",
+    "name": "洗衣妇",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个外来者角色：这两名玩家之一是该角色（或者你会得知没有外来者在场）。",
+    "firstNightOrder": 33,
+    "firstNightReminder": "展示那个外来者角色标记。指向被你标记“外来者”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/librarian.png",
+    "name": "图书管理员",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个爪牙角色：这两名玩家之一是该角色（或者你会得知没有爪牙在场）。",
+    "firstNightOrder": 34,
+    "firstNightReminder": "展示那个爪牙角色标记。指向被你标记“爪牙”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/investigator.png",
+    "name": "调查员",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知场上邻座的邪恶玩家有多少对。",
+    "firstNightOrder": 35,
+    "firstNightReminder": "给他展示数字手势来告诉他场上邻座邪恶玩家有多少对。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/chef.png",
+    "name": "厨师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你会得知与你邻近的两名存活的玩家中邪恶玩家的数量。",
+    "firstNightOrder": 36,
+    "firstNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/empath.png",
+    "name": "共情者",
+    "otherNightOrder": 53,
+    "otherNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。会有一名善良玩家始终被你的能力当作恶魔。",
+    "firstNightOrder": 37,
+    "firstNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/fortune_teller.png",
+    "name": "占卜师",
+    "otherNightOrder": 54,
+    "otherNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚*，你会得知今天白天死于处决的玩家的角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/undertaker.png",
+    "name": "送葬者",
+    "otherNightOrder": 56,
+    "otherNightReminder": "如果有玩家今天白天死于处决，唤醒送葬者并对他展示那名玩家的角色标记。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/monk.png",
+    "name": "僧侣",
+    "otherNightOrder": 13,
+    "otherNightReminder": "让僧侣选择除自己外的一名玩家。标记那名玩家被保护。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/ravenkeeper.png",
+    "name": "守鸦人",
+    "otherNightOrder": 42,
+    "otherNightReminder": "如果守鸦人今晚死亡，唤醒他并让他选择一名玩家。对他展示那名玩家的角色标记。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "当你首次被提名时，如果提名你的玩家是镇民，他立刻被处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/virgin.png",
+    "name": "贞洁者",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每局游戏限一次，你可以在白天时公开选择一名玩家：如果他是恶魔，他死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/slayer.png",
+    "name": "猎手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "恶魔的负面能力对你无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/soldier.png",
+    "name": "士兵",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "如果只有三名玩家存活且白天没有人被处决，你的阵营获胜。如果你在夜晚即将死亡，可能会有一名其他玩家代替你死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/mayor.png",
+    "name": "镇长",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。",
+    "firstNightOrder": 38,
+    "firstNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/butler.png",
+    "name": "管家",
+    "otherNightOrder": 55,
+    "otherNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "你不知道你是酒鬼。你以为你是一个镇民角色，但其实你不是。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/drunk.png",
+    "name": "酒鬼",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": true,
+    "team": "outsider"
+   },
+   {
+    "ability": "你可能会被当作邪恶阵营、爪牙角色或恶魔角色，即使你已死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/recluse.png",
+    "name": "陌客",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "如果你死于处决，你的阵营落败。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/saint.png",
+    "name": "圣徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。",
+    "firstNightOrder": 17,
+    "firstNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/poisoner.png",
+    "name": "投毒者",
+    "otherNightOrder": 8,
+    "otherNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "每个夜晚，你能查看魔典。你可能会被当作善良阵营、镇民角色或外来者角色，即使你已死亡。",
+    "firstNightOrder": 48,
+    "firstNightReminder": "将魔典展示给间谍，他想看多久就看多久。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/spy.png",
+    "name": "间谍",
+    "otherNightOrder": 68,
+    "otherNightReminder": "将魔典展示给间谍，他想看多久就看多久。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "如果大于等于五名玩家存活时（旅行者不计算在内）恶魔死亡，你变成那个恶魔。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/scarlet_woman.png",
+    "name": "红唇女郎",
+    "otherNightOrder": 20,
+    "otherNightReminder": "如果红唇女郎今天变成了小恶魔，对她展示“你是”信息标记，和小恶魔角色标记。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "会有额外的外来者在场。[+2 外来者]",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/baron.png",
+    "name": "男爵",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": true,
+    "team": "minion"
+   },
+   {
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式自杀，一名爪牙会变成小恶魔。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/imp.png",
+    "name": "小恶魔",
+    "otherNightOrder": 24,
+    "otherNightReminder": "让小恶魔选择一名玩家。标记那名玩家死亡。如果小恶魔选择了自己：用一个备用的小恶魔标记替换一个存活的爪牙角色标记。让原来的小恶魔重新入睡。唤醒新的小恶魔。对他展示“你是”信息标记，和小恶魔角色标记。",
+    "setup": false,
+    "team": "demon"
+   },
+   {
+    "ability": "只有你和死亡的玩家可以投票，且投票不需要使用投票标记。忽略票数需要过半的要求。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/voudon.png",
+    "name": "巫毒师",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "只有说书人可以发起提名。每个白天说书人至少要提名一名你对立阵营的玩家。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bishop.png",
+    "name": "主教",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每局游戏限一次，如果其他玩家发起了提名，你可以选择让本次提名直接执行处决或让投票无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/judge.png",
+    "name": "法官",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，你可以选择至多三对玩家交换座位。玩家不能离开座位私聊。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/matron.png",
+    "name": "女舍监",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "在你的首个夜晚，如果你是善良的，你会获得一个镇民角色的能力；如果你是邪恶的，你会获得一个爪牙角色的能力。",
+    "firstNightOrder": 1.2,
+    "firstNightReminder": "对学徒展示一个镇民或爪牙标记。在魔典中，用那个角色标记代替学徒标记，并在一旁标识该玩家是学徒。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/apprentice.png",
+    "name": "学徒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "如果你表现得很有趣，当天你不能被流放。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/deviant.png",
+    "name": "怪咖",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：他重新获得能力直到下个黄昏。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bone_collector.png",
+    "name": "集骨者",
+    "otherNightOrder": 1.4,
+    "otherNightReminder": "集骨者选择不使用能力，或指向一名死亡玩家。放置恢复能力标记提示，并且该玩家当晚可能会因此醒来并使用能力。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，首次处决后，你可以再次发起提名。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/butcher.png",
+    "name": "屠夫",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/harlot.png",
+    "name": "流莺",
+    "otherNightOrder": 1.3,
+    "otherNightReminder": "流莺选择一名玩家，将其唤醒，那名玩家选择同意或拒绝。如果同意，将他的角色标记展示给流莺看。然后说书人可以决定两名玩家是否会一起死去。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，直至下个黄昏，由说书人二选一：1）一名玩家解除并免受醉酒和中毒影响，且会得知正确信息；2）一名玩家的能力可以生效两次。该玩家会得知是哪个效果。",
+    "firstNightOrder": 1.3,
+    "firstNightReminder": "说书人选择一名玩家唤醒，并告诉他触发了咖啡师的什么效果。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/barista.png",
+    "name": "咖啡师",
+    "otherNightOrder": 1.2,
+    "otherNightReminder": "说书人选择一名玩家唤醒，并告诉他触发了咖啡师的什么效果。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "所有玩家得知一名与你阵营相同的玩家。你可以杀死提名他的玩家。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202411/c_2576281040371_3babe7fd.jpg",
+    "name": "侏儒",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天限一次，你可以杀死与你邻近的两名存活的玩家中的一名，但需要另一边那个存活的玩家同意。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/gangster.png",
+    "name": "黑帮",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天限一次，你可以公开选择一名其他玩家，让他选择一个非恶魔角色：你可能会获得这个角色的能力，直到下个黎明。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202310/c_4509255308961_63a95d5b.jpg",
+    "name": "叫花子",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "曾在白天粗暴地打断过你的发言的玩家之一会在当晚醉酒，即使你已死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/upload/202404/c_8385231943171_9383f742.jpg",
+    "name": "刁民",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，你要选择一名玩家：一名其他玩家会在当晚改变角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://www.bloodstar.xyz/p/SerraEvelyn/yueyeyueyouji/4_yueyeyueyouji.png",
+    "name": "笑匠",
+    "otherNightOrder": 1.5,
+    "otherNightReminder": "用一个不同的角色标记替换任意一个玩家的角色标记。唤醒那名玩家，依次向他展示“你是”提示标记和新的角色标记，然后让他们重新入睡。",
+    "setup": false,
+    "team": "traveler"
+   }
+  ],
+  "playersAssignedCharacters": [
+   {
+    "ability": "每个夜晚，你会得知与你邻近的两名存活的玩家中邪恶玩家的数量。",
+    "firstNightOrder": 36,
+    "firstNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/empath.png",
+    "name": "共情者",
+    "otherNightOrder": 53,
+    "otherNightReminder": "给他展示数字手势来告诉他与他邻近的存活玩家有几人是邪恶的。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "在你的首个夜晚，你会得知两名玩家和一个镇民角色：这两名玩家之一是该角色。",
+    "firstNightOrder": 32,
+    "firstNightReminder": "展示那个镇民角色标记。指向被你标记“镇民”和“错误”的两名玩家。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/washerwoman.png",
+    "name": "洗衣妇",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。",
+    "firstNightOrder": 17,
+    "firstNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/poisoner.png",
+    "name": "投毒者",
+    "otherNightOrder": 8,
+    "otherNightReminder": "让投毒者选择一名玩家。标记那名玩家中毒。",
+    "setup": false,
+    "team": "minion"
+   },
+   {
+    "ability": "每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/monk.png",
+    "name": "僧侣",
+    "otherNightOrder": 13,
+    "otherNightReminder": "让僧侣选择除自己外的一名玩家。标记那名玩家被保护。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式自杀，一名爪牙会变成小恶魔。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/imp.png",
+    "name": "小恶魔",
+    "otherNightOrder": 24,
+    "otherNightReminder": "让小恶魔选择一名玩家。标记那名玩家死亡。如果小恶魔选择了自己：用一个备用的小恶魔标记替换一个存活的爪牙角色标记。让原来的小恶魔重新入睡。唤醒新的小恶魔。对他展示“你是”信息标记，和小恶魔角色标记。",
+    "setup": false,
+    "team": "demon"
+   },
+   {
+    "ability": "每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。会有一名善良玩家始终被你的能力当作恶魔。",
+    "firstNightOrder": 37,
+    "firstNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/fortune_teller.png",
+    "name": "占卜师",
+    "otherNightOrder": 54,
+    "otherNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“干扰项”，点头示意，否则摇头。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。",
+    "firstNightOrder": 38,
+    "firstNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/butler.png",
+    "name": "管家",
+    "otherNightOrder": 55,
+    "otherNightReminder": "让管家选择一名玩家。标记那名玩家为他的主人。",
+    "setup": false,
+    "team": "outsider"
+   },
+   {
+    "ability": "每个夜晚*，你会得知今天白天死于处决的玩家的角色。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/undertaker.png",
+    "name": "送葬者",
+    "otherNightOrder": 56,
+    "otherNightReminder": "如果有玩家今天白天死于处决，唤醒送葬者并对他展示那名玩家的角色标记。",
+    "setup": false,
+    "team": "townsfolk"
+   },
+   {
+    "ability": "",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "",
+    "name": "",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": ""
+   }
+  ],
+  "playersHasDeathVote": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "playersIsAlive": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "playersStates": [
+   [],
+   [
+    {
+     "effect": "镇民",
+     "from": "洗衣妇",
+     "isGlobal": false,
+     "isReversed": false,
+     "playerId": 1,
+     "team": 0
+    }
+   ],
+   [],
+   [],
+   [],
+   [
+    {
+     "effect": "中毒",
+     "from": "投毒者",
+     "isGlobal": false,
+     "isReversed": false,
+     "playerId": 2,
+     "team": 2
+    }
+   ],
+   [],
+   [],
+   []
+  ],
+  "selectNewCharacter": false,
+  "selectNewReminder": false,
+  "selectedFabledCharacters": [],
+  "selectedReminderIndex": -1,
+  "travelers": [
+   {
+    "ability": "你只能使用投票标记投票。死亡的玩家可以将他的投票标记给你，如果他这么做，你会得知他的阵营。你不会中毒和醉酒。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/beggar.png",
+    "name": "乞丐",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "如果你的阵营的一名玩家被处决，你可能会代替他被处决。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/scapegoat.png",
+    "name": "替罪羊",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。",
+    "firstNightOrder": 0,
+    "firstNightReminder": "",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/gunslinger.png",
+    "name": "枪手",
+    "otherNightOrder": 0,
+    "otherNightReminder": "",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天他的投票会被算作负数。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/thief.png",
+    "name": "窃贼",
+    "otherNightOrder": 1,
+    "otherNightReminder": "窃贼指向一名玩家。将负票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   },
+   {
+    "ability": "每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。",
+    "firstNightOrder": 1,
+    "firstNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "imageURL": "https://oss.gstonegames.com/data_file/clocktower/role_icon/bureaucrat.png",
+    "name": "官员",
+    "otherNightOrder": 1,
+    "otherNightReminder": "官员指向一名玩家。将3票标记放在那名玩家旁。",
+    "setup": false,
+    "team": "traveler"
+   }
+  ],
+  "winner": ""
+ }
+}

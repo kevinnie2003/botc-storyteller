@@ -1,6 +1,6 @@
 // 手机版小镇：顶栏、状态条、两列卡片、底部的流程面板和导航栏。
 // 大屏的小镇见 screens/TownScreen.tsx，两边共用卡片、夜晚顺序、投票这些组件
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { setGame, useGame } from '../game/store'
 import { askGoDay, askGoNight } from '../town/phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'
@@ -56,19 +56,52 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const hint = kind === 'order'
     ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
     : kind === 'voting' ? block : t('会改配版的角色')
+  // 标题栏能上拉、下滑（2026-12-19 用户要的），点一下照旧是展开、收起：
+  // 拖的时候面板跟着手指，松手按方向定，拖得少的按停在哪一半定
+  const sheet = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ y: number; h: number; moved: boolean } | null>(null)
+  const [dragHeight, setDragHeight] = useState<number | null>(null)
+  const room = () => sheet.current?.parentElement?.getBoundingClientRect().height ?? 600
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!sheet.current || (e.pointerType === 'mouse' && e.button !== 0)) return
+    drag.current = { y: e.clientY, h: sheet.current.getBoundingClientRect().height, moved: false }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dy = d.y - e.clientY
+    if (!d.moved && Math.abs(dy) < 6) return
+    d.moved = true
+    setDragHeight(Math.min(Math.max(d.h + dy, 54), room() * 0.85))
+  }
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (!d.moved) { setExpanded(!expanded); return }
+    const dy = d.y - e.clientY
+    const h = d.h + dy
+    setExpanded(dy > 40 ? true : dy < -40 ? false : h > (54 + room() * 0.52) / 2)
+    setDragHeight(null)
+  }
+  const onPointerCancel = () => { drag.current = null; setDragHeight(null) }
   return (
     <div
+      ref={sheet}
       data-tour="rightPanel"
       style={{
         flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)',
         borderRadius: '22px 22px 0 0', marginTop: -6,
-        height: expanded ? '52%' : 54, transition: 'height .28s cubic-bezier(.2,.8,.2,1)', overflow: 'hidden',
+        height: dragHeight ?? (expanded ? '52%' : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
         boxShadow: '0 -8px 24px rgba(0,0,0,0.14)', position: 'relative', zIndex: 2,
       }}
     >
       <button
-        onClick={() => setExpanded(!expanded)}
-        style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 18px 0', height: 52, flexShrink: 0, color: 'var(--ink)', width: '100%', textAlign: 'left' }}
+        // 点一下在 onPointerUp 里处理；键盘（Enter、空格）没有指针事件，detail 是 0
+        onClick={(e) => { if (e.detail === 0) setExpanded(!expanded) }}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+        style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 18px 0', height: 52, flexShrink: 0, color: 'var(--ink)', width: '100%', textAlign: 'left', touchAction: 'none' }}
       >
         {/* 顶上一小条：提示可以拉起、收起 */}
         <span style={{ position: 'absolute', top: 6, left: '50%', width: 36, height: 4, marginLeft: -18, borderRadius: 2, background: 'var(--line)' }} />

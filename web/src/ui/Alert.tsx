@@ -140,9 +140,10 @@ function AlertButtonView({ button, onClick, full, wrap }: {
       onClick={onClick}
       style={{
         ...rounded(17, 700), flex: full ? undefined : 1, width: full ? '100%' : undefined,
-        padding: '9.5px 14px', borderRadius: 14, border: `1.5px solid ${danger ? 'var(--warningRed)' : 'var(--line)'}`,
-        background: cancel ? 'transparent' : danger ? 'var(--warningRed)' : 'var(--ink)',
-        color: cancel ? 'var(--ink)' : danger ? '#f6f1e2' : 'var(--paper)',
+        // 主要的是黑白强调色；取消是灰底；危险的（删除、退出）也是灰底，只把字写成红色，不用整块饱和的红（2026-12-19）
+        padding: '9.5px 14px', borderRadius: 14, border: 'none',
+        background: cancel || danger ? 'var(--panel2)' : 'var(--accent)',
+        color: cancel ? 'var(--ink)' : danger ? 'var(--warningRed)' : 'var(--accentInk)',
         ...(wrap ? { flex: '1 1 auto', minHeight: 44 } : null),
       }}
     >{button.label}</button>

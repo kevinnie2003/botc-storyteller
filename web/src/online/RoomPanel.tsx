@@ -547,7 +547,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
               <span style={{ ...rounded(12.5, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{title}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {g.map((w, i) => (
-                  <button key={i} onClick={() => setText((v) => `${v}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)', color: 'var(--ink)' }}>{w}</button>
+                  <button key={i} onClick={() => setText((v) => `${v}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, background: 'var(--panel2)', color: 'var(--ink)' }}>{w}</button>
                 ))}
               </div>
             </div>
