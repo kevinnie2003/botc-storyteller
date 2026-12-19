@@ -6,6 +6,7 @@ import { ToastHost } from './ui/Toasts'
 import { UpdateBanner } from './ui/UpdateBanner'
 import { StartScreen } from './screens/StartScreen'
 import { TownScreen } from './screens/TownScreen'
+import { YearReviewHost } from './account/yearReviewOpen'
 
 export { useNav, type AppNav } from './nav'
 import { useNav } from './nav'
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <>
       {viewNumber === 0 ? <StartScreen /> : <TownScreen />}
+      <YearReviewHost />
       <AlertHost />
       <ToastHost />
       <UpdateBanner />

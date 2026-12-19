@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import type { HostedGame, PlayRecord } from '../net/protocol'
+import { yearRange, yearReview } from './yearReview'
+
+const at = (m: number, d: number, h = 21, min = 0) => new Date(2026, m - 1, d, h, min).getTime()
+let n = 0
+const play = (o: Partial<PlayRecord>): PlayRecord => ({
+  gameId: `g${++n}`, roomCode: 'ABCD', playName: '暗流涌动', seat: 0, playerCount: 8, nickname: '我', role: '洗衣妇', evil: false,
+  win: true, winner: 'good', endedAt: at(3, 1), team: 'townsfolk', ...o,
+})
+const perf = (o: Partial<NonNullable<PlayRecord['perf']>>) => ({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3, ...o })
+
+describe('yearReview', () => {
+  it('只算这一年结束的局', () => {
+    const [from, to] = yearRange(2026)
+    const r = yearReview([play({ endedAt: from - 1 }), play({ endedAt: from }), play({ endedAt: to - 1 }), play({ endedAt: to })], [])
+    expect(r.games).toBe(2)
+  })
+
+  it('本命角色、恶魔爪牙次数、最长、人最多的一局、举手次数、最晚结束的一局（凌晨算最晚）', () => {
+    const r = yearReview([
+      play({ role: '小恶魔', evil: true, team: 'demon', endedAt: at(5, 2, 23, 30), perf: perf({ minutes: 150, votes: 3 }) }),
+      play({ role: '小恶魔', evil: true, team: 'demon', endedAt: at(5, 9, 1, 15), playName: '黯月初升', playerCount: 13, perf: perf({ minutes: 200, votes: 4 }) }),
+      play({ role: '投毒者', evil: true, team: 'minion', win: false, endedAt: at(5, 20) }),
+      play({ role: '洗衣妇', endedAt: at(2, 3) }),
+    ], [])
+    expect(r.topRole?.role).toBe('小恶魔')
+    expect(r.demon).toBe(2)
+    expect(r.minion).toBe(1)
+    expect(r.longest).toEqual({ minutes: 200, name: '黯月初升' })
+    expect(r.biggest).toEqual({ players: 13, name: '黯月初升' })
+    expect(r.votes).toBe(7)
+    expect(r.latest).toEqual({ hour: 1, minute: 15 })
+    // 小镇广场从早到晚排
+    expect(r.seats.map((x) => x.evil)).toEqual([false, true, true, true])
+  })
+
+  it('小时数：没记时长的按平均估', () => {
+    const r = yearReview([play({ perf: perf({ minutes: 90 }) }), play({ perf: perf({ minutes: 150 }) }), play({}), play({})], [])
+    expect(r.hours).toBe(8)
+  })
+
+  it('最佳搭档至少一起玩两局', () => {
+    const mate = { id: 'u2', evil: false, name: '小红' }
+    expect(yearReview([play({ mates: [mate] })], []).partner).toBeUndefined()
+    expect(yearReview([play({ mates: [mate] }), play({ mates: [mate] })], []).partner?.name).toBe('小红')
+  })
+
+  it('说书人只算这一年结束了的、没设不计入的', () => {
+    const g = (o: Partial<HostedGame>): HostedGame => ({ id: `h${++n}`, savedAt: at(6, 1), playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, up: 2, ...o })
+    const r = yearReview([], [g({}), g({ playName: '黯月初升', players: 10 }), g({ playName: '黯月初升' }), g({ winner: undefined }), g({ hidden: true }), g({ savedAt: at(1, 1) - 86400000 * 2 })])
+    expect(r.host).toEqual({ games: 3, likes: 6, players: 26 })
+  })
+})
+
+describe('年度称号', () => {
+  it('没有对局是“明年见”，局数少是“初来乍到”（几局都被处决也不给“绞架熟面孔”）', () => {
+    expect(yearReview([], []).title.id).toBe('none')
+    expect(yearReview([play({})], []).title.id).toBe('newcomer')
+    expect(yearReview([1, 2, 3].map(() => play({ perf: perf({ death: 'executed' }) })), []).title.id).toBe('newcomer')
+  })
+
+  it('邪恶胜率高是“月黑风高”', () => {
+    const evil = Array.from({ length: 6 }, () => play({ evil: true, team: 'minion', role: '投毒者' }))
+    const lost = Array.from({ length: 3 }, () => play({ win: false }))
+    expect(yearReview([...evil, ...lost], []).title.id).toBe('shadow')
+  })
+
+  it('夜里死得多是“恶魔的夜宵”', () => {
+    const night = Array.from({ length: 6 }, (_, i) => play({ win: i < 2, perf: perf({ death: 'night', nominations: 1 }) }))
+    const alive = Array.from({ length: 3 }, () => play({ perf: perf({ nominations: 1 }) }))
+    expect(yearReview([...night, ...alive], []).title.id).toBe('prey')
+  })
+
+  it('看这一年的倾向：被提名多是“众矢之的”', () => {
+    const death = (i: number) => (['night', 'executed', undefined] as const)[i % 3]
+    const many = Array.from({ length: 6 }, (_, i) => play({ win: i % 2 === 0, perf: perf({ nominations: 1, nominated: 2, death: death(i) }) }))
+    expect(yearReview(many, []).title.id).toBe('target')
+  })
+
+  it('说书人带得比玩得多是“钟楼之主”', () => {
+    const hosted = Array.from({ length: 12 }, (_, i): HostedGame => ({ id: `s${i}`, savedAt: at(4, 1), playName: '暗流涌动', players: 8, winner: 'evil', days: 3, nights: 3 }))
+    expect(yearReview([play({})], hosted).title.id).toBe('storyteller')
+  })
+})

@@ -10,6 +10,7 @@ import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, set
 import { Avatar, AvatarPicker } from './avatars'
 import { syncNow, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
+import { YearReviewEntry } from './YearReviewEntry'
 import type { Achievement } from './achievements'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
@@ -99,6 +100,7 @@ function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, invit
   return (
     <>
       <Profile storyteller={storyteller} />
+      <YearReviewEntry />
       <FriendsSection onOpen={onFriend} onJoin={onJoin} inviteCode={inviteCode} />
       <StatsView onOpen={onOpen} onAchievements={onAchievements} />
     </>

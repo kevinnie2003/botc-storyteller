@@ -11,6 +11,7 @@ import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes } from './accountRoutes'
 import { runDaily } from './daily'
+import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
 import { handleLibrary, Library } from './library'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
@@ -170,6 +171,8 @@ export default {
   /** 定时任务：清口令、后台重算、备份（daily.ts） */
   async scheduled(_ctrl: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runDaily(env).then(() => {}))
+    // 年度总结：到点推送（发过的不再发）
+    ctx.waitUntil(yearPushIfDue(env).then(() => {}, (e) => console.error('year push', String(e))))
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {

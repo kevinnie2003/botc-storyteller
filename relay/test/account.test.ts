@@ -1,6 +1,6 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { env, exports } from 'cloudflare:workers'
-import { runInDurableObject } from 'cloudflare:test'
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
@@ -993,5 +993,24 @@ describe('好友', () => {
     await play('again-2')
     expect((await call<PlayRecord[]>('/me/plays', { token: alice.token })).body).toHaveLength(2)
     expect(await friends(alice.token)).toEqual([])
+  })
+})
+
+describe('年度总结推送', () => {
+  it('到点前不发；到点后一批批发完，同一年只发一次；文字按设备语言', async () => {
+    const { yearPushIfDue, yearPushMessage } = await import('../src/yearPush')
+    const { REVIEW_OPENS, REVIEW_YEAR } = await import('../../web/src/account/yearReviewTime')
+    expect(yearPushMessage({}, 2026).title).toBe('你的 2026 年度总结来了')
+    expect(yearPushMessage({ lang: 'en' }, 2026)).toMatchObject({ title: 'Your 2026 in Review is here', url: '?review=2026' })
+    const a = await register()
+    await call('/me/push', { token: a.token, body: { sub: { endpoint: `https://fcm.googleapis.com/fcm/send/year-${a.user.id}`, keys: { p256dh: 'a', auth: 'b' } } } })
+    expect(await yearPushIfDue(env, REVIEW_OPENS - 1)).toBe(false)
+    expect(await yearPushIfDue(env, REVIEW_OPENS)).toBe(true)
+    expect(await yearPushIfDue(env, REVIEW_OPENS + 3600_000)).toBe(false)
+    const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+    for (let i = 0; i < 20 && await runDurableObjectAlarm(stub); i++) { /* 一批批发完 */ }
+    const state = await runInDurableObject(stub, (_, s) => s.storage.get<{ done: boolean; after: string }>(`yearPush:${REVIEW_YEAR}`))
+    expect(state?.done).toBe(true)
+    expect(state?.after).not.toBe('')
   })
 })

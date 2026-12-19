@@ -12,6 +12,7 @@ import { accountAvailable, fetchFriends, useAccount } from '../net/account'
 import { AppLogo } from '../ui/AppLogo'
 import { AccountCard } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
+import { takeReviewLink, YearReviewHost } from '../account/yearReviewOpen'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { CompactSeatCard, ReminderChipView, secondaryColor } from '../town/SeatCardView'
@@ -243,6 +244,8 @@ export function PlayerApp() {
     }
     // 打开的是别人的好友链接：问要不要加
     takeFriendLink()
+    // 年度总结的推送通知点开的：打开年度总结
+    takeReviewLink()
     // 开着通知、登录着：把这台手机存到账号上，好友邀请时能推过来
     void syncAccountPush()
   }, [])
@@ -251,6 +254,7 @@ export function PlayerApp() {
     <>
       {!code ? <JoinScreen /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
+      <YearReviewHost />
       <AlertHost />
       <UpdateBanner />
     </>

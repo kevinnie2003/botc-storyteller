@@ -3,6 +3,8 @@
 // - UserData：每个用户一个，存他的存档、AI 复盘、战绩
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
+import { sendPush } from './push'
+import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -112,6 +114,11 @@ const PUSH_PER_USER = 5
 /** 同一个人隔多久才能再邀请一次 */
 const INVITE_GAP = 60 * 1000
 
+/** 年度总结推送发到哪了（Accounts 的 startYearPush、alarm） */
+interface YearPushState { year: number; after: string; sent: number; gone: number; done: boolean }
+/** 一次 alarm 发几台（免费版一次调用最多 50 个子请求） */
+const YEAR_PUSH_BATCH = 40
+
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env)
@@ -207,6 +214,48 @@ export class Accounts extends DurableObject<object> {
   /** 定时任务的进度之类的小数据 */
   async getMeta(key: string): Promise<unknown> { return this.ctx.storage.get(key) }
   async setMeta(key: string, value: unknown): Promise<void> { await this.ctx.storage.put(key, value) }
+
+  /**
+   * 年度总结推送（yearPush.ts）：到点后开始，记下发到哪了，用 alarm 一批批发（一次调用能发的子请求有限）。
+   * 同一年只发一次；隐藏了战绩的人不推
+   */
+  async startYearPush(year: number): Promise<boolean> {
+    const key = `yearPush:${year}`
+    if (await this.ctx.storage.get(key)) return false
+    const state: YearPushState = { year, after: '', sent: 0, gone: 0, done: false }
+    await this.ctx.storage.put(key, state)
+    await this.ctx.storage.put('yearPushActive', key)
+    await this.ctx.storage.setAlarm(Date.now())
+    return true
+  }
+
+  async alarm(): Promise<void> {
+    const key = await this.ctx.storage.get<string>('yearPushActive')
+    const state = key ? await this.ctx.storage.get<YearPushState>(key) : undefined
+    if (!key || !state || state.done) return
+    const { VAPID_PUBLIC: pub, VAPID_PRIVATE_JWK: priv } = this.env as { VAPID_PUBLIC?: string; VAPID_PRIVATE_JWK?: string }
+    const rows = this.sql.exec<{ endpoint: string; sub: string }>(
+      'SELECT push_subs.endpoint AS endpoint, push_subs.sub AS sub FROM push_subs JOIN users ON users.id = push_subs.user_id WHERE push_subs.endpoint > ? AND COALESCE(users.hide_stats, 0) = 0 ORDER BY push_subs.endpoint LIMIT ?',
+      state.after, YEAR_PUSH_BATCH,
+    ).toArray()
+    for (const r of rows) {
+      state.after = r.endpoint
+      if (!pub || !priv) continue
+      try {
+        const sub = JSON.parse(r.sub) as PushSub
+        const gone = await sendPush(sub, yearPushMessage(sub, state.year), pub, priv)
+        if (gone) { this.sql.exec('DELETE FROM push_subs WHERE endpoint = ?', r.endpoint); state.gone++ } else state.sent++
+      } catch { /* 这一台发不出去就跳过 */ }
+    }
+    if (rows.length < YEAR_PUSH_BATCH) {
+      state.done = true
+      await this.ctx.storage.delete('yearPushActive')
+      console.log('year push done', JSON.stringify(state))
+    } else {
+      await this.ctx.storage.setAlarm(Date.now() + 1000)
+    }
+    await this.ctx.storage.put(key, state)
+  }
 
   /** 备份：用户和“哪局记在了谁身上”（登录口令不备份，恢复后大家重新登录） */
   async exportGz(): Promise<ArrayBuffer> {
