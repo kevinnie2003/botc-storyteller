@@ -14,7 +14,7 @@
   <a href="README.md">中文</a>
 </p>
 
-![Grimoire](docs/images/en/grimoire.jpg)
+![Grimoire on your phone](docs/images/en/grimoire.jpg)
 
 ## Getting started
 
@@ -35,9 +35,9 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 1. **Load a script**: pick one from the script library, or open your own script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
 2. **Player count**: tap the gear and use + − to set the number of players.
 3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
-4. **Deal characters**: hand the tablet around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
+4. **Deal characters**: hand the phone around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
 5. **Start the game**: once everyone has a character, tap "Start game" below the cards to begin the first night.
-6. **Night**: wake characters in night order. Show info by building a sentence in the notepad, or send it to the player's phone.
+6. **Night**: wake characters in night order and send their info straight to their phone (with Online play). Without a room, build a sentence in the notepad and hold it up.
 7. **Day**: tap the sun for dawn, then nominate, vote and execute. Tap a seat number to mark death or revive.
 8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
 
@@ -53,11 +53,17 @@ More than 1,000 scripts, from official and tournament scripts to community homeb
 - Sign in to upload your own scripts for everyone to find. You can delete your uploads at any time.
 - Only have a picture of the script? "Script from a photo" lets AI copy it out and fills in icons and night reminders for characters the library knows. Check it, fix anything off, then play it or upload it.
 
-### On a phone
+### Storytelling on a phone
 
-Phones get their own layout: cards on top, the night order or voting panel below, and a bottom bar with Town, Info, Notepad, Log and AI (Notepad becomes Whispers while a room is open). Tap a character name to read its ability. When a notepad sentence is ready, tap "Hide" to leave only large text you can hold up to a player.
+The phone is the main way to run a game, and it works one-handed: seats on top, the night order or voting panel below (tap its title bar to expand or collapse it), and a bottom bar with Info, Whispers, Log and AI. Tap a character name to read its ability. Without an online room, Whispers is replaced by the notepad: build a sentence, tap "Hide" and hold up the large text.
 
-![Storytelling on a phone](docs/images/en/phone.jpg)
+Seats come in three layouts, chosen in Settings: cards (two columns, reminders at a glance), round table (a circle like the real table) and list (one row per player).
+
+### Tablet and computer
+
+On a big screen the seat cards sit on the left and the night order and voting on the right, with no switching back and forth.
+
+![Tablet and computer](docs/images/en/tablet.jpg)
 
 ### Gestures
 
@@ -97,8 +103,6 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
   - With the Magician in play, the Magician is mixed into what Minions and the Demon see, sorted by seat, so nobody can tell who it is.
 - Tap "Message" next to a seat in the room panel to see everything between you and them this game: what you sent, who they chose, what they replied and messaged, grouped by night. Handy when you're making up info for a drunk or poisoned player.
 - If the network drops when you tap send, a banner says the message wasn't sent. Send it again once you're back online.
-
-![First-night info](docs/images/en/draft.jpg)
 
 ![Whispers](docs/images/en/whisper.jpg)
 
@@ -204,7 +208,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 
 ## Credits
 
-Based on [storytellerplus](https://github.com/txstc55/storytellerplus) (an iPad app) by [txstc55](https://github.com/txstc55). The web version started as a one-to-one port of that app, and the Grimoire, night order, voting and logging all come from the original author. Thank you. The original app's TestFlight is [here](https://testflight.apple.com/join/4YpHAZGE).
+This project was first built with reference to [storytellerplus](https://github.com/txstc55/storytellerplus) (an iPad app) by [txstc55](https://github.com/txstc55). Thank you.
 
 The earlier web repository was [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus); its old address redirects here.
 

@@ -132,6 +132,9 @@ await st.waitForTimeout(1500)
 if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
 // 开始页：说书人页（iPad）和玩家联机页（手机）各一张
 await snap(st, { path: D + 'ipad-start.png' })
+await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1200)
+await snap(st, { path: D + 'phone-start.png' })
+await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 {
   const ph = await ctx(390, 844)
   await ph.goto(B + '/online/'); await ph.waitForTimeout(1500)
@@ -234,8 +237,10 @@ await step('night role', async () => {
 })
 await step('ipad night', async () => { await st.getByText(T('第一晚'), { exact: true }).first().click().catch(() => {}); await st.waitForTimeout(800); await snap(st, { path: D + 'ipad-night.png' }) })
 await step('demon draft', async () => {
-  await st.getByText(T('发到手机…')).nth(1).click(); await st.waitForTimeout(1000); await snap(st, { path: D + 'ipad-draft.png' })
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
+  await st.getByText(T('发到手机…')).nth(1).click(); await st.waitForTimeout(1000); await snap(st, { path: D + 'phone-draft.png' })
   await st.getByText(T('发送'), { exact: true }).last().click(); await st.waitForTimeout(800)
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 await step('player info', async () => { await pB.waitForTimeout(500); await snap(pB, { path: D + 'p-info.png' }); await pB.getByText(T('知道了')).click() })
 // 夜晚顺序里某个角色那一行的按钮（比如占卜师的“让他选”）
@@ -258,9 +263,11 @@ const rowButton = async (role, label) => {
 const sendTo = (seat) => T('发给 {n}号').replace('{n}', String(seat + 1))
 // 让他选：占卜师那一行点“让他选”，面板按能力预先选好 2 名玩家，发到 2号 手机上
 await step('choose sheet', async () => {
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
   await (await rowButton(L.board[1], T('让他选'))).click(); await st.waitForTimeout(800)
-  await snap(st, { path: D + 'ipad-choose.png' })
+  await snap(st, { path: D + 'phone-choose.png' })
   await st.getByText(sendTo(seatA), { exact: true }).last().click(); await st.waitForTimeout(800)
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 await step('player choose', async () => {
   await pA.waitForTimeout(800)
@@ -323,6 +330,20 @@ const goDay = (page) => page.evaluate(async () => {
 })
 await step('go day', async () => { await goDay(st); await st.waitForTimeout(1500) })
 await step('ipad day', async () => { await snap(st, { path: D + 'ipad-day.png' }) })
+// 手机说书：开着房间的这一局（座位下面有昵称、底栏是“私信”），卡片、圆桌、名册三种摆法，底下的流程面板收起来露出整个小镇
+await step('phone layouts', async () => {
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
+  for (const layout of ['cards', 'ring', 'ledger']) {
+    await st.evaluate(async (layout) => {
+      const { settings } = await import('/src/settings/store.ts'); settings().set('seatLayout', layout)
+      ;(await import('/src/mobile/uiStore.ts')).setMobileUI({ sheetExpanded: false })
+      ;(await import('/src/ui/Toasts.tsx')).clearToasts()
+    }, layout)
+    await st.waitForTimeout(1200); await snap(st, { path: D + `phone-${layout}.png` })
+  }
+  await st.evaluate(async () => { const { settings } = await import('/src/settings/store.ts'); settings().set('seatLayout', 'cards') })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
+})
 await step('ipad room', async () => {
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: true }) })
   await st.waitForTimeout(1200)
@@ -418,8 +439,10 @@ await step('end game', async () => {
   // 说书人的结算页：玩家评选 MVP 的进度、玩家评价、全场表现
   // 往下滑到“全场表现”的生命线图
   await st.waitForTimeout(1200)
-  await st.getByText(T('全场表现'), { exact: true }).last().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 24 })
-  await st.waitForTimeout(500); await snap(st, { path: D + 'ipad-review.png' })
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
+  // 手机上停在最上面：玩家评选 MVP、玩家评价，往下是全场表现
+  await st.waitForTimeout(500); await snap(st, { path: D + 'phone-review.png' })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 // ——— 看表现：6号 手机上的全场表现（每人一条生命线），玩家页默认展开自己那一行，下面是他每一天做了什么 ———
 await step('perf everyone', async () => {
@@ -477,22 +500,25 @@ await step('stats', async () => {
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })
 
-// ——— 手机说书：不开房间的局（底栏是“记事本”，开着房间时那里是“私信”） ———
-await step('phone storyteller', async () => {
+// ——— 配版（手机）：选牌页上选好这一局的 8 张，底下是“玩家盲选”“玩家开抽” ———
+await step('phone setup', async () => {
   const ph = await ctx(390, 844)
   await ph.goto(B + '/'); await ph.waitForTimeout(1500)
-  await setupBoard(ph, tb); await ph.waitForTimeout(1500)
-  // 加玩家后底下的“撤销”提示条要等它自己消失
+  await ph.evaluate(async (L) => {
+    const nav = await import('/src/nav.ts')
+    const json = await (await fetch(L.script)).json()
+    nav.useNav.setState({ playJSON: json, loadLast: false, viewNumber: 1, demo: false })
+    await new Promise((r) => setTimeout(r, 1500))
+    const a = await import('/src/game/actions.ts'); const { useGame, setGame } = await import('/src/game/store.ts')
+    for (let k = 0; k < 20 && useGame.getState().playerCount < 8; k++) a.addPlayer()
+    setGame({ showSetup: true })
+    await new Promise((r) => setTimeout(r, 1200))
+    const f = await import('/src/setup/flowState.ts')
+    const deck = f.useSetupFlow.getState().deck
+    f.setFlow({ picked: deck.map((c) => L.board.includes(c.name)) })
+  }, { script: L.script, board: L.board })
   await ph.getByText(T('撤销'), { exact: true }).first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
-  await snap(ph, { path: D + 'phone-night.png' })
-  await goDay(ph); await ph.waitForTimeout(1500)
-  await snap(ph, { path: D + 'phone-day.png' })
-  await ph.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: true }) })
-  await ph.waitForSelector('.plain-textarea', { timeout: 8000 })
-  await ph.waitForTimeout(500)
-  // 记事本的大字是可编辑的 div（不是 textarea，免得 iPhone 弹联系人）
-  await ph.evaluate((text) => { const el = document.querySelector('.plain-textarea'); el.focus(); document.execCommand('insertText', false, text); el.blur() }, L.notepad)
-  await ph.waitForTimeout(500); await snap(ph, { path: D + 'phone-notepad.png' })
+  await ph.waitForTimeout(800); await snap(ph, { path: D + 'phone-setup.png' })
   await ph.context().close()
 })
 
