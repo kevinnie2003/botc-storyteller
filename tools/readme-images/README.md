@@ -27,7 +27,7 @@ npm install
 
 只改了一部分界面时，只重拍、重排受影响的那几张，别整套重来。
 
-现有的图都是在 Mac 上拍的：网页用的是系统字体（SF 圆体、苹方），标题用的是 SF 圆体和圆体（Yuanti SC）。Windows 上没有这些字体，截图里的界面和标题都会换成别的字体，和其他图对不上。所以 README 的图在 Mac 上拍，别在 Windows 上替换。
+网页用的是系统字体（SF 圆体、苹方），标题用 SF 圆体和圆体（Yuanti SC），Mac 上拍出来就是这样。不是 Mac 的机器（Windows、Linux、云端）上，`appleFonts.mjs` 往页面里换上长得像的开源字体：英文 Nunito（`npm install` 时装好）、中文思源黑体（Noto Sans CJK SC，系统要装）、等宽 JetBrains Mono；`compose.mjs` 的标题在没有圆体时用有爱圆体（Nowar Rounded CN，要自己装进系统字体）。看着接近，但不完全一样，2026-12-19 的那批图就是这样在 Linux 上拍的。Mac 上不换，想在 Mac 上也换就加 `APPLE_LIKE_FONTS=1`。
 
 ## 图标
 

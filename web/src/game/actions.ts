@@ -202,7 +202,7 @@ export function startGame() {
 
 export interface AIPostDrawTagLike { playerIndex: number; from: string; effect: string }
 
-/** 把 AI 建议的开局标记和恶魔伪装写进魔典，对应 StoryTellerView.applyAIPostDraw */
+/** 把 AI 建议的开局标记和恶魔伪装写进魔典 */
 export function applyAIPostDraw(tags: AIPostDrawTagLike[], bluffs: Character[]) {
   const s = game()
   const states = s.playersStates.map((l) => [...l])
@@ -222,7 +222,7 @@ export function applyAIPostDraw(tags: AIPostDrawTagLike[], bluffs: Character[]) 
   setGame({ playersStates: states, ...(bluffs.length === 3 ? { notPresentedGoodCharacters: bluffs } : {}) })
 }
 
-/** 按名字找角色图标，对应 Helpers.getImageURL */
+/** 按名字找角色图标 */
 export function getImageURL(name: string, characters: Character[]): string {
   return characters.find((c) => c.name === name)?.imageURL ?? ''
 }

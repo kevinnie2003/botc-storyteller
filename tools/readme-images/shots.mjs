@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { useAppleLikeFonts } from './appleFonts.mjs'
 import WebSocket from 'ws'
 import { readFileSync, existsSync } from 'node:fs'
 const B = process.env.WEB || 'http://localhost:5190'
@@ -109,6 +110,7 @@ const step = async (name, fn) => { try { await fn(); console.log('ok', name) } c
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
+  await useAppleLikeFonts(c)
   await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }

@@ -6,5 +6,8 @@
   "dependencies": {
     "playwright-core": "1.57.0",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/nunito": "^5.3.1"
   }
 }

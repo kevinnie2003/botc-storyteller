@@ -1,4 +1,4 @@
-// 说书人普拉斯的联机中转：每个房间一个 Durable Object
+// 说书人联机的中转：每个房间一个 Durable Object
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "storyteller-relay",

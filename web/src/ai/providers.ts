@@ -121,7 +121,7 @@ export const useAISettings = create<AISettingsState>((set) => ({
 
 const bump = () => useAISettings.setState((s) => ({ version: s.version + 1 }))
 
-/** 对应 AISettings.shared */
+/** 全站共用的一份 AI 设置 */
 export const AISettings = {
   get providerID() { return useAISettings.getState().providerID },
   set providerID(id: string) { useAISettings.getState().setProviderID(id) },

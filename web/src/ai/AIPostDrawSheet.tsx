@@ -30,7 +30,7 @@ interface AIPostDrawPlan {
   notes: string
 }
 
-/** 把 AI 建议的开局标记和恶魔伪装写进魔典（StoryTellerView.applyAIPostDraw） */
+/** 把 AI 建议的开局标记和恶魔伪装写进魔典（game/actions.ts 的 applyAIPostDraw） */
 export function applyAIPostDraw(tags: AIPostDrawTag[], bluffs: Character[]) {
   const s = useGame.getState()
   const playersStates = s.playersStates.map((list) => [...list])
