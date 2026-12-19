@@ -44,6 +44,14 @@ function IconButton({ icon, onClick, label, tour }: {
   )
 }
 
+// 流程面板展开时占小镇区域多少：默认一半多一点，能拖到 3 成到 9 成
+const SHEET_MIN = 0.3
+const SHEET_MAX = 0.9
+function savedSheetShare(): number {
+  const v = Number(localStorage.getItem('MobileSheetHeight'))
+  return v >= SHEET_MIN && v <= SHEET_MAX ? v : 0.52
+}
+
 /** 底部可以拉起的流程面板：配版时是设置调整，夜里是唤醒顺序，白天是提名投票 */
 function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded: (v: boolean) => void }) {
   const gameState = useGame((s) => s.gameState)
@@ -56,11 +64,12 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const hint = kind === 'order'
     ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
     : kind === 'voting' ? block : t('会改配版的角色')
-  // 标题栏能上拉、下滑（2026-12-19 用户要的），点一下照旧是展开、收起：
-  // 拖的时候面板跟着手指，松手按方向定，拖得少的按停在哪一半定
+  // 按住标题栏拖到多高就停在多高，记在本机（2026-12-19 用户要的：只能弹回固定高度的拖动没有用），
+  // 下次展开还是这么高；拖到很矮就收起。点一下照旧是展开、收起
   const sheet = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; h: number; moved: boolean } | null>(null)
   const [dragHeight, setDragHeight] = useState<number | null>(null)
+  const [share, setShare] = useState(savedSheetShare)
   const room = () => sheet.current?.parentElement?.getBoundingClientRect().height ?? 600
   const onPointerDown = (e: React.PointerEvent) => {
     if (!sheet.current || (e.pointerType === 'mouse' && e.button !== 0)) return
@@ -73,16 +82,21 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
     const dy = d.y - e.clientY
     if (!d.moved && Math.abs(dy) < 6) return
     d.moved = true
-    setDragHeight(Math.min(Math.max(d.h + dy, 54), room() * 0.85))
+    setDragHeight(Math.min(Math.max(d.h + dy, 54), room() * SHEET_MAX))
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current
     drag.current = null
     if (!d) return
     if (!d.moved) { setExpanded(!expanded); return }
-    const dy = d.y - e.clientY
-    const h = d.h + dy
-    setExpanded(dy > 40 ? true : dy < -40 ? false : h > (54 + room() * 0.52) / 2)
+    const h = Math.min(d.h + d.y - e.clientY, room() * SHEET_MAX)
+    if (h < 120) setExpanded(false)
+    else {
+      const v = Math.max(h / room(), SHEET_MIN)
+      setShare(v)
+      try { localStorage.setItem('MobileSheetHeight', String(Math.round(v * 1000) / 1000)) } catch { /* 存不了就只管这一次 */ }
+      setExpanded(true)
+    }
     setDragHeight(null)
   }
   const onPointerCancel = () => { drag.current = null; setDragHeight(null) }
@@ -93,7 +107,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
       style={{
         flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)',
         borderRadius: '22px 22px 0 0', marginTop: -6,
-        height: dragHeight ?? (expanded ? '52%' : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
+        height: dragHeight ?? (expanded ? `${share * 100}%` : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
         boxShadow: '0 -8px 24px rgba(0,0,0,0.14)', position: 'relative', zIndex: 2,
       }}
     >
