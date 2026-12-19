@@ -460,7 +460,7 @@ function SeatScreen() {
           <div style={rounded(22, 900)}>{t('房间 {code}', { code })}</div>
           <StatusDot />
         </div>
-        <button onClick={() => leaveRoom()} style={{ ...rounded(15, 800), padding: '8px 14px', borderRadius: 999, border: '1px solid var(--line)' }}>{t('换房间')}</button>
+        <button onClick={() => leaveRoom()} style={{ ...rounded(15, 800), padding: '8px 14px', borderRadius: 999, border: '1px solid var(--line)' }}>{t('退出房间')}</button>
       </div>
       {!room ? (
         <div style={{ ...rounded(16, 600), opacity: 0.7, textAlign: 'center', marginTop: 40 }}>{t('正在进入房间…')}</div>
@@ -561,7 +561,7 @@ function WatchScreen() {
         {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
         {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
-        {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('入座')}</button>}
+        {ended ? <ExitRoomButton /> : <button onClick={leaveWatch} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('退出')}</button>}
       </div>
       {!ended ? <TimerBar /> : null}
       {!ended ? <Watchers onClick={() => setShowChat(true)} /> : null}
@@ -1774,6 +1774,20 @@ function NextRoomBar() {
       <button onClick={() => moveToRoom(next)} style={{ ...rounded(15, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)', flexShrink: 0 }}>{t('进入')}</button>
     </div>
   )
+}
+
+/** 旁观页右上角的“退出”：直接退出房间，或者改成入座（以前只有“入座”，想走要先入座再退出房间，2026-12-19 用户要的） */
+function leaveWatch() {
+  showAlert({
+    title: t('不旁观了？'),
+    message: t('退出房间回到输入房间号的页面；入座就去选座位，参加这一局。'),
+    sheet: true,
+    buttons: [
+      { label: t('退出房间'), role: 'destructive', action: () => leaveRoom(true) },
+      { label: t('入座'), action: stopWatching },
+      { label: t('取消'), role: 'cancel' },
+    ],
+  })
 }
 
 /** 游戏结束后右上角一个“退出房间”：以前要到账号页里点“离开座位”，不好找（2026-12-12 用户要的） */

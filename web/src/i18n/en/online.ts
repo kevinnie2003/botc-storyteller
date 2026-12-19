@@ -26,7 +26,6 @@ export default {
   '已连接': 'Connected',
   '说书人不在线': 'Storyteller offline',
   '房间 {code}': 'Room {code}',
-  '换房间': 'Change room',
   '正在进入房间…': 'Joining room…',
   // 选座位
   '你的昵称（必填）': 'Your nickname (required)',

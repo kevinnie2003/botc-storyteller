@@ -58,6 +58,8 @@ export default {
   '旁观中 · {name}': 'Spectating · {name}',
   '旁观中': 'Spectating',
   '入座': 'Take a seat',
+  '不旁观了？': 'Stop watching?',
+  '退出房间回到输入房间号的页面；入座就去选座位，参加这一局。': 'Leave the room to go back to entering a room code, or take a seat to join this game.',
   '正在旁观': 'Spectating',
   '说书人允许后，这里会显示魔典、夜晚顺序和记录': 'The Grimoire, night order and log show here once the Storyteller allows it',
 
