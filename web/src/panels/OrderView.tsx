@@ -11,7 +11,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { usePress } from '../ui/gestures'
 import { askGoDay } from '../town/phaseSwitch'
-import { TabCell } from './common'
+import { SetSegments } from '../settings/SettingsKit'
 import { useCompact } from '../ui/compact'
 import { OrderActions } from '../online/OrderActions'
 import { t } from '../i18n'
@@ -156,15 +156,8 @@ export function OrderView() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
-      <div style={{ display: 'flex', flexShrink: 0 }}>
-        <TabCell
-          title={t('第一晚')} font="rounded" active={firstNight} small={compact}
-          onTap={() => set({ firstNightOrder: true })}
-        />
-        <TabCell
-          title={t('其他晚')} font="rounded" active={!firstNight} small={compact}
-          onTap={() => set({ firstNightOrder: false })}
-        />
+      <div style={{ flexShrink: 0, padding: compact ? '2px 4px 4px' : '4px 6px 6px' }}>
+        <SetSegments full options={[[true, t('第一晚')], [false, t('其他晚')]]} value={firstNight} onChange={(v) => set({ firstNightOrder: v })} />
       </div>
       <div ref={list} className="scroll-hidden" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>

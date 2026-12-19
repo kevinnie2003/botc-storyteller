@@ -1,6 +1,6 @@
 // 游戏结束后计时停下（online/endGame.ts 调 stopTimersAtEnd）
 import { beforeEach, describe, expect, it } from 'vitest'
-import { restoreTimer, stopTimersAtEnd, timerClock, timerElapsedNow, timerState, timesFromSave } from './timer'
+import { adoptGame, phaseChanged, resetTimer, restoreTimer, stopTimersAtEnd, timerClock, timerElapsedNow, timerState, timesFromSave, toggleTimer } from './timer'
 
 describe('游戏结束后停止计时', () => {
   beforeEach(() => {
@@ -63,5 +63,54 @@ describe('打开本机没存过计时的一局', () => {
   it('旧存档没记开始时间（或者是秒）：从现在算', () => {
     const s = { gameState: 1, startedAt: 0, endedAt: 1_700_000, gameWinner: 'evil', allLogs: [log(9, 1_600_000)] }
     expect(timesFromSave(s, now)).toEqual({ gameStart: now, phaseStart: now, end: 0 })
+  })
+})
+
+describe('计时器的操作', () => {
+  beforeEach(() => {
+    Object.assign(timerState, { gameID: 'g', endedAt: 0, timerStopped: true, previousTimerElapsed: 0, phaseState: 2, timerTimeStart: 0 })
+  })
+
+  it('开始、暂停：暂停时记下走了几秒', () => {
+    toggleTimer(1_000)
+    expect(timerState.timerStopped).toBe(false)
+    expect(timerElapsedNow(6_000)).toBe(5)
+    toggleTimer(6_000)
+    expect(timerState.timerStopped).toBe(true)
+    expect(timerElapsedNow(60_000)).toBe(5)
+  })
+
+  it('归零：可以停着，也可以马上走', () => {
+    timerState.previousTimerElapsed = 30
+    resetTimer(false, 1_000)
+    expect(timerElapsedNow(9_000)).toBe(0)
+    resetTimer(true, 1_000)
+    expect(timerElapsedNow(4_000)).toBe(3)
+  })
+
+  it('换白天黑夜：阶段从现在算，计时器归零；阶段没变（刷新后读档）不动', () => {
+    timerState.previousTimerElapsed = 12
+    expect(phaseChanged(2, 5_000)).toBe(false)
+    expect(timerState.previousTimerElapsed).toBe(12)
+    expect(phaseChanged(3, 5_000)).toBe(true)
+    expect(timerState.nightTimeStart).toBe(5_000)
+    expect(timerState.previousTimerElapsed).toBe(0)
+    expect(phaseChanged(1, 7_000)).toBe(true)
+    expect(timerState.gameStartTime).toBe(7_000)
+  })
+
+  it('打开一局：没存过计时就按存档算，结束了的停在结束那一刻', () => {
+    const start = 1_700_000_000_000
+    adoptGame({ gameID: 'new', gameState: 2, startedAt: start, endedAt: start + 3_600_000, gameWinner: 'good', allLogs: [{ type: 10, timestamp: start + 600_000 }] }, 0, start + 7_200_000)
+    expect(timerState.gameID).toBe('new')
+    expect(timerState.gameStartTime).toBe(start)
+    expect(timerState.dayTimeStart).toBe(start + 600_000)
+    expect(timerState.endedAt).toBe(start + 3_600_000)
+  })
+
+  it('打开的还是同一局：不动', () => {
+    timerState.gameStartTime = 123
+    adoptGame({ gameID: 'g', gameState: 2, startedAt: 0, endedAt: 0, gameWinner: '', allLogs: [] }, 0)
+    expect(timerState.gameStartTime).toBe(123)
   })
 })

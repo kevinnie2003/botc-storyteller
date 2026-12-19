@@ -6,7 +6,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { useFabledPress } from '../town/chipMenu'
 import { rounded } from '../ui/kit'
-import { PlayInfo, SurvivorInfo, TeamActualInfo, TeamInfo } from '../town/Infos'
+import { TableInfo } from '../town/TableInfo'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { MobilePage } from './MobilePage'
 import { t } from '../i18n'
@@ -79,10 +79,7 @@ export function InfoPage({ onClose }: { onClose: () => void }) {
   return (
     <MobilePage title={t('信息')} onClose={onClose} zIndex={60} bodyStyle={{ padding: '14px 12px calc(20px + env(safe-area-inset-bottom))', gap: 18 }}>
       <div data-tour="info" style={{ ...box, display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 14px' }}>
-        <PlayInfo />
-        <TeamInfo />
-        <TeamActualInfo />
-        <SurvivorInfo />
+        <TableInfo alive />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

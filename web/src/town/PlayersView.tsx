@@ -1,4 +1,4 @@
-// 全局标签 + 座位（卡片、圆桌、名册三种摆法，设置里选）
+// 魔典的座位和全局标签（座位有卡片、圆桌、名册三种摆法，设置里选）
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
@@ -68,54 +68,28 @@ function GlobalTags() {
   )
 }
 
-export function PlayersView({ numCols, forceGrid = false }: { numCols: number; forceGrid?: boolean }) {
+/** 魔典的座位：全局标签，下面按设置里选的摆法排座位（卡片、圆桌、名册）。
+ *  卡片排成格子：手机两列，大屏 columns 列（同一行的卡片一样高） */
+export function PlayersView({ numCols: columns, forceGrid = false }: { numCols: number; forceGrid?: boolean }) {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
-  const total = useGame((s) => s.playersAssignedCharacters.length)
   const chosen = useSettings((s) => s.seatLayout)
-  // 新手教程的演示小镇一律用卡片（教程圈的是卡片上的地方）
-  const layout = forceGrid ? 'cards' : chosen
   const compact = useCompact()
   const hasGlobal = useGame((s) => s.globalStates.length > 0)
-  // 手机版：卡片固定两列，间距小一些；圆桌、名册见 RingView、LedgerView
-  if (compact) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-        {hasGlobal ? <GlobalTags /> : null}
-        {layout === 'ring' ? <RingView /> : layout === 'ledger' ? <LedgerView /> : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start', gap: 8 }}>
-            {Array.from({ length: count }, (_, index) => (
-              <div key={index} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={index} /></div>
-            ))}
-          </div>
-        )}
-        {hasGlobal ? null : <GlobalTags />}
-      </div>
-    )
-  }
-  const rows = Math.ceil(total / numCols)
+  // 新手教程的演示小镇一律用卡片（教程圈的是卡片上的地方）
+  const layout = forceGrid ? 'cards' : chosen
+  const seats = layout === 'ring' ? <RingView /> : layout === 'ledger' ? <LedgerView wide={!compact} /> : (
+    <div style={{
+      display: 'grid', gridTemplateColumns: `repeat(${compact ? 2 : columns}, minmax(0, 1fr))`,
+      alignItems: compact ? 'start' : 'stretch', gap: compact ? 8 : 10,
+    }}>
+      {Array.from({ length: count }, (_, i) => <div key={i} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={i} /></div>)}
+    </div>
+  )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10, width: '100%' }}>
+      {/* 放了全局标签才在最上面一栏，没放时只在下面有一个小按钮 */}
       {hasGlobal ? <GlobalTags /> : null}
-      {layout === 'ring' ? (
-        <RingView />
-      ) : layout === 'ledger' ? (
-        <LedgerView wide />
-      ) : (
-        Array.from({ length: rows }, (_, rowIndex) => (
-          <div key={rowIndex} style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
-            {Array.from({ length: numCols }, (_, colIndex) => {
-              const index = rowIndex * numCols + colIndex
-              return index < count ? (
-                <div key={colIndex} style={{ flex: '1 1 0', minWidth: 0, display: 'flex' }}>
-                  <PlayerCard index={index} />
-                </div>
-              ) : (
-                <div key={colIndex} style={{ flex: '1 1 0', minWidth: 0 }} />
-              )
-            })}
-          </div>
-        ))
-      )}
+      {seats}
       {hasGlobal ? null : <GlobalTags />}
     </div>
   )

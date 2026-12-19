@@ -1,4 +1,4 @@
-// 配版用的卡牌正反面和几个共用的小东西
+// 配版用的卡牌正反面、排牌的格子和淡入淡出
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { CachedImage } from '../ui/CachedImage'
@@ -51,107 +51,31 @@ export function CardFront({ character, cardColor, dim = 1, selected }: { charact
   )
 }
 
-const cardBackURL = `${import.meta.env.BASE_URL}card_back.png`
+/** 四角的小星星，(x, y) 是中心，r 是半径 */
+const sparkle = (x: number, y: number, r: number) =>
+  `M${x} ${y - r} Q${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y} Q${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r} Q${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y} Q${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z`
+const STARS: [number, number, number][] = [[46, 62, 9], [128, 78, 6], [140, 186, 8], [38, 170, 5], [100, 214, 5], [64, 112, 4]]
 
-/** 卡背：问号图当遮罩，涂成阵营色 */
+/** 卡背：阵营色的细框里一弯月亮和几颗星（2026-12-19 自己画的，不再用问号图） */
 export function CardBack({ cardColor, dim = 1 }: { cardColor: string; dim?: number }) {
+  const ink = inkOf(cardColor)
   return (
     <CardFrame color={cardColor} dim={dim}>
-      <div style={{
-        position: 'absolute', inset: 14, background: inkOf(cardColor),
-        WebkitMaskImage: `url(${cardBackURL})`, maskImage: `url(${cardBackURL})`,
-        WebkitMaskSize: 'contain', maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'center', maskPosition: 'center',
-      }} />
+      <svg viewBox="0 0 172 272" style={{ position: 'absolute', inset: 14, width: 172, height: 272, color: ink }} fill="currentColor">
+        <rect x="1.5" y="1.5" width="169" height="269" rx="12" fill="none" stroke="currentColor" strokeWidth="2" opacity=".45" />
+        <rect x="9" y="9" width="154" height="254" rx="7" fill="none" stroke="currentColor" strokeWidth="1" opacity=".3" />
+        {/* 月亮：大圆减去偏右上的圆 */}
+        <path d="M86 92a44 44 0 1 0 38 66a36 36 0 1 1 -38 -66z" transform="translate(-6 0)" />
+        {STARS.map(([x, y, r]) => <path key={`${x}-${y}`} d={sparkle(x, y, r)} opacity={r > 6 ? 0.9 : 0.6} />)}
+        <circle cx="70" cy="248" r="2.4" opacity=".5" /><circle cx="86" cy="248" r="2.4" opacity=".5" /><circle cx="102" cy="248" r="2.4" opacity=".5" />
+      </svg>
     </CardFrame>
   )
 }
 
-/** 阵营色，配版页里重复角色、抽卡页都这样取 */
+/** 牌的阵营色：四类角色各自的颜色，别的（旅行者、自制的类型）用 fallback */
 export const cardColorOf = (team: string, fallback = 'var(--townsfolk)') =>
-  team === 'demon' ? 'var(--demon)' : team === 'minion' ? 'var(--minion)' : team === 'outsider' ? 'var(--outsider)'
-    : team === 'townsfolk' ? 'var(--townsfolk)' : fallback
-
-/**
- * 一行排满换行，间距默认 8。
- * center：每一行各自居中（horizontalAlignment: .center）。
- * 默认（.leading）时，HFlow 的宽度只包住最宽的那一行，放在居中的 VStack 里整块居中、行内靠左。
- * CSS 的换行 flex 做不到“包住内容”，所以量一下子元素的宽度自己算
- */
-export function HFlow({ center, children, style, ...rest }: {
-  center?: boolean
-  children: React.ReactNode
-  style?: React.CSSProperties
-} & React.HTMLAttributes<HTMLDivElement>) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [hugWidth, setHugWidth] = useState<number | null>(null)
-  useLayoutEffect(() => {
-    if (center) return
-    const el = ref.current
-    const parent = el?.parentElement
-    if (!el || !parent) return
-    const measure = () => {
-      const cs = getComputedStyle(el)
-      const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
-      const avail = parent.clientWidth - parseFloat(getComputedStyle(parent).paddingLeft) - parseFloat(getComputedStyle(parent).paddingRight) - padX
-      let row = 0
-      let widest = 0
-      for (const c of Array.from(el.children) as HTMLElement[]) {
-        const w = c.offsetWidth
-        const next = row === 0 ? w : row + 8 + w
-        if (next > avail && row > 0) { widest = Math.max(widest, row); row = w } else row = next
-      }
-      widest = Math.max(widest, row)
-      setHugWidth(widest > 0 ? Math.ceil(widest + padX) : null)
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(parent)
-    const mo = new MutationObserver(measure)
-    mo.observe(el, { childList: true })
-    return () => { ro.disconnect(); mo.disconnect() }
-  }, [center])
-  return (
-    <div
-      {...rest}
-      ref={ref}
-      style={{
-        display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: center ? 'flex-start' : 'center',
-        justifyContent: center ? 'center' : 'flex-start',
-        width: center || hugWidth === null ? '100%' : hugWidth, maxWidth: '100%', alignSelf: 'center',
-        marginLeft: 'auto', marginRight: 'auto',
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-/**
- * 配版页的方角描边按钮：mainbg 底、圆角 10。
- * CSS 的 border 占地方，所以内边距减掉半条线，外框大小不变
- */
-export const boxButton = (size: number, padH: number, padV: number, line: number): React.CSSProperties => ({
-  ...rounded(size, 700), color: 'var(--ink)', padding: `${padV - line / 2}px ${padH - line / 2}px`, background: 'var(--mainbg)',
-  border: line ? '1px solid var(--line)' : 'none', borderRadius: 10, whiteSpace: 'nowrap', flexShrink: 0,
-})
-
-/** SF Symbol plus.circle.fill：实心圆，中间的加号是镂空的 */
-export function PlusCircleFill({ size, color = 'var(--ink)' }: { size: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" style={{ display: 'block' }}>
-      <defs>
-        <mask id="st-plus-hole">
-          <rect width="100" height="100" fill="#fff" />
-          <path d="M50 27 V73 M27 50 H73" stroke="#000" strokeWidth="8.5" strokeLinecap="round" />
-        </mask>
-      </defs>
-      <circle cx="50" cy="50" r="50" fill={color} mask="url(#st-plus-hole)" />
-    </svg>
-  )
-}
+  ['demon', 'minion', 'outsider', 'townsfolk'].includes(team) ? `var(--${team})` : fallback
 
 /** 出现时淡入、消失时淡出再卸载，返回要不要渲染、现在是不是显示 */
 export function usePresence(open: boolean, ms: number) {
@@ -172,7 +96,7 @@ export function usePresence(open: boolean, ms: number) {
 }
 
 /**
- * 手机上的牌格子：按宽度算一行几张（竖屏 3、4 张，横屏更多），200×300 的牌整张缩小放进格子。
+ * 排牌的格子：按宽度算一行几张，200×300 的牌整张缩放进格子（手机竖屏一行三四张，iPad 一行七八张）。
  * target：一张牌大约多宽，min：一行至少几张
  */
 export function CardGrid({ target, min = 3, center, children, style, ...rest }: {

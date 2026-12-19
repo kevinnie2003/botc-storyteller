@@ -18,15 +18,10 @@ export function imageURLString(value: unknown): string {
   return ''
 }
 
+const TEAM_NUMBER: Record<string, number> = { townsfolk: 0, outsider: 1, minion: 2, demon: 3, traveler: 4 }
+/** 标签记的是角色类型的编号：镇民 0 到旅行者 4，传奇角色和别的都是 5 */
 export function team2Int(team: string): number {
-  switch (team) {
-    case 'townsfolk': return 0
-    case 'outsider': return 1
-    case 'minion': return 2
-    case 'demon': return 3
-    case 'traveler': return 4
-    default: return 5
-  }
+  return TEAM_NUMBER[team] ?? 5
 }
 
 const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v)) ? Number(v) : 0)
@@ -108,20 +103,47 @@ export function scriptRules(meta: Record<string, unknown>): Jinx[] {
   return out
 }
 
+const str = (v: unknown) => (typeof v === 'string' ? v : '')
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+/** 剧本里一个角色读成 Character；缺阵营、名字、能力的给出原因 */
+function readCharacter(item: Record<string, unknown>, id: string): Character | string {
+  // 旅行者有 traveler、traveller 两种拼法
+  const team = item.team === 'traveller' ? 'traveler' : item.team
+  if (typeof team !== 'string') return t('ID: {id} 角色阵营缺失', { id })
+  if (typeof item.name !== 'string') return t('ID: {id} 角色名称缺失', { id })
+  if (typeof item.ability !== 'string') return t('ID: {id} 角色能力缺失', { id })
+  return {
+    id,
+    name: item.name,
+    ability: item.ability,
+    firstNightOrder: num(item.firstNight),
+    otherNightOrder: num(item.otherNight),
+    firstNightReminder: str(item.firstNightReminder),
+    otherNightReminder: str(item.otherNightReminder),
+    // JSON 里写 1 也当成 true
+    setup: item.setup === true || item.setup === 1,
+    team,
+    imageURL: imageURLString(item.image),
+  }
+}
+
+/** 相克写成一个“角色”（team 带 jinx）：名字是两个角色，能力是规则 */
+function jinxEntry(item: Record<string, unknown>): Jinx | null {
+  const name = str(item.name)
+  const description = str(item.ability)
+  return name && description ? { name, imageURL: imageURLString(item.image), type: 1, description } : null
+}
+
 export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   // 只写 id 的官方角色（英文官方剧本）先补全
   const { items: playJSON, expanded } = expandOfficialRoles(rawJSON)
-  const characters: Character[] = []
-  const playableCharacters: Character[] = []
-  const travelers: Character[] = []
-  const fabled: Character[] = []
-  const allReminders: Reminder[] = []
-  const jinxList: Jinx[] = []
-  let playName = ''
-  let playAuthor = ''
-  let alertMessage = ''
-  let writtenMinion = 0
-  let writtenDemon = 0
+  const out: LoadedScript = {
+    characters: [], playableCharacters: [], travelers: [], fabled: [], allReminders: [], jinxList: [],
+    playName: '', playAuthor: '', infoOrder: [0, 0], alertMessage: '',
+  }
+  const { characters, playableCharacters, travelers, fabled, allReminders, jinxList } = out
+  let written: [number, number] = [0, 0]
   // 写在角色身上的相克（官方剧本工具的写法 jinxes: [{ id, reason }]），等角色都读完再对名字
   const roleJinxes: { from: string; id: string; reason: string }[] = []
   minionInfo.characterName = t('所有爪牙')
@@ -133,57 +155,34 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
     const id = item.id
     if (typeof id !== 'string') continue
     if (id === '_meta') {
-      playName = (typeof item.name === 'string' && item.name) || t('无名剧本')
-      playAuthor = (typeof item.author === 'string' && item.author) || t('无名作者')
-      writtenMinion = num(item.minionInfo)
-      writtenDemon = num(item.demonInfo)
+      out.playName = str(item.name) || t('无名剧本')
+      out.playAuthor = str(item.author) || t('无名作者')
+      written = [num(item.minionInfo), num(item.demonInfo)]
       jinxList.push(...scriptRules(item))
-    } else if (id.includes('_meta')) {
-      jinxList.push({
-        name: typeof item.name === 'string' ? item.name : '',
-        imageURL: imageURLString(item.image),
-        type: 1,
-        description: typeof item.ability === 'string' ? item.ability : '',
-      })
-    } else {
-      // 旅行者有 traveler、traveller 两种拼法
-      const team = item.team === 'traveller' ? 'traveler' : item.team
-      if (typeof team !== 'string') { alertMessage = t('ID: {id} 角色阵营缺失', { id }); continue }
-      if (team.includes('jinx')) {
-        const name = typeof item.name === 'string' ? item.name : ''
-        const description = typeof item.ability === 'string' ? item.ability : ''
-        if (name && description) jinxList.push({ name, imageURL: imageURLString(item.image), type: 1, description })
+      continue
+    }
+    if (id.includes('_meta')) {
+      jinxList.push({ name: str(item.name), imageURL: imageURLString(item.image), type: 1, description: str(item.ability) })
+      continue
+    }
+    const isJinx = typeof item.team === 'string' && item.team.includes('jinx')
+    if (isJinx) { const j = jinxEntry(item); if (j) jinxList.push(j) }
+    const c = readCharacter(item, id)
+    if (typeof c === 'string') { out.alertMessage = c; continue }
+    // 相克规则不是角色，不进角色列表（它带的标记还要）。有的剧本拿它写要在夜里做的事（写了夜晚顺序），那种还留在夜晚顺序里
+    if (!isJinx || c.firstNightOrder || c.otherNightOrder) {
+      if (c.team === 'fabled') fabled.push(c)
+      else {
+        if (c.team === 'traveler') travelers.push(c)
+        playableCharacters.push(c)
       }
-      if (typeof item.name !== 'string') { alertMessage = t('ID: {id} 角色名称缺失', { id }); continue }
-      if (typeof item.ability !== 'string') { alertMessage = t('ID: {id} 角色能力缺失', { id }); continue }
-      const name = item.name
-      const character: Character = {
-        id,
-        name,
-        ability: item.ability,
-        firstNightOrder: num(item.firstNight),
-        otherNightOrder: num(item.otherNight),
-        firstNightReminder: typeof item.firstNightReminder === 'string' ? item.firstNightReminder : '',
-        otherNightReminder: typeof item.otherNightReminder === 'string' ? item.otherNightReminder : '',
-        // JSON 里写 1 也当成 true
-        setup: item.setup === true || item.setup === 1,
-        team,
-        imageURL: imageURLString(item.image),
-      }
-      // 相克规则不是角色，不进角色列表（它带的标记还要）。有的剧本拿它写要在夜里做的事（写了夜晚顺序），那种还留在夜晚顺序里
-      const ruleOnly = team.includes('jinx') && !character.firstNightOrder && !character.otherNightOrder
-      if (ruleOnly) { /* 已经放进 jinxList */ }
-      else if (team === 'fabled') fabled.push(character)
-      else if (team === 'traveler') { travelers.push(character); playableCharacters.push(character) }
-      else playableCharacters.push(character)
-      if (!ruleOnly) characters.push(character)
-      const reminders = Array.isArray(item.reminders) ? (item.reminders as unknown[]).filter((x): x is string => typeof x === 'string') : []
-      const remindersGlobal = Array.isArray(item.remindersGlobal) ? (item.remindersGlobal as unknown[]).filter((x): x is string => typeof x === 'string') : []
-      allReminders.push(...reminders.map((e) => makeReminder(name, e, team2Int(team), false)))
-      allReminders.push(...remindersGlobal.map((e) => makeReminder(name, e, team2Int(team), true)))
-      for (const j of Array.isArray(item.jinxes) ? (item.jinxes as Record<string, unknown>[]) : []) {
-        if (j && typeof j === 'object' && typeof j.id === 'string' && typeof j.reason === 'string' && j.reason.trim()) roleJinxes.push({ from: name, id: j.id, reason: j.reason.trim() })
-      }
+      characters.push(c)
+    }
+    const team = team2Int(c.team)
+    allReminders.push(...strings(item.reminders).map((e) => makeReminder(c.name, e, team, false)))
+    allReminders.push(...strings(item.remindersGlobal).map((e) => makeReminder(c.name, e, team, true)))
+    for (const j of Array.isArray(item.jinxes) ? (item.jinxes as Record<string, unknown>[]) : []) {
+      if (j && typeof j === 'object' && typeof j.id === 'string' && typeof j.reason === 'string' && j.reason.trim()) roleJinxes.push({ from: c.name, id: j.id, reason: j.reason.trim() })
     }
   }
 
@@ -198,19 +197,18 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   }
 
   const [minionDefault, demonDefault] = expanded ? [officialMinionInfo, officialDemonInfo] : defaultInfoOrder(characters)
-  const infoOrder: [number, number] = [writtenMinion || minionDefault, writtenDemon || demonDefault]
-  setInfoOrder(infoOrder)
+  out.infoOrder = [written[0] || minionDefault, written[1] || demonDefault]
+  setInfoOrder(out.infoOrder)
 
+  // 说书人用的通用角色、剧本里没写的旅行者和传奇角色
   characters.push(...[goodCharacter, evilCharacter, minionCharacter, demonCharacter].map(translated))
-  const characterNames = new Set(characters.map((c) => c.name))
-  const fabledNames = new Set(fabled.map((c) => c.name))
-  const travelerExtras = globalExtras('traveler')
-  const fabledExtras = globalExtras('fabled')
-  const extraTravelers = travelerExtras.characters.filter((c) => !characterNames.has(c.name))
-  playableCharacters.push(...extraTravelers)
-  characters.push(...extraTravelers)
-  characters.push(...fabledExtras.characters.filter((c) => !fabledNames.has(c.name)))
-  allReminders.push(translated(goodReminder), translated(evilReminder), ...travelerExtras.reminders, ...fabledExtras.reminders)
-
-  return { characters, playableCharacters, travelers, fabled, allReminders, jinxList, playName, playAuthor, infoOrder, alertMessage }
+  const have = new Set(characters.map((c) => c.name))
+  const haveFabled = new Set(fabled.map((c) => c.name))
+  const moreTravelers = globalExtras('traveler')
+  const moreFabled = globalExtras('fabled')
+  const addedTravelers = moreTravelers.characters.filter((c) => !have.has(c.name))
+  playableCharacters.push(...addedTravelers)
+  characters.push(...addedTravelers, ...moreFabled.characters.filter((c) => !haveFabled.has(c.name)))
+  allReminders.push(translated(goodReminder), translated(evilReminder), ...moreTravelers.reminders, ...moreFabled.reminders)
+  return out
 }

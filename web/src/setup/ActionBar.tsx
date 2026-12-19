@@ -1,7 +1,7 @@
-// 手机上配版每一页底下的操作条：上面一行是数量，下面一排按钮，贴着底部安全区
+// 配版每一页底下的操作条：上面一行是数量、提示，下面一排按钮，贴着底部安全区
 import { rounded } from '../ui/kit'
 
-export function MobileBar({ status, accessory, panel, buttonsTour, children }: {
+export function ActionBar({ status, accessory, panel, buttonsTour, children }: {
   /** 左边的数量、提示 */
   status?: React.ReactNode
   /** 右边的小按钮 */
@@ -15,7 +15,7 @@ export function MobileBar({ status, accessory, panel, buttonsTour, children }: {
     <div style={{
       flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative', zIndex: 2,
       background: 'var(--mainbg)', borderTop: '1px solid var(--line)', borderRadius: '18px 18px 0 0',
-      boxShadow: '0 -4px 14px rgba(0,0,0,0.12)', padding: '10px 12px calc(10px + env(safe-area-inset-bottom))',
+      boxShadow: '0 -4px 14px rgba(0,0,0,0.12)', padding: '10px max(12px, calc((100% - 760px) / 2)) calc(10px + env(safe-area-inset-bottom))',
     }}>
       {status || accessory ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36 }}>

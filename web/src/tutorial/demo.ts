@@ -257,12 +257,12 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
       t('点一张牌选中，再点一次取消。标题后面显示已选数量和应有数量：8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
       t('同一个角色需要两张时，点最下方的 ⊕。如果想让玩家参与配版，点“玩家盲选”，把设备交给玩家，由他在背面朝上的牌中选择。'),
-      t('选够 8 张后，点右下角的“玩家开抽”。'),
-    ], prepare: () => openSetup('check'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
+      t('选够 8 张后，点底部的“玩家开抽”。'),
+    ], prepare: () => openSetup('pick'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：第一位玩家'), lines: [
-      t('点右侧列表中的“1号”，或底部的“1号 开始抽”，选中这名玩家。'),
+      t('点上方的“1号”，或底部的“1号 开始抽”，选中这名玩家。'),
       t('请 1 号玩家长按一张牌，牌会翻开并显示他的角色。看完后点“下一位”，牌会盖上，再把设备交给下一位玩家。'),
-      t('长按列表中的号码，可以提前为这个座位指定一张牌，例如安排恶魔的座位。'),
+      t('长按上方的号码，可以提前为这个座位指定一张牌，例如安排恶魔的座位。'),
     ], prepare: () => openSetup('deal', true), interactive: true, done: () => (players()[0]?.name ?? '') !== '' },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：其他玩家'), lines: [
       t('其余玩家依次长按一张牌，看完后点“下一位”。号码后面出现 ✓ 表示已经抽好。'),

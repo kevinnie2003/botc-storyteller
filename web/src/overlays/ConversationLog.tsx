@@ -3,11 +3,7 @@ import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
 import { deathKinds, isExile, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
 import { teamIdInk } from '../game/teams'
-
-/** 浅底（2026-12-19 改版，和卡片上的标签一样） */
-const tint = (team: number) => `color-mix(in srgb, ${teamIdInk(team)} 15%, var(--paper))`
 import { rounded } from '../ui/kit'
-import { stroke, systemGreen, systemRed } from './common'
 import { t } from '../i18n'
 
 /** 记录里存的说书人名字是中文（数据），显示时换成当前语言 */
@@ -19,6 +15,12 @@ const IPAD: LogSize = { font: 18, chip: 30, pad: 8, head: 20 }
 const PHONE: LogSize = { font: 15, chip: 25, pad: 6, head: 17 }
 const SizeCtx = createContext<LogSize>(IPAD)
 const useSize = () => useContext(SizeCtx)
+
+/** 浅底（2026-12-19 改版，和卡片上的标签一样） */
+const tint = (team: number) => `color-mix(in srgb, ${teamIdInk(team)} 15%, var(--paper))`
+/** 死亡写红字、复活写绿字 */
+const RED = 'light-dark(#d92d20, #ff5a4e)'
+const GREEN = 'light-dark(#1f9a4a, #3ad16b)'
 
 const ink = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 
@@ -79,7 +81,7 @@ function Tag({ effect, team, from, seat }: { effect: string; team: number; from:
 /** 阶段的标题：两边一条细线，中间写第几夜、第几天 */
 function PhaseHead({ text }: { text: string }) {
   const z = useSize()
-  const line = <span style={{ flex: 1, height: 2, background: ink(30) }} />
+  const line = <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 0 6px', width: '100%' }}>
       {line}<span style={rounded(z.head, 900)}>{text}</span>{line}
@@ -122,7 +124,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 3: {
       // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。以前存长图时写成了 <，最后一个座位的话会显示成说书人说的
       const isPlayer = entry.messager >= 1 && entry.messager <= playerCount
-      const bubble = <span style={{ minWidth: 0, padding: '4px 10px', ...stroke(2, 10) }}>{entry.message}</span>
+      const bubble = <span style={{ minWidth: 0, padding: '5px 11px', borderRadius: 12, background: 'var(--paper)' }}>{entry.message}</span>
       return isPlayer
         ? <Line><Who num={entry.messager} name={char0} team={team0} />{bubble}</Line>
         : <Line right>{bubble}<Num n={21} team={5} /></Line>
@@ -160,7 +162,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       return (
         <Line gap>
           <Who num={nums[0] ?? 0} name={char0} team={team0} />
-          {entry.type === 6 ? strong(deathKind ? t(deathKind) : t('死亡'), systemRed) : strong(t('复活'), systemGreen)}
+          {entry.type === 6 ? strong(deathKind ? t(deathKind) : t('死亡'), RED) : strong(t('复活'), GREEN)}
         </Line>
       )
     case 7:

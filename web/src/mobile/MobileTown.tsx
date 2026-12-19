@@ -179,7 +179,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
           <span style={{ ...rounded(10.5, 600), color: 'var(--muted)' }}>{t('存活')}</span>
           <span style={{ ...rounded(15, 800), fontVariantNumeric: 'tabular-nums' }}>{aliveCount}/{playerCount}</span>
         </div>
-        <div data-tour="timer" style={{ flex: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}><TimerView compact /></div>
+        <div data-tour="timer" style={{ flex: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}><TimerView /></div>
       </div>
 
       {/* 卡片 */}

@@ -9,7 +9,7 @@ import { rounded } from '../ui/kit'
 import { PlayersView } from './PlayersView'
 import { SetupButtons } from './SetupButtons'
 import { TimerView } from './TimerView'
-import { PlayInfo, TeamActualInfo, TeamInfo } from './Infos'
+import { TableInfo } from './TableInfo'
 import { Bluffs, Fabled } from '../mobile/InfoPage'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { OrderView } from '../panels/OrderView'
@@ -77,7 +77,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
         <span style={small}>{t('存活')}</span>
         <span style={{ ...rounded(17, 800), fontVariantNumeric: 'tabular-nums' }}>{aliveCount}/{playerCount}</span>
       </div>
-      <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 230, display: 'flex' }}><TimerView compact /></div>
+      <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 230, display: 'flex' }}><TimerView /></div>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
         <BarButton icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
@@ -101,9 +101,7 @@ function SideColumn() {
       {/* 局势、恶魔伪装、传奇角色收在一张卡片里，尽量矮 */}
       <div style={{ ...card, display: 'flex', flexDirection: 'column', flexShrink: 0, overflow: 'hidden' }}>
         <div data-tour="info" style={{ display: 'flex', flexDirection: 'column', gap: 1, padding: '9px 12px 7px' }}>
-          <PlayInfo />
-          <TeamInfo />
-          <TeamActualInfo />
+          <TableInfo />
         </div>
         <div style={{ display: 'flex', borderTop: '1px solid var(--line)' }}>
           <div style={{ flex: '1.5 1 0', minWidth: 0, padding: '5px 4px 2px' }}>

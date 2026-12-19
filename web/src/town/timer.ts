@@ -79,3 +79,58 @@ export function stopTimersAtEnd(at = Date.now(), countdown = 0) {
   timerState.endedAt = at
   bumpTimer()
 }
+
+/** 开始、暂停计时器 */
+export function toggleTimer(at = Date.now()) {
+  if (timerState.timerStopped) {
+    timerState.timerTimeStart = at
+    timerState.timerStopped = false
+  } else {
+    timerState.previousTimerElapsed = timerElapsedNow(at)
+    timerState.timerStopped = true
+  }
+  bumpTimer()
+}
+
+/** 计时器归零。run：归零后马上开始走（选了倒计时就直接开始） */
+export function resetTimer(run = false, at = Date.now()) {
+  timerState.previousTimerElapsed = 0
+  timerState.timerTimeStart = at
+  timerState.timerStopped = !run
+  bumpTimer()
+}
+
+/** 入夜、天亮：这个阶段的时长从现在算，计时器停下归零。刷新后读档时阶段没变就什么都不做，返回 false */
+export function phaseChanged(gameState: number, at = Date.now()): boolean {
+  if (timerState.phaseState === gameState) return false
+  timerState.phaseState = gameState
+  if (gameState === 1) timerState.gameStartTime = at
+  if (gameState === 1 || gameState === 3) timerState.nightTimeStart = at
+  if (gameState === 2) timerState.dayTimeStart = at
+  timerState.timerStopped = true
+  timerState.previousTimerElapsed = 0
+  bumpTimer()
+  return true
+}
+
+/**
+ * 打开一局（或者页面刷新后接着这一局）：同一局什么都不做；本机存过这一局的计时就读回来；
+ * 都没有就按存档里开始、结束的时刻算。读进来的已经结束了的局，计时停在结束那一刻
+ */
+export function adoptGame(s: Parameters<typeof timesFromSave>[0] & { gameID: string }, countdown: number, now = Date.now()) {
+  if (timerState.gameID === s.gameID) return
+  if (!restoreTimer(s.gameID)) {
+    const { gameStart, phaseStart } = timesFromSave(s, now)
+    Object.assign(timerState, {
+      gameID: s.gameID, endedAt: 0, phaseState: s.gameState, timerStopped: true, previousTimerElapsed: 0,
+      gameStartTime: s.gameState !== 0 ? gameStart : timerState.gameStartTime,
+    })
+    if (s.gameState === 1 || s.gameState === 3) timerState.nightTimeStart = phaseStart
+    if (s.gameState === 2) timerState.dayTimeStart = phaseStart
+  }
+  if (s.gameWinner && !timerState.endedAt) {
+    const last = s.endedAt || s.allLogs.reduce((m, l) => Math.max(m, l.timestamp || 0), 0)
+    stopTimersAtEnd(last || now, countdown)
+  }
+  bumpTimer()
+}

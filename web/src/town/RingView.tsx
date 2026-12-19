@@ -11,7 +11,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
-import { seatPositions } from './CircleTownView'
+import { ringSeats } from './ringLayout'
 import { PlusButton, ReminderChip, showAbility } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
@@ -229,7 +229,7 @@ export function RingView() {
   const cy = (top + h - bottom) / 2
   const rx = Math.max(w / 2 - seatW / 2 - 2, 80)
   const ry = Math.max((h - bottom - top) / 2, 120)
-  const positions = seatPositions(count, cx, cy, rx, ry)
+  const positions = ringSeats(count, cx, cy, rx, ry)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
   const gap = positions.length > 1 ? Math.hypot(positions[1].x - positions[0].x, positions[1].y - positions[0].y) : w
   const inner = Math.min(2 * rx - seatW - 30, 240)

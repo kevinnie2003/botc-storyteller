@@ -1,7 +1,7 @@
-// 选标签
+// 加标签的弹出页，和放标签、移标签的几个函数
 // currentSelectedPlayerIDForReminder >= 0 是给座位加，-2 是全局标签
 import { useState } from 'react'
-import type { Character, Reminder } from '../game/types'
+import type { Reminder } from '../game/types'
 import { makeReminder, reminderId } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
@@ -13,39 +13,13 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
-import { MobilePage } from '../mobile/MobilePage'
-import { MenuPicker, OverlayLayer, PanelHeader, panelHeight, stroke, systemBlue } from './common'
+import { Page } from '../ui/Page'
+import { SelectField } from '../ui/SelectField'
+import { tagChoices } from '../game/tagChoices'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { disablingTag } from '../game/sourceTags'
 import { offerSourceTags } from './SourceTags'
-
-const getImageURL = (name: string, characters: Character[]) => characters.find((c) => c.name === name)?.imageURL ?? ''
-
-/** 把剧本里的标签对应到场上的座位（同一个角色有好几个就每个都来一份） */
-function computeRemindersWithSource(): Reminder[] {
-  const s = game()
-  const out: Reminder[] = []
-  const fabledNames = s.selectedFabledCharacters.map((c) => c.name)
-  const players = s.playersAssignedCharacters
-  for (const reminder of s.allReminders) {
-    if (reminder.isGlobal) {
-      out.push(reminder)
-    } else if (reminder.playerId === -2 && fabledNames.includes(reminder.from)) {
-      out.push(reminder)
-    } else if (reminder.playerId === -1) {
-      players.forEach((p, j) => {
-        if (reminder.from === p.name) out.push({ ...reminder, playerId: j })
-      })
-    } else if (reminder.playerId >= 0) {
-      out.push(reminder)
-      players.forEach((p, j) => {
-        if (reminder.from === p.name && j !== reminder.playerId) out.push({ ...reminder, playerId: j })
-      })
-    }
-  }
-  return out
-}
 
 /** 给几个座位一起放上同一个标记（夜晚顺序里玩家选好人后一键放标记），记进记录，一次撤销全部收回 */
 export function addSeatReminder(targets: number[], selected: Reminder) {
@@ -192,16 +166,7 @@ function moveSeatReminder(from: number[], to: number, r: Reminder) {
   })
 }
 
-/** 手机版底下的大按钮 */
-const phoneButton: React.CSSProperties = {
-  ...rounded(17, 800), color: 'var(--ink)', height: 48, borderRadius: 24, outline: '1px solid var(--line)', outlineOffset: -1.5,
-}
-
-const smallButton = (size: number): React.CSSProperties => ({
-  ...rounded(size, 700), color: 'var(--ink)', padding: '8px 20px', ...stroke(2, 20),
-})
-
-/** 正在叫的人的标签排在最前面，单独一组 */
+/** 正在唤醒的人的标签排在最前面，单独一组 */
 function grouped(list: Reminder[]): { title: string; items: Reminder[] }[] {
   const s = game()
   const awake = s.gameState === 1 || s.gameState === 3 ? s.currentlyAwakePlayerIndex : -1
@@ -213,179 +178,105 @@ function grouped(list: Reminder[]): { title: string; items: Reminder[] }[] {
   ]
 }
 const groupTitle: React.CSSProperties = { ...rounded(15, 800), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }
+const bigButton = (primary = false): React.CSSProperties => ({
+  ...rounded(17, 800), flex: '1 1 0', height: 48, borderRadius: 14,
+  background: primary ? 'var(--accent)' : 'var(--panel2)', color: primary ? 'var(--accentInk)' : 'var(--ink)',
+})
 
-function TagView() {
-  const compact = useCompact()
-  const target = useGame((s) => s.currentSelectedPlayerIDForReminder)
-  const characters = useGame((s) => s.characters)
+/** 自定义一个标签：写名字、选是谁放的（某个座位或说书人） */
+function CustomTag({ onDone, onCancel }: { onDone: (r: Reminder) => void; onCancel: () => void }) {
   const players = useGame((s) => s.playersAssignedCharacters)
-  const [groups] = useState(() => grouped(computeRemindersWithSource()))
-  const [showTagEditor, setShowTagEditor] = useState(false)
-  const [newTagName, setNewTagName] = useState('')
-  const [newTagSource, setNewTagSource] = useState(() => game().playersAssignedCharacters.length)
-  const close = () => setGame({ selectNewReminder: false })
-
-  const addCustomTag = () => {
-    if (newTagName === '') return
-    const isPlayer = newTagSource >= 0 && newTagSource < players.length
-    const r = makeReminder(
-      isPlayer ? players[newTagSource].name : '说书人', // i18n-ignore 标签来源是数据
-      newTagName,
-      isPlayer ? team2Int(players[newTagSource].team) : 5,
-      newTagSource >= players.length,
-      isPlayer ? newTagSource : -2,
-    )
-    setGame((s) => ({ allReminders: [...s.allReminders, r] }))
-    pick(r)
+  const [name, setName] = useState('')
+  // 默认是说书人放的（全局）
+  const [source, setSource] = useState(players.length)
+  const done = () => {
+    if (!name) return
+    const seat = source >= 0 && source < players.length ? source : -1
+    onDone(makeReminder(
+      seat >= 0 ? players[seat].name : '说书人', // i18n-ignore 标签来源是数据
+      name,
+      seat >= 0 ? team2Int(players[seat].team) : 5,
+      seat < 0,
+      seat >= 0 ? seat : -2,
+    ))
   }
-
-  const sourceOptions = [
+  const sources = [
     ...players.map((p, i) => ({ value: i, label: `${t('{n}号', { n: i + 1 })} ${p.name}` })),
     { value: players.length, label: t('说书人') },
   ]
-
-  if (compact) {
-    // 手机版：全屏一页，点一个标签就放上
-    return (
-      <MobilePage title={target >= 0 ? t('给 {n}号 加标签', { n: target + 1 }) : t('加全局标签')} zIndex={112} onClose={close} scroll={false}>
-        <div data-tour="tag.panel" className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '14px 12px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {groups.map((g, gi) => (
-            <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: gi ? 10 : 0 }}>
-              {g.title ? <div style={groupTitle}>{g.title}</div> : null}
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                {g.items.map((r, index) => <PickChip big={false} key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
-                {gi === groups.length - 1 ? (
-                  <button
-                    onClick={() => setShowTagEditor(true)}
-                    style={{
-                      height: 44, padding: '0 14px 0 10px', borderRadius: 22, display: 'flex', alignItems: 'center', gap: 4,
-                      color: 'var(--ink)', ...rounded(15, 700), ...stroke(3, 22),
-                    }}
-                  >
-                    <SFIcon name="plus" size={20} weight="bold" />{t('自定义')}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {showTagEditor ? (
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-            background: 'color-mix(in srgb, var(--mainbg) 60%, transparent)', animation: 'st-fade .3s ease-in-out',
-          }}>
-            <div style={{
-              width: '100%', maxWidth: 360, background: 'var(--paper)', padding: 18, display: 'flex',
-              flexDirection: 'column', gap: 14, ...stroke(3, 20),
-            }}>
-              <div style={{ ...rounded(19, 900) }}>{t('新标签')}</div>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ ...rounded(15, 700) }}>{t('标签名字')}</span>
-                <PlainTextArea
-                  singleLine
-                  autoFocus
-                  value={newTagName}
-                  placeholder={t('输入标签名字')}
-                  onChange={setNewTagName}
-                  onEnter={() => { if (newTagName !== '') addCustomTag() }}
-                  style={{
-                    // 16 号以上 iOS 不会自动放大
-                    fontSize: 17, height: 44, lineHeight: '44px', padding: '0 12px', background: 'var(--mainbg)', color: 'var(--ink)', border: 'none', outline: 'none',
-                    fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif', ...stroke(2.5, 12),
-                  }}
-                />
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ ...rounded(15, 700), whiteSpace: 'nowrap' }}>{t('标签来源')}</span>
-                <MenuPicker options={sourceOptions} value={newTagSource} onChange={setNewTagSource} tint={systemBlue} style={{ flex: 1, justifyContent: 'flex-end', minHeight: 44 }} />
-              </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button onClick={() => setShowTagEditor(false)} style={{ ...phoneButton, flex: '1 1 0' }}>{t('取消')}</button>
-                <button onClick={addCustomTag} disabled={newTagName === ''} style={{ ...phoneButton, flex: '1 1 0', background: 'var(--ink)', color: 'var(--paper)', opacity: newTagName === '' ? 0.4 : 1 }}>{t('确认')}</button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </MobilePage>
-    )
-  }
-
   return (
-    <OverlayLayer zIndex={12} background="color-mix(in srgb, var(--mainbg) 30%, transparent)" onClose={close}>
-      <div
-        data-tour="tag.panel"
-        style={{
-          position: 'relative', width: 600, height: panelHeight, background: 'var(--mainbg)',
-          display: 'flex', flexDirection: 'column', overflow: 'hidden', ...stroke(3, 20),
-        }}
-      >
-        <PanelHeader title={target >= 0 ? t('给 {n}号 加标签', { n: target + 1 }) : t('加全局标签')} onClose={close} />
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '16px 20px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {groups.map((g, gi) => (
-            <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {g.title ? <div style={groupTitle}>{g.title}</div> : null}
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                {g.items.map((r, index) => <PickChip big key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
-                {gi === groups.length - 1 ? (
-                  <button
-                    aria-label={t('自定义')}
-                    onClick={() => setShowTagEditor(true)}
-                    style={{
-                      width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: 'var(--ink)', ...stroke(3, 25),
-                    }}
-                  >
-                    <SFIcon name="plus" size={25} />
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))}
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+      background: 'var(--sheetdim)', animation: 'st-fade .25s ease-in-out',
+    }}>
+      <div style={{ width: '100%', maxWidth: 380, background: 'var(--paper)', borderRadius: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(0,0,0,.2)' }}>
+        <div style={rounded(19, 900)}>{t('新标签')}</div>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={rounded(15, 700)}>{t('标签名字')}</span>
+          <PlainTextArea
+            singleLine
+            autoFocus
+            value={name}
+            placeholder={t('输入标签名字')}
+            onChange={setName}
+            onEnter={done}
+            style={{
+              // 16 号以上 iOS 不会自动放大
+              fontSize: 17, height: 44, lineHeight: '44px', padding: '0 12px', background: 'var(--panel2)', color: 'var(--ink)', border: 'none', outline: 'none', borderRadius: 12,
+              fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif',
+            }}
+          />
+        </label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={rounded(15, 700)}>{t('标签来源')}</span>
+          <SelectField options={sources} value={source} onChange={setSource} />
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={onCancel} style={bigButton()}>{t('取消')}</button>
+          <button onClick={done} disabled={!name} style={{ ...bigButton(true), opacity: name ? 1 : 0.4 }}>{t('确认')}</button>
         </div>
       </div>
-
-      {showTagEditor ? (
-        <div style={{
-          position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'color-mix(in srgb, var(--mainbg) 50%, transparent)', animation: 'st-fade .3s ease-in-out',
-        }}>
-          <div style={{
-            width: 300, height: 300, background: 'var(--paper)', padding: '0 20px', display: 'flex',
-            flexDirection: 'column', gap: 8, ...stroke(3, 20),
-          }}>
-            <div style={{ flex: 1 }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>{t('标签名字：')}</span>
-              <PlainTextArea
-                singleLine
-                autoFocus
-                value={newTagName}
-                placeholder={t('输入标签名字')}
-                onChange={setNewTagName}
-                onEnter={() => { if (newTagName !== '') addCustomTag() }}
-                style={{
-                  flex: 1, minWidth: 0, fontSize: 17, background: 'transparent', border: 'none', outline: 'none', padding: 0,
-                  fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif',
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ ...rounded(20, 700), whiteSpace: 'nowrap' }}>{t('标签来源：')}</span>
-              <MenuPicker options={sourceOptions} value={newTagSource} onChange={setNewTagSource} tint={systemBlue} style={{ flex: 1 }} />
-            </div>
-            <div style={{ flex: 1 }} />
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, paddingBottom: 10 }}>
-              <button onClick={addCustomTag} style={smallButton(15)}>{t('确认')}</button>
-              <button onClick={() => setShowTagEditor(false)} style={smallButton(15)}>{t('取消')}</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </OverlayLayer>
+    </div>
   )
 }
 
+/** 选标签页：剧本里的标签一枚一枚排开，点一枚就放上；最后一个“自定义” */
+function TagView() {
+  const target = useGame((s) => s.currentSelectedPlayerIDForReminder)
+  const characters = useGame((s) => s.characters)
+  const compact = useCompact()
+  // 打开时算一次
+  const [groups] = useState(() => { const s = game(); return grouped(tagChoices(s.allReminders, s.playersAssignedCharacters, s.selectedFabledCharacters)) })
+  const [custom, setCustom] = useState(false)
+  const iconOf = (name: string) => characters.find((c) => c.name === name)?.imageURL ?? ''
+  const addCustom = (r: Reminder) => {
+    setGame((s) => ({ allReminders: [...s.allReminders, r] }))
+    pick(r)
+  }
+  return (
+    <Page title={target >= 0 ? t('给 {n}号 加标签', { n: target + 1 }) : t('加全局标签')} zIndex={112} width={640} onClose={() => setGame({ selectNewReminder: false })} scroll={false}>
+      <div data-tour="tag.panel" className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '14px 12px 24px' : '18px 22px 28px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {groups.map((g, gi) => (
+          <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: gi ? 10 : 0 }}>
+            {g.title ? <div style={groupTitle}>{g.title}</div> : null}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: compact ? 8 : 10 }}>
+              {g.items.map((r, i) => <PickChip big={!compact} key={i} reminder={r} imageURL={iconOf(r.from)} onTap={() => pick(r)} />)}
+              {gi === groups.length - 1 ? (
+                <button
+                  onClick={() => setCustom(true)}
+                  style={{ height: compact ? 44 : 50, padding: '0 14px 0 10px', borderRadius: 25, display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', background: 'var(--panel2)', ...rounded(15, 700) }}
+                >
+                  <SFIcon name="plus" size={20} weight="bold" />{t('自定义')}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+      {custom ? <CustomTag onDone={addCustom} onCancel={() => setCustom(false)} /> : null}
+    </Page>
+  )
+}
 /** 选标签页的一枚标签（2026-12-19 改版，和卡片上的一样）：浅底，来源座位号、图标、字都用阵营色 */
 function PickChip({ reminder, imageURL, onTap, big }: {
   reminder: Reminder

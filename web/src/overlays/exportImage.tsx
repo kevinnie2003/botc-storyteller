@@ -17,8 +17,8 @@ export async function preloadImages(urls: string[]): Promise<Record<string, stri
   return iconDataURLs(urls)
 }
 
-/** 在屏幕外渲染 element，画成 PNG（data URL） */
-export async function renderToPng(element: React.ReactNode, width: number): Promise<string> {
+/** 在屏幕外渲染 element，画成 PNG（data URL）。background 不传就用页面的底色 */
+export async function renderToPng(element: React.ReactNode, width: number, background?: string): Promise<string> {
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;pointer-events:none;`
   document.body.appendChild(host)
@@ -32,7 +32,7 @@ export async function renderToPng(element: React.ReactNode, width: number): Prom
     const h = node.offsetHeight
     const dpr = Math.min(window.devicePixelRatio || 1, 3)
     const pixelRatio = Math.max(1, Math.min(dpr, Math.sqrt(MAX_PIXELS / Math.max(1, w * h))))
-    const bg = getComputedStyle(document.body).backgroundColor
+    const bg = background ?? getComputedStyle(document.body).backgroundColor
     const base = { width: w, height: h, pixelRatio, backgroundColor: bg, imagePlaceholder: BLANK, skipFonts: true }
     try {
       return await snapshotPng(node, base)

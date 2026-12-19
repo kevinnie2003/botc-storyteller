@@ -9,7 +9,7 @@ const SCOPE = new URL('./', self.location.href).href
 const INDEX_URL = SCOPE
 
 // 开局要用的固定文件
-const SHELL_FILES = ['', 'index.html', 'manifest.webmanifest', 'icon.png', 'card_back.png', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
+const SHELL_FILES = ['', 'index.html', 'manifest.webmanifest', 'icon.png', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()

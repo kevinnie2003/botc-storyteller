@@ -6,8 +6,8 @@ import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
 
 const button = (main = false): React.CSSProperties => ({
-  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, minHeight: 46, padding: '8px 6px', borderRadius: 14, border: '1px solid var(--line)',
-  background: main ? 'var(--ink)' : 'var(--panel2)', color: main ? 'var(--paper)' : 'var(--ink)',
+  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, minHeight: 46, padding: '8px 6px', borderRadius: 14,
+  background: main ? 'var(--accent)' : 'var(--panel2)', color: main ? 'var(--accentInk)' : 'var(--ink)',
 })
 const row: React.CSSProperties = { display: 'flex', gap: 10 }
 
@@ -74,7 +74,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
         </div>
         <div style={{ ...rounded(15, 800), paddingTop: 4 }}>{t('倒计时（分钟），选择后立即开始')}</div>
         <div style={row}>
-          {[1, 2, 3, 5, 10].map((n) => <button key={n} style={{ ...button(), borderWidth: countdown === n * 60 ? 4 : 2.5 }} onClick={then(() => onCountdown(n * 60))}>{n}</button>)}
+          {[1, 2, 3, 5, 10].map((n) => <button key={n} style={button(countdown === n * 60)} onClick={then(() => onCountdown(n * 60))}>{n}</button>)}
         </div>
         <div style={row}>
           <button style={button()} onClick={then(custom)}>{t('自定义')}</button>

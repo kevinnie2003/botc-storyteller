@@ -3,111 +3,91 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { Character } from '../game/types'
-import { isPlayerTeam, inkOf } from '../game/teams'
+import { isPlayerTeam, teamInk } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { needsCareForBeingNominated, needsCareForExecution, needsCareForNomination, needsCareForVoting } from './care'
 import { useCompact } from '../ui/compact'
-import { IconTextRow, ScrollColumn, SlideSwitch } from './common'
+import { ringSeats } from '../town/ringLayout'
 import { t } from '../i18n'
 
-const fade = 'opacity .3s ease-in-out'
-
-function JinxView() {
-  const jinxList = useGame((s) => s.jinxList)
+/** 一行：图标、标题、说明。死了的座位淡一点 */
+function Row({ icon, title, text, dim }: { icon?: string; title: string; text: string; dim?: boolean }) {
   return (
-    <ScrollColumn>
-      {jinxList.map((jinx, i) => (
-        <IconTextRow key={`${jinx.name}-${i}`} imageURL={jinx.imageURL} showImage={jinx.type !== 0} title={jinx.name} text={jinx.description} />
-      ))}
-    </ScrollColumn>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 12px', opacity: dim ? 0.5 : 1, transition: 'opacity .3s' }}>
+      {icon ? <CachedImage url={icon} size={38} /> : <div style={{ width: 38, flexShrink: 0 }} />}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div style={{ ...rounded(17, 800), whiteSpace: 'pre-wrap' }}>{title}</div>
+        <div style={{ ...rounded(14, 600), color: 'var(--muted)', whiteSpace: 'pre-line', lineHeight: 1.4 }}>{text}</div>
+      </div>
+    </div>
   )
 }
 
-/** 提名 / 被提 / 投票 / 处决 四个列表：能力里提到这些字眼的在场角色 */
-function CareList({ needsCare }: { needsCare: (c: Character) => boolean }) {
-  const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
-  const playersIsAlive = useGame((s) => s.playersIsAlive)
+const listStyle: React.CSSProperties = { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 8 }
+
+/** 相克规则和剧本的特殊规则 */
+function JinxList() {
+  const jinxes = useGame((s) => s.jinxList)
   return (
-    <ScrollColumn>
-      {playersAssignedCharacters.map((character, index) => needsCare(character) ? (
-        <IconTextRow
-          key={index}
-          imageURL={character.imageURL}
-          title={`${t('{n}号', { n: index + 1 })}   ${character.name}`}
-          text={character.ability}
-          style={{ opacity: index >= playersIsAlive.length ? 0.5 : (playersIsAlive[index] ? 1 : 0.5), transition: fade }}
-        />
-      ) : null)}
-    </ScrollColumn>
+    <div className="scroll-hidden" style={listStyle}>
+      {jinxes.map((j, i) => <Row key={`${j.name}-${i}`} icon={j.type !== 0 ? j.imageURL : undefined} title={j.name} text={j.description} />)}
+    </div>
   )
 }
 
-
-function circleBg(team: string, hideTeamColors: boolean) {
-  if (hideTeamColors && isPlayerTeam(team)) return 'var(--neutralTeam)'
-  switch (team) {
-    case 'townsfolk': return 'var(--townsfolk)'
-    case 'outsider': return 'var(--outsider)'
-    case 'minion': return 'var(--minion)'
-    case 'demon': return 'var(--demon)'
-    case 'traveler': return 'var(--traveler)'
-    default: return 'var(--ink)'
-  }
+/** 场上能力和提名、被提名、投票、处决有关的座位 */
+function SeatList({ match }: { match: (c: Character) => boolean }) {
+  const seats = useGame((s) => s.playersAssignedCharacters)
+  const alive = useGame((s) => s.playersIsAlive)
+  return (
+    <div className="scroll-hidden" style={listStyle}>
+      {seats.map((c, i) => (match(c)
+        ? <Row key={i} icon={c.imageURL} title={`${t('{n}号', { n: i + 1 })}  ${c.name}`} text={c.ability} dim={!alive[i]} />
+        : null))}
+    </div>
+  )
 }
 
-/** 圆桌：按座位把角色图标摆成一圈，号码在内圈 */
-function CircularView() {
-  const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
-  const playersIsAlive = useGame((s) => s.playersIsAlive)
-  const hideTeamColors = useSettings((s) => s.hideTeamColors)
+/** 小圆桌：按座位把角色图标摆成一圈，1 号在正上方，号码写在图标右下角 */
+function MiniRing() {
+  const seats = useGame((s) => s.playersAssignedCharacters)
+  const alive = useGame((s) => s.playersIsAlive)
+  const hide = useSettings((s) => s.hideTeamColors)
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight })
-    update()
-    const ro = new ResizeObserver(update)
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight })
+    measure()
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-
-  const count = playersAssignedCharacters.length
-  const radius = Math.min(size.w, size.h) / 2.5
-  const cx = size.w / 2
-  const cy = size.h / 2
-  const scale = 1 - count * 0.0125
-  const move = 'left .3s ease-in-out, top .3s ease-in-out, opacity .3s ease-in-out'
-
+  const icon = seats.length > 12 ? 36 : 42
+  const r = Math.max(0, Math.min(size.w, size.h) / 2 - icon / 2 - 6)
+  const spots = ringSeats(seats.length, size.w / 2, size.h / 2, r, r)
   return (
-    <div ref={box} style={{ position: 'relative', flex: 1, minHeight: 0, width: '100%' }}>
-      {/* 量出大小之前先不画，不然打开时所有头像会从左上角飞进来 */}
-      {size.w > 0 && playersAssignedCharacters.map((c, index) => {
-        const angle = (2 * Math.PI / count) * index
-        const x = cx + radius * Math.cos(angle)
-        const y = cy + radius * Math.sin(angle)
-        const xt = cx + radius * Math.cos(angle) * 0.75
-        const yt = cy + radius * Math.sin(angle) * 0.75
-        const alive = !!playersIsAlive[index]
+    <div ref={box} style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+      {/* 量出大小之前先不画，不然打开时图标会从左上角飞进来 */}
+      {size.w > 0 ? seats.map((c, i) => {
+        const ink = hide && isPlayerTeam(c.team) ? 'var(--muted)' : teamInk(c.team)
         return (
-          <div key={index}>
-            <div style={{
-              position: 'absolute', left: xt - 12.5, top: yt - 12.5, width: 25, height: 25, borderRadius: '50%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              ...rounded(15, 700), lineHeight: 1, color: inkOf(circleBg(c.team, hideTeamColors)), background: `color-mix(in srgb, ${inkOf(circleBg(c.team, hideTeamColors))} 18%, var(--paper))`,
-              transform: `scale(${scale})`, opacity: alive ? 1 : 0.3, transition: move,
-            }}>{index + 1}</div>
-            <div style={{
-              position: 'absolute', left: x - 22.5, top: y - 22.5, width: 45, height: 45,
-              transform: `scale(${scale})`, opacity: alive ? 1 : 0.5, transition: move,
-            }}>
-              <CachedImage url={c.imageURL} size={45} grayscale={hideTeamColors} />
-            </div>
+          <div key={i} style={{
+            position: 'absolute', left: spots[i].x - icon / 2, top: spots[i].y - icon / 2, width: icon, height: icon,
+            opacity: alive[i] ? 1 : 0.4, transition: 'left .3s, top .3s, opacity .3s',
+          }}>
+            <CachedImage url={c.imageURL} size={icon} grayscale={hide} />
+            <span style={{
+              position: 'absolute', right: -6, bottom: -4, minWidth: 18, height: 18, borderRadius: 9, padding: '0 3px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(11, 900), lineHeight: 1,
+              color: ink, background: `color-mix(in srgb, ${ink} 18%, var(--paper))`,
+            }}>{i + 1}</span>
           </div>
         )
-      })}
+      }) : null}
     </div>
   )
 }
@@ -152,7 +132,7 @@ export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
   }, [gameState, nominationPhase, votingPhase])
 
   const check = view > 0 && view < 5 ? CHECKS[view] : null
-  const content = view === 0 ? <JinxView /> : check ? <CareList needsCare={check} /> : view === 5 ? <CircularView /> : null
+  const content = view === 0 ? <JinxList /> : check ? <SeatList match={check} /> : view === 5 ? <MiniRing /> : null
 
   return (
     <div data-tour="extraCare" style={{
@@ -190,7 +170,8 @@ export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
           )
         })}
       </div>
-      {view < 0 ? null : <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: 8 }}><SlideSwitch value={view}>{content}</SlideSwitch></div>}
+      {/* 换一页时淡入 */}
+      {view < 0 ? null : <div key={view} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', paddingTop: 4, animation: 'st-fade .2s ease-out' }}>{content}</div>}
     </div>
   )
 }

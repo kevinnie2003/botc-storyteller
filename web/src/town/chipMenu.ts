@@ -1,4 +1,4 @@
-// 点一下标签弹出的菜单：拿掉、倒置。双击直接拿掉、长按直接倒置还留着，用惯的人照旧
+// 点一下标签弹出的菜单：移除、倒置。双击直接移除、长按直接倒置还留着，用惯的人照旧
 import { useRef } from 'react'
 import { removeGlobalReminder, removePlayerReminder, reverseGlobalReminder, reversePlayerReminder, type ReminderTarget } from '../game/actions'
 import { game, setGame } from '../game/store'
@@ -45,7 +45,7 @@ export function useChipPress(target: ReminderTarget, index: number) {
   return { ref, ...press }
 }
 
-/** 点一下已选的传奇角色：看能力，或者去掉 */
+/** 点一下已选的传奇角色：看能力，或者移除 */
 export function useFabledPress(character: Character) {
   const remove = () => setGame((s) => ({ selectedFabledCharacters: s.selectedFabledCharacters.filter((c) => c.id !== character.id) }))
   return usePress({

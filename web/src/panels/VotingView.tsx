@@ -2,21 +2,20 @@
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
 import { useMemo, useState } from 'react'
-import { deathVotesAfterVote, isTravelerSeat } from '../game/traveler'
+import { isTravelerSeat } from '../game/traveler'
+import { recordVote } from '../game/voteRecord'
 import { dayState, draftCount, draftExtra, noDraft, type DayState, type DayVote } from '../game/voting'
 import { useGame } from '../game/store'
-import { team2Int } from '../game/loadScript'
-import { makeLog } from '../game/log'
 import { isPlayerTeam, teamInk } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
-import { barButton } from '../setup/mobileStyles'
+import { barButton } from '../setup/styles'
 import { askGoNight } from '../town/phaseSwitch'
 import { requestToggleAlive } from '../game/actions'
 import { needsCareForBeingNominated, needsCareForNomination } from './care'
-import { ScrollColumn, TabCell } from './common'
-import { circleStroke } from './style'
+import { SetSegments } from '../settings/SettingsKit'
 import { t } from '../i18n'
+import './panels.css'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 
@@ -39,42 +38,46 @@ const gridStyle: React.CSSProperties = {
   width: '100%', padding: '6px 5px',
 }
 
-/** 圆形号码（40×40），外面一层负责缩放、透明度和点击 */
-function Seat({ label, bg, fg, outlined, scale, opacity = 1, rings, onTap }: {
+/** 一个座位号的圆点：阵营色的字、浅底、细圈；选中的放大，没选的淡一点。
+ *  能力和提名有关的座位外面一圈圈往外扩散（提醒说书人留意） */
+function SeatDot({ label, ink, scale = 1, opacity = 1, pulse, onTap }: {
   label: string
-  bg?: string
-  fg?: string
-  outlined?: boolean
-  scale: number
+  /** 阵营的字色；不传就是说书人的圈 */
+  ink?: string
+  scale?: number
   opacity?: number
-  /** 提名相关角色外面扩散的波纹颜色 */
-  rings?: string
+  pulse?: boolean
   onTap: () => void
 }) {
+  const color = ink ?? 'var(--ink)'
   return (
-    <div
+    <button
       onClick={onTap}
-      style={{
-        display: 'flex', justifyContent: 'center', cursor: 'pointer',
-        transform: `scale(${scale})`, opacity, transition: ease,
-      }}
+      style={{ justifySelf: 'center', padding: 0, transform: `scale(${scale})`, opacity, transition: ease }}
     >
-      <div style={{
-        position: 'relative', width: 40, height: 40, borderRadius: '50%',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        ...mono(20, 700), lineHeight: 1,
-        background: bg, color: fg ?? 'var(--ink)',
-        boxShadow: outlined ? circleStroke(2) : fg ? `inset 0 0 0 2px ${fg}` : undefined,
+      <span style={{
+        position: 'relative', width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        ...mono(20, 700), lineHeight: 1, color,
+        background: ink ? tint(ink) : 'transparent',
+        boxShadow: `inset 0 0 0 ${ink ? 2 : 1.5}px ${ink ?? 'var(--muted)'}`,
       }}>
         {label}
-        {rings ? [0, 1, 2].map((ring) => (
-          <div key={ring} style={{
-            position: 'absolute', inset: 0, borderRadius: '50%', pointerEvents: 'none',
-            boxShadow: circleStroke(4, rings),
-            animation: `st-nominate-ring 2s ease-out ${ring * 0.5}s infinite backwards`,
+        {pulse ? [0, 0.6, 1.2].map((delay) => (
+          <span key={delay} style={{
+            position: 'absolute', inset: -1, borderRadius: '50%', border: `2px solid ${color}`, pointerEvents: 'none',
+            animation: `st-nominate-ring 1.8s ease-out ${delay}s infinite backwards`,
           }} />
         )) : null}
-      </div>
+      </span>
+    </button>
+  )
+}
+
+/** 能上下滑的一列，内容横向居中 */
+function Scroll({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', ...style }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>{children}</div>
     </div>
   )
 }
@@ -203,17 +206,13 @@ export function VotingView() {
     <div style={gridStyle}>
       {indices.map((index) => {
         const tap = () => (second ? startVote(index) : pickNominee(index))
-        if (index === STORYTELLER) return <Seat key={index} label={t('说')} outlined scale={1} onTap={tap} />
+        if (index === STORYTELLER) return <SeatDot key={index} label={t('说')} onTap={tap} />
         const character = playersAssignedCharacters[index]
         const team = character?.team ?? ''
         const ink = inkColor(team, hideTeamColors)
         const care = character && (second ? needsCareForBeingNominated(character) : needsCareForNomination(character))
         return (
-          <Seat
-            key={index} label={`${index + 1}`} bg={tint(ink)} fg={ink}
-            scale={1} opacity={playersIsAlive[index] ? 1 : 0.5}
-            rings={care ? ink : undefined} onTap={tap}
-          />
+          <SeatDot key={index} label={`${index + 1}`} ink={ink} opacity={playersIsAlive[index] ? 1 : 0.5} pulse={!!care} onTap={tap} />
         )
       })}
     </div>
@@ -224,40 +223,18 @@ export function VotingView() {
     const team = teamOf(index)
     const selected = draft.votes.includes(index)
     return (
-      <Seat
-        key={index} label={`${index + 1}`} bg={tint(inkColor(team, hideTeamColors))} fg={inkColor(team, hideTeamColors)}
-        scale={selected ? 1.2 : 1} opacity={selected ? 1 : 0.5} onTap={() => toggleVote(index)}
-      />
+      <SeatDot key={index} label={`${index + 1}`} ink={inkColor(team, hideTeamColors)} scale={selected ? 1.2 : 1} opacity={selected ? 1 : 0.5} onTap={() => toggleVote(index)} />
     )
   }
 
   const submitVote = () => {
     const s = useGame.getState()
-    const { from, to } = s.voteDraft
-    const { plus, minus } = draftExtra(s.voteDraft)
-    // 加票、减票照旧一票记一个（21 号，标记“正”“负”），deathRules、战绩都按标记数
-    const votes = [...s.voteDraft.votes.filter((v) => v <= STORYTELLER), ...Array<number>(plus).fill(22), ...Array<number>(minus).fill(25)]
-    const pc = s.playerCount
-    const chars = s.playersAssignedCharacters
-    const num = (i: number) => (i < pc ? i + 1 : 21)
-    const team = (i: number) => (i < pc ? team2Int(chars[i]?.team ?? '') : 5)
-    const name = (i: number) => (i < pc ? chars[i]?.name ?? '' : t('说书人'))
-    const toTraveler = to < chars.length && isTravelerSeat(s, to)
-    // 死人投了票就用掉死人票；流放旅行者不消耗死人的票
-    const deathVotes = deathVotesAfterVote(s.playersHasDeathVote, s.playersIsAlive, votes, toTraveler)
-    const logs = [
-      makeLog({
-        message: '', messager: num(from), source: '', type: 4, characterName: name(from),
-        playerNumbers: [num(from), num(to)], playerCharacters: [name(from), name(to)], playerTeams: [team(from), team(to)], exile: toTraveler,
-      }),
-      makeLog({
-        message: '', messager: num(from), source: '', type: 5, characterName: name(from),
-        playerNumbers: votes.map(num),
-        playerCharacters: votes.map((v) => (v < pc ? name(v) : v === 21 ? '说' : v < 25 ? '正' : '负')), // i18n-ignore 记录里票的标记是数据（deaths.ts 认它
-        playerTeams: votes.map(team),
-        alive: s.aliveCount, players: pc, ghosts: deathVotes.flatMap((has, i) => (s.playersHasDeathVote[i] && !has ? [i] : [])),
-      }),
-    ]
+    const to = s.voteDraft.to
+    const { logs, deathVotes } = recordVote({
+      draft: s.voteDraft, characters: s.playersAssignedCharacters, playerCount: s.playerCount, aliveCount: s.aliveCount,
+      alive: s.playersIsAlive, deathVotes: s.playersHasDeathVote, storytellerName: t('说书人'),
+      exile: to < s.playersAssignedCharacters.length && isTravelerSeat(s, to),
+    })
     set({ allLogs: [...s.allLogs, ...logs], playersHasDeathVote: deathVotes, voteDraft: noDraft, nominationPhase: 0, votingPhase: 2 })
   }
 
@@ -284,7 +261,7 @@ export function VotingView() {
   if (votingPhase === 2) {
     body = (
       <>
-        <ScrollColumn style={{ padding: '0 5px' }}>
+        <Scroll style={{ padding: '0 5px' }}>
           <div style={title}>{blockText(day)}</div>
           {day.votes.map((v, i) => {
             const on = i === day.block
@@ -303,7 +280,7 @@ export function VotingView() {
                   <button
                     aria-label={t('撤销')}
                     onClick={() => askUndo(v)}
-                    style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: circleStroke(2, 'currentColor'), color: 'inherit', flexShrink: 0 }}
+                    style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 0 0 1.5px currentColor', color: 'inherit', flexShrink: 0 }}
                   ><SFIcon name="arrow.uturn.backward" size={16} /></button>
                 </div>
                 {v.voters.length ? (
@@ -311,7 +288,7 @@ export function VotingView() {
                     {voterChips(v.voters).map((label, k) => (
                       <div key={k} style={{
                         minWidth: 28, height: 28, padding: label.length > 2 ? '0 7px' : 0, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        ...mono(14, 700), lineHeight: 1, boxShadow: circleStroke(1.5, 'currentColor'),
+                        ...mono(14, 700), lineHeight: 1, boxShadow: 'inset 0 0 0 1.5px color-mix(in srgb, currentColor 60%, transparent)',
                       }}>{label}</div>
                     ))}
                   </div>
@@ -329,7 +306,7 @@ export function VotingView() {
               </div>
             )
           })}
-        </ScrollColumn>
+        </Scroll>
         <Footer>
           <button style={barButton(true)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>
           {nightButton}
@@ -349,7 +326,7 @@ export function VotingView() {
     ]
     body = (
       <>
-        <ScrollColumn>
+        <Scroll>
           <div style={title}>{voteTitle(draft.from, draft.to, exile)}</div>
           {draft.to < playerCount ? (
             // 投票从被提名者顺时针的下一位开始
@@ -366,7 +343,7 @@ export function VotingView() {
               onClick={(e) => {
                 setExtraOpen(true)
                 // 展开的那排在面板最下面，滚过去
-                const box = e.currentTarget.parentElement?.parentElement // ScrollColumn 里那层能滚的
+                const box = e.currentTarget.parentElement?.parentElement // Scroll 里那层能滚的
                 requestAnimationFrame(() => box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }))
               }}
               style={{ ...rounded(15, 800), alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 4, padding: '6px 14px', margin: '4px 0 14px', borderRadius: 18, color: 'var(--ink)', border: '2px solid color-mix(in srgb, var(--ink) 45%, transparent)' }}
@@ -383,7 +360,7 @@ export function VotingView() {
               <ExtraRow label={t('减票')}><Stepper value={extra.minus} sign="−" onChange={(n) => setExtra('minus', n)} /></ExtraRow>
             </div>
           )}
-        </ScrollColumn>
+        </Scroll>
         <Footer status={verdict(count, need, exile, day)}>
           <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => pickNominee(draft.from)}>{t('返回')}</button>
           <button style={barButton(true)} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
@@ -395,7 +372,7 @@ export function VotingView() {
     const used = seats.filter((i) => done.includes(i))
     body = (
       <>
-        <ScrollColumn>
+        <Scroll>
           <div style={title}>{second ? t('{who} 提名谁？', { who: seatName(draft.from) }) : t('谁提名？')}</div>
           {nominationGrid([...seats.filter((i) => !done.includes(i)), STORYTELLER])}
           {used.length ? (
@@ -405,7 +382,7 @@ export function VotingView() {
             </>
           ) : null}
           <div style={{ height: 8, flexShrink: 0 }} />
-        </ScrollColumn>
+        </Scroll>
         {second ? <Footer><button style={barButton()} onClick={pickNominator}>{t('返回')}</button></Footer> : nightButton ? <Footer>{nightButton}</Footer> : null}
       </>
     )
@@ -413,14 +390,12 @@ export function VotingView() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
-      <div style={{ display: 'flex', flexShrink: 0 }}>
-        <TabCell
-          title={t('提名')} font="rounded" active={votingPhase !== 2}
-          onTap={() => set({ votingPhase: second && draft.to >= 0 ? 1 : 0 })}
-        />
-        <TabCell
-          title={day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')} font="rounded" active={votingPhase === 2}
-          onTap={() => set({ votingPhase: 2 })}
+      <div style={{ flexShrink: 0, padding: '4px 6px 6px' }}>
+        <SetSegments
+          full
+          options={[[1, t('提名')], [2, day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')]]}
+          value={votingPhase === 2 ? 2 : 1}
+          onChange={(v) => set({ votingPhase: v === 2 ? 2 : second && draft.to >= 0 ? 1 : 0 })}
         />
       </div>
       {body}

@@ -117,7 +117,7 @@ const PerfFromFinal = lazy(() => loadPerf().then((m) => ({ default: m.PerfFromFi
 const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
 const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorOrder })))
 const SpectatorLog = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorLog })))
-const PhoneAllCharacterInfos = lazy(() => loadCharacterInfos().then((m) => ({ default: m.PhoneAllCharacterInfos })))
+const CharacterInfosPage = lazy(() => loadCharacterInfos().then((m) => ({ default: m.CharacterInfosPage })))
 const SeatNotes = lazy(() => import('./SeatNotes').then((m) => ({ default: m.SeatNotes })))
 
 let prefetched = false
@@ -1694,7 +1694,7 @@ function ScriptPage({ onClose }: { onClose: () => void }) {
     await saveCharacterInfosImage(data, script?.name ?? '')
     setSaving(false)
   }
-  return <Suspense fallback={null}><PhoneAllCharacterInfos data={data} isSavingImage={saving} onSave={() => { void save() }} onClose={onClose} /></Suspense>
+  return <Suspense fallback={null}><CharacterInfosPage data={data} isSavingImage={saving} onSave={() => { void save() }} onClose={onClose} /></Suspense>
 }
 
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
