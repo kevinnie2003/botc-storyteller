@@ -840,10 +840,14 @@ export type ClientMessage =
   | { type: 'hello'; hostToken?: string; seatToken?: string; watchToken?: string; gameId?: string; reset?: true }
   | { type: 'ping' }
   // 玩家（还没入座）
-  /** share：和已经坐在这里的人一起坐（说书人开了 shareSeats 才行） */
-  | { type: 'claim'; seat: number; name: string; share?: boolean }
+  /**
+   * share：和已经坐在这里的人一起坐（说书人开了 shareSeats 才行）。
+   * left：刚空出来的座位的口令，watchToken：刚才旁观用的口令。网不好时“离开”“不旁观了”可能没送到，中转照它们再清一次，免得名单里有两个我
+   */
+  | { type: 'claim'; seat: number; name: string; share?: boolean; left?: string; watchToken?: string }
   /** 旁观（不入座，不能发言、投票）；说书人允许了才看得到魔典 */
-  | { type: 'watch'; name: string }
+  /** token 是这台设备旁观用的口令，一直不变：不旁观了、换房间再回来还是同一个人，聊天里以前说的话认得出是自己的。left 同上 */
+  | { type: 'watch'; name: string; token?: string; left?: string }
   | { type: 'unwatch' }
   // 玩家
   | { type: 'ack'; id: string }

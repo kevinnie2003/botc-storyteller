@@ -3,7 +3,8 @@
 import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
-import { playStats, type MateTally, type RoleTally, type Tally } from './stats'
+import { achievements, isRare, type Achievement } from './achievements'
+import { hostedStats, playStats, type MateTally, type RoleTally, type Tally } from './stats'
 
 export { REVIEW_OPENS, REVIEW_YEAR }
 
@@ -70,6 +71,24 @@ export interface YearReview {
   latest?: { hour: number; minute: number }
   title: YearTitle
   host?: HostYear
+  /** 这一年解锁的成就（第一次达成，或者升了级），稀有的、级别高的在前 */
+  unlocked: Achievement[]
+  /** 其中几个是稀有的 */
+  rare: number
+}
+
+/** 这一年解锁的成就：年初以前算一遍、到年底算一遍，比较等级。和账号页的成就一样，说书人的也算 */
+function unlockedIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number): Achievement[] {
+  const upto = (end: number) => {
+    const plays = allPlays.filter((p) => p.endedAt < end).sort((a, b) => b.endedAt - a.endedAt)
+    const hosted = allHosted.filter((g) => !g.hidden && g.savedAt < end)
+    return achievements(playStats(plays), hosted.length ? hostedStats(hosted) : null, plays)
+  }
+  const was = new Map(upto(from).map((a) => [a.id, a.level]))
+  return upto(to).filter((a) => a.done && a.level > (was.get(a.id) ?? 0))
+    .map((a, i) => ({ a, i, rare: isRare(a.id, a.level) }))
+    .sort((x, y) => Number(y.rare) - Number(x.rare) || y.a.level - x.a.level || x.i - y.i)
+    .map((x) => x.a)
 }
 
 /** 凌晨 0–5 点结束的算前一天的深夜，排在 23 点后面 */
@@ -95,7 +114,9 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
     votes += p.perf?.votes ?? 0
   }
   const hosted = allHosted.filter((g) => !g.hidden && g.winner && g.savedAt >= from && g.savedAt < to)
+  const unlocked = unlockedIn(allPlays, allHosted, from, to)
   const r: Omit<YearReview, 'title'> = {
+    unlocked, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
     year, games: s.games, wins: s.wins, scripts: s.scripts, hours,
     topRole: s.roles[0], roles: s.roles.length,
     demon: s.byTeam.demon.games, minion: s.byTeam.minion.games, good: s.good, evil: s.evil,

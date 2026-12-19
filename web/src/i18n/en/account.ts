@@ -509,4 +509,7 @@ export default {
   '每个白天，都会有人提名你。': 'Each day, someone nominates you.',
   '输了 {n} 局，还在钟楼里': 'Lost {n:game|games}, still in the clocktower',
   '即使你的阵营输了，下一局你还会坐下。': 'Even when your team loses, you sit down again next game.',
+  '成就与同桌': 'Achievements and company',
+  '这一年你解锁了 {n} 个成就，其中 {r} 个稀有': 'You unlocked {n:achievement|achievements} this year, {r} of them rare',
+  '这一年你解锁了 {n} 个成就': 'You unlocked {n:achievement|achievements} this year',
 } satisfies Record<string, string>

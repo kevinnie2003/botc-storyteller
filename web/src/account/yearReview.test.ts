@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedGame, PlayRecord } from '../net/protocol'
+import { isRare } from './achievements'
 import { yearRange, yearReview } from './yearReview'
 
 const at = (m: number, d: number, h = 21, min = 0) => new Date(2026, m - 1, d, h, min).getTime()
@@ -33,6 +34,21 @@ describe('yearReview', () => {
     expect(r.latest).toEqual({ hour: 1, minute: 15 })
     // 小镇广场从早到晚排
     expect(r.seats.map((x) => x.evil)).toEqual([false, true, true, true])
+  })
+
+  it('这一年解锁的成就：以前就达成、没升级的不算；别的年份的局不算；稀有的排最前', () => {
+    const old = [play({ endedAt: new Date(2025, 5, 1).getTime() })]
+    const firstYear = yearReview([play({})], []).unlocked.map((a) => a.id)
+    expect(firstYear.length).toBeGreaterThan(0)
+    // 去年已经打过一模一样的一局：今年再打一局，第一次的那些不再算
+    const again = yearReview([play({}), ...old], []).unlocked
+    expect(again.length).toBeLessThan(firstYear.length)
+    // 今年没打，什么都没解锁
+    expect(yearReview(old, []).unlocked).toEqual([])
+    const r = yearReview(Array.from({ length: 40 }, (_, i) => play({ endedAt: at(1 + (i % 12), 1 + i % 28), peerMvp: true, peerVotes: 3 })), [])
+    const flags = r.unlocked.map((a) => isRare(a.id, a.level))
+    expect(r.rare).toBe(flags.filter((x) => x).length)
+    expect(flags.indexOf(false)).toBe(r.rare)
   })
 
   it('小时数：没记时长的按平均估', () => {

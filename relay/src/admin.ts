@@ -19,6 +19,9 @@
 //   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
 //   POST   /admin/plays/<gameId>/rebuild {from, seats}  按 from 账号里存的复盘，给 seats（{ 账号: 座位 }）里的账号重新记这一局
 //                                                    （他们自己的那条被别的局盖掉了时用；已经有这一局的账号不动）
+//   POST   /admin/plays/<gameId>/names {names}       补上结束前就离开座位的人的昵称：names 是 { 座位（从 0 开始）: 昵称 }，
+//                                                    只填空着的；同桌名单按现在记了这一局的账号重算（rebuild 补了人以后用）
+//   GET    /admin/users                              所有账号的编号和名字（对昵称用）
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
@@ -113,6 +116,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'games' && (method === 'GET' || method === 'POST')) return adminGames(env, parts, url, method === 'POST' ? request : null)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
+  if (parts[1] === 'users' && parts.length === 2 && method === 'GET') return json((await accounts.allUsers()).map((u) => ({ id: u.id, name: u.name })))
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
   if (parts[1] === 'backups' && method === 'GET') return env.BACKUP ? json(await backupDays(env.BACKUP)) : json({ error: '没有绑定 R2（BACKUP）' }, 400)
   if (parts[1] === 'restore' && method === 'POST') {
@@ -274,6 +278,34 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       out.push({ username: users.get(id) ?? id, seat, role: rec.role, nickname: rec.nickname })
     }
     return json({ rebuilt: out })
+  }
+
+  if (parts[3] === 'names' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { names?: Record<string, unknown> } | null
+    const n = found[0].play.playerCount
+    const add = new Map<number, string>()
+    for (const [k, v] of Object.entries(b?.names ?? {})) {
+      const seat = Number(k)
+      const name = typeof v === 'string' ? v.trim().slice(0, 20) : ''
+      if (!Number.isInteger(seat) || seat < 0 || seat >= n || !name) return json({ error: `座位 ${k} 不对，要昵称` }, 400)
+      add.set(seat, name)
+    }
+    if (!add.size) return json({ error: '要 names' }, 400)
+    const out: { username: string; seat: number; nickname: string; names: string[] }[] = []
+    for (const f of found) {
+      const data = env.USERDATA.get(env.USERDATA.idFromName(f.userId))
+      const raw = await data.playDetail(gameId)
+      if (!raw) return json({ error: `${f.username} 的账号里没有这一局的复盘` }, 400)
+      const final = JSON.parse(raw) as FinalInfo
+      const names = Array.from({ length: n }, (_, i) => final.names?.[i] || add.get(i) || '')
+      const play: PlayRecord = {
+        ...f.play, nickname: f.play.nickname || names[f.play.seat],
+        mates: found.flatMap((o) => (o.userId !== f.userId ? [{ id: o.userId, evil: !!final.roles?.[o.play.seat]?.evil }] : [])),
+      }
+      await data.replacePlay(play, JSON.stringify({ ...final, names }))
+      out.push({ username: f.username, seat: play.seat, nickname: play.nickname, names })
+    }
+    return json({ changed: out })
   }
 
   // 改某几个座位的真实身份（结束时认错了的，比如拿着镇民牌的双生花，2026-12-13）：{ roles: { "<座位，从 0 开始>": { name, team, icon?, evil? } } }

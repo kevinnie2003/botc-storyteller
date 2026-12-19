@@ -745,6 +745,18 @@ describe('同一个存档里接着玩的第二局', () => {
     const b = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body
     expect(b.find((p) => p.gameId === gameID)).toMatchObject({ seat: 1, role: '厨师', win: false, playName: '归乡邀约', detail: true, mates: [{ id: alice.user.id, evil: true }] })
     expect(b.find((p) => p.gameId === `${gameID}-2`)).toMatchObject({ role: '小恶魔' })
+
+    // 结束前就离开座位的人：昵称是空的，补上；已经有的昵称不改，同桌名单按记了这一局的账号重算
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(bob.user.id)), async (o) => {
+      const play = (await o.rawPlays()).find((p) => p.gameId === gameID)!
+      await o.replacePlay({ ...play, nickname: '', mates: [] }, JSON.stringify({ ...JSON.parse((await o.playDetail(gameID))!), names: [alice.username, ''] }))
+    })
+    expect((await call(`/admin/plays/${gameID}/names`, { token: admin, body: { names: { 5: '小红' } } })).status).toBe(400)
+    const named = await call<{ changed: { username: string; nickname: string; names: string[] }[] }>(`/admin/plays/${gameID}/names`, { token: admin, body: { names: { 0: '别的', 1: '小红' } } })
+    expect(named.body.changed.find((x) => x.username === bob.username)).toMatchObject({ nickname: '小红', names: [alice.username, '小红'] })
+    expect((await call<PlayRecord[]>('/me/plays', { token: bob.token })).body.find((p) => p.gameId === gameID)).toMatchObject({ nickname: '小红', role: '厨师', mates: [{ id: alice.user.id, evil: true }] })
+    expect((await call<{ id: string; name: string }[]>('/admin/users', { token: admin })).body).toContainEqual({ id: bob.user.id, name: bob.username })
+    expect((await call('/admin/users', { token: alice.token })).status).toBe(404)
   })
 })
 

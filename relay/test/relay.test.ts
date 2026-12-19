@@ -594,7 +594,119 @@ describe('给说书人点赞点踩', () => {
   })
 })
 
+describe('结束 1 小时后自动公布', () => {
+  const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
+  /** 把自动公布的时刻拨到刚刚过去 */
+  const pass = async (code: string) => {
+    await runInDurableObject(stub(code), async (o) => {
+      ;(o as unknown as { data: { revealAt: number } }).data.revealAt = Date.now() - 1
+      await (o as unknown as { save(active: boolean): Promise<void> }).save(false)
+    })
+    await runDurableObjectAlarm(stub(code))
+  }
+  const alarmIn = (code: string) => runInDurableObject(stub(code), async (_o, state) => Math.round(((await state.storage.getAlarm())! - Date.now()) / 60_000))
+
+  it('说书人没公布，到点公布 MVP 和赞踩；之后闹钟回到房间过期的时刻', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    expect(await alarmIn(code)).toBe(24 * 60)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    expect(await alarmIn(code)).toBe(60)
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    players[0].send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1 && m.room.ended?.rating?.up === 1)
+    // 没到点不公布
+    await runDurableObjectAlarm(stub(code))
+    await host.settle()
+    expect(host.room()?.ended?.mvp?.winners).toBeUndefined()
+    expect(host.room()?.ended?.ratingClosed).toBeUndefined()
+
+    await pass(code)
+    const r = await players[2].waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect(r.room.ended).toMatchObject({ mvp: { voted: 1, winners: [1] }, ratingClosed: true, rating: { up: 1, down: 0 } })
+    expect(await alarmIn(code)).toBeGreaterThan(23 * 60)
+  })
+
+  it('没人投、没人评也到点公布，之后不能再投', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    await pass(code)
+    const r = await players[0].waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    expect(r.room.ended).toMatchObject({ mvp: { voted: 0, counts: [0, 0, 0], winners: [] }, ratingClosed: true, rating: { up: 0, down: 0 } })
+    players[1].send({ type: 'mvpVote', seat: 2 })
+    players[1].send({ type: 'rateHost', up: true })
+    await host.settle()
+    expect(host.room()?.ended).toMatchObject({ mvp: { voted: 0, winners: [] }, rating: { up: 0, down: 0 } })
+  })
+
+  it('功能上线前就结束、没有公布时刻的局：有人再动一下就从那时起算 1 小时', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    await runInDurableObject(stub(code), async (o) => { delete (o as unknown as { data: { revealAt?: number } }).data.revealAt })
+    players[0].send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1)
+    expect(await alarmIn(code)).toBe(60)
+  })
+})
+
 describe('旁观', () => {
+  it('同一台设备不旁观了再回来还是同一个人：名单里只有一个，聊天里以前的话还是自己的', async () => {
+    const { code, host } = await openRoom(2)
+    const token = crypto.randomUUID()
+    const a = await connect(code)
+    a.send({ type: 'hello' })
+    a.send({ type: 'watch', name: '甲', token })
+    const first = await a.waitFor('watching')
+    a.send({ type: 'watchSay', id: 'm1', text: '你好' })
+    await a.waitFor('watchChat', (m) => m.messages.length === 1)
+    // 点“入座”又点“旁观”
+    const since = a.log.length
+    a.send({ type: 'unwatch' })
+    a.send({ type: 'watch', name: '甲', token })
+    const second = await a.waitFor('watching', () => true, since)
+    expect(second.id).toBe(first.id)
+    expect((await a.waitFor('watchChat', () => true, since)).messages[0].from).toBe(second.id)
+    // “不旁观了”没送到、换了一条连接再来，也只有一个
+    const b = await connect(code)
+    b.send({ type: 'hello' })
+    b.send({ type: 'watch', name: '甲2', token })
+    expect((await b.waitFor('watching')).id).toBe(first.id)
+    await host.settle()
+    expect(host.room()?.spectators?.map((x) => x.name)).toEqual(['甲2'])
+    // 入座时带着口令，旁观名单里就没有他了
+    const c = await connect(code)
+    c.send({ type: 'hello' })
+    c.send({ type: 'leave' })
+    host.send({ type: 'seats', count: 3 })
+    await host.waitFor('room', (m) => m.room.seats.length === 3)
+    c.send({ type: 'claim', seat: 2, name: '甲2', watchToken: token })
+    await c.waitFor('seated')
+    await host.settle()
+    expect(host.room()?.spectators).toEqual([])
+  })
+
+  it('“离开座位”没送到就去旁观：座位照样空出来，不会又坐着又旁观；口令不对的不动别人', async () => {
+    const { code, host, players } = await openRoom(2)
+    const tok = (players[0].log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken
+    const a = await connect(code)
+    a.send({ type: 'hello' })
+    a.send({ type: 'watch', name: '玩家1', token: crypto.randomUUID(), left: tok })
+    await a.waitFor('watching')
+    await host.waitFor('room', (m) => m.room.spectators?.length === 1 && !m.room.seats[0].taken)
+    expect(host.room()?.seats[1].taken).toBe(true)
+    // 原来那条连接已经不是玩家了
+    players[0].send({ type: 'whisper', id: 'x1', kind: 'text', text: '还在吗' })
+    const b = await connect(code)
+    b.send({ type: 'hello' })
+    b.send({ type: 'claim', seat: 0, name: '新人', left: 'not-a-token' })
+    await b.waitFor('seated')
+    await host.settle()
+    expect(host.room()?.seats.map((x) => x.name)).toEqual(['新人', '玩家2'])
+    expect((host.log.filter((m) => m.type === 'host').at(-1) as { whispers: unknown[] }).whispers).toEqual([])
+  })
+
   it('说书人允许了才看得到魔典，不允许就收回；看不到别人在不在线，不能投票', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     const s = await connect(code)

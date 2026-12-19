@@ -1,7 +1,7 @@
 // 年度总结图：900 宽的一张夜空长图，和战绩分享图一样用 html-to-image 画。
 // 按一局游戏的顺序排（2026-12-18 用户要的，要像血染、别像成绩单）：
 //   首夜（你是谁：年度称号画成一枚角色 token、配一句能力，这一年的每一局围成一圈座位，本命角色）
-//   白天（提名、投票、高光）、黄昏（命运）、黎明（同桌、小事、说书人）
+//   白天（提名、投票、高光）、黄昏（命运）、黎明（这一年解锁的成就、同桌、小事、说书人）
 // 颜色写死（夜空配浅色字），不跟深色模式走；角色图标先下载成 data URL（下载不到写名字第一个字）
 import { createRoot } from 'react-dom/client'
 import type { IconType } from 'react-icons'
@@ -18,6 +18,11 @@ import { locale, t } from '../i18n'
 import { winRate } from './stats'
 import type { YearReview } from './yearReview'
 import { Avatar } from './avatars'
+import { Star } from 'lucide-react'
+import { isRare, type Achievement } from './achievements'
+import { badgeOf, longWord } from './StatsView'
+import { badgeFace } from './badgeLook'
+import { BadgeGlyph } from './badgeIcons'
 import { NIGHT_SKY } from './yearReviewSky'
 
 const W = 900
@@ -195,6 +200,35 @@ function Legend({ c, fill, text }: { c: string; fill?: boolean; text: string }) 
   )
 }
 
+/** 最多画几枚成就徽章（五枚一排） */
+const MAX_BADGES = 10
+
+/** 这一年解锁的一枚成就：夜空底上黑底徽章看不见，外面都加一圈，稀有的是金圈带星 */
+function YearBadge({ a }: { a: Achievement }) {
+  const b = badgeOf(a)
+  if (!b) return null
+  const rare = isRare(a.id, a.level)
+  const name = b.now.name()
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <span style={{
+        position: 'relative', padding: 4, borderRadius: '50%', boxSizing: 'border-box',
+        border: rare ? `4px solid ${GOLD}` : '3px solid rgba(246,241,226,0.45)', margin: rare ? 0 : 1,
+      }}>
+        <span style={{ width: 78, height: 78, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', ...badgeFace(a.id, a.level, a.levels, true, 3) }}>
+          <BadgeGlyph name={b.now.icon} size={42} />
+        </span>
+        {rare ? (
+          <span style={{ position: 'absolute', left: -7, top: -5, width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: GOLD, color: INK }}>
+            <Star size={18} strokeWidth={2.5} fill="currentColor" />
+          </span>
+        ) : null}
+      </span>
+      <span style={{ ...rounded(longWord(name) ? 15 : 19, 900), maxWidth: '100%', textAlign: 'center', lineHeight: 1.2, overflowWrap: 'break-word' }}>{name}</span>
+    </div>
+  )
+}
+
 function RoleIcon({ r, src }: { r: NonNullable<YearReview['topRole']>; src: string | null }) {
   if (src) return <img src={src} alt="" style={{ width: 132, height: 132, objectFit: 'contain', display: 'block', flexShrink: 0 }} />
   const color = r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)'
@@ -254,7 +288,8 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
     : p.against.games > p.same.games
       ? t('你们一起坐过 {n} 局，当了 {a} 次对手，是一对老冤家。', { n: p.games, a: p.against.games })
       : t('你们一起坐过 {n} 局，同一阵营 {s} 次，赢了 {w} 次。', { n: p.games, s: p.same.games, w: p.same.wins })
-  const dawn = !!(p || facts.length || (r.host && !hostFirst))
+  const badges = r.unlocked.slice(0, MAX_BADGES)
+  const dawn = !!(badges.length || p || facts.length || (r.host && !hostFirst))
 
   return (
     <div style={{ ...lightVars, width: W, boxSizing: 'border-box', position: 'relative', overflow: 'hidden', background: NIGHT_SKY, color: LIGHT, padding: '52px 48px 40px' }}>
@@ -322,7 +357,16 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
           </>
         ) : null}
 
-        {dawn ? <Phase icon={GiSunrise} name={t('黎明')} sub={t('同桌与小事')} /> : null}
+        {dawn ? <Phase icon={GiSunrise} name={t('黎明')} sub={badges.length ? t('成就与同桌') : t('同桌与小事')} /> : null}
+
+        {badges.length ? (
+          <div style={{ ...card, gap: 20 }}>
+            <Said text={r.rare ? t('这一年你解锁了 {n} 个成就，其中 {r} 个稀有', { n: r.unlocked.length, r: r.rare }) : t('这一年你解锁了 {n} 个成就', { n: r.unlocked.length })} n={r.unlocked.length} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '20px 12px' }}>
+              {badges.map((a) => <YearBadge key={a.id} a={a} />)}
+            </div>
+          </div>
+        ) : null}
 
         {p ? (
           <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 22 }}>

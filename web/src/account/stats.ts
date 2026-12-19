@@ -110,7 +110,8 @@ export function playStats(plays: PlayRecord[]): PlayStats {
       if (f.minutes) { P.timed += 1; P.minutes += f.minutes }
     }
     for (const k of p.mvp ?? []) s.mvp[k] += 1
-    if (p.peerMvp !== undefined) s.peerMvp.games += 1
+    // 没人投票就公布了的局不算，不然大家都成了“没当选”（以前记下的也不算）
+    if (p.peerMvp !== undefined && p.peerVoters !== 0) s.peerMvp.games += 1
     if (p.peerMvp) s.peerMvp.mvp += 1
     s.peerMvp.votes += p.peerVotes ?? 0
     for (const m of p.mates ?? []) {

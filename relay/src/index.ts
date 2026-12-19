@@ -67,6 +67,8 @@ const MAX_GROUP_MESSAGES = 300
 const MAX_WATCH_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
+/** 游戏结束多久后自动公布 MVP 和给说书人的赞踩 */
+const REVEAL_MS = 60 * 60 * 1000
 /** 这个房间已经沿用到新的一局：上一局的说书人页面不能再连 */
 const REUSED: ServerMessage = { type: 'error', code: 'reused', message: '这个房间已经用来开新的一局了' }
 const MOVED: ServerMessage = { type: 'error', code: 'bad-token', message: '这个房间已经在另一台设备上接着带了', moved: true }
@@ -316,6 +318,8 @@ interface RoomData {
   rating?: Record<string, boolean>
   /** 说书人公布了赞踩，不能再改 */
   ratingClosed?: boolean
+  /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 1 小时，2026-12-18 用户要的） */
+  revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
   nextRoom?: string
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
@@ -358,6 +362,12 @@ interface RoomData {
 type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; token?: string; hidden?: boolean } | { role: 'spectator'; id: string; hidden?: boolean }
 type PlayerWho = Extract<Who, { role: 'player' }>
 
+/** 旁观的人的编号：从他设备上的口令和房间号算，同一台设备再来旁观还是这个编号（别人拿编号推不出口令） */
+async function spectatorId(code: string, token: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${code}:${token}`))
+  return [...new Uint8Array(hash)].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** 通知的标题统一是这一句，没有正文，不说是什么事（锁屏上旁边的人也看得到） */
 /** 推送只写这几句，不写内容；按订阅时那台设备的语言写 */
 const PUSH_TEXT = {
@@ -395,8 +405,11 @@ export class Room extends DurableObject<Env> {
   private async save(active = true) {
     if (!this.data) return
     if (active) this.data.updatedAt = Date.now()
+    // 结束了、还没都公布的一定有自动公布的时刻（这个功能上线前就结束的局没有，从现在起算）
+    const d = this.data
+    if (d.ended && !d.revealAt && !(d.mvp?.result && d.ratingClosed)) d.revealAt = Date.now() + REVEAL_MS
     await this.ctx.storage.put('room', this.data)
-    await this.ctx.storage.setAlarm(this.data.updatedAt + EXPIRE_MS)
+    await this.ctx.storage.setAlarm(Math.min(this.data.updatedAt + EXPIRE_MS, this.data.revealAt ?? Infinity))
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -498,6 +511,7 @@ export class Room extends DurableObject<Env> {
     const sameEnd = !!data.ended && data.endSeats?.key === key
     if (!sameEnd || !data.endSeats) {
       data.endSeats = { key, seats: data.seats.map(endPerson) }
+      data.revealAt = Date.now() + REVEAL_MS
     }
     const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
     // 同一次结束说书人又传了一次但没带 AI 复盘：玩家代替生成的那份留着（说书人自己生成了就用说书人的）
@@ -631,7 +645,8 @@ export class Room extends DurableObject<Env> {
     const now = Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
-    const mvpResult = data.mvp?.result
+    // 没人投票的（到点自动公布的）不记：不然大家都记成“没当选”，拉低 MVP 率
+    const mvpResult = data.mvp?.result?.winners.length ? data.mvp.result : undefined
     // 按结束时的座位名单记（以前的房间没有名单，按现在的座位）
     const seats = data.endSeats?.seats ?? data.seats
     const names = seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : ''))
@@ -694,7 +709,9 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     const data = await this.load()
     if (data && Date.now() - data.updatedAt < EXPIRE_MS) {
-      await this.ctx.storage.setAlarm(data.updatedAt + EXPIRE_MS)
+      if (data.revealAt && Date.now() >= data.revealAt) await this.autoReveal(data)
+      // 重新定闹钟：下一次自动公布，或者房间过期
+      await this.save(false)
       return
     }
     this.closeAll()
@@ -736,8 +753,7 @@ export class Room extends DurableObject<Env> {
       if (w.role === 'spectator') watching.add(w.id)
     }
     const achievements = data.achievements ?? {}
-    const played = this.playedEnd(data)
-    const rated = data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
+    const rated = this.ratings(data)
     return {
       code: data.code,
       ...(data.icons ? { icons: data.icons } : {}),
@@ -774,6 +790,12 @@ export class Room extends DurableObject<Env> {
     return (token) => !set || set.has(token)
   }
 
+  /** 打了这局、还坐着的人给说书人的赞（true）、踩（false） */
+  private ratings(data: RoomData): boolean[] {
+    const played = this.playedEnd(data)
+    return data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
+  }
+
   private mvpVotes(data: RoomData): number[] {
     const votes = data.mvp?.votes ?? {}
     const played = this.playedEnd(data)
@@ -788,15 +810,27 @@ export class Room extends DurableObject<Env> {
     return { voted: this.mvpVotes(data).length, total }
   }
 
+  /**
+   * 游戏结束 1 小时了说书人还没公布：自动公布 MVP 和赞踩，没人投、没人评也公布（2026-12-18 用户定的，有的说书人走了就不管了）。
+   * 不算有人在用，房间照样按原来的时间过期
+   */
+  private async autoReveal(data: RoomData) {
+    delete data.revealAt
+    if (!data.ended) return
+    data.ratingClosed = true
+    if (data.mvp?.result) { await this.save(false); this.broadcastRoom(data) }
+    else await this.revealMvp(data, false)
+  }
+
   /** 公布 MVP：数票，票最多的当选（平票并列），然后记进登录了的玩家的战绩 */
-  private async revealMvp(data: RoomData) {
+  private async revealMvp(data: RoomData, active = true) {
     const counts = (data.endSeats?.seats ?? data.seats).map(() => 0)
     for (const v of this.mvpVotes(data)) if (v >= 0 && v < counts.length) counts[v] += 1
     const top = Math.max(0, ...counts)
     const winners = top > 0 ? counts.flatMap((c, i) => (c === top ? [i] : [])) : []
     data.mvp = { votes: data.mvp?.votes ?? {}, result: { counts, winners } }
     data.mvpDetail = true
-    await this.save()
+    await this.save(active)
     this.broadcastRoom(data)
     const raw = await this.ctx.storage.get<string>('final')
     if (raw && data.ended) {
@@ -1001,6 +1035,19 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /** 玩家自己空出了座位，但那条“离开”没送到（网不好）：他带着那个座位的口令来旁观、坐别的座位时，再把座位空出来 */
+  private async dropLeft(data: RoomData, token: string | undefined) {
+    if (!token || typeof token !== 'string') return
+    const seat = data.seats.findIndex((s) => peopleOf(s).some((p) => p.token === token))
+    if (seat < 0) return
+    const me = peopleOf(data.seats[seat]).find((p) => p.token === token)
+    for (const ws of this.sockets()) if (this.isPerson(data, this.who(ws), seat, token)) ws.serializeAttachment({ role: 'guest' } satisfies Who)
+    this.removePerson(data, seat, token)
+    if (data.seats[seat].token === null) this.dropAsks(data, seat)
+    await this.presence(me?.userId, data.code, null)
+    await this.save(false)
+  }
+
   /** 结束时就坐着、现在还坐着的人（一个座位两个人算两个） */
   private seatedPlayers(data: RoomData): SeatData[] {
     const played = this.playedEnd(data)
@@ -1082,6 +1129,7 @@ export class Room extends DurableObject<Env> {
     delete data.achievements
     delete data.rating
     delete data.ratingClosed
+    delete data.revealAt
     delete data.nextRoom
     data.groups = []
     data.groupAsks = []
@@ -1195,10 +1243,19 @@ export class Room extends DurableObject<Env> {
 
       case 'watch': {
         if (who.role !== 'guest') return
+        await this.dropLeft(data, msg.left)
         const list = data.spectators ?? (data.spectators = [])
-        if (list.length >= MAX_SPECTATORS) list.shift()
-        const s = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: String(msg.name ?? '').trim().slice(0, 20) }
-        list.push(s)
+        const name = String(msg.name ?? '').trim().slice(0, 20)
+        // 这台设备一直用同一个口令，编号从口令算：不旁观了再回来还是同一个人，名单里不会有两个我，聊天里以前说的话也认得出。
+        // 旧版网页没带口令，照旧每次随机
+        const token = typeof msg.token === 'string' && /^[\w-]{30,64}$/.test(msg.token) ? msg.token : crypto.randomUUID()
+        let s = list.find((x) => x.token === token)
+        if (s) s.name = name
+        else {
+          if (list.length >= MAX_SPECTATORS) list.shift()
+          s = { id: await spectatorId(data.code, token), token, name }
+          list.push(s)
+        }
         await this.save()
         await this.startWatching(ws, data, s)
         this.broadcastRoom(data)
@@ -1221,6 +1278,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'error', code: 'bad-seat', message: '没有这个座位' })
           return
         }
+        if (who.role === 'guest') await this.dropLeft(data, msg.left)
         // 坐回自己的座位：昵称一样、原来那台手机已经不在线（比如 iPhone 从 Safari 换到主屏幕）
         const name = String(msg.name ?? '').trim().slice(0, 20)
         const target = data.seats[seat]
@@ -1238,6 +1296,8 @@ export class Room extends DurableObject<Env> {
         // 换座位：先让出原来的（一起坐的人留着）；旁观的人入座了就不再旁观
         if (who.role === 'player') this.removePerson(data, who.seat, this.personOf(data, who)?.token ?? null)
         if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
+        // “不旁观了”没送到的（网不好），入座时按口令再清一次
+        else if (msg.watchToken) data.spectators = (data.spectators ?? []).filter((s) => s.token !== msg.watchToken)
         const seatToken = crypto.randomUUID()
         const nick = String(msg.name ?? '').slice(0, 20)
         const cur = data.seats[seat]

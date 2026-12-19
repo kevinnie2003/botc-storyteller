@@ -61,14 +61,28 @@ function writeSaved(v: Saved | null) {
 
 /** 旁观的口令：刷新页面还是旁观 */
 const WATCH_KEY = 'RoomWatch'
+function watchSaved(): { code: string; watchToken: string } | null {
+  try { return JSON.parse(localStorage.getItem(WATCH_KEY) ?? 'null') as { code: string; watchToken: string } | null } catch { return null }
+}
 function readWatch(code: string): string {
-  try {
-    const v = JSON.parse(localStorage.getItem(WATCH_KEY) ?? 'null') as { code: string; watchToken: string } | null
-    return v && v.code === code ? v.watchToken : ''
-  } catch { return '' }
+  const v = watchSaved()
+  return v && v.code === code ? v.watchToken : ''
 }
 function writeWatch(v: { code: string; watchToken: string } | null) {
   try { if (v) localStorage.setItem(WATCH_KEY, JSON.stringify(v)); else localStorage.removeItem(WATCH_KEY) } catch { /* 存不了就算了 */ }
+}
+
+/** 这台设备旁观用的口令，一直不变：不旁观了、退出房间再回来还是同一个人，聊天里以前说的话认得出是自己的 */
+const WATCH_ID_KEY = 'RoomWatchID'
+let deviceWatch = ''
+function deviceWatchToken(): string {
+  if (deviceWatch) return deviceWatch
+  try { deviceWatch = localStorage.getItem(WATCH_ID_KEY) ?? '' } catch { /* 读不了就每次新的 */ }
+  if (!deviceWatch) {
+    deviceWatch = uuid()
+    try { localStorage.setItem(WATCH_ID_KEY, deviceWatch) } catch { /* 存不了就算了 */ }
+  }
+  return deviceWatch
 }
 
 /** 上一局的座位存一份，刷新了页面重新进房间也还在 */
@@ -89,9 +103,14 @@ const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 let socket: RoomSocket | null = null
 let seatToken = ''
 let watchToken = ''
+/** 刚空出来的座位、刚才旁观用的口令：网不好时“离开”可能没送到，入座、旁观时再带给中转清一次 */
+let leftSeat = ''
+let leftWatch = ''
 
-/** 上次加入的房间（开始页上显示“回到房间”） */
-export const savedPlayerRoom = () => readSaved()?.code ?? ''
+export const savedWatching = () => !!watchSaved()?.code
+
+/** 上次在的房间：打开网页直接回去。在旁观的也算（入座时旁观的记录会清掉，所以有就是后来的） */
+export const savedPlayerRoom = () => watchSaved()?.code || (readSaved()?.code ?? '')
 
 /** 剧本里嵌着的小图（net/icons.ts）：编号变了取一次，取到后把已经收到的也补上 */
 let icons: IconMap = {}
@@ -164,6 +183,8 @@ function onMessage(msg: ServerMessage) {
     case 'seated':
       seatToken = msg.seatToken
       watchToken = ''
+      leftSeat = ''
+      leftWatch = ''
       writeWatch(null)
       writeSaved({ code: usePlayer.getState().code, seatToken })
       writeLastSeat('', -1)
@@ -192,6 +213,7 @@ function onMessage(msg: ServerMessage) {
       return
     case 'watching':
       watchToken = msg.watchToken
+      leftSeat = ''
       writeWatch({ code: usePlayer.getState().code, watchToken })
       set({ watching: true, watchId: msg.id, name: msg.name, error: '' })
       for (const m of outbox.values()) if (m.type === 'watchSay') socket?.send(m)
@@ -250,6 +272,8 @@ export function joinRoom(code: string) {
   const saved = readSaved()
   seatToken = saved && saved.code === code ? saved.seatToken : ''
   watchToken = seatToken ? '' : readWatch(code)
+  leftSeat = ''
+  leftWatch = ''
   finalVersion = 0
   forgetIcons()
   clearOutbox()
@@ -271,18 +295,19 @@ export function claimSeat(seat: number, name: string, share = false) {
   lastClaim = seat
   lastShare = share
   set({ error: '' })
-  socket?.send({ type: 'claim', seat, name, ...(share ? { share: true } : {}) })
+  socket?.send({ type: 'claim', seat, name, ...(share ? { share: true } : {}), ...(leftSeat ? { left: leftSeat } : {}), ...(leftWatch ? { watchToken: leftWatch } : {}) })
 }
 
 /** 旁观：不入座，不能发言、投票；说书人允许了才看得到魔典 */
 export function watchRoom(name: string) {
   set({ error: '' })
-  socket?.send({ type: 'watch', name })
+  socket?.send({ type: 'watch', name, token: deviceWatchToken(), ...(leftSeat ? { left: leftSeat } : {}) })
 }
 
 /** 不旁观了（回到选座位） */
 export function stopWatching() {
   socket?.send({ type: 'unwatch' })
+  leftWatch = watchToken
   watchToken = ''
   writeWatch(null)
   set({ watching: false, watchId: '', watchChat: [], live: null, story: null })
@@ -458,6 +483,7 @@ function confirmGroups(groups: GroupInfo[]) {
  */
 export function changeSeat() {
   if (!socket?.send({ type: 'leave' })) return false
+  leftSeat = seatToken
   seatToken = ''
   writeSaved(null)
   writeLastSeat(usePlayer.getState().code, -1)

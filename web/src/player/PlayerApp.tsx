@@ -4,7 +4,7 @@ import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter, type WatchMessage } from '../net/protocol'
-import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, sayInGroup, sayToWatchers, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
+import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, savedWatching, sayInGroup, sayToWatchers, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
@@ -235,7 +235,7 @@ export function PlayerApp() {
       joinRoom(saved)
       showAlert({
         title: t('进房间 {code}？', { code: fromURL }),
-        message: t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
+        message: savedWatching() ? t('会离开现在的房间。') : t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
         buttons: [{ label: t('留在 {code}', { code: saved }), role: 'cancel' }, { label: t('进房间'), action: () => joinRoom(fromURL) }],
       })
     } else {
@@ -743,7 +743,7 @@ function RateHost() {
           {draft === null ? t('先选赞或踩') : draft ? t('确认点赞') : t('确认点踩')}
         </ConfirmButton>
       ) : null}
-      {rating ? <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('说书人这局得到 {up} 个赞、{down} 个踩', { up: rating.up, down: rating.down })}</div> : null}
+      {rating ? <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{rating.up + rating.down ? t('说书人这局得到 {up} 个赞、{down} 个踩', { up: rating.up, down: rating.down }) : t('没有人评价')}</div> : null}
     </div>
   )
 }
