@@ -564,6 +564,7 @@ function WatchScreen() {
         {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('入座')}</button>}
       </div>
       {!ended ? <TimerBar /> : null}
+      {!ended ? <Watchers onClick={() => setShowChat(true)} /> : null}
       <NextRoomBar />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (
@@ -642,12 +643,44 @@ function WatchChatButton({ onClick }: { onClick: () => void }) {
   )
 }
 
+/**
+ * 观众名单：谁在旁观、在不在线（2026-12-18 用户要的）。在线的排前面，不在线的变淡。
+ * 旁观页顶上是能左右滑的一行，点开聊天，只有自己一个人时不显示；聊天页里换行列出全部
+ */
+function Watchers({ onClick }: { onClick?: () => void }) {
+  const me = usePlayer((s) => s.watchId)
+  const all = usePlayer((s) => s.room?.spectators)
+  if (!all || (onClick && all.length < 2)) return null
+  // sort 是稳定的：同样在线的照进来的先后
+  const list = [...all].sort((a, b) => Number(!!b.online) - Number(!!a.online))
+  const chips = (
+    <>
+      <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('观众 {n}/{all} 在线', { n: list.filter((x) => x.online).length, all: list.length })}</span>
+      {list.map((x) => {
+        const name = x.name || t('旁观的人')
+        return (
+          <span key={x.id} title={x.online ? t('在线') : t('不在线')} style={{
+            ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, background: 'var(--paper)', flexShrink: 0, maxWidth: 180,
+            color: x.online ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 50%, transparent)',
+          }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', ...(x.online ? { background: '#34c759' } : { border: '1.5px solid currentColor' }) }} />
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.id === me ? t('{name}（我）', { name }) : name}</span>
+          </span>
+        )
+      })}
+    </>
+  )
+  const row = { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 } as const
+  return onClick
+    ? <button aria-label={t('观众名单')} onClick={onClick} className="scroll-hidden" style={{ ...row, overflowX: 'auto', width: '100%', color: 'var(--ink)' }}>{chips}</button>
+    : <div style={{ ...row, flexWrap: 'wrap' }}>{chips}</div>
+}
+
 /** 旁观聊天室：上面是还有谁在旁观，下面和说书人、其他旁观的人聊 */
 function WatchChatPage({ onClose }: { onClose: () => void }) {
   const code = usePlayer((s) => s.code)
   const me = usePlayer((s) => s.watchId)
   const chat = usePlayer((s) => s.watchChat)
-  const spectators = usePlayer((s) => s.room?.spectators)
   const [text, setText] = useState('')
   const [flash, setFlash] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
@@ -673,8 +706,9 @@ function WatchChatPage({ onClose }: { onClose: () => void }) {
         <CloseButton onClick={onClose} />
       </div>
       <div style={{ ...rounded(13, 700), opacity: 0.6, lineHeight: 1.45 }}>
-        {t('在旁观的：{names}。说书人也在，玩家看不到这里。', { names: (spectators ?? []).map((x) => (x.id === me ? t('{name}（我）', { name: x.name || t('旁观的人') }) : x.name || t('旁观的人'))).join(t('、')) || t('（没有人）') })}
+        {t('说书人也在，玩家看不到这里。')}
       </div>
+      <Watchers />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {chat.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {chat.map((m, i) => {

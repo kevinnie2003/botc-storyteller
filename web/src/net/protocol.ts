@@ -209,7 +209,7 @@ export interface AchievementNote {
   times?: number
 }
 
-/** 旁观的人：说书人面板里看到（带在不在线）；旁观的人也收到这份名单，只有名字（2026-12-13） */
+/** 旁观的人：说书人和旁观的人都收到这份名单，带在不在线（2026-12-18）；玩家收不到 */
 export interface SpectatorInfo {
   id: string
   name: string
@@ -787,7 +787,7 @@ export interface RoomInfo {
   timer?: TimerInfo | null
   /** 中转发这条消息时的时间，玩家拿来校准本机时钟 */
   serverTime?: number
-  /** 旁观的人（只发给说书人） */
+  /** 旁观的人（只发给说书人和旁观的人） */
   spectators?: SpectatorInfo[]
   /** 说书人允许旁观的人看魔典 */
   watchGrimoire?: boolean

@@ -866,8 +866,8 @@ export class Room extends DurableObject<Env> {
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     const pub: RoomInfo = { ...room, ended, spectators: undefined }
     const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
-    // 旁观的人看得到还有谁在旁观（只有名字，不带在不在线）
-    const watcher: RoomInfo = { ...hidden, spectators: (room.spectators ?? []).map((x) => ({ id: x.id, name: x.name })) }
+    // 旁观的人看得到还有谁在旁观、在不在线（2026-12-18）；玩家在不在线照样看不到
+    const watcher: RoomInfo = { ...hidden, spectators: room.spectators }
     for (const ws of this.sockets(except)) {
       const role = this.who(ws).role
       this.send(ws, { type: 'room', room: role === 'host' ? room : role === 'guest' ? pub : role === 'spectator' ? watcher : hidden })
