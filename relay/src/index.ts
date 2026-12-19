@@ -1678,8 +1678,15 @@ export class Room extends DurableObject<Env> {
       case 'grimoireLive': {
         if (who.role !== 'host' || !data.watchGrimoire) return
         const grimoire = msg.grimoire ? cleanGrimoire(msg.grimoire) : undefined
-        await this.saveLive(grimoire ? { grimoire, story: cleanStory(msg.story) } : null)
-        await this.pushLive(data)
+        const story = cleanStory(msg.story)
+        // 只发来后面一截记录的：接在已经有的前面那些后面
+        const from = Number(msg.logsFrom)
+        if (story && Number.isInteger(from) && from > 0) {
+          const have = (await this.loadLive())?.story?.logs ?? []
+          story.logs = [...have.slice(0, from), ...story.logs].slice(0, MAX_LIVE_LOGS)
+        }
+        await this.saveLive(grimoire ? { grimoire, story } : null)
+        if (!msg.more) await this.pushLive(data)
         return
       }
 

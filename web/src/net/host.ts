@@ -10,6 +10,7 @@ import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
 import { isTravelerSeat } from '../game/traveler'
 import { grimoireSnapshot } from './grimoire'
+import { liveFrames } from './live'
 import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './choose'
 import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
@@ -352,6 +353,8 @@ export function openGroupChat(id: string) {
  */
 let liveTimer = 0
 let lastLive = ''
+/** 中转已经有的记录，只发后面新增的；重新连上、重新允许时整份重发（lastLive 清空时一起作废） */
+let liveLogs: string[] = []
 function scheduleLive(now = false) {
   if (!useHost.getState().room?.watchGrimoire) { lastLive = ''; return }
   // 已经排着一次了就等它（魔典一直在变也最多 0.8 秒发一次）
@@ -365,7 +368,10 @@ function scheduleLive(now = false) {
     const story = liveStory(s)
     const key = JSON.stringify([grimoire, story])
     if (key === lastLive) return
-    if (socket?.send({ type: 'grimoireLive', grimoire, story })) lastLive = key
+    const { frames, logs } = liveFrames(grimoire, story, lastLive ? liveLogs : [])
+    const ok = frames.every((f) => socket?.send(f))
+    lastLive = ok ? key : ''
+    liveLogs = ok ? logs : []
   }, now ? 50 : 800)
 }
 

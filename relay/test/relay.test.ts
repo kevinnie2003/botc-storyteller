@@ -707,6 +707,33 @@ describe('旁观', () => {
     expect((host.log.filter((m) => m.type === 'host').at(-1) as { whispers: unknown[] }).whispers).toEqual([])
   })
 
+  it('记录分几条发来：收齐了才给旁观的人看，拼起来是完整的；之后只发新增的，后来的旁观也看得到全部', async () => {
+    const { code, host } = await openRoom(2)
+    const s = await connect(code)
+    s.send({ type: 'hello' })
+    s.send({ type: 'watch', name: '路人' })
+    await s.waitFor('watching')
+    host.send({ type: 'watchGrimoire', allow: true })
+    await host.waitFor('room', (m) => !!m.room.watchGrimoire)
+    const logs = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => ({ ...story().logs[0], id: `l${from + i}` }))
+    const ids = (m: { story: LiveStory | null }) => m.story?.logs.map((l) => l.id)
+    host.send({ type: 'grimoireLive', grimoire: grimoire(), story: { ...story(), logs: logs(0, 3) }, logsFrom: 0, more: true })
+    host.send({ type: 'grimoireLive', grimoire: grimoire(), story: { ...story(), logs: logs(3, 5) }, logsFrom: 3 })
+    expect(ids(await s.waitFor('live', (m) => !!m.story))).toEqual(['l0', 'l1', 'l2', 'l3', 'l4'])
+    expect(s.log.filter((m) => m.type === 'live' && m.story)).toHaveLength(1)
+    host.send({ type: 'grimoireLive', grimoire: grimoire('男爵'), story: { ...story(1), logs: logs(5, 6) }, logsFrom: 5 })
+    const next = await s.waitFor('live', (m) => m.story?.awake === 1)
+    expect(ids(next)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4', 'l5'])
+    expect(next.grimoire?.seats[0].role.name).toBe('男爵')
+    // 撤销了两条
+    host.send({ type: 'grimoireLive', grimoire: grimoire(), story: { ...story(2), logs: [] }, logsFrom: 4 })
+    expect(ids(await s.waitFor('live', (m) => m.story?.awake === 2))).toEqual(['l0', 'l1', 'l2', 'l3'])
+    const s2 = await connect(code)
+    s2.send({ type: 'hello' })
+    s2.send({ type: 'watch', name: '后来的' })
+    expect(ids(await s2.waitFor('live', (m) => !!m.story))).toHaveLength(4)
+  })
+
   it('说书人允许了才看得到魔典，不允许就收回；看不到别人在不在线，不能投票', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     const s = await connect(code)

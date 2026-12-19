@@ -900,7 +900,11 @@ export type ClientMessage =
   | { type: 'watchGrimoire'; allow: boolean }
   /** 允许两个人坐同一个座位（人多时两个人玩同一个角色）；关掉以后已经一起坐的不动 */
   | { type: 'shareSeats'; on: boolean }
-  | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory }
+  /**
+   * logsFrom：story.logs 从第几条开始，前面的用中转已经有的（不写就是整份，以前的网页）；more：后面还有，收齐了再给旁观的人看。
+   * 记录整份发会超过一条消息的上限（net/live.ts）
+   */
+  | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory; logsFrom?: number; more?: true }
   | { type: 'unwatchKick'; id: string }
   | { type: 'close' }
 
