@@ -264,7 +264,14 @@ export default {
  * mates：和坐下的这个人一起坐的（说书人开了 shareSeats，人多时两个人玩同一个角色，2026-12-12 用户要的）。
  * 每人自己的口令、推送、账号；信息、私信、群、选人都按座位，几个人的手机都收到，谁回都算这个座位的
  */
-interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string; mates?: SeatData[] }
+/** at：什么时候坐下的（坐回来、换座位接着算原来的），中途退出时看他是不是真的在玩 */
+interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string; at?: number; mates?: SeatData[] }
+/** 结算前自己离开座位的人（2026-12-18 用户要的：说书人迟迟不点结束，大家先退出了，战绩就没记上） */
+interface Leaver { seat: number; token: string; name: string; userId?: string; at?: number }
+/** 坐下不到这么久就离开的不算在玩（旁观的人点错入座又退出来） */
+const PLAYED_MS = 10 * 60 * 1000
+/** 网页发来的阶段名（game/phase.ts 的 phaseLabel）：配版时还没开始 */
+const SETUP_PHASE = '配版'
 
 /** 坐在这个座位上的人：坐下的那个在前，一起坐的在后。没人坐是空的 */
 function peopleOf(s: SeatData | undefined): SeatData[] {
@@ -330,6 +337,8 @@ interface RoomData {
    * 座位口令不能发给别人（roomInfo 不发它）
    */
   endSeats?: { key: string; seats: SeatData[] }
+  /** 这一局开始以后、结束以前自己离开座位的人：到结束时座位还空着（或者一起坐的还有空位），照样算这一局的人（withLeavers） */
+  leavers?: Leaver[]
   /** 这个房间一共结束过几局：ended.version 跟着它往上加，新的一局也不从 1 重来（玩家手机按 version 认复盘，重来会拿到上一局的） */
   endedSeq?: number
   timer?: TimerInfo | null
@@ -510,7 +519,8 @@ export class Room extends DurableObject<Env> {
     const key = `${typeof gameID === 'string' ? gameID.slice(0, 64) : ''}|${typeof final.endId === 'string' ? final.endId.slice(0, 64) : ''}`
     const sameEnd = !!data.ended && data.endSeats?.key === key
     if (!sameEnd || !data.endSeats) {
-      data.endSeats = { key, seats: data.seats.map(endPerson) }
+      data.endSeats = { key, seats: this.withLeavers(data) }
+      delete data.leavers
       data.revealAt = Date.now() + REVEAL_MS
     }
     const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
@@ -1021,6 +1031,29 @@ export class Room extends DurableObject<Env> {
     return w.role === 'player' && w.seat === seat && (w.token ?? data.seats[seat]?.token) === token
   }
 
+  /** 玩家自己离开座位：游戏开始了、还没结束，坐了一阵子的就记下来，结算时照样算他这一局 */
+  private noteLeaver(data: RoomData, seat: number, p: SeatData | undefined) {
+    if (!p?.token || data.ended || !data.phase || data.phase === SETUP_PHASE) return
+    if (p.at && Date.now() - p.at < PLAYED_MS) return
+    const me: Leaver = { seat, token: p.token, name: p.name, ...(p.userId ? { userId: p.userId } : {}), ...(p.at ? { at: p.at } : {}) }
+    data.leavers = [...(data.leavers ?? []).filter((l) => l.token !== me.token && !(me.userId && l.userId === me.userId)), me].slice(-MAX_SEATS * MAX_PER_SEAT)
+  }
+
+  /** 结束时的座位名单：现在坐着的人，加上中途退出、座位没有别人来坐的人。同一个账号只算一次（换了座位的按现在坐的） */
+  private withLeavers(data: RoomData): SeatData[] {
+    const seats = data.seats.map(endPerson)
+    const users = new Set(data.seats.flatMap(peopleOf).flatMap((p) => (p.userId ? [p.userId] : [])))
+    for (const l of data.leavers ?? []) {
+      const s = seats[l.seat]
+      if (!s || (l.userId && users.has(l.userId)) || peopleOf(s).length >= MAX_PER_SEAT) continue
+      const p: SeatData = { token: l.token, name: l.name, ...(l.userId ? { userId: l.userId } : {}) }
+      if (s.token === null) seats[l.seat] = p
+      else s.mates = [...(s.mates ?? []), p]
+      if (l.userId) users.add(l.userId)
+    }
+    return seats
+  }
+
   /** 一个人离开座位：一起坐的人留着；坐下的那个走了，一起坐的顶上 */
   private removePerson(data: RoomData, seat: number, token: string | null) {
     const s = data.seats[seat]
@@ -1042,6 +1075,7 @@ export class Room extends DurableObject<Env> {
     if (seat < 0) return
     const me = peopleOf(data.seats[seat]).find((p) => p.token === token)
     for (const ws of this.sockets()) if (this.isPerson(data, this.who(ws), seat, token)) ws.serializeAttachment({ role: 'guest' } satisfies Who)
+    this.noteLeaver(data, seat, me)
     this.removePerson(data, seat, token)
     if (data.seats[seat].token === null) this.dropAsks(data, seat)
     await this.presence(me?.userId, data.code, null)
@@ -1121,6 +1155,7 @@ export class Room extends DurableObject<Env> {
     data.whispers = []
     delete data.ended
     delete data.endSeats
+    delete data.leavers
     delete data.mvp
     delete data.mvpDetail
     delete data.alive
@@ -1294,18 +1329,22 @@ export class Room extends DurableObject<Env> {
           return
         }
         // 换座位：先让出原来的（一起坐的人留着）；旁观的人入座了就不再旁观
+        const moved = who.role === 'player' ? this.personOf(data, who) : (data.leavers ?? []).find((l) => l.token === msg.left)
+        const at = back?.at ?? moved?.at ?? Date.now()
         if (who.role === 'player') this.removePerson(data, who.seat, this.personOf(data, who)?.token ?? null)
         if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
         // “不旁观了”没送到的（网不好），入座时按口令再清一次
         else if (msg.watchToken) data.spectators = (data.spectators ?? []).filter((s) => s.token !== msg.watchToken)
         const seatToken = crypto.randomUUID()
         const nick = String(msg.name ?? '').slice(0, 20)
+        // 坐下了就不算中途退出的；别人坐了这个座位，原来退出的那个人也不算了（坐回自己座位的不影响一起坐过的人）
+        if (data.leavers) data.leavers = data.leavers.filter((l) => l.token !== msg.left && (back || l.seat !== seat) && (l.userId || l.name !== nick))
         const cur = data.seats[seat]
         const again = back ? peopleOf(cur).find((p) => p.token === back.token) : undefined
-        if (again === cur) data.seats[seat] = { token: seatToken, name: nick, ...(cur.mates?.length ? { mates: cur.mates } : {}) }
-        else if (again) cur.mates = cur.mates!.map((m) => (m === again ? { token: seatToken, name: nick } : m))
-        else if (cur.token === null) data.seats[seat] = { token: seatToken, name: nick }
-        else cur.mates = [...(cur.mates ?? []), { token: seatToken, name: nick }]
+        if (again === cur) data.seats[seat] = { token: seatToken, name: nick, at, ...(cur.mates?.length ? { mates: cur.mates } : {}) }
+        else if (again) cur.mates = cur.mates!.map((m) => (m === again ? { token: seatToken, name: nick, at } : m))
+        else if (cur.token === null) data.seats[seat] = { token: seatToken, name: nick, at }
+        else cur.mates = [...(cur.mates ?? []), { token: seatToken, name: nick, at }]
         await this.save()
         ws.serializeAttachment({ role: 'player', seat, token: seatToken } satisfies Who)
         this.send(ws, { type: 'seated', seat, name: nick, seatToken })
@@ -1428,6 +1467,8 @@ export class Room extends DurableObject<Env> {
         const prevAvatar = me.avatar
         if (user) me.userId = user.id
         else delete me.userId
+        // 退出过、又在别的座位坐下登录了：按现在坐的算
+        if (user && data.leavers) data.leavers = data.leavers.filter((l) => l.userId !== user.id)
         if (user?.avatar) me.avatar = user.avatar
         else delete me.avatar
         await this.save(false)
@@ -1661,6 +1702,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player') return
         const me = this.personOf(data, who)
         await this.presence(me?.userId, data.code, null)
+        this.noteLeaver(data, who.seat, me)
         this.removePerson(data, who.seat, me?.token ?? null)
         if (data.seats[who.seat]?.token === null) this.dropAsks(data, who.seat)
         await this.save()
@@ -1691,6 +1733,8 @@ export class Room extends DurableObject<Env> {
         const changed = data.phase !== String(msg.phase).slice(0, 20)
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
+        // 回到配版：是新的一局了，上一局退出的人不算
+        if (data.phase === SETUP_PHASE) delete data.leavers
         // 天亮了：间谍、寡妇看的魔典收回（删掉内容，还没看的也不再显示）
         const revoked = data.night ? new Set<number>() : this.revokeGrimoires(data)
         // 新的一晚：之前没回的（上一晚没选的人、没回的发动能力这些）不再显示，免得和今晚的混在一起。角色不算

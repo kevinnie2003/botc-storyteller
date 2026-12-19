@@ -891,7 +891,11 @@ function SeatedScreen() {
               <span style={rounded(16, 800)}>{t('使用说明')}</span>
             </STChoice>
             <STChoice selected={false} onClick={() => showAlert({
-              title: t('离开座位？'), message: t('离开后座位会空出来，回来要重新选座位。'),
+              title: t('离开座位？'), message: [
+                t('离开后座位会空出来，回来要重新选座位。'),
+                // 中转记着中途退出的人（noteLeaver），没有别人来坐就照样记战绩
+                accountName && !ended && room?.phase && room.phase !== SETUP_PHASE ? t('只要没有别人来坐，这局结束时照样记进你的战绩。') : '',
+              ].filter(Boolean).join(isEnglish ? ' ' : ''),
               buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('离开'), role: 'destructive', action: () => { setShowAccount(false); leaveRoom(true) } }],
             })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
               <span style={rounded(16, 800)}>{t('离开座位')}</span>

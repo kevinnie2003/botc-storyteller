@@ -124,6 +124,7 @@ export default {
   '（我）': ' (me)',
   '说书人给你看了魔典': 'The Storyteller showed you the Grimoire',
   '离开座位？': 'Leave your seat?',
+  '只要没有别人来坐，这局结束时照样记进你的战绩。': 'Unless someone else takes it, this game still counts in your stats when it ends.',
   '退出房间': 'Leave room',
   '昨天 {time}': 'Yesterday {time}',
   '昨天': 'Yesterday',

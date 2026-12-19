@@ -226,9 +226,9 @@ class Client {
   log: ServerMessage[] = []
   constructor(public ws: WebSocket) { ws.addEventListener('message', (e) => { this.log.push(JSON.parse(String(e.data)) as ServerMessage) }) }
   send(msg: ClientMessage) { this.ws.send(JSON.stringify(msg)) }
-  async waitFor<T extends ServerMessage['type']>(type: T, pred: (m: Extract<ServerMessage, { type: T }>) => boolean = () => true) {
+  async waitFor<T extends ServerMessage['type']>(type: T, pred: (m: Extract<ServerMessage, { type: T }>) => boolean = () => true, since = 0) {
     for (let i = 0; i < 300; i++) {
-      const hit = this.log.slice().reverse().find((m) => m.type === type && pred(m as Extract<ServerMessage, { type: T }>))
+      const hit = this.log.slice(since).reverse().find((m) => m.type === type && pred(m as Extract<ServerMessage, { type: T }>))
       if (hit) return hit as Extract<ServerMessage, { type: T }>
       await new Promise((r) => setTimeout(r, 10))
     }
@@ -378,6 +378,121 @@ describe('玩家战绩', () => {
       expect(plays).toHaveLength(1)
       expect(plays[0]).toMatchObject({ gameId: 'shift-1', seat, playerCount: 3, nickname: `玩家${seat + 1}`, role: final.roles[seat].name, win: final.results[seat] })
     }
+  })
+
+  describe('结算前中途退出的人', () => {
+    const roles = [{ name: '小恶魔', evil: true }, { name: '厨师', evil: false }, { name: '僧侣', evil: false }]
+    /** 三个登录了的玩家坐好、游戏开始，坐下的时刻改成一小时前 */
+    async function game(gameID: string, phase = '第1天') {
+      const users = [await register(), await register(), await register()]
+      const { code, hostToken } = (await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })).json()) as { code: string; hostToken: string }
+      const host = await connect(code)
+      host.send({ type: 'hello', hostToken })
+      await host.waitFor('host')
+      const sit = async (seat: number, name: string, token?: string, extra: { left?: string; share?: true } = {}) => {
+        const p = await connect(code)
+        p.send({ type: 'hello' })
+        p.send({ type: 'claim', seat, name, ...extra })
+        const { seatToken } = await p.waitFor('seated')
+        if (token) { p.send({ type: 'account', token }); await p.waitFor('account') }
+        return { p, seatToken }
+      }
+      const ps = []
+      for (let i = 0; i < 3; i++) ps.push(await sit(i, `玩家${i + 1}`, users[i].token))
+      const inRoom = <T>(f: (d: { seats: { at?: number }[]; leavers?: unknown[] }) => T) =>
+        runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (o) => f((o as unknown as { data: { seats: { at?: number }[]; leavers?: unknown[] } }).data))
+      const aged = () => inRoom((d) => { for (const s of d.seats) if (s.at) s.at -= 3600e3 })
+      await aged()
+      host.send({ type: 'phase', phase, night: false })
+      await host.waitFor('room', (m) => m.room.phase === phase)
+      const leave = async (i: number, seat = i) => {
+        const since = host.log.length
+        ps[i].p.send({ type: 'leave' })
+        await host.waitFor('room', (m) => !m.room.seats[seat].taken, since)
+      }
+      const end = () => exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+        method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+        body: JSON.stringify({ winner: 'good', results: [false, true, true], recap: null, endId: 'e1', game: { gameID, playName: '死有对证' }, roles }),
+      })
+      const plays = async (i: number) => (await call<PlayRecord[]>('/me/plays', { token: users[i].token })).body
+      return { code, host, users, ps, sit, aged, inRoom, leave, end, plays }
+    }
+
+    it('座位还空着就照样记战绩，复盘里有昵称；结束时没走的人不受影响，再传一次也不变', async () => {
+      const g = await game('gone-1')
+      await g.leave(0)
+      await g.leave(1)
+      await g.end()
+      await g.end()
+      for (const i of [0, 1, 2]) {
+        const list = await g.plays(i)
+        expect(list).toHaveLength(1)
+        expect(list[0]).toMatchObject({ seat: i, role: roles[i].name, win: i !== 0, nickname: `玩家${i + 1}`, playerCount: 3 })
+        expect(list[0].mates?.map((m) => m.id).sort()).toEqual(g.users.filter((_, k) => k !== i).map((u) => u.user.id).sort())
+      }
+      const final = await (await exports.default.fetch(`${BASE}/rooms/${g.code}/final`)).json() as FinalInfo
+      expect(final.names).toEqual(['玩家1', '玩家2', '玩家3'])
+      // 结束以后再走的人，下一次不用再记
+      expect(await g.inRoom((d) => d.leavers)).toBeUndefined()
+    })
+
+    it('别人坐了他的座位：记给坐着的人，退出的人不记', async () => {
+      const g = await game('gone-2')
+      const other = await register()
+      await g.leave(0)
+      await g.sit(0, '新来的', other.token)
+      await g.end()
+      expect(await g.plays(0)).toEqual([])
+      expect((await call<PlayRecord[]>('/me/plays', { token: other.token })).body[0]).toMatchObject({ seat: 0, nickname: '新来的' })
+    })
+
+    it('退出后换了座位的，只按现在坐的记一次（带着旧口令，或者同一个账号）', async () => {
+      const g = await game('gone-3')
+      await g.leave(0)
+      await g.leave(1)
+      await g.leave(2)
+      await g.sit(1, '玩家1', undefined, { left: g.ps[0].seatToken })
+      await g.sit(0, '换了昵称', g.users[2].token)
+      await g.end()
+      expect(await g.plays(0)).toEqual([]) // 换过去以后没登录
+      expect(await g.plays(1)).toEqual([]) // 座位被别人坐了
+      expect((await g.plays(2)).map((p) => p.seat)).toEqual([0])
+    })
+
+    it('配版时退出的、坐下没多久就退出的、被说书人移出的不记', async () => {
+      const a = await game('gone-4', '配版')
+      await a.leave(0)
+      await a.end()
+      expect(await a.plays(0)).toEqual([])
+      const b = await game('gone-5')
+      await b.leave(0)
+      await b.inRoom((d) => { delete d.leavers })
+      const late = await register()
+      const x = await b.sit(0, '点错了', late.token)
+      const since = b.host.log.length
+      x.p.send({ type: 'leave' })
+      await b.host.waitFor('room', (m) => !m.room.seats[0].taken, since)
+      b.host.send({ type: 'kick', seat: 1 })
+      await b.host.waitFor('room', (m) => !m.room.seats[0].taken && !m.room.seats[1].taken, since)
+      await b.end()
+      expect((await call<PlayRecord[]>('/me/plays', { token: late.token })).body).toEqual([])
+      expect(await b.plays(1)).toEqual([])
+      expect(await b.plays(2)).toHaveLength(1)
+    })
+
+    it('两个人坐一个座位，走了一个：两个人都记', async () => {
+      const g = await game('gone-6')
+      const mate = await register()
+      g.host.send({ type: 'shareSeats', on: true })
+      await g.host.waitFor('room', (m) => !!m.room.shareSeats)
+      await g.sit(0, '搭档', mate.token, { share: true })
+      const since = g.host.log.length
+      g.ps[0].p.send({ type: 'leave' })
+      await g.host.waitFor('room', (m) => m.room.seats[0].name === '搭档', since)
+      await g.end()
+      expect((await g.plays(0))[0]).toMatchObject({ seat: 0, nickname: '玩家1', shared: true })
+      expect((await call<PlayRecord[]>('/me/plays', { token: mate.token })).body[0]).toMatchObject({ seat: 0, nickname: '搭档', shared: true })
+    })
   })
 
   it('游戏结束以后才登录，这一局也记进去', async () => {
