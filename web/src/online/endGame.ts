@@ -1,11 +1,12 @@
 // 结束游戏：说书人确认两次（真的要结束？哪一方赢？），记进整局记录，开着联机房间时告诉所有玩家谁赢谁输，再打开复盘
 import { game, setGame } from '../game/store'
 import { makeLog } from '../game/log'
-import { archiveSave, makeSaveData, saveLastGame } from '../game/persistence'
+import { archiveSave, makeSaveData, recapLoad, saveLastGame } from '../game/persistence'
 import { isEvil, trueRoleName } from '../game/rules'
 import type { RecapData } from '../ai/RecapPoster'
-import type { SeatRole, Winner } from '../net/protocol'
+import type { RoomInfo, SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
+import { showToast } from '../ui/Toasts'
 import { uploadFinal } from '../net/host'
 import { t } from '../i18n'
 import { stopTimersAtEnd } from '../town/timer'
@@ -76,11 +77,56 @@ async function finish(winner: Winner) {
   setGame({ showEndReview: true })
 }
 
-/** 把结果（和 AI 复盘）发到玩家手机上；没开联机房间就什么都不做 */
-export function sendFinal(recap: RecapData | null) {
-  const s = game()
-  if (s.gameWinner !== 'good' && s.gameWinner !== 'evil') return Promise.resolve(false)
-  const winner = s.gameWinner as Winner
-  const endId = [...s.allLogs].reverse().find((l) => l.source === 'end')?.id
-  return uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles(), ...(endId ? { endId } : {}) })
+/** 没送到时隔多久再发一次，之后一直按最后一个 */
+const RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000]
+/** 最新一次 sendFinal 的编号：后发的（比如 AI 复盘好了）顶掉还在重试的 */
+let sendSeq = 0
+/** 正在发、正在重试 */
+let busy = false
+/** 已经送到（或者中转不收）的是哪一局的哪一次结束 */
+let settled = ''
+const endIdOf = () => [...game().allLogs].reverse().find((l) => l.source === 'end')?.id
+const endKey = () => `${game().gameID}|${endIdOf() ?? ''}`
+
+/**
+ * 把结果（和 AI 复盘）发到玩家手机上；没开联机房间就什么都不做。
+ * 没送到就一直重试，第二次还不行时告诉说书人（2026-12-19，以前只发一次、失败了也不说，玩家一直停在原来的页面，战绩也没记）。
+ * 同一次结束再发一遍中转认得出来（endId），不会记两局
+ */
+export async function sendFinal(recap: RecapData | null): Promise<boolean> {
+  const seq = ++sendSeq
+  const key = endKey()
+  busy = true
+  try {
+    for (let tries = 0; ; tries++) {
+      const winner = game().gameWinner
+      // 重试的时候换到别的局了、又发了新的：不发了
+      if (seq !== sendSeq || endKey() !== key || (winner !== 'good' && winner !== 'evil')) return false
+      const endId = endIdOf()
+      const res = await uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles(), ...(endId ? { endId } : {}) })
+      if (res === 'ok' || res === 'refused') settled = key
+      if (res === 'none' || seq !== sendSeq) return res === 'ok'
+      if (res === 'ok') {
+        if (tries > 1) showToast({ id: `final-sent-${Date.now()}`, group: 'final', title: t('结算已发到玩家手机') })
+        return true
+      }
+      if (res === 'refused') {
+        showToast({ id: `final-refused-${Date.now()}`, group: 'final', title: t('结算没有发到玩家手机'), message: t('房间已过期，或者已经由另一台设备接管。') })
+        return false
+      }
+      if (tries === 1) showToast({ id: `final-retry-${Date.now()}`, group: 'final', title: t('结算还没有发到玩家手机'), message: t('正在重试，请先不要关闭页面。') })
+      await new Promise((r) => window.setTimeout(r, RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]))
+    }
+  } finally {
+    if (seq === sendSeq) busy = false
+  }
+}
+
+/** 连上房间，发现这一局已经结束、中转却不知道（当时没送到，说书人又关了页面）：补发，带上已经生成的 AI 复盘 */
+export async function resendFinal(room: RoomInfo | null) {
+  const key = endKey()
+  const missing = () => !busy && settled !== key && endKey() === key && !!game().gameWinner
+  if (!room || room.ended || !missing()) return
+  const recap = await recapLoad<RecapData>(game().gameID).catch(() => null)
+  if (missing()) await sendFinal(recap)
 }

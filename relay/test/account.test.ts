@@ -955,6 +955,38 @@ describe('好友', () => {
     throw new Error('等不到')
   }
 
+  it('管理接口替说书人补上没送到的结束：只认他正在带的这一局，玩家进结算，战绩按存档里的结束时刻记，不能补两次', async () => {
+    const host = await register(uniq('说书人'))
+    const player = await register(uniq('玩家'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const h = await connect(code)
+    h.send({ type: 'hello', hostToken })
+    await h.waitFor('host')
+    h.send({ type: 'account', token: host.token, gameId: 'late-1' })
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 1, name: '小红' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: player.token })
+    type Info = { code: string; gameId: string; ended: unknown; seats: { name: string; userId?: string }[][] } | null
+    const info = async () => (await call<Info>(`/admin/hosting?uid=${host.user.id}`, { token: 'test-admin' })).body
+    await until(async () => (await info())?.seats[1][0]?.userId === player.user.id)
+    expect(await info()).toMatchObject({ code, gameId: 'late-1', ended: null, seats: [[], [{ name: '小红' }]] })
+    const endedAt = Date.now() - 5 * 60 * 60 * 1000
+    const final = (gameID: string) => ({ winner: 'evil', results: [true, false], recap: null, endId: 'e1', roles: [{ name: '小恶魔', evil: true }, { name: '洗衣妇', evil: false }], game: { gameID, playName: '晚到的局', endedAt } })
+    const send = async (id: string, gameID = id, token = 'test-admin') => (await call(`/admin/hosting/${id}/final?uid=${host.user.id}`, { token, body: final(gameID) })).status
+    expect(await send('late-1', 'late-1', 'wrong')).toBe(404)
+    expect(await send('other')).toBe(400)
+    expect(await send('late-1', 'other')).toBe(400)
+    expect(await send('late-1')).toBe(200)
+    expect((await p.waitFor('room', (m) => !!m.room.ended)).room.ended).toMatchObject({ winner: 'evil', gameId: 'late-1' })
+    const plays = (await call<{ plays: { gameId: string; endedAt: number; role: string; win: boolean }[] }>('/me/plays', { token: player.token })).body
+    const list = Array.isArray(plays) ? plays : plays.plays
+    expect(list.find((x) => x.gameId === 'late-1')).toMatchObject({ role: '洗衣妇', win: false, endedAt })
+    expect(await send('late-1')).toBe(400)
+  })
+
   it('说书人换一台设备接着带：同一个账号、同一个存档才能接；原来那台断开、口令作废，玩家还在座位上', async () => {
     const host = await register(uniq('说书人'))
     const other = await register(uniq('别人'))

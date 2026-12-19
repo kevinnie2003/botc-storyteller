@@ -833,10 +833,13 @@ function userSend(msg: ClientMessage): boolean {
   return false
 }
 
-/** 结束游戏、AI 复盘好了：把结果和复盘交给中转，玩家手机上显示 */
-export async function uploadFinal(final: FinalInfo): Promise<boolean> {
+/** none：这一局没开房间；refused：中转不收（房间没了、口令换了），再发也没用；failed：没送到，可以重试 */
+export type FinalSent = 'ok' | 'none' | 'refused' | 'failed'
+
+/** 结束游戏、AI 复盘好了：把结果和复盘交给中转，玩家手机上显示。没送到的由 online/endGame.ts 重试 */
+export async function uploadFinal(final: FinalInfo): Promise<FinalSent> {
   const saved = readSaved()
-  if (!saved || saved.gameID !== game().gameID) return false
+  if (!saved || saved.gameID !== game().gameID) return 'none'
   // 嵌着的小图也带上（战绩里点开、复盘长图要画）；加起来太长就都不带
   const text = encodeForRelay(final, true)
   try {
@@ -844,12 +847,16 @@ export async function uploadFinal(final: FinalInfo): Promise<boolean> {
       method: 'POST',
       headers: { Authorization: `Bearer ${saved.hostToken}`, 'Content-Type': 'text/plain' },
       body: text.length <= 1_700_000 ? text : encodeForRelay(final),
+      // 手机刚从后台回来时连接可能是假的，一直没有回音：到时间当没送到，换一次新的
+      signal: AbortSignal.timeout(FINAL_TIMEOUT_MS),
     })
-    return res.ok
+    return res.ok ? 'ok' : res.status >= 400 && res.status < 500 && res.status !== 429 ? 'refused' : 'failed'
   } catch {
-    return false
+    return 'failed'
   }
 }
+
+const FINAL_TIMEOUT_MS = 30_000
 
 export const hostOnline = () => useHost.getState().status === 'online'
 

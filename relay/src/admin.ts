@@ -22,6 +22,8 @@
 //   POST   /admin/plays/<gameId>/names {names}       补上结束前就离开座位的人的昵称：names 是 { 座位（从 0 开始）: 昵称 }，
 //                                                    只填空着的；同桌名单按现在记了这一局的账号重算（rebuild 补了人以后用）
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
+//   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了
+//   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
@@ -118,6 +120,17 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
   if (parts[1] === 'users' && parts.length === 2 && method === 'GET') return json((await accounts.allUsers()).map((u) => ({ id: u.id, name: u.name })))
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
+  if (parts[1] === 'hosting') {
+    const uid = url.searchParams.get('uid') ?? ''
+    const code = uid ? await accounts.hostRoom(uid) : null
+    const room = code ? env.ROOM.get(env.ROOM.idFromName(code)) : null
+    if (parts.length === 2 && method === 'GET') return json(room ? await room.hostingInfo(uid) : null)
+    if (parts.length === 4 && parts[3] === 'final' && method === 'POST') {
+      const res = room ? await room.finalFor(uid, decodeURIComponent(parts[2]), await request.text()) : '没有这个房间'
+      return res === 'ok' ? json({ ok: true, code }) : json({ error: res }, 400)
+    }
+    return json({ error: 'not found' }, 404)
+  }
   if (parts[1] === 'backups' && method === 'GET') return env.BACKUP ? json(await backupDays(env.BACKUP)) : json({ error: '没有绑定 R2（BACKUP）' }, 400)
   if (parts[1] === 'restore' && method === 'POST') {
     if (!env.BACKUP) return json({ error: '没有绑定 R2（BACKUP）' }, 400)

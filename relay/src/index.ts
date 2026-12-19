@@ -480,6 +480,29 @@ export class Room extends DurableObject<Env> {
     return { code: data.code, gameId: data.hostGameId, online: this.sockets().some((ws) => this.who(ws).role === 'host') }
   }
 
+  /** 管理接口：这个账号正在说书的房间现在什么样（补结束之前核对用） */
+  async hostingInfo(userId: string) {
+    const room = await this.hostedBy(userId)
+    const data = this.data
+    if (!room || !data) return null
+    const person = (p: SeatData) => ({ name: p.name, ...(p.userId ? { userId: p.userId } : {}) })
+    return {
+      ...room, phase: data.phase, ended: data.ended ?? null, updatedAt: data.updatedAt,
+      seats: data.seats.map((s) => peopleOf(s).map(person)),
+      leavers: (data.leavers ?? []).map((l) => ({ seat: l.seat, name: l.name, ...(l.userId ? { userId: l.userId } : {}) })),
+    }
+  }
+
+  /** 管理接口：结束的结果没送到时替说书人补上，只认他正在带的这一局，已经结束了的不动 */
+  async finalFor(userId: string, gameId: string, body: string): Promise<string> {
+    const room = await this.hostedBy(userId)
+    const data = this.data
+    if (!room || !data || room.gameId !== gameId) return '没有这个房间'
+    if (data.ended) return '已经结束了'
+    try { if ((JSON.parse(body) as { game?: { gameID?: unknown } }).game?.gameID !== gameId) return '不是这一局' } catch { return '格式不对' }
+    return this.setFinal(data.hostToken, body)
+  }
+
   /** 说书人换一台设备接着带（同一个账号、同一个存档）：换新口令，原来那台断开，玩家不受影响 */
   async takeHost(userId: string, gameId: string): Promise<TakenRoom | null> {
     const room = await this.hostedBy(userId)
@@ -647,12 +670,14 @@ export class Room extends DurableObject<Env> {
   }
 
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
-    const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown }
+    const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown; endedAt?: unknown }
     const known = { ...(data.endIds ?? {}) }
     const gameId = this.playIdOf(data, final)
     if (JSON.stringify(known) !== JSON.stringify(data.endIds ?? {})) await this.save(false)
     const playName = typeof game.playName === 'string' ? game.playName.slice(0, 60) : ''
-    const now = Date.now()
+    // 结束的结果可能晚到（当时没送到，后来补发的）：按存档里点结束的时刻记，离谱的（设备时钟不对）不用
+    const at = Number(game.endedAt)
+    const now = at > Date.now() - 3 * 24 * 60 * 60 * 1000 && at < Date.now() ? Math.round(at) : Date.now()
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
     // 没人投票的（到点自动公布的）不记：不然大家都记成“没当选”，拉低 MVP 率

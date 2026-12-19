@@ -30,8 +30,8 @@ import { MobileTown } from '../mobile/MobileTown'
 import { BigTown } from '../town/BigTown'
 import { RoomPanel } from '../online/RoomPanel'
 import { ReviewView } from '../ai/ReviewView'
-import { sendFinal } from '../online/endGame'
-import { resumeHost, stopHost } from '../net/host'
+import { resendFinal, sendFinal } from '../online/endGame'
+import { resumeHost, stopHost, useHost } from '../net/host'
 import { t } from '../i18n'
 
 // 结束游戏后的说书人结算（连着战绩、成就的代码）用到时才下载
@@ -199,6 +199,10 @@ export function TownScreen() {
       stopHost()
     }
   }, [])
+
+  // 连上房间时，结束了的局玩家那边还没结算：补发
+  const room = useHost((s) => s.room)
+  useEffect(() => { void resendFinal(room) }, [room])
 
   return (
     <div className={demo ? undefined : 'dot-bg'} style={{ position: 'relative', width: '100%', height: '100%', background: demo ? 'var(--mainbg)' : undefined, color: 'var(--ink)', overflow: 'hidden' }}>
