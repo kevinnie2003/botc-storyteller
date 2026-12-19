@@ -53,7 +53,7 @@ function Countdown({ now }: { now: number }) {
   const soft = 'rgba(246,241,226,0.72)'
   return (
     <div style={{
-      flex: 1, minHeight: 360, position: 'relative', overflow: 'hidden', borderRadius: 24, border: '3px solid var(--ink)',
+      flex: 1, minHeight: 360, position: 'relative', overflow: 'hidden', borderRadius: 24, border: '1px solid var(--line)',
       background: NIGHT_SKY, color: light, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, padding: 24, textAlign: 'center',
     }}>
       <Stars count={46} seed={7} />

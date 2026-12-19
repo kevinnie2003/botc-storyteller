@@ -12,7 +12,7 @@ import { shrinkLogo } from '../game/shrinkLogo'
 import { LibraryPick } from '../ai/LibraryPick'
 import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
-import { clearLinkedScript, deleteMyScript, fetchLibrary, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
+import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
@@ -122,7 +122,9 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
   const load = async () => {
     setError('')
     try {
-      const l = sortLibrary(await fetchLibrary(), 'default')
+      const all = await fetchLibrary()
+      rememberShelf(all)
+      const l = sortLibrary(all, 'default')
       setList(l)
       return l
     } catch (e) {
@@ -198,7 +200,7 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
   const chip = (value: string, label: string) => (
     <button key={value} onClick={() => change(() => setTag(value))} style={{
       ...rounded(compact ? 15 : 16, tag === value ? 900 : 700), flexShrink: 0, whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: 999,
-      color: tag === value ? 'var(--paper)' : dim(72), background: tag === value ? 'var(--ink)' : 'transparent',
+      color: tag === value ? 'var(--paper)' : dim(72), background: tag === value ? 'var(--ink)' : 'var(--panel2)',
     }}>{label}</button>
   )
   // 没搜、没选时，最上面放收藏的和最近用过的
@@ -222,7 +224,7 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
           <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f) }} />
         </div>
         <div style={{ display: 'flex', gap: 8, margin: `0 ${side}px`, flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, boxSizing: 'border-box', padding: '0 14px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 999, flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, boxSizing: 'border-box', padding: '0 14px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 999, flex: 1, minWidth: 0 }}>
           <SFIcon name="magnifyingglass" size={18} weight="bold" />
           <PlainTextArea
             singleLine value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
@@ -231,7 +233,7 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
           />
           {query ? <button aria-label={t('清空')} onClick={() => change(() => setQuery(''))} style={{ color: dim(60), padding: 8, marginRight: -8 }}><SFIcon name="xmark" size={16} weight="bold" /></button> : null}
         </div>
-          <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '3px solid var(--ink)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
+          <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '1px solid var(--line)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
             <SFIcon name="sparkles" size={18} weight="bold" />{t('AI 选')}
           </button>
         </div>
@@ -289,8 +291,8 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
       ) : picking ? <Empty text={error || t('正在读取…')}><STBigButton title={t('返回')} onClick={() => setPicking(false)} style={{ width: 200 }} /></Empty> : null}
       {openEntry ? (
         <ScriptPage
-          entry={openEntry} mine={mine.has(openEntry.id)} onBack={() => { clearLinkedScript(); setOpenEntry(null) }} onUse={(items) => { usedScript(openEntry.id); onUse(items) }}
-          starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (user) void syncFavorites().then(setStars) }}
+          entry={openEntry} mine={mine.has(openEntry.id)} onBack={() => { clearLinkedScript(); setOpenEntry(null) }} onUse={(items) => { usedScript(openEntry.id); if (list) rememberShelf(list); onUse(items) }}
+          starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (list) rememberShelf(list); if (user) void syncFavorites().then(setStars) }}
           onDeleted={() => { clearLinkedScript(); setOpenEntry(null); setList((l) => l?.filter((e) => e.id !== openEntry.id) ?? l); setMine((m) => new Set([...m].filter((id) => id !== openEntry.id))) }}
         />
       ) : null}
@@ -316,7 +318,7 @@ function ScriptCard({ entry: e, roles = [], plays = false, onClick }: { entry: L
   return (
     <button onClick={onClick} disabled={!onClick} style={{
       display: 'flex', flexDirection: 'column', textAlign: 'left', color: 'var(--ink)', background: 'var(--paper)', minWidth: 0, width: '100%',
-      border: '2.5px solid var(--ink)', borderRadius: 13, overflow: 'hidden', padding: 0,
+      border: '1px solid var(--line)', borderRadius: 13, overflow: 'hidden', padding: 0,
     }}>
       <LibraryCover entry={e} compact={compact} style={{ height: compact ? 54 : 68, width: '100%', flexShrink: 0 }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: compact ? '6px 7px 7px' : '7px 10px 8px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
@@ -388,13 +390,13 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   const data = script?.data
   const round = (icon: 'chevron.left' | 'trash', label: string, onClick: () => void, side: React.CSSProperties) => (
     <button aria-label={label} onClick={onClick} style={{
-      position: 'absolute', top: 10, zIndex: 3, width: 42, height: 42, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)',
+      position: 'absolute', top: 10, zIndex: 3, width: 42, height: 42, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', ...side,
     }}><SFIcon name={icon} size={19} weight="bold" /></button>
   )
   const tool = (icon: string, label: string, onClick: () => void) => (
     <button aria-label={label} onClick={onClick} style={{
-      width: 56, height: 60, flexShrink: 0, borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      width: 56, height: 60, flexShrink: 0, borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}><SFIcon name={icon} size={23} weight="bold" /></button>
   )
   const counts = [t('镇民'), t('外来者'), t('爪牙'), t('恶魔')]
@@ -410,7 +412,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
       {round('chevron.left', t('返回'), onBack, { left: 14 })}
       {mine ? round('trash', t('删除'), remove, { right: 14 }) : null}
       <div className="scroll-hidden" onScroll={(e) => setPast(e.currentTarget.scrollTop > 130)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
-        <LibraryCover entry={entry} big style={{ padding: '26px 24px 22px', gap: 16, borderBottom: '3px solid var(--ink)' }}>
+        <LibraryCover entry={entry} big style={{ padding: '26px 24px 22px', gap: 16, borderBottom: '1px solid var(--line)' }}>
           {logo ? null : <div style={{ textAlign: 'center', color: '#fff6dc', textShadow: '0 1px 6px rgba(0,0,0,.45)', maxWidth: 620 }}>
             <div style={{ ...rounded(27, 900), lineHeight: 1.2, wordBreak: 'break-word' }}>{entry.name}</div>
             <div style={{ ...rounded(15, 700), marginTop: 5 }}>{entry.author || t('无名作者')}</div>
@@ -418,7 +420,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
         </LibraryCover>
         {/* logo 都是照着浅色的纸画的，深色模式下也垫浅色；取不到就换回文字 */}
         {logo ? (
-          <div style={{ background: '#f6f1e2', color: '#000', borderBottom: '3px solid var(--ink)', padding: '14px 20px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+          <div style={{ background: '#f6f1e2', color: '#000', borderBottom: '1px solid var(--line)', padding: '14px 20px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <img src={logo} alt={entry.name} draggable={false} referrerPolicy="no-referrer" onError={() => setLogo('')} style={{ display: 'block', height: 104, maxWidth: 'min(100%, 420px)', objectFit: 'contain' }} />
             <div style={rounded(15, 700)}>{entry.author || t('无名作者')}</div>
           </div>
@@ -476,7 +478,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
       setBusy(false)
     }
   }
-  const box: React.CSSProperties = { ...rounded(17, 700), padding: '10px 12px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 14 }
+  const box: React.CSSProperties = { ...rounded(17, 700), padding: '10px 12px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14 }
   return (
     <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 0' }}>
       <BackHeader title={t('反馈“{name}”', { name: entry.name })} onBack={onClose} />
@@ -534,7 +536,7 @@ function UploadForm({ draft, onCancel, onDone }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={rounded(16, 800)}>{label}</div>
       <PlainTextArea singleLine value={value} onChange={onChange} maxLength={max} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} style={{
-        ...rounded(18, 700), padding: '10px 12px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 14,
+        ...rounded(18, 700), padding: '10px 12px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14,
       }} />
     </div>
   )
@@ -558,7 +560,7 @@ function UploadForm({ draft, onCancel, onDone }: {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={rounded(16, 800)}>{t('剧本 logo（可以没有）')}</div>
           {logo ? (
-            <div style={{ background: '#f6f1e2', border: '3px solid var(--ink)', borderRadius: 14, padding: 12 }}>
+            <div style={{ background: '#f6f1e2', border: '1px solid var(--line)', borderRadius: 14, padding: 12 }}>
               <img src={logo} alt="" referrerPolicy="no-referrer" onError={() => setLogo('')} style={{ display: 'block', width: '100%', height: 90, objectFit: 'contain' }} />
             </div>
           ) : null}

@@ -1,8 +1,21 @@
-/* 和 iPad 版 Assets.xcassets / AppSettings 里的颜色一一对应 */
+/* 全站的颜色：带一点暖色的灰，强调色和选中都是黑白（2026-12-19 用户定的） */
 :root {
-  --mainbg: #dedacd;
-  --paper: #f6f1e2;          /* Color.paper：浅色时是奶油色 */
-  --ink: #000000;            /* Color.ink：字和描边 */
+  --mainbg: #efe8e6;         /* 页面底色 */
+  --paper: #fbf7f6;          /* 卡片、面板 */
+  --panel2: #e7dddb;         /* 卡片里再嵌一层（搜索框、分段按钮的底） */
+  --line: #ddd1ce;           /* 细分隔线 */
+  --muted: #7f6f6d;          /* 次要的字 */
+  --accent: #2a1f21;         /* 强调色：主要按钮、正在唤醒的（2026-12-19 用户定黑白：浅色下是黑，深色下是白） */
+  --accentInk: #fbf7f6;      /* 强调色上的字 */
+  --ink: #2a1f21;            /* 字和描边 */
+  /* 写在卡片、面板上的阵营色（角色名、标签、圈），比上面那套整块填色的亮一点、分得清（2026-12-19） */
+  --inkTownsfolk: #1f63b5;
+  --inkOutsider: #1d7887;
+  --inkMinion: #b8401f;
+  --inkDemon: #9a1c37;
+  --inkTraveler: #6a2fa0;
+  --inkFabled: #b0701a;
+  --disc: #f4eeec;           /* 角色图标的底 */
   --goodTextBg: #f6f1e2;     /* 卡片上的浅色，深浅模式都一样 */
   --evilTextBg: #f6f1e2;
   --townsfolk: #0e7fcf;
@@ -26,9 +39,23 @@
 }
 
 :root[data-theme="dark"] {
-  --mainbg: #1d1b18;
-  --paper: rgb(43, 42, 40);
-  --ink: rgb(237, 232, 222);
+  --mainbg: #1e191a;
+  --paper: #2b2325;
+  --panel2: #372d30;
+  --line: #43373b;
+  --muted: #a3938f;
+  --accent: #f2e9e6;
+  --accentInk: #2b2325;
+  --ink: #f2e9e6;
+  --inkTownsfolk: #62a0e4;
+  --inkOutsider: #6db1bd;
+  --inkMinion: #e46c4e;
+  --inkDemon: #dc4b62;
+  --inkTraveler: #b18ae6;
+  --inkFabled: #e3ad62;
+  /* 深色底上原来的深红看不清（“离开座位”这类），换亮一点 */
+  --warningRed: #e8574d;
+  --disc: #f2e9e4;
   --minion: #b02c0a;
   --demon: #540a1a;
   --minionInk: rgb(245, 128, 77);
@@ -72,7 +99,7 @@ body {
   background: var(--mainbg);
   color: var(--ink);
   font-family: var(--font-rounded);
-  /* SwiftUI 的行高跟着 SF 字体走（约 1.2 倍），中文也一样；网页默认的 normal 用苹方的行高，要高出一截 */
+  /* 行高统一约 1.2 倍，中文也一样；网页默认的 normal 用苹方的行高，要高出一截 */
   line-height: 1.2;
   /* iPad 上中文和英文、数字之间会自动空出一点（“或 +1 外来者”“12 人”），网页用 text-autospace 做同样的事 */
   text-autospace: normal;
@@ -94,13 +121,8 @@ button {
   cursor: pointer;
 }
 
-/* 开始页和配版的圆点底纹，对应 BackgroundShader.metal */
-.dot-bg {
-  background-color: var(--mainbg);
-  /* 着色器 time 固定为 0：只有一组点，间距 80，半径 1，点在每格正中 */
-  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.4px);
-  background-size: 80px 80px;
-}
+/* 开始页和配版的底色（以前是圆点底纹，2026-12-19 换成纯色） */
+.dot-bg { background-color: var(--mainbg); }
 
 .scroll-hidden { scrollbar-width: none; }
 .scroll-hidden::-webkit-scrollbar { display: none; }
@@ -108,8 +130,3 @@ button {
 @keyframes st-fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes st-rise { from { opacity: 0; transform: translateY(24px) } to { opacity: 1; transform: none } }
 @keyframes st-pop { from { opacity: 0; transform: scale(1.08) } to { opacity: 1; transform: none } }
-
-/* 首页的 logo：屏幕矮时不显示（ui/AppLogo.tsx） */
-@media (max-height: 560px) {
-  .app-logo-short-hide { display: none !important; }
-}

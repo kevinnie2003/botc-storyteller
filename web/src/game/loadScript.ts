@@ -1,4 +1,4 @@
-// 读剧本 JSON，对应 iPad 版 Helpers.swift 里的 loadGameData
+// 读剧本 JSON
 import type { Character, Jinx, Reminder } from './types'
 import { makeReminder } from './types'
 import {
@@ -45,7 +45,7 @@ export interface LoadedScript {
   alertMessage: string
 }
 
-/** 英文模式下，剧本里没写的旅行者、传奇角色从英文官方角色库补（中文模式用 iPad 版带来的中文那份） */
+/** 英文模式下，剧本里没写的旅行者、传奇角色从英文官方角色库补（中文模式用内置的中文那份） */
 function globalExtras(team: 'traveler' | 'fabled'): { characters: Character[]; reminders: Reminder[] } {
   if (!isEnglish) {
     return team === 'traveler'
@@ -165,7 +165,7 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
         otherNightOrder: num(item.otherNight),
         firstNightReminder: typeof item.firstNightReminder === 'string' ? item.firstNightReminder : '',
         otherNightReminder: typeof item.otherNightReminder === 'string' ? item.otherNightReminder : '',
-        // Swift 的 as? Bool 会把 JSON 里的 1 也当成 true
+        // JSON 里写 1 也当成 true
         setup: item.setup === true || item.setup === 1,
         team,
         imageURL: imageURLString(item.image),

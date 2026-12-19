@@ -1,4 +1,4 @@
-// 选标签，对应 SubViews/TagView.swift
+// 选标签
 // currentSelectedPlayerIDForReminder >= 0 是给座位加，-2 是全局标签
 import { useState } from 'react'
 import type { Character, Reminder } from '../game/types'
@@ -7,7 +7,7 @@ import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { registerUndo } from '../game/undo'
 import { team2Int } from '../game/loadScript'
-import { teamIdColor } from '../game/teams'
+import { teamIdInk } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -194,7 +194,7 @@ function moveSeatReminder(from: number[], to: number, r: Reminder) {
 
 /** 手机版底下的大按钮 */
 const phoneButton: React.CSSProperties = {
-  ...rounded(17, 800), color: 'var(--ink)', height: 48, borderRadius: 24, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+  ...rounded(17, 800), color: 'var(--ink)', height: 48, borderRadius: 24, outline: '1px solid var(--line)', outlineOffset: -1.5,
 }
 
 const smallButton = (size: number): React.CSSProperties => ({
@@ -253,7 +253,7 @@ function TagView() {
             <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: gi ? 10 : 0 }}>
               {g.title ? <div style={groupTitle}>{g.title}</div> : null}
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                {g.items.map((r, index) => <PhoneReminderChip key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
+                {g.items.map((r, index) => <PickChip big={false} key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
                 {gi === groups.length - 1 ? (
                   <button
                     onClick={() => setShowTagEditor(true)}
@@ -326,7 +326,7 @@ function TagView() {
             <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {g.title ? <div style={groupTitle}>{g.title}</div> : null}
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                {g.items.map((r, index) => <ReminderChip key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
+                {g.items.map((r, index) => <PickChip big key={index} reminder={r} imageURL={getImageURL(r.from, characters)} onTap={() => pick(r)} />)}
                 {gi === groups.length - 1 ? (
                   <button
                     aria-label={t('自定义')}
@@ -386,71 +386,32 @@ function TagView() {
   )
 }
 
-function ReminderChip({ reminder, imageURL, onTap }: {
+/** 选标签页的一枚标签（2026-12-19 改版，和卡片上的一样）：浅底，来源座位号、图标、字都用阵营色 */
+function PickChip({ reminder, imageURL, onTap, big }: {
   reminder: Reminder
   imageURL: string
   onTap: () => void
+  big: boolean
 }) {
-  const color = teamIdColor(reminder.team)
+  const ink = teamIdInk(reminder.team)
   const hasSeat = reminder.playerId >= 0
-  return (
-    <div
-      onClick={onTap}
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 80, height: 52,
-        padding: '0 5px', borderRadius: 40, background: color, cursor: 'pointer',
-      }}
-    >
-      <div style={{
-        display: 'flex', alignItems: 'center', paddingLeft: hasSeat ? 5 : 0, borderRadius: 30,
-        background: 'var(--goodTextBg)', marginRight: hasSeat || imageURL ? 10 : 0,
-      }}>
-        {hasSeat ? (
-          <span style={{
-            ...rounded(18, 900), color, minWidth: 30, height: 45, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>{reminder.playerId + 1}</span>
-        ) : null}
-        {imageURL ? (
-          <CachedImage url={imageURL} size={43} style={{ borderRadius: '50%', background: 'var(--goodTextBg)' }} />
-        ) : (
-          <span style={{ width: 0, height: 45 }} />
-        )}
-      </div>
-      <span style={{ ...rounded(18, 700), color: 'var(--goodTextBg)', padding: 5, whiteSpace: 'nowrap' }}>{reminder.effect}</span>
-    </div>
-  )
-}
-
-/** 手机版的标签：比 iPad 小一号，太长的字截断 */
-function PhoneReminderChip({ reminder, imageURL, onTap }: {
-  reminder: Reminder
-  imageURL: string
-  onTap: () => void
-}) {
-  const color = teamIdColor(reminder.team)
-  const hasSeat = reminder.playerId >= 0
+  const h = big ? 50 : 44
+  const icon = big ? 38 : 32
   return (
     <button
       onClick={onTap}
       style={{
-        display: 'flex', alignItems: 'center', maxWidth: '100%', height: 44, padding: '0 4px', borderRadius: 22, background: color,
+        display: 'flex', alignItems: 'center', gap: 5, maxWidth: '100%', height: h, padding: imageURL ? `0 14px 0 ${hasSeat ? 4 : 5}px` : '0 14px',
+        borderRadius: h / 2, background: `color-mix(in srgb, ${ink} 15%, var(--paper))`, color: ink, cursor: 'pointer',
       }}
     >
-      {hasSeat || imageURL ? (
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, paddingLeft: hasSeat ? 4 : 0, borderRadius: 20, background: 'var(--goodTextBg)' }}>
-          {hasSeat ? (
-            <span style={{ ...rounded(15, 900), color, minWidth: 22, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{reminder.playerId + 1}</span>
-          ) : null}
-          {imageURL ? (
-            <CachedImage url={imageURL} size={36} style={{ borderRadius: '50%', background: 'var(--goodTextBg)' }} />
-          ) : (
-            <span style={{ width: 4, height: 36 }} />
-          )}
+      {hasSeat ? <span style={{ ...rounded(big ? 17 : 15, 900), flexShrink: 0, padding: imageURL ? '0 1px 0 8px' : undefined }}>{reminder.playerId + 1}</span> : null}
+      {imageURL ? (
+        <span style={{ width: icon, height: icon, borderRadius: '50%', background: 'var(--disc)', flexShrink: 0 }}>
+          <CachedImage url={imageURL} size={icon} />
         </span>
       ) : null}
-      <span style={{
-        ...rounded(15, 700), color: 'var(--goodTextBg)', padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
-      }}>{reminder.effect}</span>
+      <span style={{ ...rounded(big ? 18 : 15.5, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{reminder.effect}</span>
     </button>
   )
 }

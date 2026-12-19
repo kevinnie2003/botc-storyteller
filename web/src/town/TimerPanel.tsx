@@ -6,8 +6,8 @@ import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
 
 const button = (main = false): React.CSSProperties => ({
-  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, minHeight: 46, padding: '8px 6px', borderRadius: 14, border: '2.5px solid var(--ink)',
-  background: main ? 'var(--ink)' : 'transparent', color: main ? 'var(--paper)' : 'var(--ink)',
+  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, minHeight: 46, padding: '8px 6px', borderRadius: 14, border: '1px solid var(--line)',
+  background: main ? 'var(--ink)' : 'var(--panel2)', color: main ? 'var(--paper)' : 'var(--ink)',
 })
 const row: React.CSSProperties = { display: 'flex', gap: 10 }
 
@@ -60,7 +60,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
           position: 'relative', width: compact ? 'auto' : 380, flex: compact ? 1 : undefined, boxSizing: 'border-box',
           margin: compact ? '8px 8px calc(8px + env(safe-area-inset-bottom))' : 0,
           display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 20,
-          background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+          background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
           animation: compact ? 'st-rise .22s cubic-bezier(.2,.8,.2,1)' : 'st-pop .2s ease-out',
         }}
       >

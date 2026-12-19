@@ -1,4 +1,4 @@
-// 角色图标，对应 iPad 版 CachedImageView。图片按原图比例缩放，加载不出来时显示问号。
+// 角色图标。图片按原图比例缩放，加载不出来时显示问号。
 // 集石的图标自动换成它服务器上的小图（iconThumb.ts），取不到再用原图
 import { useState } from 'react'
 import { iconFor, iconFull } from './iconThumb'
@@ -17,7 +17,7 @@ export function CachedImage({ url, size, style, grayscale }: {
   const box: React.CSSProperties = { width: size, height: size, flexShrink: 0, ...style }
   if (!url || failed === url) {
     return (
-      // iPad 版的占位图是 resizable 的 questionmark.circle，撑满整个框，颜色就是前景色
+      // 占位的问号撑满整个框，颜色就是前景色
       <div style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <SFIcon name="questionmark.circle" size={size} />
       </div>

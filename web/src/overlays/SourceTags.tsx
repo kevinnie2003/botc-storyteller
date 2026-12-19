@@ -68,8 +68,8 @@ function TagChoices({ tags, initial, onChange }: { tags: PlacedTag[]; initial: C
               const on = chosen[k] === c
               return (
                 <button key={c} onClick={() => { setChosen((x) => x.map((y, i) => (i === k ? c : y))); onChange(k, c) }} style={{
-                  ...rounded(15, 800), flex: 1, padding: '6px 0', borderRadius: 12, border: '2.5px solid var(--ink)',
-                  background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
+                  ...rounded(15, 800), flex: 1, padding: '6px 0', borderRadius: 12, border: '1px solid var(--line)',
+                  background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
                 }}>{label}</button>
               )
             })}

@@ -1,5 +1,4 @@
 // 玩家开抽：左边一排卡背，右边座位表。点座位选中，长按卡牌给这个座位翻牌，看完点“下一位”；长按座位可以提前定角色。
-// 对应 SetupPlayerPick.swift
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
@@ -82,8 +81,8 @@ function SeatChip({ index, chosen, current, onTap, onLongPress }: {
   return (
     <div {...press} style={{
       height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, cursor: 'pointer',
-      borderRadius: 12, border: '3px solid var(--ink)', touchAction: 'pan-y',
-      background: current ? 'var(--ink)' : 'var(--mainbg)', color: current ? 'var(--mainbg)' : 'var(--ink)',
+      borderRadius: 12, border: '1px solid var(--line)', touchAction: 'pan-y',
+      background: current ? 'var(--ink)' : 'var(--mainbg)', color: current ? 'var(--paper)' : 'var(--ink)',
       transition: `background ${ease}, color ${ease}`,
     }}>
       <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap' }}>{t('{n}号', { n: index + 1 })}</span>
@@ -236,7 +235,7 @@ export function SetupPlayerPick() {
             onClose={() => setShowSpecialCare(false)}
           />
         ) : null}
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px 10px', background: 'var(--mainbg)', borderBottom: '2px solid var(--ink)' }}>
+        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px 10px', background: 'var(--mainbg)', borderBottom: '1px solid var(--line)' }}>
           <div style={phoneHint}>{t('点号码选座位，玩家长按一张牌看角色。长按号码可以提前定好他的角色')}</div>
           <div data-tour="deal.seats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', gap: 6 }}>
             {playersAssignedCharacters.map((_, index) => (
@@ -311,7 +310,7 @@ export function SetupPlayerPick() {
               {highlight ? (
                 <div style={{
                   position: 'absolute', left: 6, right: 6, top: highlight.top + 4, height: highlight.height - 8,
-                  borderRadius: 40, border: '3px solid var(--ink)',
+                  borderRadius: 40, border: '1px solid var(--line)',
                   background: 'color-mix(in srgb, var(--paper) 45%, transparent)',
                   backdropFilter: 'blur(14px) saturate(1.6)', WebkitBackdropFilter: 'blur(14px) saturate(1.6)',
                   opacity: currentSelectingPlayerIndex !== -1 ? 1 : 0,
@@ -334,7 +333,7 @@ export function SetupPlayerPick() {
           <div data-tour="deal.buttons" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ ...rounded(16, 700), lineHeight: 1.35, padding: '0 4px' }}>{status}</div>
           <button
-            style={{ ...btn, width: '100%', background: 'var(--ink)', color: 'var(--mainbg)', opacity: main.run ? 1 : 0.35 }}
+            style={{ ...btn, width: '100%', background: 'var(--ink)', color: 'var(--paper)', opacity: main.run ? 1 : 0.35 }}
             disabled={!main.run} onClick={main.run}
           >{main.label}</button>
           {allDrawn ? null : <button style={{ ...btn, width: '100%' }} onClick={dealAll}>{dealLabel}</button>}

@@ -1,4 +1,4 @@
-// 把一块界面画成长图并保存，对应 iPad 版的 ImageRenderer + UIImageWriteToSavedPhotosAlbum。
+// 把一块界面画成长图并保存。
 // 网页没有相册：触屏设备上能分享文件就弹分享（可以存进相册），否则直接下载。
 import { snapshotPng } from '../ui/snapshot'
 import { flushSync } from 'react-dom'

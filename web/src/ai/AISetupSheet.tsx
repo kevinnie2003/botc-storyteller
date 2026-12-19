@@ -1,4 +1,4 @@
-// AI 配版：生成抽卡堆。对应 iPad 版 AI/AISetupViews.swift 里的 AISetupSheet
+// AI 配版：生成抽卡堆
 import { useState } from 'react'
 import { runAIJob, useAIJob } from './jobs'
 import type { Character } from '../game/types'

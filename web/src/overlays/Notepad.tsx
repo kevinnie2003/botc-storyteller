@@ -1,4 +1,4 @@
-// 记事本，对应 SubViews/notepad/NotepadView.swift：左边是常用词，点一下加到中间的大字里，给玩家看。
+// 记事本：左边是常用词，点一下加到中间的大字里，给玩家看。
 // “收起”把常用词收起来，只剩大字，直接拿给玩家看。记事本不往玩家手机发东西，发文字用联机面板里的私信
 import { useEffect, useState } from 'react'
 import { game, setGame, useGame } from '../game/store'
@@ -62,7 +62,7 @@ function NotepadView() {
   }
   const compact = useCompact()
 
-  // iPad 版的 predefinedTags 一开始就是设置里的常用词
+  // 词块一开始就是设置里的常用词
   useEffect(() => {
     if (game().predefinedTags.length === 0 && notepadTags.length > 0) setGame({ predefinedTags: [...notepadTags] })
   }, [notepadTags])

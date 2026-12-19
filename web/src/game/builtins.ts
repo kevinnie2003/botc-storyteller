@@ -1,4 +1,4 @@
-// 由 iPad 版 Structs/CharacterStruct.swift 和 OrderInfoStruct.swift 转换而来，不要手改
+// 内置的中文角色数据和夜晚顺序，不要手改
 import type { Character, OrderInfo, Reminder } from './types'
 
 export const travelerCharactersGlobal: Character[] = [

@@ -1,4 +1,4 @@
-// 白天的提名、投票、处决记录，对应 iPad 版 SubViews/voting/VotingView.swift
+// 白天的提名、投票、处决记录
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
 import { useMemo, useState } from 'react'
@@ -7,7 +7,7 @@ import { dayState, draftCount, draftExtra, noDraft, type DayState, type DayVote 
 import { useGame } from '../game/store'
 import { team2Int } from '../game/loadScript'
 import { makeLog } from '../game/log'
-import { isPlayerTeam } from '../game/teams'
+import { isPlayerTeam, teamInk } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
 import { barButton } from '../setup/mobileStyles'
@@ -15,7 +15,7 @@ import { askGoNight } from '../town/phaseSwitch'
 import { requestToggleAlive } from '../game/actions'
 import { needsCareForBeingNominated, needsCareForNomination } from './care'
 import { ScrollColumn, TabCell } from './common'
-import { circleStroke, edgeBorder } from './style'
+import { circleStroke } from './style'
 import { t } from '../i18n'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -26,25 +26,13 @@ const STORYTELLER = 21
 /** 特殊票的圆圈：21 说书人票，22～24 加一票，25～27 负票。“负”不用 t()：同一个键在战绩里是“负（输了）” */
 const ease = 'opacity .3s ease-in-out, transform .3s ease-in-out'
 
-function bgColor(team: string, hideTeamColors: boolean) {
-  if (hideTeamColors && isPlayerTeam(team)) return 'var(--neutralTeam)'
-  switch (team) {
-    case 'townsfolk': return 'var(--townsfolk)'
-    case 'outsider': return 'var(--outsider)'
-    case 'minion': return 'var(--minion)'
-    case 'demon': return 'var(--demon)'
-    case 'traveler': return 'var(--traveler)'
-    default: return 'var(--mainbg)'
-  }
+/** 座位号的颜色：阵营的字色；关了阵营颜色时玩家一律中性 */
+function inkColor(team: string, hideTeamColors: boolean) {
+  if (hideTeamColors && isPlayerTeam(team)) return 'var(--muted)'
+  return teamInk(team)
 }
-
-function fgColor(team: string) {
-  switch (team) {
-    case 'townsfolk': case 'outsider': case 'traveler': return 'var(--goodTextBg)'
-    case 'minion': case 'demon': return 'var(--evilTextBg)'
-    default: return 'var(--ink)'
-  }
-}
+/** 圆圈底色：阵营色淡淡铺一层，外面一道阵营色的细圈 */
+const tint = (ink: string) => `color-mix(in srgb, ${ink} 16%, var(--paper))`
 
 const gridStyle: React.CSSProperties = {
   display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', columnGap: 10, rowGap: 16,
@@ -76,7 +64,7 @@ function Seat({ label, bg, fg, outlined, scale, opacity = 1, rings, onTap }: {
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         ...mono(20, 700), lineHeight: 1,
         background: bg, color: fg ?? 'var(--ink)',
-        boxShadow: outlined ? circleStroke(2) : undefined,
+        boxShadow: outlined ? circleStroke(2) : fg ? `inset 0 0 0 2px ${fg}` : undefined,
       }}>
         {label}
         {rings ? [0, 1, 2].map((ring) => (
@@ -137,8 +125,8 @@ function voterChips(voters: { seat: number; mark: string }[]) {
 }
 
 const pill = (on: boolean): React.CSSProperties => ({
-  ...rounded(16, 800), minWidth: 64, height: 38, padding: '0 14px', borderRadius: 19, border: '2px solid var(--ink)',
-  background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+  ...rounded(16, 800), minWidth: 64, height: 38, padding: '0 14px', borderRadius: 19,
+  background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
 })
 
 function ExtraRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -154,7 +142,7 @@ function ExtraRow({ label, children }: { label: string; children: React.ReactNod
 function Stepper({ value, sign, onChange }: { value: number; sign: string; onChange: (n: number) => void }) {
   const btn = (disabled: boolean): React.CSSProperties => ({
     width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    border: '2px solid var(--ink)', color: 'var(--ink)', opacity: disabled ? 0.3 : 1,
+    background: 'var(--panel2)', color: 'var(--ink)', opacity: disabled ? 0.3 : 1,
   })
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -168,7 +156,7 @@ function Stepper({ value, sign, onChange }: { value: number; sign: string; onCha
 /** 底下固定的一栏：一句现在的情况，和这一步要点的大按钮 */
 function Footer({ status, children }: { status?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 8px 10px', borderTop: '2px solid color-mix(in srgb, var(--ink) 18%, transparent)' }}>
+    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 8px 10px', borderTop: '1px solid var(--line)' }}>
       {status ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{status}</div> : null}
       <div style={{ display: 'flex', gap: 8 }}>{children}</div>
     </div>
@@ -218,13 +206,13 @@ export function VotingView() {
         if (index === STORYTELLER) return <Seat key={index} label={t('说')} outlined scale={1} onTap={tap} />
         const character = playersAssignedCharacters[index]
         const team = character?.team ?? ''
-        const bg = bgColor(team, hideTeamColors)
+        const ink = inkColor(team, hideTeamColors)
         const care = character && (second ? needsCareForBeingNominated(character) : needsCareForNomination(character))
         return (
           <Seat
-            key={index} label={`${index + 1}`} bg={bg} fg={fgColor(team)}
+            key={index} label={`${index + 1}`} bg={tint(ink)} fg={ink}
             scale={1} opacity={playersIsAlive[index] ? 1 : 0.5}
-            rings={care ? bg : undefined} onTap={tap}
+            rings={care ? ink : undefined} onTap={tap}
           />
         )
       })}
@@ -237,7 +225,7 @@ export function VotingView() {
     const selected = draft.votes.includes(index)
     return (
       <Seat
-        key={index} label={`${index + 1}`} bg={bgColor(team, hideTeamColors)} fg={fgColor(team)}
+        key={index} label={`${index + 1}`} bg={tint(inkColor(team, hideTeamColors))} fg={inkColor(team, hideTeamColors)}
         scale={selected ? 1.2 : 1} opacity={selected ? 1 : 0.5} onTap={() => toggleVote(index)}
       />
     )
@@ -303,7 +291,7 @@ export function VotingView() {
             return (
               <div key={v.ids[0]} style={{
                 width: '100%', borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8,
-                border: '2px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+                background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
@@ -427,11 +415,11 @@ export function VotingView() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
       <div style={{ display: 'flex', flexShrink: 0 }}>
         <TabCell
-          title={t('提名')} font="rounded" active={votingPhase !== 2} border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])}
+          title={t('提名')} font="rounded" active={votingPhase !== 2}
           onTap={() => set({ votingPhase: second && draft.to >= 0 ? 1 : 0 })}
         />
         <TabCell
-          title={day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')} font="rounded" active={votingPhase === 2} border={edgeBorder([3, ['bottom']], [1.5, ['leading']])}
+          title={day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')} font="rounded" active={votingPhase === 2}
           onTap={() => set({ votingPhase: 2 })}
         />
       </div>

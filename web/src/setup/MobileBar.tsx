@@ -14,7 +14,7 @@ export function MobileBar({ status, accessory, panel, buttonsTour, children }: {
   return (
     <div style={{
       flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative', zIndex: 2,
-      background: 'var(--mainbg)', borderTop: '3px solid var(--ink)', borderRadius: '18px 18px 0 0',
+      background: 'var(--mainbg)', borderTop: '1px solid var(--line)', borderRadius: '18px 18px 0 0',
       boxShadow: '0 -4px 14px rgba(0,0,0,0.12)', padding: '10px 12px calc(10px + env(safe-area-inset-bottom))',
     }}>
       {status || accessory ? (

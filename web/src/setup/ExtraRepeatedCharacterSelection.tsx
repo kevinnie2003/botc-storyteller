@@ -1,4 +1,4 @@
-// 检查页点 ⊕ 弹出来的角色表，选一个加成重复角色，对应 ExtraRepeatedCharacterSelectionView.swift
+// 检查页点 ⊕ 弹出来的角色表，选一个加成重复角色
 import { useGame } from '../game/store'
 import { usePress } from '../ui/gestures'
 import type { Character } from '../game/types'
@@ -50,7 +50,7 @@ export function ExtraRepeatedCharacterSelection({ shown, onClose }: { shown: boo
       <div {...backdrop} style={{ position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--mainbg) 30%, transparent)' }} />
       <div style={{
         position: 'relative', width: 800, maxHeight: 800, height: 'calc(100% - 100px)', display: 'flex', flexDirection: 'column',
-        overflow: 'hidden', background: 'var(--mainbg)', borderRadius: 20, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+        overflow: 'hidden', background: 'var(--mainbg)', borderRadius: 20, outline: '1px solid var(--line)', outlineOffset: -1.5,
       }}>
         <PanelHeader title={t('添加重复角色')} onClose={onClose} />
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>

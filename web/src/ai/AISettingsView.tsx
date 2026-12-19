@@ -1,4 +1,4 @@
-// AI 设置，对应 iPad 版 AI/AISettingsView.swift（NavigationStack + Form，iPad 上是表单弹窗）
+// AI 设置
 // 存储的键名见 providers.ts 顶部。改了马上存，点旁边空白处关掉也不会丢
 import { useRef, useState } from 'react'
 import './ai.css'
@@ -149,7 +149,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
 
 const field: React.CSSProperties = {
   ...rounded(17, 600), width: '100%', padding: '9.5px 13.5px', borderRadius: 12,
-  border: '2.5px solid var(--ink)', outline: 'none', background: 'var(--mainbg)', color: 'var(--ink)',
+  border: '1px solid var(--line)', outline: 'none', background: 'var(--mainbg)', color: 'var(--ink)',
 }
 
 /** 下拉选择：和输入框一样的粗描边框，右边上下箭头，点开是系统的选择列表 */

@@ -1,4 +1,4 @@
-// 小镇（主界面），对应 iPad 版 StoryTellerView.swift
+// 小镇（主界面）：手机是 mobile/MobileTown.tsx，大屏是 town/BigTown.tsx，盖在上面的面板两边共用
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { warmIcons } from '../ui/iconData'
 import { preloadIcon } from '../ui/iconThumb'
@@ -11,14 +11,7 @@ import { applySaveData, archiveLoad, loadLastGame, makeSaveData, markLoaded, sav
 import { clearUndo } from '../game/undo'
 import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
-import { SetupButtons } from '../town/SetupButtons'
-import { MenuView } from '../town/MenuView'
 import { SubMenuView } from '../town/SubMenuView'
-import { PlayersView } from '../town/PlayersView'
-import { FabledListView } from '../town/FabledListView'
-import { TimerView } from '../town/TimerView'
-import { FakeCover } from '../town/FakeCover'
-import { PlayInfo, SurvivorInfo, TeamActualInfo, TeamInfo } from '../town/Infos'
 import { UndoToast } from '../town/UndoToast'
 import { CharacterSelection } from '../overlays/CharacterSelection'
 import { TagPicker } from '../overlays/TagPicker'
@@ -26,10 +19,6 @@ import { Notepad } from '../overlays/Notepad'
 import { Conversation } from '../overlays/Conversation'
 import { AllCharacterInfos } from '../overlays/AllCharacterInfos'
 import { FabledSelection } from '../overlays/FabledSelection'
-import { OrderView } from '../panels/OrderView'
-import { VotingView } from '../panels/VotingView'
-import { ExtraCareView } from '../panels/ExtraCareView'
-import { ExtraSetup } from '../panels/ExtraSetup'
 import { SetupView } from '../setup/SetupView'
 import { SettingsView } from '../settings/SettingsView'
 import { ArchiveView } from '../settings/ArchiveView'
@@ -38,6 +27,7 @@ import { AIPostDrawSheet } from '../ai/AIPostDrawSheet'
 import { uuid } from '../game/uuid'
 import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
+import { BigTown } from '../town/BigTown'
 import { RoomPanel } from '../online/RoomPanel'
 import { ReviewView } from '../ai/ReviewView'
 import { sendFinal } from '../online/endGame'
@@ -47,10 +37,7 @@ import { t } from '../i18n'
 // 结束游戏后的说书人结算（连着战绩、成就的代码）用到时才下载
 const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
-/**
- * iPad Pro 11 寸横屏（iPadOS 26）的状态栏和底部横条留出的位置，界面和 iPad 上一样不顶到上下边。
- * 量的是模拟器里描边的外沿：上 31.5、下 809（iPad 的描边一半在框外，所以比安全区数值各差 1.5）
- */
+/** iPad 横屏的状态栏和底部横条留出的位置，界面不顶到上下边 */
 const SAFE_TOP = 32
 const SAFE_BOTTOM = 25
 
@@ -60,9 +47,6 @@ const townCSS = `
 @keyframes st-slide-in { from { transform: translateX(100%) } to { transform: none } }
 `
 
-/** 框：圆角 10、3 粗的描边，很多块都这样 */
-// iPad 的描边是 .overlay(stroke)：压在边框线上、一半在外，不占里面的位置
-const box: React.CSSProperties = { background: 'var(--mainbg)', borderRadius: 10, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden' }
 
 /** ZStack 里盖在上面的一层，和 iPad 一样居中摆放，空白处不挡点击 */
 function Layer({ z, children }: { z: number; children: React.ReactNode }) {
@@ -146,9 +130,7 @@ function initTown() {
 }
 
 export function TownScreen() {
-  const gameState = useGame((s) => s.gameState)
   const gameID = useGame((s) => s.gameID)
-  const cardsPerRow = useSettings((s) => s.cardsPerRow)
   const demo = useNav((s) => s.demo)
   const selectNewCharacter = useGame((s) => s.selectNewCharacter)
   const showMenu = useGame((s) => s.showMenu)
@@ -218,65 +200,16 @@ export function TownScreen() {
     }
   }, [])
 
-  const panelKind = gameState === 0 ? 'setup' : gameState === 1 || gameState === 3 ? 'order' : gameState === 2 ? 'voting' : 'none'
-
-  // iPad 版小镇本身是透明的，底下是 ContentView 的圆点底纹（圆桌摆法、卡片缝隙里都看得到）；新手教程的演示小镇是纯色底
   return (
-    <div className={demo ? undefined : 'dot-bg'} style={{ position: 'relative', width: '100%', height: '100%', background: demo ? 'var(--mainbg)' : undefined, color: 'var(--ink)', paddingTop: compact ? 0 : SAFE_TOP, paddingBottom: compact ? 0 : SAFE_BOTTOM, overflow: 'hidden' }}>
+    <div className={demo ? undefined : 'dot-bg'} style={{ position: 'relative', width: '100%', height: '100%', background: demo ? 'var(--mainbg)' : undefined, color: 'var(--ink)', overflow: 'hidden' }}>
       <style>{townCSS}</style>
       <div style={{ position: 'relative', width: '100%', height: '100%' }}>
         {/* 手机版另有一套摆法（mobile/MobileTown.tsx），下面盖着的面板两边共用 */}
         {compact ? <MobileTown onExit={confirmExit} /> : null}
-        {/* 主界面：左边菜单、中间卡片、传奇/计时器/伪装、右边信息和面板 */}
-        {compact ? null : <div style={{ display: 'flex', gap: 8, height: '100%', alignItems: 'stretch' }}>
-          <MenuView onExit={confirmExit} />
+        {/* 大屏：顶栏、左边座位、右边一栏（town/BigTown.tsx） */}
+        {compact ? null : <BigTown onExit={confirmExit} safeTop={SAFE_TOP} safeBottom={SAFE_BOTTOM} />}
 
-          <div className="scroll-hidden" style={{
-            flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden',
-            // 和 iPad 一样，卡片滚动时会滚到状态栏和底部横条下面
-            marginTop: -SAFE_TOP, marginBottom: -SAFE_BOTTOM, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM,
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, filter: 'drop-shadow(3px 5px 5px rgba(0,0,0,0.2))' }}>
-              {/* iPad 版 ScrollView 里第一个是高度 0 的 Color.clear（滚动锚点），和卡片之间也隔着默认的 8 */}
-              <div style={{ height: 0, alignSelf: 'stretch' }} />
-              {/* 新手教程的演示小镇固定用每行 3 张的网格，方便圈出卡片 */}
-              <PlayersView numCols={demo ? 3 : cardsPerRow} forceGrid={demo} />
-              {gameState === 0 ? (
-                <SetupButtons wide />
-              ) : null}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 110, flexShrink: 0, height: '100%', position: 'relative', zIndex: 1 }}>
-            <div data-tour="fabled" style={{ ...box, flex: '1 1 0', minHeight: 0 }}>
-              <FabledListView />
-            </div>
-            <div data-tour="timer" style={{ ...box, flex: '1 1 0', minHeight: 0 }}>
-              <TimerView />
-            </div>
-            <div data-tour="bluffs" style={{ ...box, flexShrink: 0, padding: '20px 0' }}>
-              <FakeCover />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 260, flexShrink: 0, marginRight: 10, height: '100%' }}>
-            <div data-tour="info" style={{ ...box, height: 120, flexShrink: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
-              <div style={{ padding: '10px 10px 5px' }}><PlayInfo /></div>
-              <div style={{ padding: '2px 10px' }}><TeamInfo /></div>
-              <div style={{ padding: '2px 10px' }}><TeamActualInfo /></div>
-              <div style={{ padding: '0 10px 10px' }}><SurvivorInfo /></div>
-            </div>
-            <ExtraCareView style={{ marginTop: 10 }} />
-            {/* 夜晚顺序、投票比上面的提示更常看，多分一些高度 */}
-            <div data-tour="rightPanel" style={{ ...box, flex: '1.6 1 0', minHeight: 0, marginTop: 10 }}>
-              <div key={panelKind} style={{ width: '100%', height: '100%', animation: 'st-slide-in .3s ease-in-out' }}>
-                {panelKind === 'setup' ? <ExtraSetup /> : panelKind === 'order' ? <OrderView /> : panelKind === 'voting' ? <VotingView /> : null}
-              </div>
-            </div>
-          </div>
-        </div>}
-
-        {/* 盖在上面的面板，层次和 iPad 版一样 */}
+        {/* 盖在上面的面板 */}
         {selectNewCharacter ? <Layer z={11}><CharacterSelection /></Layer> : null}
         {showMenu ? <Layer z={10}><SubMenuView /></Layer> : null}
         {selectNewReminder ? <Layer z={12}><TagPicker /></Layer> : null}

@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
-import { teamIdColor } from '../game/teams'
+import { teamIdInk } from '../game/teams'
 import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight, wakesWhenDying } from '../game/nightOrder'
 import { isDeathTag } from '../game/phasePrompts'
 import { wake } from '../game/actions'
@@ -12,7 +12,6 @@ import { rounded } from '../ui/kit'
 import { usePress } from '../ui/gestures'
 import { askGoDay } from '../town/phaseSwitch'
 import { TabCell } from './common'
-import { edgeBorder } from './style'
 import { useCompact } from '../ui/compact'
 import { OrderActions } from '../online/OrderActions'
 import { t } from '../i18n'
@@ -31,8 +30,8 @@ function RowTags({ tags }: { tags: Reminder[] }) {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '2px 0 3px' }}>
       {shown.map((r, i) => (
         <span key={i} style={{
-          ...rounded(13, 800), lineHeight: 1.25, padding: '1px 7px', borderRadius: 9, color: 'var(--goodTextBg)', background: teamIdColor(r.team),
-          ...(r.isReversed ? { textDecoration: 'line-through', background: 'color-mix(in srgb, var(--ink) 35%, transparent)' } : {}),
+          ...rounded(13, 800), lineHeight: 1.25, padding: '2px 8px', borderRadius: 9, color: teamIdInk(r.team), background: `color-mix(in srgb, ${teamIdInk(r.team)} 14%, var(--paper))`,
+          ...(r.isReversed ? { textDecoration: 'line-through', color: 'var(--muted)', background: 'var(--panel2)' } : {}),
         }}>{r.from ? `${r.effect} · ${r.from}` : r.effect}</span>
       ))}
     </div>
@@ -61,8 +60,8 @@ function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] 
       data-awake={awake ? '1' : undefined}
       style={{
         display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '7px 8px', borderRadius: 12, cursor: 'pointer',
-        background: awake ? 'color-mix(in srgb, var(--ink) 9%, transparent)' : undefined,
-        outline: awake ? '2.5px solid var(--ink)' : undefined, outlineOffset: -2.5,
+        background: awake ? 'color-mix(in srgb, var(--accent) 12%, var(--paper))' : undefined,
+        boxShadow: awake ? 'inset 4px 0 0 var(--accent)' : undefined,
       }}
     >
       <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} /></span>
@@ -86,9 +85,9 @@ function Fold({ open, onToggle, children }: { open: boolean; onToggle: () => voi
     <button
       onClick={onToggle}
       style={{
-        ...rounded(15, 800), color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+        ...rounded(15, 800), display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
         margin: '12px 8px 0', padding: '10px 12px', borderRadius: 12, textAlign: 'left', flexShrink: 0,
-        border: '2px solid color-mix(in srgb, var(--ink) 35%, transparent)',
+        background: 'var(--panel2)', color: 'var(--muted)',
       }}
     >
       {children}
@@ -151,7 +150,7 @@ export function OrderView() {
   }, [awakeID, firstNight])
 
   const bar: React.CSSProperties = {
-    ...rounded(17, 900), flex: 1, minWidth: 0, minHeight: 44, padding: '8px 14px', borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)',
+    ...rounded(17, 900), flex: 1, minWidth: 0, minHeight: 44, padding: '8px 14px', borderRadius: 14, background: 'var(--accent)', color: 'var(--accentInk)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, lineHeight: 1.2,
   }
 
@@ -160,12 +159,10 @@ export function OrderView() {
       <div style={{ display: 'flex', flexShrink: 0 }}>
         <TabCell
           title={t('第一晚')} font="rounded" active={firstNight} small={compact}
-          border={edgeBorder([3, ['bottom']], [1.5, ['trailing']])}
           onTap={() => set({ firstNightOrder: true })}
         />
         <TabCell
           title={t('其他晚')} font="rounded" active={!firstNight} small={compact}
-          border={edgeBorder([3, ['bottom']], [1.5, ['leading']])}
           onTap={() => set({ firstNightOrder: false })}
         />
       </div>
@@ -202,7 +199,7 @@ export function OrderView() {
         </div>
       </div>
       {gameState === 1 || gameState === 3 ? (
-        <div style={{ flexShrink: 0, display: 'flex', padding: '8px 8px 10px', borderTop: '2px solid var(--ink)' }}>
+        <div style={{ flexShrink: 0, display: 'flex', padding: '8px 8px 10px', borderTop: '1px solid var(--line)' }}>
           {!isTonight ? (
             <button style={bar} onClick={() => set({ firstNightOrder: gameState === 1 })}>{t('回到今晚的顺序')}</button>
           ) : next ? (

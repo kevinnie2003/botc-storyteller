@@ -1,4 +1,4 @@
-// 选牌页，打开配版就是这一页：四类牌全部翻开，点一下选中或去掉，还能加重复角色。“玩家盲选”“玩家开抽”在 ExtraSetupForSetup。对应 SetupCheck.swift
+// 选牌页，打开配版就是这一页：四类牌全部翻开，点一下选中或去掉，还能加重复角色。“玩家盲选”“玩家开抽”在 ExtraSetupForSetup
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import { useCompact } from '../ui/compact'
@@ -13,7 +13,7 @@ import { t } from '../i18n'
 const sections: [string, string][] = [['demon', 'var(--demon)'], ['minion', 'var(--minion)'], ['outsider', 'var(--outsider)'], ['townsfolk', 'var(--townsfolk)']]
 
 const cardWrap = (selected: boolean): React.CSSProperties => ({
-  // 透明度交给 CardFront 每层分别加（和 SwiftUI 的 .opacity 一样）
+  // 选中、没选中的样子交给 CardFront
   transform: `scale(${selected ? 1.05 : 0.95})`,
   transition: 'transform .3s ease-in-out', cursor: 'pointer',
 })
@@ -48,7 +48,7 @@ export function SetupCheck() {
     // 手机：四个阵营一段一段往下排，一行 4 张；数量和“玩家开抽”在底部操作条
     const phoneHeading = (color: string, title: string) => (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 6 }}>
-        <span style={{ width: 14, height: 14, borderRadius: 7, background: color, border: '2.5px solid var(--ink)', flexShrink: 0 }} />
+        <span style={{ width: 14, height: 14, borderRadius: 7, background: color, border: '1px solid var(--line)', flexShrink: 0 }} />
         <span style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{title}</span>
       </div>
     )
@@ -64,7 +64,7 @@ export function SetupCheck() {
               <CardGrid target={79} style={{ padding: 2 }}>
                 {deck.map((c, index) => c.team === team ? (
                   <div key={index} onClick={() => toggle(index)} style={{ width: 200, height: 300, ...cardWrap(cardSelected[index]) }}>
-                    <CardFront character={c} cardColor={color} dim={cardSelected[index] ? 1 : 0.7} />
+                    <CardFront character={c} cardColor={color} selected={!!cardSelected[index]} />
                   </div>
                 ) : null)}
               </CardGrid>
@@ -75,7 +75,7 @@ export function SetupCheck() {
             <CardGrid target={79} style={{ padding: 2 }}>
               {extraRepeatedCharacters.map((c, index) => (
                 <div key={index} onClick={() => toggleExtra(index)} style={{ width: 200, height: 300, ...cardWrap(extraRepeatedCardSelected[index]) }}>
-                  <CardFront character={c} cardColor={cardColorOf(c.team, 'var(--ink)')} dim={extraRepeatedCardSelected[index] ? 1 : 0.7} />
+                  <CardFront character={c} cardColor={cardColorOf(c.team, 'var(--ink)')} selected={!!extraRepeatedCardSelected[index]} />
                 </div>
               ))}
               <button
@@ -83,7 +83,7 @@ export function SetupCheck() {
                 aria-label={t('添加重复角色')}
                 onClick={() => setShowExtraCharacterSelection(true)}
                 style={{
-                  width: 200, height: 300, borderRadius: 24, border: '8px dashed var(--ink)',
+                  width: 200, height: 300, borderRadius: 24, border: '1.5px dashed var(--muted)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
@@ -116,7 +116,7 @@ export function SetupCheck() {
                 {deck.map((c, index) => c.team === team ? (
                   <div key={index} style={{ padding: '20px 25px' }} onClick={() => toggle(index)}>
                     <div style={cardWrap(cardSelected[index])}>
-                      <CardFront character={c} cardColor={color} dim={cardSelected[index] ? 1 : 0.7} />
+                      <CardFront character={c} cardColor={color} selected={!!cardSelected[index]} />
                     </div>
                   </div>
                 ) : null)}
@@ -129,7 +129,7 @@ export function SetupCheck() {
               {extraRepeatedCharacters.map((c, index) => (
                 <div key={index} style={{ padding: '20px 25px' }} onClick={() => toggleExtra(index)}>
                   <div style={cardWrap(extraRepeatedCardSelected[index])}>
-                    <CardFront character={c} cardColor={cardColorOf(c.team, 'var(--ink)')} dim={extraRepeatedCardSelected[index] ? 1 : 0.7} />
+                    <CardFront character={c} cardColor={cardColorOf(c.team, 'var(--ink)')} selected={!!extraRepeatedCardSelected[index]} />
                   </div>
                 </div>
               ))}

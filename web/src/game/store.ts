@@ -1,4 +1,4 @@
-// 小镇的全部状态，对应 iPad 版 StoryTellerView 里的 @State，名字保持一致。
+// 小镇的全部状态。字段名和存档里的一样，不要改。
 // 各个界面直接读写这里；需要组合逻辑的操作放在 game/actions.ts。
 import { create } from 'zustand'
 import type { Character, EndSummary, GameLogEntry, Jinx, Reminder } from './types'

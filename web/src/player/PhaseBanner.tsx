@@ -85,7 +85,7 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
     >
       <div role="dialog" aria-label={night ? t('入夜了') : t('天亮了')} style={{
         width: 330, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 24,
-        border: '3px solid var(--ink)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .25s ease-out',
+        border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .25s ease-out',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '22px 18px 18px',
       }} className="scroll-hidden">
         <span style={{
@@ -103,7 +103,7 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
           <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ ...rounded(13, 800), opacity: 0.6 }}>{night ? t('今天') : t('昨晚')}</div>
             {list.map((d) => (
-              <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+              <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '1px solid var(--line)' }}>
                 <span style={{
                   width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   background: 'var(--ink)', color: 'var(--paper)', ...rounded(17, 900),
@@ -115,7 +115,7 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
                 <span style={{
                   ...rounded(14, 900), flexShrink: 0, padding: '3px 10px', borderRadius: 999,
                   background: d.cause === 'died' ? 'transparent' : 'var(--ink)', color: d.cause === 'died' ? 'var(--ink)' : 'var(--paper)',
-                  border: '2px solid var(--ink)',
+                  border: '1px solid var(--line)',
                 }}>{deathCauseText(d)}</span>
               </div>
             ))}

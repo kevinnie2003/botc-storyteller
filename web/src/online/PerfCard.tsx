@@ -18,7 +18,7 @@ const inkOf = (team: string) => (team === 'minion' ? 'var(--minionInk)' : team =
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0, flexShrink: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
 }
 
 /** 结局：活到最后、第几天被处决、第几夜死 */
@@ -170,7 +170,7 @@ function Mine({ perf: p, role, final, seat }: { perf: SeatPerf; role?: SeatRole;
         </div>
         <span style={{
           ...rounded(14, 900), flexShrink: 0, padding: '4px 10px', borderRadius: 999,
-          background: alive ? 'var(--ink)' : 'transparent', color: alive ? 'var(--paper)' : 'var(--ink)', border: '2px solid var(--ink)',
+          background: alive ? 'var(--ink)' : 'var(--panel2)', color: alive ? 'var(--paper)' : 'var(--ink)',
         }}>{fateText(d.how, d.n)}</span>
       </div>
       {tl ? (
@@ -463,8 +463,8 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
 function Tab({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button onClick={onClick} style={{
-      ...rounded(15, 900), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)',
-      background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
+      ...rounded(15, 900), padding: '5px 12px', borderRadius: 999, border: '1px solid var(--line)',
+      background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
     }}>{label}</button>
   )
 }

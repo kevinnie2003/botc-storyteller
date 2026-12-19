@@ -1,4 +1,4 @@
-// AI 复盘的一图流：结构化的复盘内容画成一张 900 宽的长图，可以保存和分享。对应 iPad 版 Settings/RecapPoster.swift
+// AI 复盘的一图流：结构化的复盘内容画成一张 900 宽的长图，可以保存和分享
 // 导出的图片永远是浅色，不跟深色模式：海报根节点上把颜色变量都定死成浅色的值
 import { iconDataURL } from '../ui/iconData'
 import { createRoot } from 'react-dom/client'
@@ -89,9 +89,12 @@ export function recapFrom(object: Record<string, unknown>): RecapData {
 
 /** 浅色的颜色变量，和 theme.css 的 :root 一样 */
 export const lightVars = {
-  '--mainbg': '#dedacd', '--paper': '#f6f1e2', '--ink': '#000000', '--goodTextBg': '#f6f1e2', '--evilTextBg': '#f6f1e2',
+  '--mainbg': '#efe8e6', '--paper': '#fbf7f6', '--panel2': '#e7dddb', '--line': '#ddd1ce', '--muted': '#7f6f6d',
+  '--accent': '#2a1f21', '--accentInk': '#fbf7f6', '--ink': '#2a1f21', '--disc': '#f4eeec',
+  '--inkTownsfolk': '#1f63b5', '--inkOutsider': '#1d7887', '--inkMinion': '#b8401f', '--inkDemon': '#9a1c37', '--inkTraveler': '#6a2fa0', '--inkFabled': '#b0701a',
+  '--goodTextBg': '#f6f1e2', '--evilTextBg': '#f6f1e2',
   '--townsfolk': '#0e7fcf', '--outsider': '#3988a0', '--minion': '#8f1701', '--demon': '#2b0303', '--traveler': '#670eab',
-  '--fabled': '#ffa648', '--minionInk': '#8f1701', '--demonInk': '#2b0303', colorScheme: 'light',
+  '--fabled': '#ffa648', '--warningRed': '#94100c', '--minionInk': '#8f1701', '--demonInk': '#2b0303', colorScheme: 'light',
 } as React.CSSProperties
 
 const posterTeamColor = (team: string) => {
@@ -105,9 +108,11 @@ const posterTeamColor = (team: string) => {
   }
 }
 
-const GOOD = '#f6f1e2'
-const TOWNSFOLK = '#0e7fcf'
-const DEMON = '#2b0303'
+const GOOD = '#fbf7f6'
+// 2026-12-19 改版：胜方、转折的天数、善良方邪恶方都是浅浅的阵营色底配阵营色字，不再是整块饱和色
+const TOWN_INK = '#1f63b5'
+const DEMON_INK = '#9a1c37'
+const tint = (ink: string) => `color-mix(in srgb, ${ink} 14%, ${GOOD})`
 const FABLED = '#ffa648'
 const black = (a: number) => `rgba(0,0,0,${a})`
 
@@ -121,12 +126,11 @@ function PosterIcon({ src }: { src: string | null }) {
   )
 }
 
-function Block({ title, fill = GOOD, ink = '#000', children }: { title: string; fill?: string; ink?: string; children: React.ReactNode }) {
+function Block({ title, fill = GOOD, ink = '#2a1f21', children }: { title: string; fill?: string; ink?: string; children: React.ReactNode }) {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', gap: 10, padding: 20, flex: 1, minWidth: 0,
-      background: fill, borderRadius: 20, border: '3px solid #000',
-    }}>
+      background: fill, borderRadius: 20,     }}>
       <div style={{ ...rounded(22, 900), color: ink }}>{title}</div>
       {children}
     </div>
@@ -137,8 +141,7 @@ function MvpCard({ title, player, reason, star }: { title: string; player: strin
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', gap: 6, padding: 20, flex: 1, minWidth: 0,
-      background: GOOD, borderRadius: 20, border: '3px solid #000',
-    }}>
+      background: GOOD, borderRadius: 20,     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="star.fill" size={24} color={star} />
         <span style={{ ...rounded(18, 900), color: black(0.6) }}>{title}</span>
@@ -179,7 +182,7 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
   const columns = Math.min(Math.max(seats.length, 1), 8)
   return (
     <div style={{
-      ...lightVars, width: 900, padding: 32, background: '#dedacd', color: '#000',
+      ...lightVars, width: 900, padding: 32, background: '#efe8e6', color: '#2a1f21',
       display: 'flex', flexDirection: 'column', gap: 18, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)',
     }}>
       {/* 标题 */}
@@ -189,8 +192,9 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
           <div style={{ ...text(18, 600), color: black(0.6) }}>{t('{players} 人局 · {days} 天 · 存活 {alive} 人', { players: seats.length, days: dayCount, alive: game.aliveCount })}</div>
         </div>
         <div style={{
-          ...rounded(24, 900), color: GOOD, padding: '12px 20px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
-          background: winnerIsGood === null ? '#000' : winnerIsGood ? TOWNSFOLK : DEMON,
+          ...rounded(24, 900), padding: '12px 20px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
+          color: winnerIsGood === null ? '#2a1f21' : winnerIsGood ? TOWN_INK : DEMON_INK,
+          background: tint(winnerIsGood === null ? '#2a1f21' : winnerIsGood ? TOWN_INK : DEMON_INK),
         }}>{winnerIsGood === null ? t('胜负未定') : winnerIsGood ? t('善良获胜') : t('邪恶获胜')}</div>
       </div>
 
@@ -200,8 +204,7 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
       {/* 座位 */}
       <div style={{
         display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: 8, rowGap: 12,
-        padding: 16, background: GOOD, borderRadius: 20, border: '3px solid #000',
-      }}>
+        padding: 16, background: GOOD, borderRadius: 20,       }}>
         {seats.map((c, i) => {
           const alive = i < game.playersIsAlive.length ? game.playersIsAlive[i] : true
           return (
@@ -213,7 +216,7 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
                 <div style={{ position: 'absolute', inset: 0 }}><PosterIcon src={icons[c.imageURL] ?? null} /></div>
                 <div style={{ position: 'absolute', inset: -2, borderRadius: '50%', border: `4px solid ${posterTeamColor(c.team)}` }} />
                 <div style={{
-                  position: 'absolute', left: -6, top: -6, width: 24, height: 24, borderRadius: '50%', background: '#000',
+                  position: 'absolute', left: -6, top: -6, width: 24, height: 24, borderRadius: '50%', background: '#2a1f21',
                   color: GOOD, ...rounded(14, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>{i + 1}</div>
               </div>
@@ -236,8 +239,8 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
           {recap.turningPoints.map((p, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <span style={{
-                ...rounded(16, 900), color: GOOD, padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
-                background: isNightLabel(p.when) ? '#000' : TOWNSFOLK,
+                ...rounded(16, 900), padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
+                color: isNightLabel(p.when) ? '#2a1f21' : TOWN_INK, background: tint(isNightLabel(p.when) ? '#2a1f21' : TOWN_INK),
               }}>{p.when}</span>
               <div style={{ ...text(18), flex: 1, minWidth: 0 }}>{p.text}</div>
             </div>
@@ -260,19 +263,19 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
                 ) : null}
               </div>
               <div style={text(18)}>{item.info}</div>
-              {item.effect !== '' ? <div style={{ ...text(17, 600), color: TOWNSFOLK }}>{`→ ${item.effect}`}</div> : null}
+              {item.effect !== '' ? <div style={{ ...text(17, 600), color: TOWN_INK }}>{`→ ${item.effect}`}</div> : null}
             </div>
           ))}
         </Block>
       ) : null}
 
-      {/* 双方 */}
-      <div style={{ display: 'flex', alignItems: 'stretch', gap: 14 }}>
-        <Block title={t('邪恶方')} fill={DEMON} ink={GOOD}>
-          <div style={{ ...text(17), color: GOOD }}>{recap.evil}</div>
+      {/* 双方：赢的一方在左边，和下面的胜方 MVP 对齐（2026-12-19 用户要的）；胜负未定时善良在左 */}
+      <div style={{ display: 'flex', flexDirection: winnerIsGood === false ? 'row-reverse' : 'row', alignItems: 'stretch', gap: 14 }}>
+        <Block title={t('善良方')} fill={tint(TOWN_INK)} ink={TOWN_INK}>
+          <div style={text(17)}>{recap.good}</div>
         </Block>
-        <Block title={t('善良方')} fill={TOWNSFOLK} ink={GOOD}>
-          <div style={{ ...text(17), color: GOOD }}>{recap.good}</div>
+        <Block title={t('邪恶方')} fill={tint(DEMON_INK)} ink={DEMON_INK}>
+          <div style={text(17)}>{recap.evil}</div>
         </Block>
       </div>
 
@@ -290,7 +293,7 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
         <MvpCard title={t('本局最佳')} player={recap.mvpPlayer} reason={recap.mvpReason} star={FABLED} />
       ) : null}
 
-      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>{t('说书人 · AI 复盘')}</div>
+      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>{t('说书人魔典 · AI 复盘')}</div>
     </div>
   )
 }
@@ -355,7 +358,7 @@ export async function renderRecapPoster(game: GameSaveData, recap: RecapData, na
     if (!node) return null
     await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
     if (document.fonts?.ready) await document.fonts.ready
-    return await snapshotBlob(node, { pixelRatio: 2, width: 900, backgroundColor: '#dedacd', skipFonts: true, cacheBust: false })
+    return await snapshotBlob(node, { pixelRatio: 2, width: 900, backgroundColor: '#efe8e6', skipFonts: true, cacheBust: false })
   } catch {
     return null
   } finally {

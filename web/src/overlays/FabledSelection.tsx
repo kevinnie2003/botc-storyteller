@@ -1,4 +1,4 @@
-// 选传奇角色，对应 SubViews/fabled/FabledSelectionView.swift
+// 选传奇角色
 import { useState } from 'react'
 import type { Character } from '../game/types'
 import { game, setGame, useGame } from '../game/store'

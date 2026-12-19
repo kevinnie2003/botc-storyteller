@@ -1,5 +1,4 @@
 // 玩家抽完卡之后，让 AI 决定谁是酒鬼、提线木偶、疯子等，并选恶魔伪装。
-// 对应 iPad 版 AI/AISetupViews.swift 里的 AIPostDrawSheet，以及 StoryTellerView.applyAIPostDraw
 import { useState } from 'react'
 import type { Character } from '../game/types'
 import { makeReminder } from '../game/types'
@@ -147,7 +146,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
                     <div style={rounded(16, 900)}>{seat} <span style={{ color: teamInk(c?.team ?? '') }}>{c?.name}</span></div>
                     {/* 要放上去的标记：来自哪个角色、写着什么 */}
                     <div style={{ display: 'flex' }}>
-                      <span style={{ ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 2px 5px', borderRadius: 999, border: '2px solid var(--ink)', background: 'var(--mainbg)' }}>
+                      <span style={{ ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 2px 5px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--mainbg)' }}>
                         <CachedImage url={source?.imageURL ?? ''} size={20} />{tag.effect}<span style={{ ...rounded(13), color: 'var(--ai-secondary)' }}>{tag.from}</span>
                       </span>
                     </div>
@@ -181,7 +180,7 @@ function Bluffs({ plan, on, onChange }: { plan: AIPostDrawPlan; on: boolean; onC
   )
 }
 
-/** Swift 里 Character 是值类型，contains 按全部字段比较 */
+/** 角色按全部字段比较，一样才算同一个 */
 function sameCharacter(a: Character, b: Character): boolean {
   return a.id === b.id && a.name === b.name && a.team === b.team && a.ability === b.ability && a.imageURL === b.imageURL
 }

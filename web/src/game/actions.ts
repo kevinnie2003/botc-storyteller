@@ -1,4 +1,4 @@
-// 小镇里需要组合几个状态的操作，对应 iPad 版 Town/TownActions.swift、MenuView、SubMenuView、PlayersView 里的函数
+// 小镇里需要组合几个状态的操作
 import { noDeathVoteOnDeath } from './traveler'
 import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { defaultCharacter } from './types'

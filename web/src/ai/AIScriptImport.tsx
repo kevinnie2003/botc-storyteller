@@ -82,7 +82,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
   const fromPhotos = () => photoInput.current?.click()
   const picture = (style: React.CSSProperties) => (
     <button aria-label={imageURL ? t('放大图片') : t('从相册选')} onClick={() => (imageURL ? setZoom(true) : fromPhotos())} style={{
-      position: 'relative', background: 'var(--paper)', borderRadius: 14, border: imageURL ? '3px solid var(--ink)' : '3px dashed var(--ink)', color: 'var(--ink)', width: '100%',
+      position: 'relative', background: 'var(--paper)', borderRadius: 14, border: imageURL ? '1px solid var(--line)' : '1.5px dashed var(--muted)', color: 'var(--ink)', width: '100%',
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, overflow: 'hidden', flexShrink: 0, ...style,
     }}>
       {imageURL ? (
@@ -122,7 +122,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
           <span style={{ color: faint, paddingTop: 3 }}><SFIcon name="pencil" size={15} /></span>
         </button>
         {lib ? (
-          <div style={{ margin: '7px 0 0 44px', padding: '8px 10px', borderRadius: 10, border: '2px dashed var(--ink)' }}>
+          <div style={{ margin: '7px 0 0 44px', padding: '8px 10px', borderRadius: 10, border: '1.5px dashed var(--muted)' }}>
             <div style={rounded(13, 800)}>{t('库里写的不一样，看看是不是读错了：')}</div>
             <div style={{ ...rounded(14), lineHeight: 1.45, margin: '3px 0 8px' }}><Compare from={str(it.ability)} to={lib} /></div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -155,7 +155,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
           <div style={rounded(16, 900)}>{t('AI 想问你，点一下回复')}</div>
           {notes.map((note, i) => (
             <button key={i} onClick={() => setReply(t('关于“{note}”：', { note }))} style={{
-              ...rounded(15), lineHeight: 1.4, color: 'var(--ink)', textAlign: 'left', width: '100%', padding: '8px 11px', minHeight: 42, background: 'var(--paper)', borderRadius: 12, border: '2px solid var(--ink)',
+              ...rounded(15), lineHeight: 1.4, color: 'var(--ink)', textAlign: 'left', width: '100%', padding: '8px 11px', minHeight: 42, background: 'var(--paper)', borderRadius: 12, border: '1px solid var(--line)',
             }}>{note}</button>
           ))}
         </div>
@@ -271,7 +271,7 @@ function ZoomImage({ url, onClose }: { url: string; onClose: () => void }) {
     <div style={{ position: 'fixed', inset: 0, zIndex: 1100, background: '#111', overflow: 'auto' }}>
       <img src={url} alt={t('剧本图片')} draggable={false} onClick={() => setBig((v) => !v)} style={{ display: 'block', width: big ? 'max(100%, 900px)' : '100%', maxWidth: 'none' }} />
       <button aria-label={t('关闭')} onClick={onClose} style={{
-        position: 'fixed', top: 'calc(12px + env(safe-area-inset-top))', right: 14, width: 44, height: 44, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)',
+        position: 'fixed', top: 'calc(12px + env(safe-area-inset-top))', right: 14, width: 44, height: 44, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}><SFIcon name="xmark" size={20} weight="bold" /></button>
     </div>,
@@ -289,7 +289,7 @@ function ItemEditor({ item, onClose }: { item: ScriptItem; onClose: () => void }
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
       <div style={rounded(15, 800)}>{label}</div>
       <PlainTextArea singleLine={lines === 1} value={str(item[key])} onChange={(v) => set({ [key]: v })} maxLength={lines === 1 ? 60 : 1000}
-        style={{ ...rounded(16, lines === 1 ? 700 : 500), lineHeight: 1.5, minHeight: lines === 1 ? undefined : lines * 24, padding: '9px 12px', background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 12 }} />
+        style={{ ...rounded(16, lines === 1 ? 700 : 500), lineHeight: 1.5, minHeight: lines === 1 ? undefined : lines * 24, padding: '9px 12px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 12 }} />
     </div>
   )
   const remove = () => showAlert({

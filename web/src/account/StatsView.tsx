@@ -9,7 +9,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
-import { teamColor } from '../game/teams'
+import { teamColor, inkOf as colorInk } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
@@ -22,7 +22,7 @@ import { BadgeGlyph } from './badgeIcons'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
 }
 const heading: React.CSSProperties = { ...rounded(20, 900) }
 const label: React.CSSProperties = { ...rounded(13, 700), color: dim(60) }
@@ -216,7 +216,7 @@ function Overview({ s }: { s: PlayStats }) {
           {s.recent.map((win, i) => (
             <span key={i} style={{
               flex: '1 1 0', maxWidth: 30, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(13, 900),
-              background: win ? 'var(--ink)' : 'transparent', color: win ? 'var(--paper)' : dim(55), border: `2px solid ${win ? 'var(--ink)' : dim(30)}`,
+              background: win ? 'var(--ink)' : 'var(--panel2)', color: win ? 'var(--paper)' : dim(55), border: `2px solid ${win ? 'var(--ink)' : dim(30)}`,
             }}>{win ? t('胜') : t('负')}</span>
           ))}
         </div>
@@ -268,11 +268,11 @@ function Sides({ s }: { s: PlayStats }) {
 /** 角色图标：没记图标的（以前的战绩）用名字第一个字 */
 function RoleIcon({ role, size }: { role: Pick<RoleTally, 'role' | 'icon' | 'team' | 'evil'>; size: number }) {
   if (role.icon) return <CachedImage url={role.icon} size={size} style={{ flexShrink: 0 }} />
-  const color = role.team ? teamColor(role.team) : role.evil ? 'var(--minion)' : 'var(--townsfolk)'
+  const ink = colorInk(role.team ? teamColor(role.team) : role.evil ? 'var(--minion)' : 'var(--townsfolk)')
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: color, color: 'var(--goodTextBg)', ...rounded(size * 0.42, 900),
+      background: `color-mix(in srgb, ${ink} 15%, var(--paper))`, color: ink, ...rounded(size * 0.42, 900),
     }}>{[...role.role][0] ?? '?'}</span>
   )
 }
@@ -344,7 +344,7 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord
               </div>
               <span style={{
                 ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
-                background: p.win ? 'var(--ink)' : 'transparent', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
+                background: p.win ? 'var(--ink)' : 'var(--panel2)', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
               }}>{p.win ? t('胜') : t('负')}</span>
               {/* 存了复盘的才能点开（以前记的没有），没有的留出同样的位置对齐 */}
               {onOpen ? <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span> : null}
@@ -465,7 +465,7 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
         {count && a.times && a.times > 1 ? (
           <span style={{
             position: 'absolute', right: -8, bottom: -5, minWidth: 22, padding: '1px 5px', borderRadius: 999,
-            background: 'var(--paper)', color: 'var(--ink)', border: '2px solid var(--ink)', ...rounded(11.5, 900), lineHeight: 1.2, textAlign: 'center',
+            background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', ...rounded(11.5, 900), lineHeight: 1.2, textAlign: 'center',
           }}>×{a.times}</span>
         ) : null}
       </span>
@@ -566,8 +566,8 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [cat, team, filter])
   const pill = (selected: boolean, onClick: () => void, label: string, count: string, color?: string) => (
     <button onClick={onClick} style={{
-      ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
-      background: selected ? 'var(--ink)' : 'transparent', color: selected ? 'var(--mainbg)' : 'var(--ink)',
+      ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap',
+      background: selected ? 'var(--ink)' : 'var(--panel2)', color: selected ? 'var(--paper)' : 'var(--ink)',
     }}>
       {color ? <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, flexShrink: 0 }} /> : null}
       {label}
@@ -581,7 +581,7 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
         >
           <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
         </button>

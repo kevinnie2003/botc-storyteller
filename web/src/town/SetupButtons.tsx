@@ -11,7 +11,7 @@ const ink = (pct: number) => `color-mix(in srgb, currentColor ${pct}%, transpare
 const row: React.CSSProperties = { display: 'flex', gap: 10 }
 const pill: React.CSSProperties = {
   ...rounded(17, 800), lineHeight: 1.2, color: 'var(--ink)', minHeight: 56, padding: '10px 12px', flex: '1 1 0', minWidth: 0,
-  background: 'var(--mainbg)', borderRadius: 28, outline: '3px solid var(--ink)', outlineOffset: -1.5, textAlign: 'center',
+  background: 'var(--mainbg)', borderRadius: 28, outline: '1px solid var(--line)', outlineOffset: -1.5, textAlign: 'center',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
 }
 
@@ -22,8 +22,8 @@ function Tile({ icon, title, hint, main, onClick }: { icon: string; title: strin
       onClick={onClick}
       style={{
         flex: '1 1 0', minWidth: 0, minHeight: 68, padding: '10px 12px', borderRadius: 18, textAlign: 'left', lineHeight: 1.25,
-        display: 'flex', alignItems: 'center', gap: 10, outline: '3px solid var(--ink)', outlineOffset: -1.5,
-        background: main ? 'var(--ink)' : 'var(--mainbg)', color: main ? 'var(--mainbg)' : 'var(--ink)',
+        display: 'flex', alignItems: 'center', gap: 10, outline: '1px solid var(--line)', outlineOffset: -1.5,
+        background: main ? 'var(--accent)' : 'var(--mainbg)', color: main ? 'var(--accentInk)' : 'var(--ink)',
       }}
     >
       <span style={{ display: 'flex', flexShrink: 0 }}><SFIcon name={icon} size={26} weight="semibold" /></span>
@@ -50,7 +50,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
       {ready ? (
         <>
           <div data-tour="setup.start" style={row}>
-            <button style={{ ...pill, ...rounded(19, 900), background: 'var(--ink)', color: 'var(--mainbg)' }} onClick={beginGame}>
+            <button style={{ ...pill, ...rounded(19, 900), background: 'var(--accent)', color: 'var(--accentInk)' }} onClick={beginGame}>
               <SFIcon name="play.fill" size={20} />{t('开始游戏')}
             </button>
             {room ? (

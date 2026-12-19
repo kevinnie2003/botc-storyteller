@@ -57,7 +57,7 @@ const page = (title, sub, devices) => `<!doctype html><html><head><meta charset=
   .phone img { display: block; border-radius: 42px; }
 </style></head><body><h1>${title}</h1><p>${sub}</p><div class="row">${devices}</div></body></html>`
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: 'chrome', headless: true })
 const p = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 })
 // node compose.mjs start.jpg 只出这一张
 const only = process.argv.slice(2)

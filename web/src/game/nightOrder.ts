@@ -43,7 +43,7 @@ export function nightOrder(seats: Character[], playable: Character[], firstNight
     ...unassignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) !== 0).map(([c, i]) => toInfo(c, -4 - i, nightReminder(c))),
   ]
   return {
-    // Swift 的 sorted 不保证稳定，这里用稳定排序
+    // 用稳定排序
     night: [...combined].sort((a, b) => a.order - b.order),
     idle: [
       ...seats.map((c, i) => [c, i] as const).filter(([c]) => order(c) === 0).map(([c, i]) => toInfo(c, i, c.ability)),

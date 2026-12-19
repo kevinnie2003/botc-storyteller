@@ -25,6 +25,7 @@ import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
+import { teamInk } from '../game/teams'
 
 /** 玩家打开的网址 */
 export function playerURL(code?: string): string {
@@ -43,9 +44,10 @@ export function RoomPanel() {
   )
 }
 
-const team: Record<string, string> = {
-  townsfolk: 'var(--townsfolk)', outsider: 'var(--outsider)', minion: 'var(--minion)', demon: 'var(--demon)', traveler: 'var(--traveler)',
-}
+/** 号码圈（2026-12-19 改版）：浅浅的阵营色底，号码用阵营色 */
+const seatInk = (team: string) => (team ? teamInk(team) : 'var(--ink)')
+const seatTint = (team: string) => `color-mix(in srgb, ${seatInk(team)} 16%, var(--paper))`
+
 
 function RoomContent({ onClose }: { onClose: () => void }) {
   const compact = useCompact()
@@ -143,7 +145,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
           <>
             {folded ? (
               <button data-tour="room.code" onClick={() => setUnfolded(true)} style={{
-                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px', borderRadius: 14, border: '2.5px solid var(--ink)', color: 'var(--ink)', textAlign: 'left', flexShrink: 0,
+                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px', borderRadius: 14, border: '1px solid var(--line)', color: 'var(--ink)', textAlign: 'left', flexShrink: 0,
               }}>
                 <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
                 <span style={{ ...mono(20, 900), letterSpacing: 2 }}>{code}</span>
@@ -196,14 +198,14 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 {seats.map((s, i) => {
                   const c = players[i]
                   const chip: React.CSSProperties = {
-                    ...rounded(compact ? 13 : 14, 800), padding: compact ? '5px 9px' : '6px 11px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0,
+                    ...rounded(compact ? 13 : 14, 800), padding: compact ? '5px 9px' : '6px 11px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0,
                   }
                   // 一人一行：座位号 | 昵称（上，带绿/黄灯）和角色（下）| 私信、发角色。空座位整行变淡
                   return (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 10, opacity: s.taken ? 1 : 0.45 }}>
                       <span style={{
                         width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
+                        background: seatTint(c?.name ? c.team : ''), color: seatInk(c?.name ? c.team : ''), ...rounded(17, 900),
                       }}>{i + 1}</span>
                       {/* 点昵称出菜单：私信、移出座位 */}
                       <button
@@ -355,7 +357,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         {/* 玩家的拉群申请：同意了才建群，群里的人才看得到 */}
         {asks.map((a) => (
-          <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '2.5px solid var(--ink)', background: 'var(--paper)' }}>
+          <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)' }}>
             <div style={{ ...rounded(16, 900), lineHeight: 1.3 }}>
               {a.name ? t('{who} 想拉群“{name}”', { who: seatLabel(a.from, roomSeats?.[a.from]?.name), name: a.name }) : t('{who} 想拉群', { who: seatLabel(a.from, roomSeats?.[a.from]?.name) })}
             </div>
@@ -363,8 +365,8 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
               {t('成员：{names}', { names: [a.from, ...a.seats].map(member).join(t('、')) })}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('同意，建群')}</button>
-              <button onClick={() => answerGroupAsk(a.id, false)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '2.5px solid var(--ink)', color: 'var(--ink)' }}>{t('不同意')}</button>
+              <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)' }}>{t('同意，建群')}</button>
+              <button onClick={() => answerGroupAsk(a.id, false)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)' }}>{t('不同意')}</button>
             </div>
           </div>
         ))}
@@ -373,7 +375,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
           const last = g.messages.at(-1)
           return (
             <button key={g.id} onClick={() => openGroupChat(g.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
-              <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ink)', color: 'var(--mainbg)' }}>
+              <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ink)', color: 'var(--paper)' }}>
                 <SFIcon name="bubble.left.and.bubble.right" size={17} />
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
@@ -392,7 +394,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
         {/* 有人旁观（或者聊过）才有旁观聊天室 */}
         {spectators.length || watchLast ? (
           <button onClick={openWatchChat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
-            <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px solid var(--ink)' }}>
+            <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--line)' }}>
               <SFIcon name="eye" size={17} />
             </span>
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
@@ -408,7 +410,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
           </button>
         ) : null}
         <button onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
-          <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2.5px dashed var(--ink)', opacity: 0.7 }}>
+          <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px dashed var(--muted)', opacity: 0.7 }}>
             <SFIcon name="plus" size={16} weight="bold" />
           </span>
           <span style={{ ...rounded(16, 800), flex: 1, color: 'color-mix(in srgb, currentColor 75%, transparent)' }}>{groups.length ? t('再拉一个群…') : t('拉群…')}</span>
@@ -425,7 +427,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
             }}>
               <span style={{
                 width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: c?.name ? team[c.team] ?? 'var(--ink)' : 'var(--ink)', color: 'var(--goodTextBg)', ...rounded(17, 900),
+                background: seatTint(c?.name ? c.team : ''), color: seatInk(c?.name ? c.team : ''), ...rounded(17, 900),
               }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
                 <span style={{ ...rounded(16, unread ? 900 : 800), display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -520,7 +522,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
                 {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
                 <div className="selectable-text" style={{
                   ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                  border: '2px solid var(--ink)', background: l.fromPlayer ? 'transparent' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--mainbg)',
+                  background: l.fromPlayer ? 'var(--panel2)' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)',
                 }}>{l.text}</div>
                 {l.note ? <div style={{ ...rounded(12, 700), opacity: 0.6, marginTop: 2 }}>{l.note}</div> : null}
               </div>
@@ -529,7 +531,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
         ))}
       </div>
       {/* 词块那一栏的顶上：收起、展开 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '2.5px solid var(--ink)', paddingTop: 8, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 8, flexShrink: 0 }}>
         <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>
         <button onClick={() => setShowWords((v) => !v)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
           {showWords ? t('收起词块') : t('展开词块')}
@@ -558,7 +560,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
           onChange={setText}
           maxLength={500}
           placeholder={taken ? t('发给 {who}', { who: seatLabel(seat, nickname) }) : t('这个座位还没人入座')}
-          style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
+          style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
         />
         <STChoice selected={false} disabled={!text.trim()} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>
         <STChoice selected disabled={!text.trim() || !taken} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
@@ -704,7 +706,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, lineHeight: 1.2 }}>
                 <button
                   onClick={() => setChanging(i)}
-                  style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6, width: '100%', minWidth: 0, padding: '6px 10px', borderRadius: 10, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: other ? 'var(--warningRed)' : 'var(--ink)', textAlign: 'left' }}
+                  style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6, width: '100%', minWidth: 0, padding: '6px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--paper)', color: other ? 'var(--warningRed)' : 'var(--ink)', textAlign: 'left' }}
                 >
                   <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
                   <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flexShrink: 0 }}>{t('换')}</span>
@@ -717,7 +719,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
                 <button
                   disabled={!taken}
                   onClick={() => sendOne(i)}
-                  style={{ ...rounded(14, 800), padding: '5px 14px', borderRadius: 999, border: '2px solid var(--ink)', ...(changed.has(i) ? { borderColor: 'var(--warningRed)', color: 'var(--warningRed)' } : {}) }}
+                  style={{ ...rounded(14, 800), padding: '5px 14px', borderRadius: 999, border: '1px solid var(--line)', ...(changed.has(i) ? { borderColor: 'var(--warningRed)', color: 'var(--warningRed)' } : {}) }}
                 >{t('发')}</button>
                 <span style={{ ...rounded(11, 700), opacity: 0.7, whiteSpace: 'nowrap', maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', color: changed.has(i) ? 'var(--warningRed)' : undefined }}>{state}</span>
               </div>
@@ -785,7 +787,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
           onChange={setName}
           maxLength={20}
           placeholder={t('群名（比如：邪恶阵营）')}
-          style={{ ...rounded(17, 700), padding: '10px 14px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+          style={{ ...rounded(17, 700), padding: '10px 14px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ ...rounded(16, 800), flex: 1 }}>{t('成员（已选 {n} 人）', { n: picked.length })}</div>
@@ -798,7 +800,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
             return (
               <button key={i} onClick={() => toggle(i)} style={{
                 display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 14, textAlign: 'left', minWidth: 0,
-                border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+                background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
                 opacity: roomSeats?.[i]?.taken ? 1 : 0.55,
               }}>
                 <span style={{ ...rounded(17, 900), width: 22, textAlign: 'center', flexShrink: 0 }}>{i + 1}</span>
@@ -851,7 +853,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
       <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: -6 }}>
         <div style={{ ...rounded(14, 700), opacity: 0.6, flex: 1, minWidth: 0 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
-        <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>{t('编辑')}</button>
+        <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('编辑')}</button>
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {g.messages.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
@@ -868,7 +870,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
               <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)',
               }}>{m.text}</span>
             </div>
             </Fragment>
@@ -876,7 +878,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         })}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>
@@ -914,7 +916,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{m.name || t('旁观的人')}</span> : null}
                 <span className="selectable-text" style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                  background: me ? 'var(--ink)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                  background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)',
                 }}>{m.text}</span>
               </div>
             </Fragment>
@@ -922,7 +924,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
         })}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '3px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>
@@ -960,7 +962,7 @@ function Spectators() {
         </div>
       </STRow>
       {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人旁观')}</div> : (
-        <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)' }}>
+        <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }}>
           <SFIcon name="bubble.left.and.bubble.right" size={15} />{t('旁观聊天')}
         </button>
       )}
@@ -974,7 +976,7 @@ function Spectators() {
                 title: t('请 {name} 离开旁观？', { name: s.name || t('这个人') }), message: t('他会回到选座位的页面。'),
                 buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSpectator(s.id) }],
               })}
-              style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}
+              style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}
             >{t('移除')}</button>
           </div>
         ))}

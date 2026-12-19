@@ -1,10 +1,10 @@
 // 魔典卡片的样子（不碰 store）：说书人手机上的卡片（PlayerCard.tsx 的 CompactPlayerCard）和旁观的人、间谍看的魔典
 // （player/PlayerApp.tsx 的 GrimoireGrid）用同一份，两边长得一样（2026-12-13 用户要的）
 import type React from 'react'
-import { isPlayerTeam, teamShortName } from '../game/teams'
+import { inkOf, isPlayerTeam, teamInk, teamShortName } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
-import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
+import { t } from '../i18n'
 import { FitText } from './FitText'
 
 export const mainColor = (team: string, hide: boolean) => {
@@ -28,7 +28,7 @@ export const secondaryColor = (team: string) => {
 }
 
 /** 卡片下方的一个标签的样子（说书人那边再套上点一下出菜单） */
-export function ReminderChipView({ effect, imageURL, color, number, reversed, fontScale, compact = false, grayscale = false, ...rest }: {
+export function ReminderChipView({ effect, imageURL, color, number, reversed, fontScale, compact: _compact, grayscale = false, ...rest }: {
   effect: string
   imageURL: string
   /** 标签底色（来源角色的类型） */
@@ -37,45 +37,32 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
   number: number
   reversed: boolean
   fontScale: number
-  /** 手机版的小标签 */
+  /** 以前大屏和手机两种样子，2026-12-19 起统一成一种，留着参数免得改调用的地方 */
   compact?: boolean
   grayscale?: boolean
 } & React.HTMLAttributes<HTMLDivElement>) {
   const fs = (b: number) => Math.round(b * fontScale)
   const hasNumber = number >= 0
-  // 手机版：高 30，图标 26
-  const h = compact ? 30 : 42
-  const inner = compact ? 26 : 36
-  const icon = compact ? 25 : 35
-  const font = compact ? fs(14) : fs(18)
+  // 2026-12-19 改版：浅底的小胶囊，图标、来源座位号、字都用阵营色
+  const ink = inkOf(color)
   return (
     <div
       {...rest}
       style={{
-        display: 'flex', alignItems: 'center', minWidth: compact ? 34 : 50, height: h, padding: compact ? '0 2px' : '0 3px', maxWidth: '100%',
-        background: color, borderRadius: h / 2, cursor: rest.onClick || rest.onPointerDown ? 'pointer' : undefined,
+        display: 'flex', alignItems: 'center', gap: 3, height: 26, maxWidth: '100%', padding: imageURL ? '0 8px 0 2px' : '0 8px',
+        background: `color-mix(in srgb, ${ink} 14%, var(--paper))`, color: ink, borderRadius: 13,
+        cursor: rest.onClick || rest.onPointerDown ? 'pointer' : undefined,
         transform: reversed ? 'rotate(180deg)' : undefined, transition: 'transform .3s ease-in-out',
       }}
     >
-      <div style={{
-        display: 'flex', alignItems: 'center', flexShrink: 0, paddingLeft: hasNumber ? (compact ? 2 : 3) : 0,
-        marginRight: hasNumber || imageURL ? 2 : 0, background: 'var(--goodTextBg)', borderRadius: h / 2,
-      }}>
-        {hasNumber ? (
-          <div style={{ ...rounded(font, 900), lineHeight: `${inner}px`, height: inner, minWidth: compact ? 16 : 24, textAlign: 'center', color }}>
-            {number + 1}
-          </div>
-        ) : null}
-        {imageURL ? (
-          <div style={{ width: icon, height: icon, borderRadius: '50%', background: 'var(--goodTextBg)' }}>
-            <CachedImage url={imageURL} size={icon} grayscale={grayscale} />
-          </div>
-        ) : <div style={{ width: 0, height: inner }} />}
-      </div>
-      <div style={{
-        ...rounded(font, 700), color: 'var(--goodTextBg)', padding: compact ? '0 4px' : '0 5px', whiteSpace: 'nowrap',
-        overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2, flex: '1 1 auto', minWidth: 0, textAlign: 'center',
-      }}>{effect}</div>
+      {/* 和以前一样：放标签的人坐几号写在最前面，再是图标、字 */}
+      {hasNumber ? <span style={{ ...rounded(fs(12), 900), flexShrink: 0, padding: imageURL ? '0 1px 0 6px' : undefined }}>{number + 1}</span> : null}
+      {imageURL ? (
+        <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--disc)', flexShrink: 0 }}>
+          <CachedImage url={imageURL} size={22} grayscale={grayscale} />
+        </div>
+      ) : null}
+      <span style={{ ...rounded(fs(12.5), 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1.2 }}>{effect}</span>
     </div>
   )
 }
@@ -91,10 +78,11 @@ export function Nickname({ name, color, size }: { name: string; color: string; s
 }
 
 /**
- * 手机版卡片的样子：一行座位号、角色名、图标（说书人那边后面还有 ⊕），有标签才多一行。
+ * 手机版卡片的样子（2026-12-19 改版）：浅底卡片，顶上一道阵营色的线；一行角色图标、号码、角色名和昵称，有标签时下面一行标签，
+ * 没有标签时 ⊕ 放在第一行右边（卡片高度和以前一样）。
  * 点哪里做什么由外面给：说书人能切死活、换角色、加标签，旁观的人只能点角色名看能力
  */
-export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, onNumber, onName, onIcon, extra, below }: {
+export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, big = false }: {
   index: number
   name: string
   nickname: string
@@ -108,75 +96,87 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
   chips: React.ReactNode[]
   /** 第一张卡片：新手教程要圈的地方 */
   first?: boolean
+  /** 夜里正在唤醒他：框起来 */
+  awake?: boolean
   onNumber?: () => void
   onName?: () => void
   onIcon?: () => void
-  /** 图标后面再放的东西（说书人的 ⊕） */
+  /** 标签后面再放的东西（说书人的 ⊕） */
   extra?: React.ReactNode
   /** 名字下面再写一行（旁观看的：死人票） */
   below?: React.ReactNode
+  /** 大屏：卡片大一号，能力写在卡片上，⊕ 一直放在标签那一行 */
+  big?: boolean
+  ability?: string
 }) {
-  const main = mainColor(team, hide)
-  const secondary = secondaryColor(team)
-  const size = 32
+  const ink = hide && isPlayerTeam(team) ? 'var(--muted)' : teamInk(team)
+  const token = big ? 48 : 36
+  const dead = aliveKnown && !alive
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', borderRadius: 14, overflow: 'hidden' }} data-tour={first ? 'card' : undefined}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 3, height: 48, padding: extra ? '0 4px 0 6px' : '0 6px', background: main,
-        opacity: !aliveKnown ? 0 : alive ? 1 : 0.5, transition: 'opacity .3s ease-in-out, background .3s ease-in-out',
-      }}>
-        <div
-          onClick={onNumber}
-          data-tour={first ? 'card.number' : undefined}
-          style={{
-            position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: '50%',
-            background: secondary, color: main, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            ...rounded(18, 900), cursor: onNumber ? 'pointer' : undefined,
-          }}
-        >
-          {index + 1}
-          <div style={{
-            position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            opacity: !aliveKnown ? 0 : alive ? 0 : 1, transition: 'opacity .3s ease-in-out', pointerEvents: 'none',
-          }}>
-            <SFIcon name="xmark" size={28} weight="black" color="var(--demon)" />
-          </div>
-        </div>
-        {/* 手机上卡片不写能力，点角色名弹出来看 */}
-        <div
-          data-tour={first ? 'card.name' : undefined}
-          onClick={onName}
-          style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: onName && name ? 'pointer' : undefined }}
-        >
-          <FitText
-            text={name}
-            fontSize={Math.round(17 * fontScale)}
-            minScale={0.5}
-            style={{ ...rounded(Math.round(17 * fontScale), 700), color: secondary, padding: '0 1px', lineHeight: 1.2 }}
-          />
-          <Nickname name={nickname} color={secondary} size={11} />
-          {below}
-        </div>
-        {hide && isPlayerTeam(team) ? (
-          <div style={{ ...rounded(13, 700), width: 13, flexShrink: 0, textAlign: 'center', color: `color-mix(in srgb, ${secondary} 60%, transparent)` }}>
-            {teamShortName(team)}
-          </div>
-        ) : null}
+    <div
+      data-tour={first ? 'card' : undefined}
+      style={{
+        position: 'relative', display: 'flex', flexDirection: 'column', gap: big ? 8 : 6, width: '100%', padding: big ? '11px 10px 10px' : '6px 6px 6px 7px', borderRadius: big ? 18 : 14,
+        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : 'var(--paper)',
+        boxShadow: awake ? '0 0 0 2.5px var(--accent)' : undefined, transition: 'box-shadow .2s, background .2s',
+      }}
+    >
+      <div style={{ position: 'absolute', left: 12, right: 12, top: 0, height: 3, borderRadius: '0 0 3px 3px', background: ink, opacity: dead ? 0.4 : 1 }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: token }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, opacity: !aliveKnown ? 0 : dead ? 0.45 : 1, transition: 'opacity .3s ease-in-out' }}>
         <div
           onClick={onIcon}
           data-tour={first ? 'card.icon' : undefined}
-          style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: secondary, cursor: onIcon ? 'pointer' : undefined }}
+          style={{
+            width: token, height: token, flexShrink: 0, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 ${big ? 3 : 2.5}px ${ink}`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: onIcon ? 'pointer' : undefined,
+          }}
         >
-          <CachedImage url={imageURL} size={size} grayscale={hide || (!onIcon && !alive)} />
+          <CachedImage url={imageURL} size={Math.round(token * 0.83)} grayscale={hide || dead} />
         </div>
-        {extra}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
+          {/* 号码单独能点（切死活），点角色名看能力 */}
+          <div
+            onClick={onNumber}
+            data-tour={first ? 'card.number' : undefined}
+            style={{ ...rounded(big ? 19 : 15, 800), color: 'var(--muted)', alignSelf: 'stretch', display: 'flex', alignItems: 'center', padding: '0 5px 0 2px', minWidth: 20, cursor: onNumber ? 'pointer' : undefined, textDecoration: dead ? 'line-through' : undefined }}
+          >{index + 1}</div>
+          <div
+            data-tour={first ? 'card.name' : undefined}
+            onClick={onName}
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: onName && name ? 'pointer' : undefined }}
+          >
+            <FitText
+              text={name || t('未分配')}
+              fontSize={Math.round((big ? 20 : 16) * fontScale)}
+              minScale={0.55}
+              style={{ ...rounded(Math.round((big ? 20 : 16) * fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
+            />
+            {nickname || dead ? (
+              <div style={{ ...rounded(big ? 13 : 11, 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {[nickname, dead ? t('已死亡') : ''].filter(Boolean).join('　')}
+              </div>
+            ) : null}
+            {below}
+          </div>
+          {hide && isPlayerTeam(team) ? (
+            <div style={{ ...rounded(13, 700), flexShrink: 0, color: 'var(--muted)' }}>{teamShortName(team)}</div>
+          ) : null}
+        </div>
+        </div>
+        {/* 没有标签时 ⊕ 放在这一行右边，卡片只有一行高 */}
+        {chips.length || big ? null : extra ? <div data-tour={first ? 'card.tags' : undefined} style={{ flexShrink: 0, display: 'flex' }}>{extra}</div> : null}
       </div>
-      {chips.length ? (
-        <div
-          data-tour={first ? 'card.tags' : undefined}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '6px 4px', background: 'var(--mainbg)' }}
-        >
+      {big && ability ? (
+        <div style={{
+          ...rounded(Math.round(14 * fontScale), 600), color: 'var(--muted)', lineHeight: 1.35, flex: '1 0 auto',
+          whiteSpace: 'pre-wrap', wordBreak: 'break-word', opacity: dead ? 0.6 : 1,
+        }}>{ability}</div>
+      ) : null}
+      {chips.length || (big && extra) ? (
+        <div data-tour={first ? 'card.tags' : undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
           {chips}
+          {extra}
         </div>
       ) : null}
     </div>

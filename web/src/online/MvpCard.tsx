@@ -10,7 +10,7 @@ import { isEnglish, t } from '../i18n'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0, flexShrink: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
 }
 
 export interface MvpSeat {
@@ -73,8 +73,8 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
 export function ConfirmButton({ disabled, onClick, children }: { disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button disabled={disabled} onClick={onClick} style={{
-      ...rounded(17, 900), width: '100%', minHeight: 50, padding: '10px 14px', borderRadius: 14, border: '2.5px solid var(--ink)',
-      background: disabled ? 'transparent' : 'var(--ink)', color: disabled ? dim(45) : 'var(--paper)',
+      ...rounded(17, 900), width: '100%', minHeight: 50, padding: '10px 14px', borderRadius: 14, border: '1px solid var(--line)',
+      background: disabled ? 'var(--panel2)' : 'var(--ink)', color: disabled ? dim(45) : 'var(--paper)',
       borderColor: disabled ? dim(30) : 'var(--ink)',
     }}>{children}</button>
   )
@@ -84,7 +84,7 @@ function SeatChip({ i, s, selected, onClick }: { i: number; s: MvpSeat; selected
   return (
     <button onClick={onClick} style={{
       display: 'flex', alignItems: 'center', gap: 8, padding: '7px 9px', borderRadius: 14, minWidth: 0, textAlign: 'left',
-      border: '2.5px solid var(--ink)', background: selected ? 'var(--ink)' : 'transparent', color: selected ? 'var(--paper)' : 'var(--ink)',
+      background: selected ? 'var(--ink)' : 'var(--panel2)', color: selected ? 'var(--paper)' : 'var(--ink)',
     }}>
       <span style={{ ...rounded(16, 900), width: 22, textAlign: 'center', flexShrink: 0 }}>{i + 1}</span>
       {s.role?.icon ? <CachedImage url={s.role.icon} size={28} /> : null}

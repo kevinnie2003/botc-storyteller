@@ -1,4 +1,4 @@
-// 整局记录，对应 SubViews/conversation/ConversationView.swift；存长图对应 SaveConversation.swift 的 exportGameLog
+// 整局记录，能存成长图
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Character, GameLogEntry } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
@@ -45,7 +45,7 @@ function SeatFilter({ count, seat, onPick, compact = false }: { count: number; s
   const size = compact ? 34 : 38
   const chip = (on: boolean): React.CSSProperties => ({
     ...rounded(compact ? 15 : 17, 800), flexShrink: 0, minWidth: size, height: size, padding: '0 10px', borderRadius: size / 2,
-    border: '2px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+    background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
   })
   return (
     <div className="scroll-hidden" style={{ flexShrink: 0, overflowX: 'auto', borderBottom: '2px solid color-mix(in srgb, var(--ink) 25%, transparent)' }}>
@@ -161,7 +161,7 @@ function ConversationView() {
             </div>
           </div>
           {/* 底栏：谁说的、说了什么、记下（只记进记录） */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '3px solid var(--ink)', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderTop: '1px solid var(--line)', flexShrink: 0 }}>
             {showPicker ? <div style={{ flexShrink: 0, maxWidth: '38%', height: 44, display: 'flex', alignItems: 'center', padding: '0 4px', ...stroke(2.5, 12) }}>
               <MenuPicker options={options} value={currentSelection} onChange={setCurrentSelection} tint="var(--ink)" style={{ width: '100%' }} />
             </div> : null}
@@ -182,7 +182,7 @@ function ConversationView() {
               disabled={inputText === ''}
               style={{
                 height: 44, padding: '0 14px', borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5,
-                ...rounded(16, 900), border: '2.5px solid var(--ink)', color: 'var(--ink)', opacity: inputText === '' ? 0.35 : 1,
+                ...rounded(16, 900), border: '1px solid var(--line)', color: 'var(--ink)', opacity: inputText === '' ? 0.35 : 1,
               }}
             >
               <SFIcon name="pencil" size={16} weight="bold" />

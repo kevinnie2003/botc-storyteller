@@ -1,4 +1,4 @@
-// 设置、存档、开始页共用的小组件，对应 iPad 版 Settings/STStyle.swift
+// 设置、说书记录、开始页共用的小组件
 import { SFIcon } from './SFIcon'
 import { useCompact } from './compact'
 import { t } from '../i18n'
@@ -34,30 +34,17 @@ export const rounded = (size: number, weight: number | string = 400): React.CSSP
 export const mono = (size: number, weight: number | string = 400): React.CSSProperties => ({
   fontFamily: size >= DISPLAY_FROM ? 'var(--font-mono-display)' : 'var(--font-mono)', fontSize: size, fontWeight: cjkWeight(weight),
 })
-/** SwiftUI 字重：.semibold 600 .bold 700 .heavy 800 .black 900 */
+/** 字重：600 半粗、700 粗、800 特粗、900 最粗 */
 
+/** 一组设置（2026-12-19 改版，和设置页的分组一样）：小标题，下面一块圆角底，没有描边 */
 export function STSection({ title, children }: { title: string; children: React.ReactNode }) {
   const compact = useCompact()
-  // 手机上标题和框里的留白都小一号
-  if (compact) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-        <div style={rounded(20, 900)}>{title}</div>
-        <div style={{
-          display: 'flex', flexDirection: 'column', gap: 18, padding: 13, minWidth: 0,
-          background: 'var(--paper)', borderRadius: 16, border: '3px solid var(--ink)',
-        }}>
-          {children}
-        </div>
-      </div>
-    )
-  }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={rounded(24, 900)}>{title}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
+      <div style={{ ...rounded(compact ? 13.5 : 14.5, 800), color: 'var(--muted)', padding: '0 4px' }}>{title}</div>
       <div style={{
-        display: 'flex', flexDirection: 'column', gap: 22, padding: 17, /* 20 - 描边 3 */
-        background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+        display: 'flex', flexDirection: 'column', gap: compact ? 16 : 20, padding: compact ? 14 : 18, minWidth: 0,
+        background: 'var(--paper)', borderRadius: 16,
       }}>
         {children}
       </div>
@@ -102,8 +89,8 @@ export function STChoice({ selected, onClick, children, disabled, style }: {
       disabled={disabled}
       style={{
         color: selected ? 'var(--paper)' : 'var(--ink)',
-        background: selected ? 'var(--ink)' : 'transparent',
-        padding: '7.5px 13.5px', borderRadius: 14, border: '2.5px solid var(--ink)', /* 10/16 - 描边 2.5 */
+        background: selected ? 'var(--ink)' : 'var(--panel2)',
+        padding: '8px 14px', borderRadius: 12,
         transition: 'background .15s, color .15s', opacity: disabled ? 0.4 : 1,
         ...style,
       }}
@@ -149,7 +136,7 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
           padding: '8px 14px', textAlign: 'left',
           color: filled ? 'var(--paper)' : 'var(--ink)',
           background: filled ? 'var(--ink)' : 'var(--paper)',
-          borderRadius: 16, border: '3px solid var(--ink)',
+          borderRadius: 16,
           ...style,
         }}
       >
@@ -169,7 +156,7 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
         padding: '9px 17px', textAlign: 'left', /* 12/20 - 描边 3 */
         color: filled ? 'var(--paper)' : 'var(--ink)',
         background: filled ? 'var(--ink)' : 'var(--paper)',
-        borderRadius: 18, border: '3px solid var(--ink)',
+        borderRadius: 18,
         ...style,
       }}
     >
@@ -207,7 +194,7 @@ export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { tit
   )
 }
 
-/** 粗黑描边的圆角框，很多面板都这样。注意：SwiftUI 的描边不占尺寸，CSS 的 border 占，内边距要减掉描边宽度 */
+/** 圆角框，很多面板都这样（2026-12-19 起是细线，不再是粗黑框） */
 export const panel = (radius = 10, line = 3): React.CSSProperties => ({
-  background: 'var(--mainbg)', borderRadius: radius, border: `${line}px solid var(--ink)`, overflow: 'hidden',
+  background: 'var(--mainbg)', borderRadius: radius, border: line ? '1px solid var(--line)' : 'none', overflow: 'hidden',
 })

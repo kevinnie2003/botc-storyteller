@@ -106,13 +106,25 @@ const waitIcons = (p) => p.waitForFunction(`(${unloaded})().length === 0`, null,
   .catch(async () => console.log('  （有图标没加载出来）', (await p.evaluate(`(${unloaded})()`)).join(' ')))
 const snap = async (p, opts) => { await waitIcons(p); await p.waitForTimeout(300); return p.screenshot(opts) }
 const step = async (name, fn) => { try { await fn(); console.log('ok', name) } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]) } }
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: 'chrome', headless: true })
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
   await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }
 const st = await ctx(1180, 820)
+// 开始页的剧本封面：本地中转的剧本库是空的，从线上剧本库取三份官方剧本的目录信息（只读），记成最近用过、收藏
+{
+  const shelf = ['0n1p4e4l3x5o', '6l730a4r6z4j', '2f3d2i6p732r']
+  const list = await fetch(process.env.LIBRARY_URL || 'https://storyteller-relay.storytellerplus.workers.dev/library').then((r) => r.json()).then((j) => j.list).catch(() => [])
+  const entries = list.filter((e) => shelf.includes(e.id))
+  if (entries.length) await st.context().addInitScript(([entries, ids, count]) => {
+    localStorage.setItem('LibraryShelfCache', JSON.stringify({ at: Date.now(), count, entries }))
+    localStorage.setItem('LibraryRecent', JSON.stringify([ids[0]]))
+    localStorage.setItem('LibraryFavorites', JSON.stringify([ids[1], ids[2]]))
+  }, [entries, shelf, list.length])
+  else console.log('  （没取到线上剧本库，开始页的封面是空的）')
+}
 await st.goto(B + '/')
 await st.waitForTimeout(1500)
 if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
@@ -474,7 +486,8 @@ await step('phone storyteller', async () => {
   await goDay(ph); await ph.waitForTimeout(1500)
   await snap(ph, { path: D + 'phone-day.png' })
   await ph.evaluate(async () => { const { setGame } = await import('/src/game/store.ts'); setGame({ showNotepad: true }) })
-  await ph.waitForTimeout(800)
+  await ph.waitForSelector('.plain-textarea', { timeout: 8000 })
+  await ph.waitForTimeout(500)
   // 记事本的大字是可编辑的 div（不是 textarea，免得 iPhone 弹联系人）
   await ph.evaluate((text) => { const el = document.querySelector('.plain-textarea'); el.focus(); document.execCommand('insertText', false, text); el.blur() }, L.notepad)
   await ph.waitForTimeout(500); await snap(ph, { path: D + 'phone-notepad.png' })

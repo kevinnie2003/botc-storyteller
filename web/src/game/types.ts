@@ -1,4 +1,4 @@
-// 和原版 iPad app（txstc55/storytellerplus 的 Structs）一一对应的数据结构，字段名保持一致，方便对照移植
+// 存档和剧本的数据结构。字段名存在用户的存档里，不要改
 
 import type { AchievementNote } from '../net/protocol'
 import type { VoteDraft } from './voting'

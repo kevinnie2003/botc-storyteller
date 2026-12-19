@@ -974,7 +974,7 @@ export function Avatar({ avatar, name, size = 38, filled = false }: { avatar?: s
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-      ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: `${size >= 50 ? 3 : 2.5}px solid var(--ink)`, color: 'var(--ink)' }),
+      ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { background: 'var(--panel2)', color: 'var(--ink)' }),
       ...rounded(size * 0.45, 900),
     }}>{[...name][0]?.toUpperCase() ?? '?'}</span>
   )

@@ -92,7 +92,7 @@ export function AchievementStats({ lists, names }: { lists: (AchievementNote[] |
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0, flexShrink: 0,
-      background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)', animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)',
+      background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)', animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)',
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <div style={{ ...rounded(18, 900), flex: 1, minWidth: 0 }}>{t('这局达成的成就')}</div>

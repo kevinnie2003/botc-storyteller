@@ -1,7 +1,8 @@
 // 剧本库（relay/src/library.ts）：大家都能搜、都能用，登录了能上传。目录一次取回来，在网页里搜（game/scriptLibrary.ts）
 import { accountAPI } from './account'
 import { relayURL } from './relay'
-import { favoriteChanges, favorites, favoritesSynced } from '../game/libraryShelf'
+import { favoriteChanges, favorites, favoritesSynced, recentScripts } from '../game/libraryShelf'
+import { sortLibrary } from '../game/librarySets'
 import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry } from '../game/scriptLibrary'
 
 export const fetchLibrary = () => accountAPI<{ list: LibraryEntry[] }>('/library').then((r) => r.list)
@@ -50,3 +51,50 @@ export const fetchMyScripts = () => accountAPI<{ ids: string[] }>('/me/library')
 export const uploadScript = (script: { name: string; author: string; items: unknown[]; tags: string[]; logo: string }) =>
   accountAPI<{ id: string; exists?: boolean }>('/me/library', { body: script })
 export const deleteMyScript = (id: string) => accountAPI<{ ok: true }>(`/me/library/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// ——— 首页的剧本封面（2026-12-19） ———
+// 整个目录有十几万字，首页不每次都取：取过目录（打开剧本库、首页一天取一次）就把首页要用的几份记在本机
+const SHELF_CACHE = 'LibraryShelfCache'
+/** 隔多久首页自己再取一次目录（剧本数、官方剧本的封面会变） */
+const SHELF_STALE = 86_400_000
+export interface ShelfCache { at: number; count: number; entries: LibraryEntry[] }
+
+export function cachedShelf(): ShelfCache | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHELF_CACHE) ?? 'null') as ShelfCache | null
+    return v && Array.isArray(v.entries) && typeof v.count === 'number' ? v : null
+  } catch { return null }
+}
+
+/** 记下首页要用的：最近用过的、收藏的，再加排在最前面的几份（官方剧本，还没用过剧本的人首页放这几份） */
+export function rememberShelf(list: LibraryEntry[]): ShelfCache {
+  const want = new Set([...recentScripts(), ...favorites()])
+  const sorted = sortLibrary(list, 'default')
+  const entries = [...sorted.slice(0, 6), ...list.filter((e) => want.has(e.id))]
+  const cache: ShelfCache = { at: Date.now(), count: list.length, entries: [...new Map(entries.map((e) => [e.id, e])).values()] }
+  try { localStorage.setItem(SHELF_CACHE, JSON.stringify(cache)) } catch { /* 存不了就下次再取 */ }
+  return cache
+}
+
+/** 首页打开时：没记过、记得太久了才去取目录 */
+export async function refreshShelf(): Promise<ShelfCache | null> {
+  const old = cachedShelf()
+  if (old && Date.now() - old.at < SHELF_STALE) return old
+  try { return rememberShelf(await fetchLibrary()) } catch { return old }
+}
+
+/** 首页那一排封面：先放最近用过的，再放收藏的，都没有就放排在最前面的几份 */
+export function shelfCovers(cache: ShelfCache | null, n = 3): { entry: LibraryEntry; label: 'recent' | 'star' | 'top' }[] {
+  if (!cache) return []
+  const byId = new Map(cache.entries.map((e) => [e.id, e]))
+  const stars = favorites()
+  const out: { entry: LibraryEntry; label: 'recent' | 'star' | 'top' }[] = []
+  const add = (id: string, label: 'recent' | 'star' | 'top') => {
+    const e = byId.get(id)
+    if (e && out.length < n && !out.some((x) => x.entry.id === id)) out.push({ entry: e, label })
+  }
+  for (const id of recentScripts()) add(id, stars.includes(id) ? 'star' : 'recent')
+  for (const id of stars) add(id, 'star')
+  for (const e of sortLibrary(cache.entries, 'default')) add(e.id, 'top')
+  return out
+}

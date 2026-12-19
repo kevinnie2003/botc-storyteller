@@ -1,4 +1,4 @@
-// 恶魔伪装：三个不在场的善良角色，点格子选角色。对应 iPad 版 SubViews/FakeCover.swift
+// 恶魔伪装：三个不在场的善良角色，点格子选角色
 import { useGame } from '../game/store'
 import { defaultCharacter } from '../game/types'
 import { openCharacterSelection } from '../game/actions'
@@ -29,7 +29,7 @@ export function FakeCover() {
               <div style={{
                 ...rounded(14, 700), color: 'var(--ink)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden',
                 textOverflow: 'ellipsis', maxWidth: '100%',
-              }}>{character.name || '\u200b' /* SwiftUI 的空 Text 也占一行高 */}</div>
+              }}>{character.name || '\u200b' /* 空着也占一行高 */}</div>
             </div>
           </div>
         )

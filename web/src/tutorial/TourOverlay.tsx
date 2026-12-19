@@ -1,5 +1,5 @@
-// 新手教程的遮罩和说明卡片，对应 iPad 版 Settings/TutorialTour.swift。
-// 要圈出来的位置用元素上的 data-tour="名字" 找（iPad 版是 .tutorialAnchor）。
+// 新手教程的遮罩和说明卡片。
+// 要圈出来的位置用元素上的 data-tour="名字" 找。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { STChoice, rounded } from '../ui/kit'
@@ -293,7 +293,7 @@ export function TourOverlay({ steps, onFinish, capture }: { steps: TourStep[]; o
       >
         <div style={{
           display: 'flex', flexDirection: 'column', gap: compact ? 8 : 12, padding: compact ? '12px 14px' : 20, background: 'var(--paper)',
-          borderRadius: 18, outline: '3px solid var(--ink)', outlineOffset: -1.5, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', color: 'var(--ink)',
+          borderRadius: 18, outline: '1px solid var(--line)', outlineOffset: -1, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', color: 'var(--ink)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{counter}</span>

@@ -1,7 +1,7 @@
-// 抽卡前给某个座位提前定好角色（例如照顾新手），对应 SpecialCare.swift
+// 抽卡前给某个座位提前定好角色（例如照顾新手）
 import { useState } from 'react'
 import type { Character } from '../game/types'
-import { teamColor } from '../game/teams'
+import { teamInk } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
 import { MobilePage } from '../mobile/MobilePage'
 import { useCompact } from '../ui/compact'
@@ -13,16 +13,19 @@ import { t } from '../i18n'
 function SpecialCareCharacterCard({ character }: { character: Character }) {
   return (
     <div style={{ padding: '5px 10px' }}>
-      <div style={{ display: 'flex', alignItems: 'stretch', width: '100%', background: 'var(--goodTextBg)', borderRadius: 20, overflow: 'hidden' }}>
-        <div style={{ padding: '0 20px', display: 'flex', alignItems: 'center' }}>
-          <CachedImage url={character.imageURL} size={60} />
+      {/* 2026-12-19 改版：浅底卡片，角色名用阵营色，左边一道阵营色 */}
+      <div style={{ display: 'flex', alignItems: 'stretch', width: '100%', background: 'var(--paper)', borderRadius: 18, overflow: 'hidden', boxShadow: `inset 4px 0 0 ${teamInk(character.team)}` }}>
+        <div style={{ padding: '0 14px 0 20px', display: 'flex', alignItems: 'center' }}>
+          <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 2px ${teamInk(character.team)}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <CachedImage url={character.imageURL} size={54} />
+          </div>
         </div>
         <div style={{
-          flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          gap: 8, background: teamColor(character.team), color: 'var(--goodTextBg)',
+          flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center',
+          gap: 4, padding: '12px 18px 12px 0', color: 'var(--ink)',
         }}>
-          <div style={{ ...rounded(20, 700), padding: '10px 20px' }}>{character.name}</div>
-          <div style={{ ...rounded(15, 600), padding: '0 20px 10px' }}>{character.ability}</div>
+          <div style={{ ...rounded(20, 800), color: teamInk(character.team) }}>{character.name}</div>
+          <div style={{ ...rounded(15, 600), lineHeight: 1.4 }}>{character.ability}</div>
         </div>
       </div>
     </div>
@@ -103,7 +106,7 @@ export function SpecialCare({ shown, merged, selectedCardIndices, specialCarePla
   }
 
   const btn: React.CSSProperties = {
-    ...rounded(20, 700), color: 'var(--ink)', padding: '7px 19px', border: '2px solid var(--ink)', borderRadius: 20, // 描边不占位置，减掉 1
+    ...rounded(20, 700), color: 'var(--ink)', padding: '7px 19px', border: '1px solid var(--line)', borderRadius: 20, // 描边不占位置，减掉 1
     margin: '20px 30px', whiteSpace: 'nowrap',
   }
 
@@ -116,7 +119,7 @@ export function SpecialCare({ shown, merged, selectedCardIndices, specialCarePla
       <div style={{
         position: 'relative', width: 600, margin: '50px 0', display: 'flex', flexDirection: 'column',
         // 描边是 overlay，不占里面的位置
-        background: 'var(--mainbg)', borderRadius: 20, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden',
+        background: 'var(--mainbg)', borderRadius: 20, outline: '1px solid var(--line)', outlineOffset: -1.5, overflow: 'hidden',
       }}>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ ...rounded(25, 700), padding: '25px 0', textAlign: 'center', flexShrink: 0 }}>{t('为{n}号玩家提前选择角色', { n: currentSelectingPlayerIndex + 1 })}</div>

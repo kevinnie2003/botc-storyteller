@@ -1,4 +1,4 @@
-// 整局记录：和 iPad 版 GameLogEntry.toString 一样的文字。logText 按写记录时的界面语言生成，存进存档
+// 整局记录的文字。logText 按写记录时的界面语言生成，存进存档
 import type { GameLogEntry, SentKind } from './types'
 import { uuid } from './uuid'
 import { t } from '../i18n'

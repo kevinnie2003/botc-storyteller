@@ -1,9 +1,11 @@
-// 整局记录的列表，对应 ConversationView.swift 里的 ConversationLogView，
-// 以及 SaveConversation.swift 里存长图用的 ConversationLogViewFixed（fixed = true）
+// 整局记录的列表，存长图时用 fixed = true 的版本
 import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
 import { deathKinds, isExile, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
-import { teamIdColor } from '../game/teams'
+import { teamIdInk } from '../game/teams'
+
+/** 浅底（2026-12-19 改版，和卡片上的标签一样） */
+const tint = (team: number) => `color-mix(in srgb, ${teamIdInk(team)} 15%, var(--paper))`
 import { rounded } from '../ui/kit'
 import { stroke, systemGreen, systemRed } from './common'
 import { t } from '../i18n'
@@ -25,8 +27,8 @@ function Num({ n, team, label }: { n: number; team: number; label?: string }) {
   const z = useSize()
   return (
     <span style={{
-      ...rounded(z.font - 1, 800), color: 'var(--goodTextBg)', minWidth: z.chip, height: z.chip, borderRadius: z.chip / 2, flexShrink: 0,
-      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: label && label.length > 2 ? '0 5px' : 0,
+      ...rounded(z.font - 1, 800), color: teamIdInk(team), minWidth: z.chip, height: z.chip, borderRadius: z.chip / 2, flexShrink: 0,
+      background: tint(team), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: label && label.length > 2 ? '0 5px' : 0,
     }}>{label ?? (n < 21 ? n : t('说'))}</span>
   )
 }
@@ -37,13 +39,13 @@ function Who({ num, name, team }: { num?: number; name: string; team: number }) 
   const hasNum = num !== undefined && num > 0 && num < 21
   return (
     <span style={{
-      ...rounded(z.font, 700), color: 'var(--goodTextBg)', height: z.chip, borderRadius: 8, flexShrink: 0,
-      background: teamIdColor(team), display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap',
+      ...rounded(z.font, 700), color: teamIdInk(team), height: z.chip, borderRadius: 8, flexShrink: 0,
+      background: tint(team), display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap',
     }}>
       {hasNum ? (
         <span style={{
           ...rounded(z.font, 800), padding: `0 ${z.pad - 1}px 0 ${z.pad}px`, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
-          borderRight: '1.5px solid color-mix(in srgb, var(--goodTextBg) 55%, transparent)',
+          borderRight: '1.5px solid color-mix(in srgb, currentColor 30%, transparent)',
         }}>{num}</span>
       ) : null}
       <span style={{ padding: `0 ${z.pad}px` }}>{shownName(name)}</span>
@@ -68,7 +70,7 @@ const strong = (text: string, color = 'var(--ink)') => <span style={{ fontWeight
 function Tag({ effect, team, from, seat }: { effect: string; team: number; from: string; seat?: number }) {
   return (
     <span>
-      {strong(effect, teamIdColor(team))}
+      {strong(effect, teamIdInk(team))}
       {from ? <span style={{ color: ink(60) }}>{t('（{who}）', { who: `${seat ? `${seat} ` : ''}${shownName(from)}` })}</span> : null}
     </span>
   )
@@ -118,7 +120,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
         </Line>
       )
     case 3: {
-      // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。原版存长图时写成了 <，最后一个座位的话会显示成说书人说的
+      // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。以前存长图时写成了 <，最后一个座位的话会显示成说书人说的
       const isPlayer = entry.messager >= 1 && entry.messager <= playerCount
       const bubble = <span style={{ minWidth: 0, padding: '4px 10px', ...stroke(2, 10) }}>{entry.message}</span>
       return isPlayer

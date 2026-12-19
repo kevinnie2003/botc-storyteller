@@ -47,7 +47,7 @@ export function MobileHeader({ title, onClose, right }: { title: React.ReactNode
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px 10px 16px', flexShrink: 0,
-      borderBottom: '3px solid var(--ink)',
+      borderBottom: '1px solid var(--line)',
     }}>
       <div style={{ ...rounded(20, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{title}</div>
       {right}
@@ -62,7 +62,7 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
       aria-label={t('关闭')}
       onClick={onClick}
       style={{
-        width: 38, height: 38, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,
+        width: 38, height: 38, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}
     >
@@ -79,7 +79,7 @@ export function HeaderButton({ icon, label, onClick, disabled }: { icon?: string
       disabled={disabled}
       style={{
         display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: label ? '0 12px' : 0, width: label ? undefined : 38,
-        justifyContent: 'center', borderRadius: 19, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
+        justifyContent: 'center', borderRadius: 19, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0,
         opacity: disabled ? 0.35 : 1, ...rounded(15, 800),
       }}
     >

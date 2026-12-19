@@ -13,7 +13,7 @@ export function YearReviewEntry() {
   const when = new Date(REVIEW_OPENS).toLocaleString(locale, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   return (
     <button onClick={openYearReview} style={{
-      display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: '3px solid var(--ink)',
+      display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)',
       background: NIGHT_SKY, color: '#f6f1e2', textAlign: 'left',
     }}>
       <span style={{ ...rounded(30, 900), color: '#f0c98a', lineHeight: 1 }}>{REVIEW_YEAR}</span>

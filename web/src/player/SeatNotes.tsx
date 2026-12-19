@@ -160,7 +160,7 @@ export function SeatNotes() {
                   {note?.icon ? (
                     <span style={{
                       position: 'absolute', left: -2, top: -2, minWidth: 20, height: 20, borderRadius: 10, padding: '0 4px',
-                      background: 'var(--ink)', color: 'var(--mainbg)', ...rounded(12, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      background: 'var(--ink)', color: 'var(--paper)', ...rounded(12, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}>{i + 1}</span>
                   ) : null}
                   {note?.note ? <span style={{ position: 'absolute', right: 0, top: 0, width: 10, height: 10, borderRadius: '50%', background: 'var(--ink)', border: '2px solid var(--paper)' }} /> : null}
@@ -191,13 +191,13 @@ export function SeatNotes() {
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
       {/* 转一格：顺时针转一个座位；我在最下面：一下转到自己在正下方，再点回到 1号在上面 */}
-      <button aria-label={t('转一格')} onClick={() => setTurn(spin + 1)} style={{ ...rounded(15, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '6px 14px', borderRadius: 999, border: '2.5px solid var(--ink)' }}>
+      <button aria-label={t('转一格')} onClick={() => setTurn(spin + 1)} style={{ ...rounded(15, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)' }}>
         <RotateCw size={16} strokeWidth={2.6} />{t('转一格')}
       </button>
       {meBottom !== null ? (
         <button onClick={() => setTurn(atBottom ? 0 : meBottom)} style={{
-          ...rounded(15, 800), padding: '6px 14px', borderRadius: 999, border: '2.5px solid var(--ink)',
-          background: atBottom ? 'var(--ink)' : 'transparent', color: atBottom ? 'var(--mainbg)' : 'var(--ink)',
+          ...rounded(15, 800), padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)',
+          background: atBottom ? 'var(--ink)' : 'var(--panel2)', color: atBottom ? 'var(--paper)' : 'var(--ink)',
         }}>{t('我在最下面')}</button>
       ) : null}
       <button
@@ -206,7 +206,7 @@ export function SeatNotes() {
           title: t('清空圆盘上的标记？'), message: t('清空后找不回来。'),
           buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('清空'), role: 'destructive', action: () => { setNotes({}); write(code, {}) } }],
         })}
-        style={{ ...rounded(15, 800), padding: '6px 14px', borderRadius: 999, border: '2.5px solid var(--ink)', opacity: marked ? 1 : 0.35 }}
+        style={{ ...rounded(15, 800), padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', opacity: marked ? 1 : 0.35 }}
       >{t('清空标记')}</button>
       </div>
       {editing >= 0 && editing < n ? (
@@ -249,7 +249,7 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
           <div style={{ ...rounded(20, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {t('{n}号', { n: seat + 1 })}{name ? ` · ${name}` : ''}
           </div>
-          <button onClick={onClose} style={{ ...rounded(15, 900), padding: '7px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('完成')}</button>
+          <button onClick={onClose} style={{ ...rounded(15, 900), padding: '7px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('完成')}</button>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {(['good', 'evil', 'unsure'] as const).map((side) => {
@@ -273,7 +273,7 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
           enterKeyHint="done"
           placeholder={t('备注，比如“报了洗衣妇，说 3 号是镇民”')}
           // 单行框是 overflow: hidden，在能滑动的竖排里会被压扁（角色多的时候），所以不让它缩
-          style={{ ...rounded(16, 700), lineHeight: 1.4, minHeight: 46, flexShrink: 0, width: '100%', padding: '10px 12px', borderRadius: 12, border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+          style={{ ...rounded(16, 700), lineHeight: 1.4, minHeight: 46, flexShrink: 0, width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         />
         {groups.length ? groups.map(([team, list]) => (
           <div key={team} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

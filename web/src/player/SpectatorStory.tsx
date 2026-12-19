@@ -10,7 +10,7 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 
 const card: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 12px', borderRadius: 16, border: '3px solid var(--ink)', background: 'var(--paper)', minWidth: 0,
+  display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 12px', borderRadius: 16, border: '1px solid var(--line)', background: 'var(--paper)', minWidth: 0,
 }
 
 function Row({ info, alive, opacity, awake }: { info: LiveOrder; alive: boolean; opacity: number; awake: boolean }) {
@@ -21,7 +21,7 @@ function Row({ info, alive, opacity, awake }: { info: LiveOrder; alive: boolean;
   return (
     <div ref={ref} style={{
       display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 12, opacity, transition: 'opacity .3s',
-      background: awake ? 'var(--ink)' : 'transparent', color: awake ? 'var(--paper)' : 'var(--ink)',
+      background: awake ? 'var(--ink)' : 'var(--panel2)', color: awake ? 'var(--paper)' : 'var(--ink)',
     }}>
       <CachedImage url={info.imageURL} size={38} />
       <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>

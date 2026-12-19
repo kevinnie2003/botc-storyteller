@@ -1,4 +1,4 @@
-// 当前游戏的快照，交给 AI 当上下文。对应 AIPrompts.swift 里的 AIGameContext 和 StoryTellerView.makeAIContext
+// 当前游戏的快照，交给 AI 当上下文
 import type { Character, GameLogEntry, GameSaveData, Jinx, Reminder } from '../game/types'
 import { useGame } from '../game/store'
 

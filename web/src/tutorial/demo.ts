@@ -1,4 +1,4 @@
-// 新手教程的演示小镇，对应 iPad 版 StoryTellerView 里“新手教程的演示小镇”那一段
+// 新手教程的演示小镇
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { defaultCharacter, type Character } from '../game/types'
@@ -181,7 +181,6 @@ function openSetup(target: SetupStep, fillBag = false) {
 function scrollTown(to: 'top' | 'setup') {
   window.setTimeout(() => {
     // 只滚卡片那一栏（scrollIntoView 会顶掉上面留给状态栏的空白，还可能带着外层一起滚）。
-    // iPad 版是 scrollTo("demo.top", .top) / scrollTo(配版按钮, .bottom)：也就是滚到最上面 / 最下面
     const el = document.querySelector<HTMLElement>('[data-tour="globalTags"]')
     let box = el?.parentElement ?? null
     while (box && !(box.scrollHeight > box.clientHeight && getComputedStyle(box).overflowY !== 'visible')) box = box.parentElement
@@ -245,8 +244,8 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('开始新的一局时，在开始页点“开始游戏”，从剧本库中搜索，或打开自己的剧本 JSON，也可以用“图片生成剧本”让 AI 识别剧本图片。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.gear', 'gear.players'], title: t('先定人数'), lines: [
-      t('点左侧的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
-      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、存档和设置。'),
+      t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
+      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
       t('玩家卡片下方有两种配版方式：'),
@@ -271,7 +270,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => openSetup('deal'), interactive: true, done: () => !game().showSetup && allDealt() },
     { targets: ['card.icon'], title: t('直接给座位换角色'), lines: [
       t('回到小镇后，每张卡片代表一个座位。'),
-      t('要更换某个座位的角色，点卡片右上角的图标，在弹出的列表中选择新角色。'),
+      t('要更换某个座位的角色，点卡片上的角色图标，在弹出的列表中选择新角色。'),
       t('弹出的面板可以点右上角的 ✕ 关闭，也可以点面板外面关闭。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
@@ -290,7 +289,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['menu.notepad'], title: t('给玩家看信息：打开记事本'), lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙，并给他三个不在场的角色作为伪装。这类信息可以用记事本拼好，举给玩家看。'),
       t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
-      t('请点左侧的记事本图标。'),
+      t('请点顶栏右边的“记事本”。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().showNotepad },
     { targets: ['notepad.panel'], title: t('给玩家看信息：拼一句话'), lines: [], prepare: () => {
       ensureStarted()
@@ -353,7 +352,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { closePanels(); setGame({ showConversation: true }) }, interactive: true, freeTaps: true,
     done: () => !game().showConversation, skipLabel: t('下一步') },
     { targets: ['vote.night'], title: t('入夜'), lines: [
-      t('一天结束时，点提名投票面板最下方的“入夜”（也可以点左上角的月亮）。右侧会换成“其他晚”的唤醒顺序。'),
+      t('一天结束时，点提名投票面板最下方的“入夜”（也可以点顶栏的月亮）。右侧会换成“其他晚”的唤醒顺序。'),
     ], prepare: () => { goDay(); closePanels(); setMobileUI({ sheetExpanded: true }) }, interactive: true, done: () => game().gameState === 3 },
     { targets: ['menu.sun'], title: t('夜里有人死了'), lines: () => [
       t('从第二夜起，恶魔每晚杀死一名玩家。恶魔选择后，给被杀的玩家加上“死亡”标签，演示中已经给{n}号加好。', { n: victimSeat() + 1 }),
@@ -364,8 +363,8 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     done: () => game().gameState === 2 },
     { targets: ['menu.gear', 'menu.exit'], title: t('存档、复盘和离开'), lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。'),
-      t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“存档”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
-      t('左下角的返回箭头回到开始页，分好角色的对局都会自动存档。多数操作之后，屏幕底部会出现“撤销”。'),
+      t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      t('左上角的返回箭头回到开始页，分好角色的对局都会自动存档。多数操作之后，屏幕底部会出现“撤销”。'),
       t('主要流程到此结束。还可以继续了解计时器、局势和相克、传奇角色、AI 说书和角色能力。'),
     ], prepare: () => closePanels(), branch: t('继续了解') },
     { targets: ['timer'], title: t('计时器'), lines: [
@@ -476,7 +475,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const openPanel: TourStep[] = [
     { targets: ['menu.gear', 'gear.room'], title: t('开房间'), lines: [
       t('让玩家用手机接收信息，需要先开一个房间。'),
-      compact ? t('请打开右上角的齿轮面板，点“开联机房间”。') : t('请打开左侧的齿轮面板，点“开联机房间”。'),
+      t('请打开右上角的齿轮面板，点“开联机房间”。'),
     ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => host().showPanel },
     // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去），圈房间号
     { targets: ['room.open', 'room.code'], title: t('开房间'), lines: () => [
@@ -531,7 +530,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     { targets: ['toasts'], title: t('玩家私信'), lines: [
       t('玩家可以随时在手机上私信说书人、申请发动能力或申请私聊。'),
       t('收到时屏幕顶部会出现一条通知，不影响其他操作，可以点“回复”，也可以稍后处理。同一名玩家连续发送的消息会合并为一条。'),
-      t('开着房间时会多出“私信”按钮（手机在底栏，电脑在左侧），红色数字是未读条数。点开后每名玩家一行，点进去即可回复。'),
+      t('开着房间时会多出“私信”按钮（手机在底栏，电脑在顶栏右边），红色数字是未读条数。点开后每名玩家一行，点进去即可回复。'),
     ], prepare: () => {
       ensureStarted(); closePanels()
       const p = game().playersAssignedCharacters
@@ -543,8 +542,8 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
     t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。'),
     t('下一局开房间时可以继续使用这个房间，玩家无需重新输入房间号。'),
-    t('齿轮面板中的“存档”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
-    compact ? t('左上角的返回箭头回到开始页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。') : t('左下角的返回箭头回到开始页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
+    t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+    t('左上角的返回箭头回到开始页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
   ], prepare: () => closePanels(), branch: t('继续了解') }
 
   const intro = byTitle(t('带你完整走一局'))
@@ -603,7 +602,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('先定人数')]: { lines: [
       t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
-      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、存档和设置。'),
+      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
     ] },
     [t('开始配版')]: { lines: [
       t('卡片下方有两种配版方式：'),
@@ -623,7 +622,7 @@ function applyPhone(steps: TourStep[]) {
       t('全部抽完后点“盖牌”，收回设备，再点“确认”回到小镇。不需要逐一抽取时，点“其余随机发”，剩下的座位一次发完。'),
     ], phoneCard: 'middle' },
     [t('直接给座位换角色')]: { lines: [
-      t('回到小镇后，每张卡片代表一个座位。点卡片右侧的图标，在弹出的列表中选择新角色即可更换。'),
+      t('回到小镇后，每张卡片代表一个座位。点卡片左边的角色图标，在弹出的列表中选择新角色即可更换。'),
       t('弹出的面板都可以点右上角的 ✕ 关闭。'),
     ] },
     [t('恶魔伪装')]: { lines: [
@@ -692,7 +691,7 @@ function applyPhone(steps: TourStep[]) {
     [t('入夜')]: { lines: [t('一天结束时，点提名投票面板最下方的“入夜”（也可以点上方的月亮）。')] },
     [t('存档、复盘和离开')]: { lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，结果和复盘会发到每名玩家的手机上。'),
-      t('齿轮面板中的“存档”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
       t('左上角的返回箭头回到开始页。多数操作之后，屏幕下方会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
     ] },
   }
@@ -716,7 +715,7 @@ function applyPhone(steps: TourStep[]) {
   }
   patch[t('直接给座位换角色')] = { lines: [
     t('回到小镇后，每张卡片代表一个座位。手机上的卡片不显示能力，点角色名即可查看。'),
-    t('要更换角色，点卡片右侧的图标，在弹出的列表中选择新角色。弹出的面板都可以点右上角的 ✕ 关闭。'),
+    t('要更换角色，点卡片左边的角色图标，在弹出的列表中选择新角色。弹出的面板都可以点右上角的 ✕ 关闭。'),
   ] }
   for (const step of steps) {
     const p = patch[step.title]

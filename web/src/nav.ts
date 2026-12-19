@@ -1,4 +1,4 @@
-// 开始页和小镇之间的切换，对应 iPad 版 ContentView 的 viewNumber / loadLast / jsonArray。
+// 开始页和小镇之间的切换。
 // 单独放一个文件：改 App.tsx 时热更新不会把这里的状态清掉
 import { create } from 'zustand'
 

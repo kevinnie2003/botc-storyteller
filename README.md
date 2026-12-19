@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" alt="说书人图标" />
+  <img src="docs/images/icon.png" width="128" alt="说书人魔典图标" />
 </p>
 
-<h1 align="center">说书人</h1>
+<h1 align="center">说书人魔典</h1>
 
 <p align="center">给线下血染钟楼说书人用的魔典工具：自带上千份剧本的剧本库，随便挑一份就能开局，也能上传自己的，或者拍张剧本图让 AI 生成。配版、发角色、管魔典、过夜晚、主持投票、记录整局，还有 AI 帮你配版、出主意和做复盘。开了“说书人联机”之后，夜里的信息可以直接发到玩家手机上。</p>
 
 <p align="center">
-  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>打开说书人</b></a>
+  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>打开说书人魔典</b></a>
   &nbsp;·&nbsp;
   <a href="https://kevinnie2003.github.io/botc-storyteller/online/"><b>玩家联机页面</b></a>
   &nbsp;·&nbsp;
@@ -168,7 +168,7 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 - 导入剧本 JSON（官方和民间格式都能读，格式不规范也尽量兼容；官方 Script Tool 导出的英文剧本只写角色 id，会从内置的英文官方角色补全），或者拍剧本图让 AI 生成。
 - 说书人配版：按人数给出各阵营数量，能处理 [+1 外来者] 这类改配置的角色，也能加重复角色。
 - 玩家抽卡、说书人直接指定或者随机分配。
-- 开始页可以开新的一局、继续上一局或者打开存档。
+- 开始页可以开新的一局、继续上一局（还没结束时），或者在“说书记录”里打开以前的局。
 
 **小镇和魔典**
 - 玩家卡片显示座位号、角色、能力和标记，可以选网格或圆桌摆法，每行几张、字号都能调。
@@ -185,10 +185,10 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 - 旅行者：牌是旅行者，或者拿着别的牌但挂着“是某某”（某某是旅行者）标记的，都按旅行者算流放；因为流放（票数过半）死了以后没有死人票，夜里死的或者白天因为别的原因死的还有。
 - 计时：本局时长、白天或夜晚的时长，另有一个可以倒计时的计时器，时间到会闪红。
 
-**记录、存档和复盘**
+**说书记录和复盘**
 - 整局自动记录，不开房间时也可以手动记下某个玩家说的话，可以存成长图。
 - 分好角色后自动存档，随时载入继续。
-- 存档页可以导出全部存档（含 AI 复盘和设置，不含 AI Key），换手机、换浏览器或换网址时再导入。
+- “说书记录”页可以导出全部存档（含 AI 复盘和设置，不含 AI Key），换手机、换浏览器或换网址时再导入。
 - 可以用 Google 账号登录（在设置里）：说书人的存档和 AI 复盘自动同步到云端，换一台设备登录就能接着带局；当玩家时登录再入座，每局的角色和输赢会记进“我的战绩”，还有胜率、连胜、提名投票、怎么死的、AI 复盘 MVP、常一起玩的人、成就徽章和说书人战绩，点开一局能再看这局的时间线和 AI 复盘。不登录也能照常使用，账号可以随时删除。
 - 复盘页按开局、第几夜、第几天排出整局记录，结束过的局会标出胜利方。
 
@@ -205,7 +205,7 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 
 ## 致谢
 
-本项目基于 [txstc55](https://github.com/txstc55) 的 [storytellerplus](https://github.com/txstc55/storytellerplus)（说书人普拉斯，iPad app）。网页版最早是从这个 app 一比一移植过来的，魔典、夜晚顺序、投票、记录这些核心功能和界面都来自原作者，在此感谢。原版 app 的 TestFlight 在[这里](https://testflight.apple.com/join/4YpHAZGE)。
+本项目最早参考 [txstc55](https://github.com/txstc55) 的 [storytellerplus](https://github.com/txstc55/storytellerplus)（说书人普拉斯，iPad app）制作，在此感谢。
 
 之前的网页版仓库是 [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus)，以前的网址会自动跳到这里。
 

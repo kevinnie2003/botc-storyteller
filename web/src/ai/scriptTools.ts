@@ -1,4 +1,4 @@
-// 剧本条目的整理：补图标、合并 AI 给的改动，以及读图前缩图。对应 AIScriptImportView.swift 里的 AIScriptTools 和 aiPrepareImage
+// 剧本条目的整理：补图标、合并 AI 给的改动，以及读图前缩图
 import { imageURLString } from '../game/loadScript'
 
 export type ScriptItem = Record<string, unknown>

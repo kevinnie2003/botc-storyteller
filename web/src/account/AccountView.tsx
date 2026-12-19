@@ -20,7 +20,7 @@ import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
 
 const field: React.CSSProperties = {
-  ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '2.5px solid var(--ink)',
+  ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '1px solid var(--line)',
   background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
 }
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -121,9 +121,9 @@ function Profile({ storyteller }: { storyteller: boolean }) {
       .finally(() => setSavingAvatar(false))
   }
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
-  const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)' }
+  const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
         <button aria-label={t('换头像')} onClick={() => setPicking(!picking)} style={{ borderRadius: '50%', flexShrink: 0, padding: 0 }}>
           <Avatar avatar={user.avatar} name={user.username} size={58} filled />

@@ -1,4 +1,4 @@
-// SwiftUI 的 .sheet（iPad 上的 page 样式）：屏幕中间一张大卡片，背后变暗。点外面不关闭，和 iPad 一样要点“完成”
+// 弹出的页面：屏幕中间一张大卡片，背后变暗。点外面不关闭，要点“完成”
 import { createPortal } from 'react-dom'
 import { useCompact } from './compact'
 

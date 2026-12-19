@@ -1,4 +1,4 @@
-// 游戏存档页，对应 iPad 版 Settings/ArchiveView.swift：每一局一张卡片，可以载入继续或复盘
+// 说书记录（以前叫游戏存档）：每一局一张卡片，可以载入继续或复盘
 import { useEffect, useRef, useState } from 'react'
 import { makeBackup, restoreBackup } from '../game/backup'
 import { backupFileName, parseBackup, type BackupFile } from '../game/backupFile'
@@ -54,7 +54,7 @@ function BackupBar({ count }: { count: number }) {
   const syncError = useSync((s) => s.error)
   const syncSkipped = useSync((s) => s.skipped)
   const chip: React.CSSProperties = {
-    ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)',
+    ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)',
     display: 'flex', alignItems: 'center', gap: 6, opacity: busy ? 0.4 : 1,
   }
 
@@ -194,7 +194,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : 28, display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
-      <STPageHeader title={t('游戏存档')} onClose={onClose} />
+      <STPageHeader title={t('说书记录')} onClose={onClose} />
       <BackupBar count={entries.length} />
       {entries.length === 0 ? (
         <div style={{
@@ -202,7 +202,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
           visibility: loaded ? 'visible' : 'hidden',
         }}>
           <SFIcon name="tray" size={44} weight="bold" />
-          <div style={rounded(22, 900)}>{t('还没有存档')}</div>
+          <div style={rounded(22, 900)}>{t('还没有说书记录')}</div>
           <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('分好角色之后会自动保存')}</div>
         </div>
       ) : (
@@ -217,9 +217,9 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
               return (
                 <div key={entry.id} style={{
                   display: 'flex', flexDirection: 'column', gap: compact ? 12 : 14, padding: compact ? 13 : 15,
-                  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
-                  // 正在进行的那一局描边粗一些（5），往里外各多出 1
-                  boxShadow: isCurrent ? '0 0 0 1px var(--ink), inset 0 0 0 1px var(--ink)' : undefined,
+                  background: 'var(--paper)', borderRadius: 18,
+                  // 正在进行的那一局：框一圈
+                  boxShadow: isCurrent ? 'inset 0 0 0 2px var(--ink)' : undefined,
                 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: compact ? 12 : 14 }}>
                     <SeatRing alive={entry.alive} size={compact ? 64 : undefined} />

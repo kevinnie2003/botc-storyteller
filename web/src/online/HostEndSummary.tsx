@@ -118,14 +118,14 @@ function mergeNotes(snapshot: (AchievementNote[] | null)[] | undefined, fresh: R
 function TimeCard({ start, end }: { start: number; end: number }) {
   // 每格至少和内容一样宽，多的地方平分（iPhone 的字体比别的宽，按比例分会截掉“钟”）；实在放不下时长换到下一行
   const item = (name: string, value: React.ReactNode, sub?: string, fit = false) => (
-    <div style={{ flex: '1 0 auto', minWidth: 'max-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: fit ? '8px 12px' : '8px 4px', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+    <div style={{ flex: '1 0 auto', minWidth: 'max-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: fit ? '8px 12px' : '8px 4px', borderRadius: 14, border: '1px solid var(--line)' }}>
       <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{name}</span>
       <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{value}</span>
       {sub ? <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap' }}>{sub}</span> : null}
     </div>
   )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ ...rounded(18, 900), flex: 1 }}>{t('游戏时间')}</span>
         <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{dayText(start)}</span>
@@ -153,13 +153,13 @@ function RatingCard({ rating, closed }: { rating: { up: number; down: number }; 
   const item = (up: boolean, n: number) => {
     const Icon = up ? ThumbsUp : ThumbsDown
     return (
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px 0', borderRadius: 14, border: '2.5px solid var(--ink)' }}>
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px 0', borderRadius: 14, border: '1px solid var(--line)' }}>
         <Icon size={22} strokeWidth={2.4} /><span style={rounded(24, 900)}>{n}</span>
       </div>
     )
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ ...rounded(18, 900), flex: 1 }}>{t('玩家评价')}</span>
         <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('匿名')}</span>

@@ -263,7 +263,7 @@ export default {
   '战绩分享图': 'Stats card',
   '我的战绩 · {date}': 'My stats · {date}',
   '成就': 'Achievements',
-  '说书人 · {site}': 'Storyteller · {site}',
+  '说书人魔典 · {site}': 'Storyteller Grimoire · {site}',
   '没改成': "Couldn't change it",
   '不计入': "Don't count",
   '带过的局': 'Games I ran',

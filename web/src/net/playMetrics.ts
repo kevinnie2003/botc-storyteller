@@ -15,7 +15,7 @@ const logsOf = (game: unknown): GameLogEntry[] => {
 }
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : [])
 
-/** 记录的时间戳：现在是毫秒，iPad 版导进来的可能是秒 */
+/** 记录的时间戳：现在是毫秒，很早的存档里可能是秒 */
 const ms = (ts: unknown) => (typeof ts === 'number' && ts > 0 ? (ts < 1e11 ? ts * 1000 : ts) : 0)
 
 /** 一局多少分钟：第一条到最后一条记录（精简过的复盘没有时间戳，就没有） */

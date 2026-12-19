@@ -9,14 +9,14 @@ import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
 import { relayURL } from '../net/relay'
 import { accountAvailable, fetchFriends, useAccount } from '../net/account'
-import { AppLogo } from '../ui/AppLogo'
-import { AccountCard } from '../account/AccountCard'
+import { AccentButton, HomeCard, HomeCardTitle, HomeHeader, HomePage, HomeRow, HomeRows } from '../ui/HomeKit'
+import { AccountChip, useLoginHint } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
 import { takeReviewLink, YearReviewHost } from '../account/yearReviewOpen'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { CompactSeatCard, ReminderChipView, secondaryColor } from '../town/SeatCardView'
-import { teamIdColor } from '../game/teams'
+import { teamIdColor, inkOf } from '../game/teams'
 import { preloadIcon } from '../ui/iconThumb'
 import { autoClearNotes, autoLock, noteEdited, setRoleLocked, useNotesEpoch, useRoleLock } from './roleLock'
 import { SFIcon } from '../ui/SFIcon'
@@ -48,8 +48,8 @@ const page: React.CSSProperties = {
 }
 const bigButton = (filled = true, disabled = false): React.CSSProperties => ({
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
-  background: filled ? 'var(--ink)' : 'transparent', color: filled ? 'var(--mainbg)' : 'var(--ink)',
-  border: '3px solid var(--ink)', opacity: disabled ? 0.35 : 1, flexShrink: 0,
+  background: filled ? 'var(--ink)' : 'var(--panel2)', color: filled ? 'var(--paper)' : 'var(--ink)',
+  border: '1px solid var(--line)', opacity: disabled ? 0.35 : 1, flexShrink: 0,
 })
 /** 说书人现在会发的几种（以前的“全员同步”“手机投票”不再显示） */
 const KINDS: string[] = ['text', 'choose', 'role', 'ask', 'grimoire']
@@ -59,16 +59,16 @@ const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据
 
 /** 座位页顶上那排按钮：图标加字 */
 const tabButton: React.CSSProperties = {
-  flex: 1, minWidth: 0, height: 38, borderRadius: 12, border: '2.5px solid var(--ink)', color: 'var(--ink)',
+  flex: 1, minWidth: 0, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, ...rounded(14, 800), whiteSpace: 'nowrap', overflow: 'hidden',
 }
 const headerButton: React.CSSProperties = {
-  width: 36, height: 36, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)',
+  width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
 }
 
 const field: React.CSSProperties = {
-  ...rounded(17, 700), width: '100%', padding: '12px 14px', borderRadius: 14, border: '3px solid var(--ink)',
+  ...rounded(17, 700), width: '100%', padding: '12px 14px', borderRadius: 14, border: '1px solid var(--line)',
   background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
 }
 
@@ -270,16 +270,16 @@ function JoinScreen() {
   const value = normalizeCode(text)
   const ready = !composing && value.length === CODE_LENGTH
   const noRelay = !relayURL()
+  const [account, setAccount] = useState(false)
+  const loginHint = useLoginHint(false)
   return (
-    <div className="dot-bg" style={{ ...page, gap: 16 }}>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'safe center', gap: 22 }}>
-      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <AppLogo size={84} player />
-        <div style={{ ...rounded(36, 900), marginTop: 8 }}>{t('说书人联机')}</div>
-        <div style={{ ...rounded(15, 600), opacity: 0.65 }}>{t('夜里用手机收说书人的信息')}</div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-        <div style={rounded(17, 800)}>{t('房间号（问说书人要）')}</div>
+    <HomePage>
+      <HomeHeader player title={t('说书人联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
+      <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={rounded(17, 900)}>{t('加入房间')}</span>
+          <span style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('房间号问说书人要，夜里用手机收说书人的信息')}</span>
+        </div>
         <input
           value={composing ? text : value}
           onChange={(e) => setText(e.target.value)}
@@ -293,21 +293,33 @@ function JoinScreen() {
           spellCheck={false}
           inputMode="text"
           className="room-code-input"
-          style={{ ...field, ...mono(30, 900), textAlign: 'center', letterSpacing: 10, padding: '12px 0' }}
+          style={{
+            ...mono(30, 900), width: '100%', height: 62, borderRadius: 13, border: 'none', outline: 'none',
+            background: 'var(--panel2)', color: 'var(--ink)', textAlign: 'center', letterSpacing: 10, padding: 0,
+          }}
         />
         {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
         {noRelay ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
-        <button style={bigButton(true, !ready)} disabled={!ready} onClick={() => joinRoom(value)}>{t('进入房间')}</button>
-        {pushState() === 'ios-install' ? (
-          <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.45, textAlign: 'center' }}>
-            {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间')}
-          </div>
-        ) : null}
-        <FriendRooms />
-      </div>
-      </div>
-      <PlayerAccountCard />
-    </div>
+        <AccentButton disabled={!ready} onClick={() => joinRoom(value)} style={{ ...rounded(17, 900), height: 50, borderRadius: 14 }}>{t('进入房间')}</AccentButton>
+      </HomeCard>
+      <FriendRooms />
+      {pushState() === 'ios-install' ? (
+        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, padding: '0 4px', flexShrink: 0 }}>
+          {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间')}
+        </div>
+      ) : null}
+      {loginHint ? (
+        <HomeRows><HomeRow first icon="person.crop.circle" title={t('登录')} sub={loginHint} onClick={() => setAccount(true)} /></HomeRows>
+      ) : null}
+      {/* 说书人走错了地方：带他去魔典 */}
+      <button onClick={() => { location.href = import.meta.env.BASE_URL }} style={{
+        ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
+      }}>
+        <SFIcon name="rectangle.and.pencil.and.ellipsis" size={17} />{t('我是说书人，打开魔典')}
+      </button>
+      <AccountView open={account} onClose={() => setAccount(false)} />
+    </HomePage>
   )
 }
 
@@ -341,19 +353,19 @@ function FriendRooms() {
   // 最近有人进出的房间放前面
   const sorted = [...rooms.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, 5)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
-      <div style={rounded(15, 800)}>{t('好友在的房间')}</div>
+    <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <HomeCardTitle title={t('好友在的房间')} />
       {sorted.map(([code, r]) => {
         const people = [...r.host, ...r.players]
         const names = people.map((f) => f.name).join(t('、'))
         return (
           <button key={code} onClick={() => joinRoom(code)} style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 16, textAlign: 'left',
-            border: '2.5px solid var(--ink)', background: 'var(--paper)', color: 'var(--ink)',
+            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 10px 12px', borderRadius: 14, textAlign: 'left',
+            background: 'var(--panel2)', color: 'var(--ink)',
           }}>
             <span style={{ display: 'flex', flexShrink: 0 }}>
               {people.slice(0, 3).map((f, i) => (
-                <span key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: '50%', boxShadow: '0 0 0 2px var(--paper)', display: 'flex' }}>
+                <span key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: '50%', boxShadow: '0 0 0 2px var(--panel2)', display: 'flex' }}>
                   <LazyAvatar avatar={f.avatar} name={f.name} size={30} />
                 </span>
               ))}
@@ -364,22 +376,11 @@ function FriendRooms() {
                 {r.host.length && !r.players.length ? t('{names} 当说书人', { names }) : r.host.length ? t('{host} 当说书人，{names} 在里面', { host: r.host.map((f) => f.name).join(t('、')), names: r.players.map((f) => f.name).join(t('、')) }) : t('{names} 在里面', { names })}
               </span>
             </span>
-            <span style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>{t('进房间')}</span>
+            <span style={{ ...rounded(14, 900), padding: '7px 13px', borderRadius: 10, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>{t('进房间')}</span>
           </button>
         )
       })}
-    </div>
-  )
-}
-
-/** 首页底下的账号卡片，点开是账号页 */
-function PlayerAccountCard() {
-  const [open, setOpen] = useState(false)
-  return (
-    <div style={{ width: '100%', maxWidth: 420, alignSelf: 'center', flexShrink: 0 }}>
-      <AccountCard onOpen={() => setOpen(true)} />
-      <AccountView open={open} onClose={() => setOpen(false)} />
-    </div>
+    </HomeCard>
   )
 }
 
@@ -392,7 +393,7 @@ function AccountLine({ when }: { when: 'seat' | 'end' }) {
   // 结算页没登录：做成一张显眼的卡片，不然玩家常常没注意到，这局就没记上（结束后才登录也能补记）
   if (!user && when === 'end') {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, padding: '12px 14px', borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, padding: '12px 14px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={rounded(17, 900)}>{t('这局还没记进战绩')}</span>
           <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{t('现在登录，就能记下这局的角色、输赢和成就')}</span>
@@ -411,7 +412,7 @@ function AccountLine({ when }: { when: 'seat' | 'end' }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
       <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)', flex: 1, minWidth: 0 }}>{text}</span>
-      <button onClick={() => setOpen(true)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', flexShrink: 0 }}>
+      <button onClick={() => setOpen(true)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>
         {user ? t('我的战绩') : t('登录')}
       </button>
       <AccountView open={open} onClose={() => setOpen(false)} />
@@ -459,7 +460,7 @@ function SeatScreen() {
           <div style={rounded(22, 900)}>{t('房间 {code}', { code })}</div>
           <StatusDot />
         </div>
-        <button onClick={() => leaveRoom()} style={{ ...rounded(15, 800), padding: '8px 14px', borderRadius: 999, border: '2.5px solid var(--ink)' }}>{t('换房间')}</button>
+        <button onClick={() => leaveRoom()} style={{ ...rounded(15, 800), padding: '8px 14px', borderRadius: 999, border: '1px solid var(--line)' }}>{t('换房间')}</button>
       </div>
       {!room ? (
         <div style={{ ...rounded(16, 600), opacity: 0.7, textAlign: 'center', marginTop: 40 }}>{t('正在进入房间…')}</div>
@@ -495,7 +496,7 @@ function SeatScreen() {
                     onClick={() => (canShare ? askShare(i, s.name || t('有人')) : pick(i))}
                     style={{
                       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                      height: 72, borderRadius: 16, border: canShare ? '3px dashed var(--ink)' : '3px solid var(--ink)', color: 'var(--ink)',
+                      height: 72, borderRadius: 16, border: canShare ? '1.5px dashed var(--muted)' : '1px solid var(--line)', color: 'var(--ink)',
                       background: !open || canShare ? 'transparent' : 'var(--paper)', opacity: !open ? 0.4 : named ? 1 : 0.6,
                     }}
                   >
@@ -560,7 +561,7 @@ function WatchScreen() {
         {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
         {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
-        {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0 }}>{t('入座')}</button>}
+        {ended ? <ExitRoomButton /> : <button onClick={stopWatching} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('入座')}</button>}
       </div>
       {!ended ? <TimerBar /> : null}
       <NextRoomBar />
@@ -687,7 +688,7 @@ function WatchChatPage({ onClose }: { onClose: () => void }) {
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m)}</span> : null}
                 <span className="selectable-text" style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                  background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                  background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)',
                 }}>{m.text}</span>
               </div>
             </Fragment>
@@ -697,7 +698,7 @@ function WatchChatPage({ onClose }: { onClose: () => void }) {
       {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
-        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
   )
@@ -724,7 +725,7 @@ function RateHost() {
         style={{
           opacity: (closed || done) && !on ? 0.4 : 1,
           flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14,
-          border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
+          background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
         }}
       >
         <Icon size={20} strokeWidth={2.4} /><span style={rounded(16, 800)}>{up ? t('赞') : t('踩')}</span>
@@ -732,7 +733,7 @@ function RateHost() {
     )
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '3px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
       {closed ? (done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div> : null)
         : done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div>
@@ -810,7 +811,7 @@ function SeatedScreen() {
     <div style={{ ...page, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{
-          width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,
+          width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900),
         }}>{seat + 1}</div>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
@@ -1024,8 +1025,8 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
                   style={{
                     position: 'relative',
                     height: 70, borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-                    border: '3px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
-                    outline: i === mySeat ? '2px dashed var(--ink)' : 'none', outlineOffset: 3,
+                    background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
+                    outline: i === mySeat ? '1.5px dashed var(--muted)' : 'none', outlineOffset: 3,
                     opacity: off ? 0.2 : alive[i] === false && !on ? 0.55 : 1,
                   }}
                 >
@@ -1057,7 +1058,7 @@ function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: Roo
                       onClick={() => pickRole(c.name)}
                       style={{
                         position: 'relative', minHeight: 86, padding: '6px 4px', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                        border: '2.5px solid var(--ink)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)',
+                        background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
                       }}
                     >
                       {c.imageURL ? <CachedImage url={c.imageURL} size={44} /> : null}
@@ -1110,7 +1111,7 @@ function ParkedBar({ m, onOpen }: { m: RoomMessage; onOpen: () => void }) {
   return (
     <button onClick={onOpen} style={{
       display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', borderRadius: 14, flexShrink: 0, textAlign: 'left',
-      background: 'var(--ink)', color: 'var(--mainbg)',
+      background: 'var(--ink)', color: 'var(--paper)',
     }}>
       <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0, lineHeight: 1.3 }}>{what}</span>
       <span style={{ ...rounded(15, 900), flexShrink: 0 }}>{t('接着选')}</span>
@@ -1218,14 +1219,18 @@ function OffTableNote() {
 }
 
 function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
-  const color = teamColor[role.team] ?? 'var(--neutralTeam)'
+  // 2026-12-19 改版：浅浅的阵营色底，一圈阵营色细框，角色名用阵营色
+  const ink = inkOf(teamColor[role.team] ?? 'var(--neutralTeam)')
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '20px 16px', borderRadius: 22, background: color, color: 'var(--goodTextBg)' }}>
-      <div style={{ width: 96, height: 96, borderRadius: '50%', background: 'var(--goodTextBg)' }}>
-        <CachedImage url={role.imageURL} size={96} />
+    <div style={{
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '20px 16px', borderRadius: 22,
+      background: `color-mix(in srgb, ${ink} 12%, var(--paper))`, boxShadow: `inset 0 0 0 2px ${ink}`, color: 'var(--ink)',
+    }}>
+      <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 2px ${ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <CachedImage url={role.imageURL} size={90} />
       </div>
-      <div style={rounded(30, 900)}>{role.name}</div>
-      <div style={{ ...rounded(14, 800), opacity: 0.8 }}>{teamName[role.team] ?? ''}</div>
+      <div style={{ ...rounded(30, 900), color: ink }}>{role.name}</div>
+      <div style={{ ...rounded(14, 800), color: ink }}>{teamName[role.team] ?? ''}</div>
       <div style={{ ...rounded(16, 600), lineHeight: 1.4, textAlign: 'center' }}>{role.ability}</div>
     </div>
   )
@@ -1282,8 +1287,8 @@ function RoleHold({ role, label = t('长按查看我的角色'), lockable = fals
           aria-label={locked ? t('解锁身份') : t('锁住身份')}
           onClick={() => setRoleLocked(!locked)}
           style={{
-            width: 58, flexShrink: 0, borderRadius: 16, border: '3px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: locked ? 'var(--ink)' : 'transparent', color: locked ? 'var(--mainbg)' : 'var(--ink)',
+            width: 58, flexShrink: 0, borderRadius: 16, border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: locked ? 'var(--ink)' : 'var(--panel2)', color: locked ? 'var(--paper)' : 'var(--ink)',
           }}
         >
           <SFIcon name={locked ? 'lock' : 'lock.open'} size={24} weight="bold" />
@@ -1340,7 +1345,7 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
           <div style={rounded(22, 900)}>{t('魔典')}</div>
           <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，关闭后收回')}</div>
         </div>
-        <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)' }}>{t('看完了')}</button>
+        <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('看完了')}</button>
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <GrimoireGrid grimoire={grimoire} />
@@ -1461,7 +1466,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
     <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
       <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-        ...(pending ? { border: '2px dashed var(--ink)', color: 'var(--ink)' } : !mine ? { border: '2px solid var(--ink)', color: 'var(--ink)' } : { border: '2px solid var(--ink)', background: 'var(--ink)', color: 'var(--mainbg)' }),
+        ...(pending ? { border: '1.5px dashed var(--muted)', color: 'var(--ink)' } : !mine ? { border: '1px solid var(--line)', color: 'var(--ink)' } : { border: '1px solid var(--line)', background: 'var(--ink)', color: 'var(--paper)' }),
       }}>{body}</span>
       {state ? <span style={note}>{state}</span> : null}
     </div>
@@ -1486,7 +1491,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('想和说书人说的话')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
-        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
   )
@@ -1503,7 +1508,7 @@ function PlayersPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('玩家列表')}</div>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
@@ -1556,7 +1561,7 @@ function PlayersList() {
               {/* 没人坐的座位（没人用手机）：号码空心虚线圈，名字处淡淡写“空座位”，和真的昵称分开 */}
               <span style={{
                 width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-                ...(s.taken ? { background: 'var(--ink)', color: 'var(--mainbg)' } : { border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
+                ...(s.taken ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
                 ...rounded(19, 900),
               }}>{i + 1}</span>
               {/* 登录了、挑了头像的人，名字前面放他的头像 */}
@@ -1689,8 +1694,9 @@ function EndView() {
         onClick={() => { if (won) setReplay((r) => r + 1) }}
         style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '18px 12px', borderRadius: 20, flexShrink: 0,
-          background: won ? color : 'transparent', color: won ? 'var(--goodTextBg)' : 'var(--ink)',
-          border: won ? 'none' : '3px solid var(--ink)', animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)',
+          // 2026-12-19 改版：赢了是浅浅的阵营色底、阵营色粗框和字，不再是整块饱和色
+          background: won ? `color-mix(in srgb, ${inkOf(color)} 14%, var(--paper))` : 'transparent', color: won ? inkOf(color) : 'var(--ink)',
+          border: won ? 'none' : '1px solid var(--line)', boxShadow: won ? `inset 0 0 0 2.5px ${inkOf(color)}` : undefined, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)',
         }}
       >
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
@@ -1740,7 +1746,7 @@ function NextRoomBar() {
 function ExitRoomButton() {
   const seated = usePlayer((s) => s.seat >= 0)
   return (
-    <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--mainbg)', border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => showAlert({
+    <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => showAlert({
       title: t('退出房间？'), message: seated ? t('座位会空出来，回到输入房间号的页面。') : t('回到输入房间号的页面。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出'), role: 'destructive', action: () => leaveRoom(true) }],
     })}>{t('退出房间')}</button>
@@ -1858,12 +1864,12 @@ function IntroSheet({ onClose }: { onClose: () => void }) {
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>
       <div role="dialog" aria-label={t('使用说明')} className="scroll-hidden" style={{
         width: 380, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 22,
-        border: '3px solid var(--ink)', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, animation: 'st-pop .25s ease-out',
+        border: '1px solid var(--line)', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, animation: 'st-pop .25s ease-out',
       }}>
         <div style={rounded(22, 900)}>{t('怎么用')}</div>
         {rows.map(([icon, title, text]) => (
           <div key={title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <span style={{ width: 32, height: 32, borderRadius: '50%', border: '2.5px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <span style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <SFIcon name={icon} size={16} />
             </span>
             <div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
@@ -1902,7 +1908,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
         {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存不下了')}</span> : null}
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
@@ -1914,7 +1920,7 @@ function NotesPage({ onClose }: { onClose: () => void }) {
         style={{ ...field, flex: 1, minHeight: 0, lineHeight: 1.5 }}
       />
       <button
-        style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, border: '2.5px solid var(--ink)', opacity: text ? 1 : 0.35, flexShrink: 0 }}
+        style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, border: '1px solid var(--line)', opacity: text ? 1 : 0.35, flexShrink: 0 }}
         disabled={!text}
         onClick={() => {
           // 先收起键盘再弹确认框：iPhone 上键盘开着时弹窗，关掉后页面可能卡在半截
@@ -2021,8 +2027,8 @@ function GroupAskPage({ onClose }: { onClose: () => void }) {
           const on = picked.includes(i)
           return (
             <button key={i} onClick={() => toggle(i)} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '10px 6px', borderRadius: 14, border: '2.5px solid var(--ink)',
-              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : 'var(--ink)', minWidth: 0,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '10px 6px', borderRadius: 14, border: '1px solid var(--line)',
+              background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)', minWidth: 0,
             }}>
               <span style={rounded(18, 900)}>{t('{n}号', { n: i + 1 })}</span>
               <span style={{ ...rounded(13, 700), opacity: x.name ? 0.85 : 0.5, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.name || t('还没人坐')}</span>
@@ -2045,11 +2051,11 @@ function GroupAskStatus() {
   if (!ask) return null
   const names = ask.seats.map((x) => (seats?.[x]?.name ? t('{n}号 {name}', { n: x + 1, name: seats[x].name }) : t('{n}号', { n: x + 1 }))).join(t('、'))
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)', background: 'var(--paper)', flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={{ ...rounded(14, 800), flex: 1, minWidth: 0, lineHeight: 1.4 }}>
         {ask.declined ? t('说书人没有同意拉群：{names}', { names }) : t('已申请拉群：{names}。等说书人同意', { names })}
       </div>
-      <button onClick={() => { clearGroupAsk() }} style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}>
+      <button onClick={() => { clearGroupAsk() }} style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>
         {ask.declined ? t('知道了') : t('撤回')}
       </button>
     </div>
@@ -2058,7 +2064,7 @@ function GroupAskStatus() {
 
 function CloseButton({ onClick }: { onClick: () => void }) {
   return (
-    <button aria-label={t('关闭')} onClick={onClick} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <button aria-label={t('关闭')} onClick={onClick} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
       <SFIcon name="xmark" size={22} weight="bold" />
     </button>
   )
@@ -2067,7 +2073,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 /** 群聊页右上角“拉群”：选人发给说书人，同意了才建 */
 function AskGroupButton({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{ ...rounded(15, 900), height: 40, padding: '0 14px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+    <button onClick={onClick} style={{ ...rounded(15, 900), height: 40, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
       <SFIcon name="plus" size={15} weight="bold" />{t('拉群##申请')}
     </button>
   )
@@ -2139,8 +2145,8 @@ function GroupPage({ onClose }: { onClose: () => void }) {
         <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>
           {groups.map((x) => (
             <button key={x.id} onClick={() => setCurrent(x.id)} style={{
-              ...rounded(15, 900), padding: '5px 12px', borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0, whiteSpace: 'nowrap',
-              background: x.id === g.id ? 'var(--ink)' : 'transparent', color: x.id === g.id ? 'var(--mainbg)' : 'var(--ink)',
+              ...rounded(15, 900), padding: '5px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap',
+              background: x.id === g.id ? 'var(--ink)' : 'var(--panel2)', color: x.id === g.id ? 'var(--paper)' : 'var(--ink)',
             }}>{groupTitle(x)}{unread[x.id] && x.id !== g.id ? ` · ${unread[x.id]}` : ''}</button>
           ))}
         </div>
@@ -2166,7 +2172,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{mate ? m.by : who(m.from, m.by)}</span> : null}
               <span className="selectable-text" style={{
                 ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--mainbg)' : 'var(--ink)', border: '2px solid var(--ink)',
+                background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)',
               }}>{m.text}</span>
             </div>
             </Fragment>
@@ -2176,7 +2182,7 @@ function GroupPage({ onClose }: { onClose: () => void }) {
       {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
-        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--mainbg)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
+        <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
       {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
     </div>

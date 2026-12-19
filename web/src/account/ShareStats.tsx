@@ -99,7 +99,7 @@ export function ImagePreview({ image, name, title, shareTitle, onClose }: { imag
         {message ? <span style={{ ...rounded(14, 700), color: dim(60) }}>{message}</span> : null}
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 18 }}>
-        {url ? <img src={url} alt={title} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, border: '2px solid var(--ink)' }} /> : null}
+        {url ? <img src={url} alt={title} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, border: '1px solid var(--line)' }} /> : null}
       </div>
     </div>
   )

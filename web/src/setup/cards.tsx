@@ -1,42 +1,50 @@
-// 配版用的卡牌正反面（CardFront.swift / CardBack.swift）和几个共用的小东西
+// 配版用的卡牌正反面和几个共用的小东西
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { CachedImage } from '../ui/CachedImage'
+import { inkOf } from '../game/teams'
 import { rounded } from '../ui/kit'
 
-/**
- * 卡牌的框：200×300 的底色，上面叠两圈圆角描边（SwiftUI 的 stroke 骑在边线上，一半在外一半在里）：
- * 14 宽的底色描边、4 宽的白色描边，圆角都是 10。
- *
- * dim：SwiftUI 的 .opacity 不会先把整张牌合成再变透明，而是每一层各自变透明再叠起来。
- * 所以变淡的牌上，白圈里面那一圈（底色 + 底色描边叠了两层）会更深，外面那半圈描边更浅。这里每层分别加透明度来还原
- */
+/** 牌变淡（没选中的牌） */
 const layer = (dim: number): React.CSSProperties => ({ opacity: dim, transition: 'opacity .3s ease-in-out' })
 
-function CardFrame({ color, children, dim = 1 }: { color: string; children: React.ReactNode; dim?: number }) {
+/** 一张牌（2026-12-19 改版）：浅浅的阵营色底，一圈阵营色细框，不再是粗色边加白圈 */
+function CardFrame({ color, children, dim = 1, selected }: { color: string; children: React.ReactNode; dim?: number; selected?: boolean }) {
+  const ink = inkOf(color)
+  // 选牌页（selected 有值）：没选的是素净的灰卡，选中的才有阵营色底、粗框和右上角的勾
+  const off = selected === false
   return (
-    <div style={{ position: 'relative', width: 200, height: 300, flexShrink: 0 }}>
-      <div style={{ position: 'absolute', inset: 0, background: color, ...layer(dim) }} />
+    <div style={{
+      position: 'relative', width: 200, height: 300, flexShrink: 0, borderRadius: 22, overflow: 'hidden',
+      background: off ? 'var(--paper)' : `color-mix(in srgb, ${ink} 20%, var(--paper))`,
+      boxShadow: off ? 'inset 0 0 0 2px var(--line)' : `inset 0 0 0 ${selected ? 6 : 3}px ${ink}, 0 4px 14px rgba(0,0,0,0.12)`,
+      transition: 'background .2s, box-shadow .2s',
+      ...layer(dim),
+    }}>
       {children}
-      <div style={{ position: 'absolute', inset: -7, border: `14px solid ${color}`, borderRadius: 17, pointerEvents: 'none', ...layer(dim) }} />
-      <div style={{ position: 'absolute', inset: -2, border: '4px solid #fff', borderRadius: 12, pointerEvents: 'none', ...layer(dim) }} />
+      {selected ? (
+        <div style={{ position: 'absolute', top: 14, right: 14, width: 44, height: 44, borderRadius: '50%', background: ink, color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </div>
+      ) : null}
     </div>
   )
 }
 
-export function CardFront({ character, cardColor, dim = 1 }: { character: Character; cardColor: string; dim?: number }) {
+export function CardFront({ character, cardColor, dim = 1, selected }: { character: Character; cardColor: string; dim?: number; selected?: boolean }) {
+  const ink = inkOf(cardColor)
+  const off = selected === false
   return (
-    <CardFrame color={cardColor} dim={dim}>
+    <CardFrame color={cardColor} dim={dim} selected={selected}>
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%', height: '100%' }}>
-        <div style={{ position: 'relative', marginTop: 20, width: 140, height: 140, flexShrink: 0 }}>
-          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--goodTextBg)', ...layer(dim) }} />
-          <div style={{ position: 'relative', ...layer(dim) }}><CachedImage url={character.imageURL} size={140} /></div>
+        <div style={{ marginTop: 26, width: 136, height: 136, flexShrink: 0, borderRadius: '50%', background: 'var(--disc)', boxShadow: off ? 'none' : `inset 0 0 0 2px ${ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <CachedImage url={character.imageURL} size={124} />
         </div>
         <div style={{
-          flex: 1, alignSelf: 'stretch', padding: '0 10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flex: 1, alignSelf: 'stretch', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center',
           minHeight: 0,
         }}>
-          <div style={{ ...rounded(35, 700), color: 'var(--goodTextBg)', textAlign: 'center', ...layer(dim) }}>{character.name}</div>
+          <div style={{ ...rounded(32, 800), color: off ? 'var(--muted)' : ink, textAlign: 'center' }}>{character.name}</div>
         </div>
       </div>
     </CardFrame>
@@ -45,17 +53,16 @@ export function CardFront({ character, cardColor, dim = 1 }: { character: Charac
 
 const cardBackURL = `${import.meta.env.BASE_URL}card_back.png`
 
-/** 卡背：问号图当遮罩，涂成 goodTextBg（.renderingMode(.template)），底色是阵营色 */
+/** 卡背：问号图当遮罩，涂成阵营色 */
 export function CardBack({ cardColor, dim = 1 }: { cardColor: string; dim?: number }) {
   return (
     <CardFrame color={cardColor} dim={dim}>
       <div style={{
-        position: 'absolute', inset: 0, background: 'var(--goodTextBg)',
+        position: 'absolute', inset: 14, background: inkOf(cardColor),
         WebkitMaskImage: `url(${cardBackURL})`, maskImage: `url(${cardBackURL})`,
         WebkitMaskSize: 'contain', maskSize: 'contain',
         WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
         WebkitMaskPosition: 'center', maskPosition: 'center',
-        ...layer(dim),
       }} />
     </CardFrame>
   )
@@ -67,7 +74,7 @@ export const cardColorOf = (team: string, fallback = 'var(--townsfolk)') =>
     : team === 'townsfolk' ? 'var(--townsfolk)' : fallback
 
 /**
- * SwiftUI-Flow 的 HFlow：一行排满换行，间距用系统默认的 8。
+ * 一行排满换行，间距默认 8。
  * center：每一行各自居中（horizontalAlignment: .center）。
  * 默认（.leading）时，HFlow 的宽度只包住最宽的那一行，放在居中的 VStack 里整块居中、行内靠左。
  * CSS 的换行 flex 做不到“包住内容”，所以量一下子元素的宽度自己算
@@ -124,11 +131,11 @@ export function HFlow({ center, children, style, ...rest }: {
 
 /**
  * 配版页的方角描边按钮：mainbg 底、圆角 10。
- * SwiftUI 的描边骑在边线上不占地方，CSS 的 border 占地方，所以内边距减掉半条线，外框大小和 iPad 一样
+ * CSS 的 border 占地方，所以内边距减掉半条线，外框大小不变
  */
 export const boxButton = (size: number, padH: number, padV: number, line: number): React.CSSProperties => ({
   ...rounded(size, 700), color: 'var(--ink)', padding: `${padV - line / 2}px ${padH - line / 2}px`, background: 'var(--mainbg)',
-  border: `${line}px solid var(--ink)`, borderRadius: 10, whiteSpace: 'nowrap', flexShrink: 0,
+  border: line ? '1px solid var(--line)' : 'none', borderRadius: 10, whiteSpace: 'nowrap', flexShrink: 0,
 })
 
 /** SF Symbol plus.circle.fill：实心圆，中间的加号是镂空的 */
@@ -146,7 +153,7 @@ export function PlusCircleFill({ size, color = 'var(--ink)' }: { size: number; c
   )
 }
 
-/** 出现时淡入、消失时淡出再卸载（SwiftUI 的 if + 动画），返回要不要渲染、现在是不是显示 */
+/** 出现时淡入、消失时淡出再卸载，返回要不要渲染、现在是不是显示 */
 export function usePresence(open: boolean, ms: number) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)

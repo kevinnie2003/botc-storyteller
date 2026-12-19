@@ -108,7 +108,7 @@ export function ReviewTimeline({ game, names }: { game: GameSaveData; names?: st
   return (
     <>
       {/* 座位一行左右滑 */}
-      <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
+      <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '1px solid var(--line)', flexShrink: 0 }}>
         <div style={{ display: 'flex', gap: 4, padding: 8, width: 'max-content' }}>
           {game.playersAssignedCharacters.map((c, i) => {
             const isAlive = i < game.playersIsAlive.length ? game.playersIsAlive[i] : true
@@ -136,14 +136,14 @@ export function ReviewTimeline({ game, names }: { game: GameSaveData; names?: st
           })}
         </div>
       </div>
-      <div style={{ background: 'var(--paper)', borderRadius: 16, border: '3px solid var(--ink)', flexShrink: 0 }}>
+      <div style={{ background: 'var(--paper)', borderRadius: 16, border: '1px solid var(--line)', flexShrink: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 13, alignItems: 'flex-start' }}>
           {ReviewBuilder.segments(game.allLogs).map((segment) => (
             <div key={segment.id} style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-start', width: '100%' }}>
               <div style={{
                 ...rounded(17, 900), display: 'flex', alignItems: 'center', gap: 6,
                 color: segment.isNight ? 'var(--paper)' : 'var(--ink)', background: segment.isNight ? 'var(--ink)' : 'var(--paper)',
-                padding: '4px 11px', borderRadius: 999, border: '2px solid var(--ink)',
+                padding: '4px 11px', borderRadius: 999, border: '1px solid var(--line)',
               }}>
                 <SFIcon name={segment.isNight ? 'moon.fill' : segment.isStart ? 'flag.fill' : 'sun.max.fill'} size={17} weight="black" />
                 <span>{segment.title}</span>
@@ -175,8 +175,8 @@ export function EndedBadge({ winner, size = 14 }: { winner?: string; size?: numb
   return (
     <span style={{
       ...rounded(size, 900), display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', whiteSpace: 'nowrap',
-      padding: '2px 10px', borderRadius: 999, color: 'var(--goodTextBg)',
-      background: winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)',
+      padding: '2px 10px', borderRadius: 999, color: winner === 'evil' ? 'var(--inkDemon)' : 'var(--inkTownsfolk)',
+      background: `color-mix(in srgb, ${winner === 'evil' ? 'var(--inkDemon)' : 'var(--inkTownsfolk)'} 15%, var(--paper))`,
     }}>
       <SFIcon name="flag.fill" size={size - 1} weight="black" />
       {winner === 'evil' ? t('已结束 · 邪恶阵营胜利') : t('已结束 · 善良阵营胜利')}

@@ -1,4 +1,4 @@
-// 游戏时长、白天/夜晚时长、计时器（可倒计时）。对应 iPad 版 SubViews/timer/TimerView.swift
+// 游戏时长、白天/夜晚时长、计时器（可倒计时）
 import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
 import { bumpTimer, restoreTimer, stopTimersAtEnd, timerClock, timerState, timesFromSave } from './timer'
@@ -32,7 +32,7 @@ const title: React.CSSProperties = { ...rounded(20, 700), color: 'var(--ink)', l
 const fitTitle: React.CSSProperties = { ...title, alignSelf: 'stretch', textAlign: 'center', padding: '0 4px' }
 const time: React.CSSProperties = { ...mono(18, 600), color: 'var(--ink)', lineHeight: 1.2 }
 const section: React.CSSProperties = {
-  flex: '1 1 0', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0, /* 两个 Text 之间 SwiftUI 默认不留空 */
+  flex: '1 1 0', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0, /* 两行字之间不留空 */
 }
 
 /** 读进来的是已经结束的一局（比如以前存的、结束后刷新）：计时停在点“结束游戏”那一刻（找不到就是最后一条记录） */
@@ -47,7 +47,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   const gameState = useGame((s) => s.gameState)
   const countdownSeconds = useSettings((s) => s.countdownSeconds)
 
-  // 和 Swift 里的 @State 一样，用 ref 存，靠每秒一次的 now 刷新
+  // 用 ref 存，靠每秒一次的 now 刷新
   const [now, setNow] = useState(() => Date.now())
   const st = { current: timerState }
   // 游戏结束后所有时长都停在结束那一刻（online/endGame.ts 里记下），计时器也不能再点
@@ -184,17 +184,18 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
   const night = gameState === 1 || gameState === 3
   // 手机版：一行，阶段时长 + 计时器
   if (compact) {
-    const small: React.CSSProperties = { ...rounded(12, 700), opacity: 0.6, lineHeight: 1.1 }
-    const num: React.CSSProperties = { ...mono(15, 700), lineHeight: 1.2 }
+    const small: React.CSSProperties = { ...rounded(10.5, 600), color: 'var(--muted)', lineHeight: 1.2 }
+    const num: React.CSSProperties = { ...rounded(15, 800), fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }
+    const cell: React.CSSProperties = { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
         {night || gameState === 2 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+          <div style={cell}>
             <span style={small}>{t('本局')}</span>
             <span style={num}>{short((clock - st.current.gameStartTime) / 1000)}</span>
           </div>
         ) : null}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+        <div style={cell}>
           <span style={small}>{night ? t('夜晚') : gameState === 2 ? t('白天') : t('游戏')}</span>
           <span style={num}>{gameState === 0 ? '00:00' : short((clock - (night ? st.current.nightTimeStart : gameState === 2 ? st.current.dayTimeStart : st.current.gameStartTime)) / 1000)}</span>
         </div>
@@ -202,7 +203,7 @@ export function TimerView({ compact = false }: { compact?: boolean } = {}) {
         <button
           aria-label={t('计时器')}
           onClick={tap}
-          style={{ color: 'var(--ink)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', cursor: ended ? 'default' : 'pointer', padding: '2px 8px', borderRadius: 8, border: '2px solid var(--ink)' }}
+          style={{ ...cell, flex: 1.2, color: 'var(--ink)', cursor: ended ? 'default' : 'pointer', padding: '2px 4px', borderRadius: 9, background: 'var(--panel2)' }}
         >
           <span style={small}>{countdownSeconds > 0 ? t('倒计时') : t('计时器')}</span>
           <span style={{

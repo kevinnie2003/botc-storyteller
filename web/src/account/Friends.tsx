@@ -16,7 +16,7 @@ import { t } from '../i18n'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)',
+  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
 }
 const pill: React.CSSProperties = {
   ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999,
@@ -185,7 +185,7 @@ function PrivacyRow() {
     <button disabled={busy} onClick={toggle} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 4px', color: 'var(--ink)', textAlign: 'left' }}>
       <span style={{
         width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        border: '2.5px solid var(--ink)', background: priv ? 'var(--ink)' : 'transparent', color: 'var(--paper)',
+        background: priv ? 'var(--ink)' : 'var(--panel2)', color: 'var(--paper)',
       }}>{priv ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}</span>
       <span style={{ ...rounded(14, 700), color: dim(75) }}>{t('不给好友看我的战绩')}</span>
     </button>
@@ -233,7 +233,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
         >
           <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
         </button>

@@ -1,4 +1,4 @@
-// 对应 iPad 版 ContentView：开始页和小镇两个画面
+// 开始页和小镇两个画面
 import { useEffect } from 'react'
 import { useSettings, isDarkNow } from './settings/store'
 import { AlertHost } from './ui/Alert'

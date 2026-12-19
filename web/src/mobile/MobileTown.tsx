@@ -3,9 +3,8 @@
 import { useEffect, useRef } from 'react'
 import { setGame, useGame } from '../game/store'
 import { askGoDay, askGoNight } from '../town/phaseSwitch'
-import { useSettings } from '../settings/store'
 import { SFIcon } from '../ui/SFIcon'
-import { mono, rounded } from '../ui/kit'
+import { rounded } from '../ui/kit'
 import { SetupButtons } from '../town/SetupButtons'
 import { PlayersView } from '../town/PlayersView'
 import { TimerView } from '../town/TimerView'
@@ -61,20 +60,22 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
     <div
       data-tour="rightPanel"
       style={{
-        flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--mainbg)',
-        borderTop: '3px solid var(--ink)', borderRadius: '18px 18px 0 0', marginTop: -6,
-        height: expanded ? '52%' : 52, transition: 'height .28s cubic-bezier(.2,.8,.2,1)', overflow: 'hidden',
-        boxShadow: '0 -4px 14px rgba(0,0,0,0.12)', position: 'relative', zIndex: 2,
+        flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)',
+        borderRadius: '22px 22px 0 0', marginTop: -6,
+        height: expanded ? '52%' : 54, transition: 'height .28s cubic-bezier(.2,.8,.2,1)', overflow: 'hidden',
+        boxShadow: '0 -8px 24px rgba(0,0,0,0.14)', position: 'relative', zIndex: 2,
       }}
     >
       <button
         onClick={() => setExpanded(!expanded)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', height: 49, flexShrink: 0, color: 'var(--ink)', width: '100%', textAlign: 'left' }}
+        style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 18px 0', height: 52, flexShrink: 0, color: 'var(--ink)', width: '100%', textAlign: 'left' }}
       >
-        <span style={{ ...rounded(18, 900), lineHeight: 1.2 }}>{title}</span>
-        <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{hint}</span>
-        <span style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .28s', display: 'flex' }}>
-          <SFIcon name="chevron.up" size={22} weight="bold" />
+        {/* 顶上一小条：提示可以拉起、收起 */}
+        <span style={{ position: 'absolute', top: 6, left: '50%', width: 36, height: 4, marginLeft: -18, borderRadius: 2, background: 'var(--line)' }} />
+        <span style={{ ...rounded(17, 800), lineHeight: 1.2 }}>{title}</span>
+        <span style={{ ...rounded(13, 600), color: 'var(--muted)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{hint}</span>
+        <span style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .28s', display: 'flex', color: 'var(--muted)' }}>
+          <SFIcon name="chevron.up" size={20} weight="bold" />
         </span>
       </button>
       {/* 内容一直挂着，收起来也不丢投票进度 */}
@@ -101,7 +102,7 @@ function TabBar({ onInfo }: { onInfo: () => void }) {
   ]
   return (
     <div style={{
-      display: 'flex', flexShrink: 0, background: 'var(--mainbg)', borderTop: '2px solid var(--ink)',
+      display: 'flex', flexShrink: 0, background: 'var(--paper)', borderTop: '1px solid var(--line)',
       paddingBottom: 'env(safe-area-inset-bottom)', position: 'relative', zIndex: 3,
     }}>
       {items.map((it) => (
@@ -111,11 +112,11 @@ function TabBar({ onInfo }: { onInfo: () => void }) {
           onClick={it.onClick}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '7px 0 6px', color: 'var(--ink)', position: 'relative' }}
         >
-          <SFIcon name={it.icon} size={24} />
+          <SFIcon name={it.icon} size={23} />
           {it.badge ? (
             <span style={{
               position: 'absolute', top: 3, left: '50%', marginLeft: 6, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9,
-              background: 'var(--warningRed)', color: '#fff', ...rounded(11.5, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: '#d6452c', color: '#fff', ...rounded(11.5, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>{it.badge}</span>
           ) : null}
           <span style={{ ...rounded(11, 700), lineHeight: 1.2 }}>{it.label}</span>
@@ -131,7 +132,6 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
   const aliveCount = useGame((s) => s.aliveCount)
   const playerCount = useGame((s) => s.playerCount)
   const demo = useGame((s) => s.gameID === 'demo')
-  const circleLayout = useSettings((s) => s.circleLayout)
   const phase = usePhaseLabel()
   const night = gameState === 1 || gameState === 3
   const expanded = useMobileUI((s) => s.sheetExpanded)
@@ -162,24 +162,24 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
 
       {/* 状态条：昼夜切换、存活、计时 */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 8, margin: '0 10px 6px', padding: '5px 8px', flexShrink: 0,
-        background: 'var(--mainbg)', borderRadius: 12, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+        display: 'flex', alignItems: 'center', gap: 6, margin: '0 12px 8px', padding: '6px 8px 6px 6px', flexShrink: 0,
+        background: 'var(--paper)', borderRadius: 16,
       }}>
-        <div style={{ display: 'flex', borderRadius: 10, outline: '2px solid var(--ink)', outlineOffset: -1, overflow: 'hidden', flexShrink: 0 }}>
+        <div style={{ display: 'flex', background: 'var(--panel2)', borderRadius: 12, padding: 3, flexShrink: 0 }}>
           <button
             data-tour="menu.moon" aria-label={t('入夜')} onClick={askGoNight}
-            style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--ink)' : 'transparent', color: night ? 'var(--mainbg)' : 'var(--ink)' }}
-          ><SFIcon name={night ? 'moon.fill' : 'moon'} size={22} /></button>
+            style={{ width: 40, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--accent)' : 'transparent', color: night ? 'var(--accentInk)' : 'var(--muted)' }}
+          ><SFIcon name={night ? 'moon.fill' : 'moon'} size={19} /></button>
           <button
             data-tour="menu.sun" aria-label={t('天亮')} onClick={askGoDay}
-            style={{ width: 40, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--ink)' : 'transparent', color: gameState === 2 ? 'var(--mainbg)' : 'var(--ink)' }}
-          ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={22} /></button>
+            style={{ width: 40, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--accent)' : 'transparent', color: gameState === 2 ? 'var(--accentInk)' : 'var(--muted)' }}
+          ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={19} /></button>
         </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1 }}>
-          <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('存活')}</span>
-          <span style={mono(16, 800)}>{aliveCount}/{playerCount}</span>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
+          <span style={{ ...rounded(10.5, 600), color: 'var(--muted)' }}>{t('存活')}</span>
+          <span style={{ ...rounded(15, 800), fontVariantNumeric: 'tabular-nums' }}>{aliveCount}/{playerCount}</span>
         </div>
-        <div data-tour="timer"><TimerView compact /></div>
+        <div data-tour="timer" style={{ flex: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}><TimerView compact /></div>
       </div>
 
       {/* 卡片 */}
@@ -187,7 +187,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
         className="scroll-hidden"
         style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '4px 10px 16px' }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, filter: circleLayout ? undefined : 'drop-shadow(2px 3px 4px rgba(0,0,0,0.18))' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <PlayersView numCols={2} forceGrid={demo} />
           {gameState === 0 ? <SetupButtons /> : null}
         </div>

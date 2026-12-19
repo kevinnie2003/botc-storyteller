@@ -13,7 +13,7 @@ import { shareFiles } from '../ui/shareFiles'
 
 const saveButton: React.CSSProperties = {
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
-  background: 'transparent', color: 'var(--ink)', border: '3px solid var(--ink)', flexShrink: 0,
+  background: 'transparent', color: 'var(--ink)', border: '1px solid var(--line)', flexShrink: 0,
 }
 
 /**
@@ -78,7 +78,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
                 {t('由 {seat}号 {name} 用自己的 AI 生成', { seat: final.recapBy.seat + 1, name: final.recapBy.name })}
               </div>
             ) : null}
-            <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0 }} />
+            <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '1px solid var(--line)', flexShrink: 0 }} />
             <button style={saveButton} onClick={() => { void savePoster() }}>{t('保存图片')}</button>
             {blocked ? <div style={{ ...rounded(14, 700), opacity: 0.7, textAlign: 'center' }}>{t('系统分享没有反应，可以长按图片存到相册')}</div> : null}
           </>

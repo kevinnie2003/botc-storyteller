@@ -1,4 +1,4 @@
-// 存档：对应 iPad 版 StoryTellerView.saveGame / GameArchive.swift / ReviewStore
+// 存档：这一局、说书记录里的全部对局、复盘
 // “继续上一局”的最近存档放 localStorage（键名同 iPad 的 SavedGameState），存档列表和复盘放 IndexedDB
 import { createStore, del, entries, get, set } from 'idb-keyval'
 import type { GameSaveData } from './types'
@@ -142,7 +142,7 @@ export interface ArchiveEntry {
   winner: string
 }
 
-/** 像个时刻的数字（毫秒）：iPad 版的旧存档有的记录时间是 0 或者秒 */
+/** 像个时刻的数字（毫秒）：很早的存档有的记录时间是 0 或者秒 */
 const isTime = (v: unknown): v is number => typeof v === 'number' && v > 1e12
 
 /** 这一局点“开始游戏”的时刻：存档里记了就用；以前的存档按“游戏开始”“第一夜”那条记录的时间。还没开始是 0 */

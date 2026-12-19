@@ -1,4 +1,4 @@
-// 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图。对应 iPad 版 Settings/ReviewView.swift
+// 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
@@ -213,7 +213,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const recapImage = <>
     <AIErrorText text={job?.error} />
     {posterURL !== '' ? (
-      <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '2px solid var(--ink)', flexShrink: 0, opacity: busy ? 0.45 : 1 }} />
+      <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '1px solid var(--line)', flexShrink: 0, opacity: busy ? 0.45 : 1 }} />
     ) : !busy && !job?.error ? (
       <div style={{ ...rounded(16), lineHeight: 1.5, color: 'var(--ai-secondary)' }}>{recap ? t('正在画复盘图…') : t('让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。')}</div>
     ) : null}
@@ -234,7 +234,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     <button
       onClick={() => setShowSettings(true)}
       aria-label={t('AI 设置')}
-      style={{ width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <SFIcon name="gearshape" size={20} weight="bold" />
     </button>
@@ -310,14 +310,14 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
             </div>
           ) : (
           /* 时间线 */
-          <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 18, border: '3px solid var(--ink)' }}>
+          <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: 18, alignItems: 'flex-start' }}>
               {ReviewBuilder.segments(game.allLogs).map((segment) => (
                 <div key={segment.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', width: '100%' }}>
                   <div style={{
                     ...rounded(19, 900), display: 'flex', alignItems: 'center', gap: 8,
                     color: segment.isNight ? 'var(--paper)' : 'var(--ink)', background: segment.isNight ? 'var(--ink)' : 'var(--paper)',
-                    padding: '5px 12px', borderRadius: 999, border: '2px solid var(--ink)',
+                    padding: '5px 12px', borderRadius: 999, border: '1px solid var(--line)',
                   }}>
                     <SFIcon name={segment.isNight ? 'moon.fill' : segment.isStart ? 'flag.fill' : 'sun.max.fill'} size={19} weight="black" />
                     <span>{segment.title}</span>
@@ -344,7 +344,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
 
           {/* 座位和 AI 复盘 */}
           <div style={{ width: 430, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
-            <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '2.5px solid var(--ink)', flexShrink: 0 }}>
+            <div className="scroll-hidden" style={{ overflowX: 'auto', background: 'var(--paper)', borderRadius: 14, border: '1px solid var(--line)', flexShrink: 0 }}>
               <div style={{ display: 'flex', gap: 6, padding: 10, width: 'max-content' }}>
                 {(shown ?? game).playersAssignedCharacters.map((c, i) => {
                   const isAlive = i < game.playersIsAlive.length ? game.playersIsAlive[i] : true

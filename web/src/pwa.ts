@@ -1,5 +1,5 @@
 // 离线支持：注册 service worker（public/sw.js），挂上 manifest。
-// 角色图标存在 Cache Storage 里，对应 iPad 版的 IconCache，设置页的“图标缓存”读写的就是这一份
+// 角色图标存在 Cache Storage 里，设置页的“图标缓存”读写的就是这一份
 export const ICON_CACHE = 'st-icons-v1'
 
 const base = import.meta.env.BASE_URL

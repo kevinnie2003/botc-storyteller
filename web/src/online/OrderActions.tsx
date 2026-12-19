@@ -20,7 +20,7 @@ import { t } from '../i18n'
 import { openNotepadWith } from '../overlays/Notepad'
 
 const chip: React.CSSProperties = {
-  ...rounded(14, 800), padding: '5px 11px', borderRadius: 999, border: '2px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
+  ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
 }
 
 /** 每个座位上次“让他选”的设置（按这一局、座位、角色记），下一晚沿用。存 localStorage，刷新页面也还在 */
@@ -188,7 +188,7 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
     const button = (targets: number[]) => (
       <button
         key={`${effect}-${targets.join('-')}`}
-        style={{ ...chip, background: 'var(--ink)', color: 'var(--mainbg)' }}
+        style={{ ...chip, background: 'var(--ink)', color: 'var(--paper)' }}
         onClick={() => addSeatReminder(targets, { ...reminder, playerId: seat })}
       >
         {t('给 {seats} 加上“{effect}”', { seats: label(targets), effect })}
@@ -345,7 +345,7 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
             maxLength={300}
             placeholder={t('写在标题下面，比如：今晚只能选你的邻座')}
             style={{
-              ...rounded(16, 600), width: '100%', padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)',
+              ...rounded(16, 600), width: '100%', padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)',
               background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '3.2em', flexShrink: 0,
             }}
           />
@@ -364,14 +364,14 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
 const numbers = (value: number): [number, string][] => (value > 4 && value < ANY_COUNT ? [2, 3, 4, value] : [1, 2, 3, 4]).map((n) => [n, `${n}`])
 
 const choosePanel: React.CSSProperties = {
-  background: 'var(--paper)', border: '2.5px solid var(--ink)', borderRadius: 16, padding: '0 14px', display: 'flex', flexDirection: 'column',
+  background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 16, padding: '0 14px', display: 'flex', flexDirection: 'column',
 }
 const chooseLine: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }
 
 /** 一排连在一起的分段按钮（选几个、能选谁）。stretch：占满一行 */
 function Segments<T>({ options, value, onChange, stretch }: { options: [T, string][]; value: T; onChange: (v: T) => void; stretch?: boolean }) {
   return (
-    <div style={{ display: 'flex', border: '2.5px solid var(--ink)', borderRadius: 12, overflow: 'hidden', flexShrink: 0, ...(stretch ? { flex: 1 } : {}) }}>
+    <div style={{ display: 'flex', borderRadius: 12, overflow: 'hidden', flexShrink: 0, ...(stretch ? { flex: 1 } : {}) }}>
       {options.map(([v, label], i) => {
         const on = v === value
         return (
@@ -380,8 +380,8 @@ function Segments<T>({ options, value, onChange, stretch }: { options: [T, strin
             onClick={() => onChange(v)}
             style={{
               ...rounded(15, 800), flex: '1 0 auto', minWidth: 38, padding: '6px 8px', whiteSpace: 'nowrap',
-              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)',
-              borderLeft: i ? '2px solid var(--ink)' : 'none', transition: 'background .15s, color .15s',
+              background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
+              borderLeft: i ? '1px solid var(--line)' : 'none', transition: 'background .15s, color .15s',
             }}
           >{label}</button>
         )
@@ -399,7 +399,7 @@ function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: str
         {hint ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', lineHeight: 1.3 }}>{hint}</span> : null}
       </span>
       <span style={{
-        width: 26, height: 26, borderRadius: 999, border: '2.5px solid var(--ink)', flexShrink: 0,
+        width: 26, height: 26, borderRadius: 999, boxSizing: 'border-box', border: on ? 'none' : '2px solid var(--muted)', flexShrink: 0,
         background: on ? 'var(--ink)' : 'transparent', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {on ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}
@@ -456,7 +456,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                 onChange={(text) => setTexts((v) => v.map((x, j) => (j === i ? text : x)))}
                 maxLength={2000}
                 style={{
-                  ...rounded(17, 700), width: '100%', padding: '10px 12px', borderRadius: 14, border: '2.5px solid var(--ink)',
+                  ...rounded(17, 700), width: '100%', padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)',
                   background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />

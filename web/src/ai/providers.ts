@@ -1,6 +1,6 @@
-// AI 提供商、设置和密钥存储，对应 iPad 版 AI/AIProvider.swift
+// AI 提供商、设置和密钥存储
 //
-// 网页版存在浏览器的 localStorage 里（iPad 版的模型和地址在 UserDefaults，Key 在钥匙串）。键名：
+// 存在浏览器的 localStorage 里。键名：
 //   ai.providerID        当前选的提供商 id，默认 "anthropic"
 //   ai.model.<id>        这个提供商选的模型 ID，空就用默认模型列表的第一个
 //   ai.baseURL.<id>      这个提供商的接口地址，空就用默认地址

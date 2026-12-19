@@ -53,7 +53,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
 export const isObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
 
-/** 取字符串数组里的字符串（对应 Swift 的 compactMap { $0 as? String }） */
+/** 取字符串数组里的字符串，别的类型跳过 */
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
@@ -114,7 +114,7 @@ export function AIPanelHeader({ title, onClose }: { title: string; onClose: () =
         onClick={() => setShowSettings(true)}
         aria-label={t('AI 设置')}
         style={{
-          width: 38, height: 38, borderRadius: '50%', border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0,
+          width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -130,7 +130,7 @@ export function AIPanelHeader({ title, onClose }: { title: string; onClose: () =
 export function AIButton({ text, filled, onClick, disabled, style }: { text: string; filled?: boolean; onClick: () => void; disabled?: boolean; style?: React.CSSProperties }) {
   return (
     <button className="ai-btn" onClick={onClick} disabled={disabled} style={{
-      ...rounded(17, 900), flex: '1 1 0', minWidth: 'fit-content', minHeight: 52, padding: '8px 14px', borderRadius: 16, border: '3px solid var(--ink)', textAlign: 'center', lineHeight: 1.2,
+      ...rounded(17, 900), flex: '1 1 0', minWidth: 'fit-content', minHeight: 52, padding: '8px 14px', borderRadius: 16, border: '1px solid var(--line)', textAlign: 'center', lineHeight: 1.2,
       color: filled ? 'var(--paper)' : 'var(--ink)', background: filled ? 'var(--ink)' : 'var(--paper)', ...style,
     }}>{text}</button>
   )
@@ -170,7 +170,7 @@ export function AIPillLabel({ text, filled = false }: { text: string; filled?: b
     <span style={{
       ...rounded(compact ? 16 : 18, 700), display: 'inline-block', whiteSpace: 'nowrap',
       color: filled ? 'var(--paper)' : 'var(--ink)', background: filled ? 'var(--ink)' : 'var(--paper)',
-      padding: compact ? '7px 14px' : '8.5px 16.5px', borderRadius: 24, border: '3px solid var(--ink)',
+      padding: compact ? '7px 14px' : '8.5px 16.5px', borderRadius: 24, border: '1px solid var(--line)',
     }}>{text}</span>
   )
 }
@@ -234,7 +234,7 @@ export function AIWish({ value, onChange, placeholder, chips = [], folded, maxLi
 }
 
 /** 卡片：粗描边、浅底 */
-export const aiCard: React.CSSProperties = { background: 'var(--paper)', border: '3px solid var(--ink)', borderRadius: 16, padding: 13 }
+export const aiCard: React.CSSProperties = { background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 16, padding: 13 }
 
 /** 按阵营写字用的颜色 */
 export const teamInk = (team: string): string =>
@@ -329,7 +329,7 @@ export function AITextField({ value, onChange, placeholder, maxLines, fontSize =
         }
       }}
       onClick={(e) => { if (e.target === box.current) box.current?.querySelector<HTMLElement>('[role=textbox]')?.focus() }}
-      style={{ padding: '10px 12px', background: 'var(--paper)', borderRadius: 14, border: '3px solid var(--ink)', flex: 1, minWidth: 0, cursor: 'text', ...style }}
+      style={{ padding: '10px 12px', background: 'var(--paper)', borderRadius: 14, border: '1px solid var(--line)', flex: 1, minWidth: 0, cursor: 'text', ...style }}
     >
       <PlainTextArea
         value={value} onChange={onChange} placeholder={placeholder} enterKeyHint={onSubmit ? 'send' : undefined}

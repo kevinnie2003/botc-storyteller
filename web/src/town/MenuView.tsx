@@ -1,4 +1,4 @@
-// 左边的图标栏，对应 iPad 版 SubViews/menus/MenuView.swift
+// 菜单按钮
 import { useGame, setGame } from '../game/store'
 import { askGoDay, askGoNight } from './phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'

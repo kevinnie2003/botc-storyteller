@@ -1,5 +1,5 @@
-// AI 说书：游戏中给说书人的建议。对应 iPad 版 AI/AIAdvisorView.swift
-// 对话记录在 iPad 版是 StoryTellerView 的 @State，离开小镇就没了；这里按 gameID 存在 localStorage（只存最近一局的），刷新、重开网页还在。
+// AI 说书：游戏中给说书人的建议。
+// 对话记录按 gameID 存在 localStorage（只存最近一局的），刷新、重开网页还在。
 // 生成交给 jobs.ts 在后台跑，关掉面板也照样生成，回答存进对话
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
@@ -151,7 +151,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
           <div style={{ ...rounded(15), lineHeight: 1.5, color: 'var(--ai-secondary)', marginBottom: 4 }}>{t('AI 能看到当前魔典、标记和整局记录。')}</div>
           {questions.map((q) => (
             <button key={q.text} className="ai-btn" disabled={!ready} onClick={() => ask(q)} style={{
-              ...rounded(16, 700), color: 'var(--ink)', background: 'var(--paper)', border: '2.5px solid var(--ink)', borderRadius: 14, minHeight: 48, padding: '8px 14px', textAlign: 'left', lineHeight: 1.3,
+              ...rounded(16, 700), color: 'var(--ink)', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14, minHeight: 48, padding: '8px 14px', textAlign: 'left', lineHeight: 1.3,
             }}>{q.text}</button>
           ))}
         </div>

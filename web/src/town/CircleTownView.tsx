@@ -1,4 +1,4 @@
-// 圆桌摆法：玩家按座位围成一圈，和实体魔典一样看邻座关系。对应 iPad 版 Town/CircleTownView.swift
+// 圆桌摆法：玩家按座位围成一圈，和实体魔典一样看邻座关系
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
@@ -48,7 +48,7 @@ function CircleSeat({ index, width, isSelected, onSelect }: {
           onClick={() => openCharacterSelection(index)}
           style={{
             width: 58, height: 58, borderRadius: '50%', background: 'var(--goodTextBg)', cursor: 'pointer',
-            outline: '2.5px solid var(--ink)', outlineOffset: -1.25,
+            outline: '1px solid var(--line)', outlineOffset: -1.25,
           }}
         >
           <CachedImage url={character.imageURL} size={58} grayscale={hide} />
@@ -81,7 +81,7 @@ function CircleSeat({ index, width, isSelected, onSelect }: {
         <button
           onClick={() => openTagPicker(index)}
           style={{
-            width: 22, height: 22, borderRadius: '50%', border: '2px solid var(--ink)', color: 'var(--ink)',
+            width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--line)', color: 'var(--ink)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
@@ -93,7 +93,7 @@ function CircleSeat({ index, width, isSelected, onSelect }: {
 }
 
 /** 在椭圆上按弧长等距取 n 个点，1 号在正上方，顺时针。椭圆两侧不会挤在一起。 */
-function seatPositions(count: number, cx: number, cy: number, rx: number, ry: number): { x: number; y: number }[] {
+export function seatPositions(count: number, cx: number, cy: number, rx: number, ry: number): { x: number; y: number }[] {
   if (count <= 0) return []
   const samples = 720
   const points: { x: number; y: number }[] = []
@@ -124,7 +124,7 @@ function CenterPanel({ seat, count, width, onClose }: { seat: number | null; cou
     return (
       <div style={{
         width, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--paper)',
-        borderRadius: 16, border: '3px solid var(--ink)', animation: 'st-fade .15s ease-out',
+        borderRadius: 16, border: '1px solid var(--line)', animation: 'st-fade .15s ease-out',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <CachedImage url={character.imageURL} size={44} grayscale={hide} />

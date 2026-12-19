@@ -6,7 +6,7 @@ export type ParsedScript = { items: Record<string, unknown>[] } | { error: strin
 
 /**
  * 最外层要是数组，里面不是对象的条目（比如官方剧本格式里只写角色 id 的字符串，不认得的）直接跳过，
- * 至少有一个写全了名字、阵营、能力的角色才能开局。对应 iPad 版 readJSON
+ * 至少有一个写全了名字、阵营、能力的角色才能开局。
  */
 export function parseScriptJSON(text: string): ParsedScript {
   let root: unknown

@@ -41,7 +41,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '2.5px solid var(--ink)', color: 'var(--ink)', flexShrink: 0 }}
+          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
         >
           <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
         </button>
@@ -53,7 +53,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
       <div style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '12px', borderRadius: 18, flexShrink: 0,
-        background: play.win ? color : 'transparent', color: play.win ? 'var(--goodTextBg)' : 'var(--ink)', border: play.win ? 'none' : '3px solid var(--ink)',
+        background: play.win ? color : 'transparent', color: play.win ? 'var(--goodTextBg)' : 'var(--ink)', border: play.win ? 'none' : '1px solid var(--line)',
       }}>
         <span style={rounded(30, 900)}>{play.win ? t('胜利') : t('失败')}</span>
         <span style={{ ...rounded(14, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)', textAlign: 'center' }}>
@@ -94,7 +94,7 @@ function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null })
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 18, flexShrink: 0,
-      border: '3px solid var(--ink)', background: play.peerMvp ? 'var(--ink)' : 'var(--paper)', color: play.peerMvp ? 'var(--paper)' : 'var(--ink)',
+      border: '1px solid var(--line)', background: play.peerMvp ? 'var(--ink)' : 'var(--paper)', color: play.peerMvp ? 'var(--paper)' : 'var(--ink)',
     }}>
       <Crown size={22} strokeWidth={2.4} style={{ flexShrink: 0 }} />
       <span style={{ ...rounded(17, 900), flex: 1, minWidth: 0 }}>{play.peerMvp ? t('你是本局 MVP！') : t('本局 MVP 评选')}</span>

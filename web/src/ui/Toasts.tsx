@@ -89,7 +89,7 @@ export function ToastHost() {
         <div key={item.key} style={{
           pointerEvents: 'auto', width: 'min(100%, 440px)', display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
-          border: '2.5px solid var(--ink)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
+          border: '1px solid var(--line)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
         }}>
           {item.onSeen ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
@@ -112,7 +112,7 @@ export function ToastHost() {
           <button
             aria-label={t('关闭')}
             onClick={() => { remove(item.key); item.markRead?.() }}
-            style={{ ...rounded(18, 900), width: 30, height: 30, borderRadius: '50%', border: '2px solid var(--ink)', flexShrink: 0, lineHeight: 1 }}
+            style={{ ...rounded(18, 900), width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', flexShrink: 0, lineHeight: 1 }}
           >×</button>
         </div>
       ))}

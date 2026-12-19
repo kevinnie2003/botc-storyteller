@@ -1,4 +1,4 @@
-// 逐角色的说书人带法速查，对应 iPad 版 AI/AIStorytellerKnowledge.swift（用脚本原样转过来的）。
+// 逐角色的说书人带法速查。
 // 整理自官方百科和集石钟楼百科的“运作方式”。每次只把当前剧本里出现的角色对应的条目发给模型。
 import type { Character } from '../game/types'
 

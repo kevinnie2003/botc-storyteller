@@ -1,4 +1,4 @@
-// 设置，对应 iPad 版 AppSettings 以及几个 @AppStorage；存在浏览器 localStorage，键名和 iPad 版一致
+// 设置：存在浏览器 localStorage，键名不要改（用户的设置存在里面）
 import { create } from 'zustand'
 import { isEnglish } from '../i18n'
 
@@ -31,6 +31,8 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 隐私模式等写不进去就算了 */ }
 }
 
+export type SeatLayout = 'cards' | 'ring' | 'ledger'
+
 export interface Settings {
   /** light 浅色、dark 深色、game 跟随游戏昼夜 */
   appearance: 'light' | 'dark' | 'game'
@@ -40,7 +42,8 @@ export interface Settings {
   cardFontScale: number
   confirmDeath: boolean
   undoEnabled: boolean
-  circleLayout: boolean
+  /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
+  seatLayout: SeatLayout
   defaultPlayerCount: number
   notepadTags: string[]
   houseRules: string
@@ -57,7 +60,7 @@ const keys: Record<string, string> = {
   cardFontScale: 'settings.cardFontScale',
   confirmDeath: 'settings.confirmDeath',
   undoEnabled: 'settings.undoEnabled',
-  circleLayout: 'settings.circleLayout',
+  seatLayout: 'settings.seatLayout',
   defaultPlayerCount: 'settings.defaultPlayerCount',
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
@@ -74,7 +77,7 @@ export const useSettings = create<Settings>((set) => ({
   cardFontScale: read('settings.cardFontScale', 1.0),
   confirmDeath: read('settings.confirmDeath', true),
   undoEnabled: read('settings.undoEnabled', true),
-  circleLayout: read('settings.circleLayout', false),
+  seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
   defaultPlayerCount: read('settings.defaultPlayerCount', 0),
   notepadTags: read('settings.notepadTags', defaultNotepadTags),
   houseRules: read('settings.houseRules', ''),

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { AccountUser } from '../net/protocol'
 import { snapshotBlob } from '../ui/snapshot'
 import { rounded } from '../ui/kit'
-import { teamColor } from '../game/teams'
+import { inkOf, teamColor } from '../game/teams'
 import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { isEnglish, locale, t } from '../i18n'
 import { winRate, type PlayStats, type RoleTally, type Tally } from './stats'
@@ -16,14 +16,15 @@ import { BadgeGlyph } from './badgeIcons'
 import { Avatar } from './avatars'
 
 const W = 900
-const BG = '#dedacd'
+const BG = '#efe8e6'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 16, padding: 22, minWidth: 0, boxSizing: 'border-box',
-  background: 'var(--paper)', borderRadius: 24, border: '4px solid var(--ink)',
-}
+  background: 'var(--paper)', borderRadius: 24, }
 const label: React.CSSProperties = { ...rounded(17, 700), color: dim(60) }
 const SITE = 'kevinnie2003.github.io/botc-storyteller'
+/** 右上角画这个页面自己的彩色图标（说书人页是说书人魔典的，玩家页是说书人联机的），一看就知道出自哪里 */
+const appIcon = () => `${import.meta.env.BASE_URL}${location.pathname.includes('/online') ? 'online/' : ''}icon-192.png`
 
 /** 分享图上放的成就：达成了的，稀有的、级别高的、次数多的在前，最多 8 个 */
 function topBadges(list: Achievement[]): Achievement[] {
@@ -65,9 +66,9 @@ function Ring({ s, size = 180 }: { s: PlayStats; size?: number }) {
 function RoleIcon({ r, icons }: { r: RoleTally; icons: Record<string, string | null> }) {
   const src = r.icon ? icons[r.icon] : null
   if (src) return <img src={src} alt="" style={{ width: 92, height: 92, objectFit: 'contain', display: 'block' }} />
-  const color = r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)'
+  const color = inkOf(r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)')
   return (
-    <span style={{ width: 80, height: 80, margin: 6, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: '#f6f1e2', ...rounded(36, 900) }}>
+    <span style={{ width: 80, height: 80, margin: 6, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `color-mix(in srgb, ${color} 15%, #fbf7f6)`, color, ...rounded(36, 900) }}>
       {[...r.role][0] ?? '?'}
     </span>
   )
@@ -92,7 +93,7 @@ function PosterBadge({ a }: { a: Achievement }) {
         {ring ? (
           <span style={{
             position: 'absolute', left: -9, top: -8, width: 29, height: 29, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-            background: 'var(--fabled)', color: '#000', border: '3px solid var(--paper)',
+            background: 'var(--fabled)', color: '#2a1f21', border: '3px solid var(--paper)',
           }}><Star size={16} strokeWidth={2.5} fill="currentColor" /></span>
         ) : null}
       </span>
@@ -133,12 +134,12 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
   const roles = s.roles.slice(0, 5)
   const date = new Date().toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
   return (
-    <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#000', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
+    <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#2a1f21', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
       {/* 谁的战绩 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
         {/* 挑了头像画头像，没挑是名字第一个字 */}
         {user.avatar ? <Avatar avatar={user.avatar} name={user.username} size={96} /> : (
-          <span style={{ width: 96, height: 96, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#f6f1e2', ...rounded(46, 900) }}>
+          <span style={{ width: 96, height: 96, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2a1f21', color: '#fbf7f6', ...rounded(46, 900) }}>
             {[...user.username][0]?.toUpperCase() ?? '?'}
           </span>
         )}
@@ -146,7 +147,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
           <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
           <div style={label}>{t('我的战绩 · {date}', { date })}</div>
         </div>
-        <div style={{ ...rounded(26, 900), padding: '10px 20px', borderRadius: 999, background: '#000', color: '#f6f1e2', flexShrink: 0 }}>{t('说书人')}</div>
+        {icons[appIcon()] ? <img src={icons[appIcon()] ?? ''} alt="" style={{ width: 84, height: 84, borderRadius: 20, flexShrink: 0, display: 'block' }} /> : null}
       </div>
 
       {/* 总览 */}
@@ -166,7 +167,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
             {s.recent.map((win, i) => (
               <span key={i} style={{
                 flex: '1 1 0', maxWidth: 74, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(21, 900), boxSizing: 'border-box',
-                background: win ? '#000' : 'transparent', color: win ? '#f6f1e2' : 'rgba(0,0,0,0.55)', border: `3px solid ${win ? '#000' : 'rgba(0,0,0,0.3)'}`,
+                background: win ? '#2a1f21' : 'transparent', color: win ? '#fbf7f6' : 'rgba(0,0,0,0.55)', border: `3px solid ${win ? '#2a1f21' : 'rgba(0,0,0,0.3)'}`,
               }}>{win ? t('胜') : t('负')}</span>
             ))}
           </div>
@@ -180,7 +181,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
           {side(t('邪恶'), s.evil, 'var(--minion)')}
         </div>
         {peer.games || aiMvps ? (
-          <div style={{ ...card, flex: 1, background: '#000', color: '#f6f1e2', justifyContent: 'center', gap: 10 }}>
+          <div style={{ ...card, flex: 1, background: '#2a1f21', color: '#fbf7f6', justifyContent: 'center', gap: 10 }}>
             {peer.games ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
@@ -204,7 +205,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
             {roles.map((r) => (
               <div key={r.role} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, textAlign: 'center' }}>
                 <RoleIcon r={r} icons={icons} />
-                <span style={{ ...rounded(21, 900), color: r.evil ? 'var(--demonInk)' : '#000', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.role}</span>
+                <span style={{ ...rounded(21, 900), color: r.evil ? 'var(--demonInk)' : '#2a1f21', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.role}</span>
                 <span style={label}>{t('{n} 局 · 赢 {w}', { n: r.games, w: r.wins })}</span>
               </div>
             ))}
@@ -222,14 +223,14 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
         </div>
       ) : null}
 
-      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('说书人 · {site}', { site: SITE })}</div>
+      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('说书人魔典 · {site}', { site: SITE })}</div>
     </div>
   )
 }
 
 /** 画成 PNG（2 倍）。角色图标最多等几秒下载，下载不到的写名字第一个字 */
 export async function renderStatsPoster(user: AccountUser, s: PlayStats, list: Achievement[]): Promise<Blob | null> {
-  const urls = [...new Set(s.roles.slice(0, 5).map((r) => r.icon).filter((u): u is string => !!u))]
+  const urls = [...new Set([...s.roles.slice(0, 5).map((r) => r.icon), appIcon()].filter((u): u is string => !!u))]
   await fetchIcons(urls, 6000)
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;pointer-events:none;`

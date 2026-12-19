@@ -1,4 +1,4 @@
-// 配版流程的状态，对应 iPad 版 SetupView 里的 @State。放在 zustand 里，新手教程可以读现在到哪一步、直接跳步或者塞一套抽卡堆
+// 配版流程的状态，放在 zustand 里，新手教程可以读现在到哪一步、直接跳步或者塞一套抽卡堆
 import { create } from 'zustand'
 import type { Character } from '../game/types'
 import { game, setGame } from '../game/store'
@@ -57,7 +57,7 @@ export const defaultTeamCounts = (playerCount: number) => [...(teamCounts[player
 export const bagCount = (f: Pick<SetupFlow, 'cardSelected' | 'extraRepeatedCardSelected'>) =>
   f.cardSelected.filter(Boolean).length + f.extraRepeatedCardSelected.filter(Boolean).length
 
-/** Swift 的 Character 是 Equatable，所有字段都一样才算同一个 */
+/** 角色所有字段都一样才算同一个 */
 export const sameCharacter = (a: Character, b: Character) =>
   a.id === b.id && a.name === b.name && a.ability === b.ability && a.firstNightOrder === b.firstNightOrder &&
   a.otherNightOrder === b.otherNightOrder && a.firstNightReminder === b.firstNightReminder &&

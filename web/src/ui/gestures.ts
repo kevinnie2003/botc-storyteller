@@ -1,5 +1,5 @@
-// SwiftUI 的 onTapGesture(count: 1/2) 和 onLongPressGesture，用指针事件实现。
-// 有双击处理时，单击要等一下确认不是双击再触发，和 SwiftUI 的表现一样。
+// 单击、双击和长按，用指针事件实现。
+// 有双击处理时，单击要等一下确认不是双击再触发。
 import { useRef } from 'react'
 
 export interface PressOptions {

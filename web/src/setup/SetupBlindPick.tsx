@@ -31,7 +31,7 @@ export function SetupBlindPick({ teamIndex }: { teamIndex: number }) {
     setFlow({ selectedTeamCounts: next })
   }
   const round: React.CSSProperties = {
-    width: 40, height: 40, borderRadius: '50%', border: '3px solid var(--ink)', background: 'var(--mainbg)', color: 'var(--ink)',
+    width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--mainbg)', color: 'var(--ink)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   }
   const heading = (

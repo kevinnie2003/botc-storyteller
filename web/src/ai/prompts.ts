@@ -1,5 +1,4 @@
-// 提示词，以及把游戏状态整理成文字给模型看。对应 iPad 版 AI/AIPrompts.swift
-// 提示词正文是用脚本从 Swift 源码原样转过来的，改的时候两边一起改
+// 提示词，以及把游戏状态整理成文字给模型看
 import type { Character } from '../game/types'
 import { teamCounts } from '../game/builtins'
 import { useSettings } from '../settings/store'

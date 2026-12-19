@@ -1,4 +1,4 @@
-// 全部角色的能力，对应 SubViews/characterInfo/AllCharacterInfosView.swift（左右两边是首夜、其他夜晚的顺序）
+// 全部角色的能力（左右两边是首夜、其他夜晚的顺序）
 import { useState } from 'react'
 import type { Character, Jinx, OrderInfo } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
@@ -302,14 +302,14 @@ export function CharacterInfosBody({ data }: { data: LayoutData }) {
     <>
       <div style={{
         display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', background: 'var(--paper)',
-        borderRadius: 14, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+        borderRadius: 14, outline: '1px solid var(--line)', outlineOffset: -1.5,
       }}>
         {orderRow(t('首个夜晚'), first)}
         {orderRow(t('其他夜晚'), other)}
       </div>
       {sections.map(([title, chars, color]) => (chars.length === 0 ? null : (
         <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ ...rounded(20, 900), color, padding: '6px 2px 4px', borderBottom: '3px solid var(--ink)' }}>{title}</div>
+          <div style={{ ...rounded(20, 900), color, padding: '6px 2px 4px', borderBottom: '1px solid var(--line)' }}>{title}</div>
           {chars.map((c, i) => (
             <div key={`${c.id}-${i}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
               <CachedImage url={c.imageURL} size={40} />
@@ -323,7 +323,7 @@ export function CharacterInfosBody({ data }: { data: LayoutData }) {
       )))}
       {ruleSections(data.jinxes).map(([label, rules]) => (
         <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ ...rounded(20, 900), padding: '6px 2px 4px', borderBottom: '3px solid var(--ink)' }}>{label}</div>
+          <div style={{ ...rounded(20, 900), padding: '6px 2px 4px', borderBottom: '1px solid var(--line)' }}>{label}</div>
           {rules.map((j, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
               {j.type !== 0 && j.imageURL ? <CachedImage url={j.imageURL} size={40} /> : <div style={{ width: 40, flexShrink: 0 }} />}

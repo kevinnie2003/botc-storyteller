@@ -1,4 +1,4 @@
-// 屏幕底部的“撤销”：最近一次操作，5 秒内可以撤销。对应 iPad 版 UndoCenter
+// 屏幕底部的“撤销”：最近一次操作，5 秒内可以撤销
 import { create } from 'zustand'
 import { settings } from '../settings/store'
 

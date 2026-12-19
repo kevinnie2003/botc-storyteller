@@ -1,4 +1,4 @@
-// 发请求给 Claude 或 OpenAI 兼容接口，对应 iPad 版 AI/AIClient.swift
+// 发请求给 Claude 或 OpenAI 兼容接口
 // 网页版的请求直接从浏览器发出：Claude 要带 anthropic-dangerous-direct-browser-access 才允许跨域；
 // 有的提供商根本不允许网页跨域调用，这时 fetch 直接失败，报 network 错误
 import { AISettings, type AIConfig } from './providers'

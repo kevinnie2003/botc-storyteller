@@ -1,4 +1,4 @@
-// 已选的传奇角色，对应 iPad 版 SubViews/fabled/FabledListView.swift
+// 已选的传奇角色
 import { useGame, setGame } from '../game/store'
 import type { Character } from '../game/types'
 import { CachedImage } from '../ui/CachedImage'
@@ -28,7 +28,7 @@ export function FabledListView() {
       <button
         onClick={() => setGame({ showFabledCharactersSelection: true })}
         style={{
-          width: 52, height: 52, borderRadius: '50%', background: 'var(--ink)', color: 'var(--mainbg)', flexShrink: 0,
+          width: 52, height: 52, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 5, marginBottom: 10,
         }}
       >

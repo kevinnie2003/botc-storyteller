@@ -26,7 +26,7 @@ function StatusPill({ done, text }: { done: boolean; text: string }) {
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 9px', borderRadius: 999, ...rounded(12.5, 900), lineHeight: 1.2,
-      background: done ? 'var(--ink)' : 'transparent', color: done ? 'var(--paper)' : dim(55),
+      background: done ? 'var(--ink)' : 'var(--panel2)', color: done ? 'var(--paper)' : dim(55),
       border: done ? '2px solid var(--ink)' : `2px dashed ${dim(35)}`,
     }}>
       {done ? <Check size={12} strokeWidth={3.2} /> : null}{text}
@@ -105,13 +105,13 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
     >
       <div role="dialog" aria-label={now.name()} className="scroll-hidden" style={{
         width: 340, maxWidth: '100%', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)',
-        borderRadius: 24, border: '3px solid var(--ink)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .22s ease-out',
+        borderRadius: 24, border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .22s ease-out',
         display: 'flex', flexDirection: 'column',
       }}>
-        {/* 头图：点点底纹上一枚大徽章 */}
+        {/* 头图：一圈光上一枚大徽章 */}
         <div style={{
           position: 'relative', flexShrink: 0, height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          borderBottom: '3px solid var(--ink)', background: `${glow}, radial-gradient(circle, ${dim(14)} 1px, transparent 1.4px) 0 0 / 14px 14px, var(--mainbg)`,
+          borderBottom: '1px solid var(--line)', background: `${glow}, var(--mainbg)`,
           borderRadius: '21px 21px 0 0',
         }}>
           <span style={{
@@ -131,7 +131,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
             {a.times && a.times > 1 ? (
               <span style={{
                 position: 'absolute', right: -14, bottom: -6, padding: '2px 8px', borderRadius: 999,
-                background: 'var(--paper)', color: 'var(--ink)', border: '2.5px solid var(--ink)', ...rounded(14, 900), lineHeight: 1.2,
+                background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', ...rounded(14, 900), lineHeight: 1.2,
               }}>×{a.times}</span>
             ) : null}
           </span>
@@ -153,7 +153,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
               <div style={{ display: 'flex', justifyContent: 'space-between', ...rounded(12.5, 800), color: dim(55) }}>
                 <span>{t('进度')}</span><span>{a.have}/{a.need}</span>
               </div>
-              <div style={{ height: 12, borderRadius: 999, border: '2.5px solid var(--ink)', overflow: 'hidden', background: 'var(--mainbg)' }}>
+              <div style={{ height: 12, borderRadius: 999, border: '1px solid var(--line)', overflow: 'hidden', background: 'var(--mainbg)' }}>
                 <div style={{ width: `${pct * 100}%`, height: '100%', background: 'var(--ink)', borderRadius: 999 }} />
               </div>
             </div>
@@ -168,7 +168,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
           ) : null}
 
           <button onClick={onClose} style={{
-            ...rounded(17, 700), marginTop: 4, padding: '10px 14px', borderRadius: 14, border: '2.5px solid var(--ink)',
+            ...rounded(17, 700), marginTop: 4, padding: '10px 14px', borderRadius: 14, border: '1px solid var(--line)',
             background: 'var(--ink)', color: 'var(--paper)',
           }}>{t('好')}</button>
         </div>

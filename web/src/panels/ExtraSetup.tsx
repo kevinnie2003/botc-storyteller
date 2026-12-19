@@ -1,4 +1,4 @@
-// 配版时右下的“设置调整”：剧本里会改配版的角色，对应 iPad 版 SubViews/setup/ExtraSetup.swift
+// 配版时右下的“设置调整”：剧本里会改配版的角色
 import { useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'

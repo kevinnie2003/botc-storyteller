@@ -6,10 +6,9 @@ import './panels.css'
 import { isEnglish } from '../i18n'
 
 /** 一排平分宽度的页签里的一格（文字变淡，边线不变淡） */
-export function TabCell({ title, active, border, onTap, font = 'mono', small }: {
+export function TabCell({ title, active, onTap, font = 'mono', small }: {
   title: string
   active: boolean
-  border: string
   onTap?: () => void
   font?: 'mono' | 'rounded'
   /** 手机上矮一点，多留地方给下面的列表 */
@@ -19,14 +18,16 @@ export function TabCell({ title, active, border, onTap, font = 'mono', small }: 
     <div
       onClick={onTap}
       style={{
-        flex: 1, minWidth: 0, padding: small ? '6px 0 8px' : '10px 0', textAlign: 'center', boxShadow: border,
+        flex: 1, minWidth: 0, padding: small ? '6px 0 8px' : '10px 0', textAlign: 'center',
+        // 下面一道线：选中的是强调色的粗线，没选中的是细线
+        boxShadow: active ? 'inset 0 -3px 0 var(--accent)' : 'inset 0 -1px 0 var(--line)', transition: 'box-shadow .25s ease',
         cursor: onTap ? 'pointer' : undefined,
       }}
     >
       {/* 英文比两个汉字长，用小一点的圆体，放不下就省略 */}
       <span style={{
         ...(isEnglish ? rounded(15, 800) : small ? rounded(16, 800) : font === 'mono' ? mono(20, 700) : rounded(20, 700)),
-        opacity: active ? 1 : 0.5, transition: 'opacity .3s ease-in-out', display: 'inline-block',
+        color: active ? 'var(--ink)' : 'var(--muted)', transition: 'color .3s ease-in-out', display: 'inline-block',
         ...(isEnglish ? { maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'bottom' } : null),
       }}>{title}</span>
     </div>
@@ -52,7 +53,7 @@ export function IconTextRow({ imageURL, showImage = true, title, text, style }: 
   )
 }
 
-/** SwiftUI ScrollView：内容是一列，默认间距 8，横向居中 */
+/** 能滑动的一列：默认间距 8，横向居中 */
 export function ScrollColumn({ children, style, hideIndicators = true }: {
   children: React.ReactNode
   style?: React.CSSProperties

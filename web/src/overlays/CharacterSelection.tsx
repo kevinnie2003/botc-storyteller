@@ -1,4 +1,4 @@
-// 选角色，对应 SubViews/characterSelection/CharacterSelectionView.swift
+// 选角色
 // currentSelectedPlayerID 小于座位数是给座位换角色，大于 20 是恶魔伪装（第 currentSelectedPlayerID - 21 个）
 import { useState } from 'react'
 import type { Character } from '../game/types'
@@ -96,7 +96,7 @@ const pageTitle = (slot: number) => (slot > 20 ? t('恶魔伪装 {n}', { n: slot
 
 function CharacterSelectionView() {
   const compact = useCompact()
-  // 和 iPad 版一样，打开时算一次
+  // 打开时算一次
   const [lists] = useState(() => {
     const s = game()
     const playable = s.playableCharacters

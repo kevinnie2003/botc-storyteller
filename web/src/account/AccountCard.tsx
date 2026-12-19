@@ -1,4 +1,4 @@
-// 首页底下的账号卡片（玩家页、说书人开始页都有）：没登录是登录入口，登录了写战绩概况，点开是账号页
+// 首页的账号（玩家页、说书人开始页都有）：登录了右上角一个小牌子写战绩概况；没登录时首页那一列多一行“登录”。点开都是账号页
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { accountAvailable, counted, fetchHosted, fetchPlays, useAccount } from '../net/account'
 import { SFIcon } from '../ui/SFIcon'
@@ -8,8 +8,8 @@ import { t } from '../i18n'
 // 头像的图标不放进首屏，用到时才下载，没下载好先画人形图标
 const AvatarLazy = lazy(() => import('./avatars').then((m) => ({ default: m.Avatar })))
 
-/** storyteller：说书人开始页，写带过几局；玩家页写打了几局、胜率 */
-export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: () => void; storyteller?: boolean; style?: React.CSSProperties }) {
+/** 战绩概况：说书人写带过几局，玩家写打了几局、胜率。没登录、隐藏了战绩、还没取回来是 null */
+function useStatsLine(storyteller: boolean): string | null {
   const user = useAccount((s) => s.user)
   const [sub, setSub] = useState<string | null>(null)
   const showStats = !!user && !user.hideStats
@@ -29,22 +29,30 @@ export function AccountCard({ onOpen, storyteller = false, style }: { onOpen: ()
     load.then((s) => { if (alive) setSub(s) }).catch(() => { /* 取不到就只写用户名 */ })
     return () => { alive = false }
   }, [showStats, storyteller])
-  if (!accountAvailable()) return null
-  const line = !user ? (storyteller ? t('登录后存档自动同步') : t('登录账号，可以记下每局的角色和输赢')) : sub ?? ''
+  return sub
+}
+
+/** 首页右上角：头像和战绩概况（没有战绩可写就写用户名）。没登录不显示，登录在首页那一列里（useLoginHint） */
+export function AccountChip({ onOpen, storyteller = false }: { onOpen: () => void; storyteller?: boolean }) {
+  const user = useAccount((s) => s.user)
+  const sub = useStatsLine(storyteller)
+  if (!accountAvailable() || !user) return null
   return (
-    <button onClick={onOpen} style={{
-      display: 'flex', alignItems: 'center', gap: 12, width: '100%', maxWidth: 420, padding: '12px 14px', textAlign: 'left', flexShrink: 0,
-      background: 'var(--paper)', color: 'var(--ink)', borderRadius: 18, border: '3px solid var(--ink)', ...style,
+    <button onClick={onOpen} aria-label={t('账号')} style={{
+      ...rounded(13, 700), display: 'flex', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 0, maxWidth: '55%',
+      padding: '4px 11px 4px 4px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)',
     }}>
       {user?.avatar ? (
-        <Suspense fallback={<SFIcon name="person.crop.circle" size={30} />}><AvatarLazy avatar={user.avatar} name={user.username} size={34} /></Suspense>
-      ) : <SFIcon name="person.crop.circle" size={30} />}
-      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
-        <span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user ? user.username : t('登录')}</span>
-        <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', minHeight: '1.25em' }}>{line}</span>
-      </span>
-      <span style={{ ...rounded(14, 800), flexShrink: 0, color: 'color-mix(in srgb, currentColor 80%, transparent)' }}>{showStats ? t('我的战绩') : ''}</span>
-      <SFIcon name="chevron.right" size={15} />
+        <Suspense fallback={<SFIcon name="person.crop.circle" size={28} />}><AvatarLazy avatar={user.avatar} name={user.username} size={28} /></Suspense>
+      ) : <SFIcon name="person.crop.circle" size={28} />}
+      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub ?? user.username}</span>
     </button>
   )
+}
+
+/** 没登录时首页那一列里的“登录”：写登录了有什么用 */
+export function useLoginHint(storyteller: boolean): string {
+  const user = useAccount((s) => s.user)
+  if (!accountAvailable() || user) return ''
+  return storyteller ? t('登录后存档自动同步') : t('登录账号，可以记下每局的角色和输赢')
 }

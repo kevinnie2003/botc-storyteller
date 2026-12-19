@@ -1,4 +1,4 @@
-// 选牌页右边的“设置调整”（会影响配版的角色）和“玩家盲选”“玩家开抽”“退出”，对应 ExtraSetupForSetup.swift
+// 选牌页右边的“设置调整”（会影响配版的角色）和“玩家盲选”“玩家开抽”“退出”
 import { useState } from 'react'
 import { setGame, useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
@@ -35,7 +35,7 @@ export function ExtraSetupForSetup() {
             onClick={() => setShowAdjust(!showAdjust)}
             style={{
               display: 'flex', alignItems: 'center', gap: 4, height: 36, padding: '0 12px', borderRadius: 18, flexShrink: 0,
-              border: '2.5px solid var(--ink)', color: 'var(--ink)', ...rounded(14, 800), whiteSpace: 'nowrap',
+              border: '1px solid var(--line)', color: 'var(--ink)', ...rounded(14, 800), whiteSpace: 'nowrap',
             }}
           >
             <span>{t('设置调整')} {adjust.length}</span>
@@ -45,7 +45,7 @@ export function ExtraSetupForSetup() {
         panel={showAdjust && adjust.length > 0 ? (
           <div className="scroll-hidden" style={{
             maxHeight: '38vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4,
-            borderRadius: 12, outline: '2.5px solid var(--ink)', outlineOffset: -1.25, padding: '4px 0',
+            borderRadius: 12, outline: '1px solid var(--line)', outlineOffset: -1.25, padding: '4px 0',
           }}>
             {adjust.map((c) => (
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px' }}>
@@ -71,7 +71,7 @@ export function ExtraSetupForSetup() {
       <div className="scroll-hidden" style={{
         flex: 1, minHeight: 0, overflowY: 'auto', width: '100%', background: 'var(--mainbg)',
         // 描边是 overlay，不占里面的位置：里面的字和 iPad 一样宽，一行排得下一样多的字
-        borderRadius: 10, outline: '3px solid var(--ink)', outlineOffset: -1.5,
+        borderRadius: 10, outline: '1px solid var(--line)', outlineOffset: -1.5,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
       }}>
         <div style={{ ...rounded(25, 700), paddingTop: 10, flexShrink: 0 }}>{t('设置调整')}</div>
@@ -90,7 +90,7 @@ export function ExtraSetupForSetup() {
       <button style={btn} onClick={() => setGame({ showSetup: false })}>{t('退出')}</button>
       <div data-tour="setup.deal" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button style={btn} onClick={askBlindPick}>{t('玩家盲选')}</button>
-        <button style={{ ...btn, background: 'var(--ink)', color: 'var(--mainbg)', ...dim }} onClick={deal}>{dealLabel}</button>
+        <button style={{ ...btn, background: 'var(--ink)', color: 'var(--paper)', ...dim }} onClick={deal}>{dealLabel}</button>
       </div>
     </div>
   )

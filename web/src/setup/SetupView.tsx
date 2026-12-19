@@ -1,4 +1,4 @@
-// 说书人配版 + 玩家开抽的全屏流程，对应 SubViews/setup/SetupView.swift。
+// 说书人配版 + 玩家开抽的全屏流程。
 // 一打开就是选牌页，某一类可以让玩家盲选（选好回到选牌页），牌数够了玩家开抽（状态在 flowState.ts）
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AISetupSheet } from '../ai/AISetupSheet'
@@ -143,7 +143,7 @@ function SetupFlow() {
               style={{
                 position: 'absolute', top: 18.5, left: 18.5, zIndex: 5,
                 display: 'flex', alignItems: 'center', gap: 6, ...rounded(20, 700), color: 'var(--ink)',
-                padding: '10.5px 16.5px', background: 'var(--paper)', borderRadius: 30, border: '3px solid var(--ink)',
+                padding: '10.5px 16.5px', background: 'var(--paper)', borderRadius: 30, border: '1px solid var(--line)',
                 opacity: aiButton.shown ? 1 : 0, transition: 'opacity .5s ease-in-out',
                 pointerEvents: step === 'check' ? 'auto' : 'none',
               }}
@@ -159,7 +159,7 @@ function SetupFlow() {
   )
 }
 
-/** useGame 的 showSetup 为真时盖住整个小镇（iPad 版 zIndex 17），出现消失都淡入淡出 */
+/** useGame 的 showSetup 为真时盖住整个小镇（zIndex 17），出现消失都淡入淡出 */
 export function SetupView() {
   const showSetup = useGame((s) => s.showSetup)
   const p = usePresence(showSetup, 500)

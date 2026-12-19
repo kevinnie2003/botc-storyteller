@@ -1,5 +1,5 @@
 import { useId } from 'react'
-// iPad 版用 SF Symbols，网页不能用，这里换成样子最接近的 Lucide 图标。名字照写 SF Symbols 的名字
+// 图标：用 Lucide 图标，名字照写 SF Symbols 的名字（好认）
 import {
   X, Plus, Minus, Settings, Download, Sparkles, CircleHelp, CirclePlus, CircleX, Inbox, Trash2, Star,
   NotebookPen, Play, SquareUser, ClipboardList, Move, Shuffle, Archive, Undo2, FileText, Image, Moon, Sun,
@@ -39,6 +39,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'arrow.up.and.down.and.arrow.left.and.right': { icon: Move },
   'shuffle': { icon: Shuffle },
   'arrow.uturn.backward': { icon: Undo2 },
+  'doc': { icon: FileText },
   'doc.fill': { icon: FileText, fill: true },
   'photo': { icon: Image },
   'photo.fill': { icon: Image },

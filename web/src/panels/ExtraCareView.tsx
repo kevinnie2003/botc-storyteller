@@ -1,9 +1,9 @@
 // 右栏中间“需要注意”的面板：相克 / 提名 / 被提 / 投票 / 处决 / 圆桌
-// 对应 iPad 版 SubViews/extraCare/*.swift。iPad 版是三个分类在上、三个在下，这里改成一排，写着每类有几条
+// 分类排成一排，写着每类有几条
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { Character } from '../game/types'
-import { isPlayerTeam } from '../game/teams'
+import { isPlayerTeam, inkOf } from '../game/teams'
 import { useSettings } from '../settings/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
@@ -96,7 +96,7 @@ function CircularView() {
             <div style={{
               position: 'absolute', left: xt - 12.5, top: yt - 12.5, width: 25, height: 25, borderRadius: '50%',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              ...rounded(15, 700), lineHeight: 1, color: 'var(--goodTextBg)', background: circleBg(c.team, hideTeamColors),
+              ...rounded(15, 700), lineHeight: 1, color: inkOf(circleBg(c.team, hideTeamColors)), background: `color-mix(in srgb, ${inkOf(circleBg(c.team, hideTeamColors))} 18%, var(--paper))`,
               transform: `scale(${scale})`, opacity: alive ? 1 : 0.3, transition: move,
             }}>{index + 1}</div>
             <div style={{
@@ -115,7 +115,7 @@ function CircularView() {
 const TABS = [t('相克##能力分类'), t('提名##能力分类'), t('被提##能力分类'), t('投票##能力分类'), t('处决##能力分类'), t('圆桌##能力分类')]
 const CHECKS = [null, needsCareForNomination, needsCareForBeingNominated, needsCareForVoting, needsCareForExecution] as const
 
-/** 现在这个阶段最该看的一页：入夜、天亮、提名、投票、处决时跟着换（iPad 版的三个 onChange，按 gameState、nominationPhase、votingPhase 的顺序，后面的说了算） */
+/** 现在这个阶段最该看的一页：入夜、天亮、提名、投票、处决时跟着换（按 gameState、nominationPhase、votingPhase 的顺序，后面的说了算） */
 type Phase = { gameState: number; nominationPhase: number; votingPhase: number }
 /** 刚打开时：白天按提名、投票走到哪一步，夜里看相克 */
 const startView = (n: Phase) => (n.gameState !== 2 ? 0 : n.votingPhase === 1 ? 3 : n.votingPhase === 2 ? 4 : n.nominationPhase === 0 ? 1 : 2)
@@ -139,8 +139,10 @@ export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
   // 点了哪一页，或者阶段换到了哪一页。没有内容的页不选，换成相克；大屏上相克也没有就收起来，只留一排分类，高度让给下面的夜晚顺序、投票；
   // 手机的信息页是专门打开来看的，就选第一个有内容的
   const [picked, setPicked] = useState(() => startView({ gameState, nominationPhase, votingPhase }))
+  // 大屏上平时只留一排分类，点了哪一类才展开内容，再点一次收起：右下角的夜晚顺序、投票才是最常看的，高度都给它
+  const [open, setOpen] = useState(false)
   const fallback = counts[0] > 0 ? 0 : compact ? counts.slice(0, 5).findIndex((n) => n > 0) : -1
-  const view = counts[picked] > 0 ? picked : fallback
+  const view = !compact && !open ? -1 : counts[picked] > 0 ? picked : fallback
 
   const prev = useRef({ gameState, nominationPhase, votingPhase })
   useEffect(() => {
@@ -154,15 +156,16 @@ export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
 
   return (
     <div data-tour="extraCare" style={{
-      display: 'flex', flexDirection: 'column', width: '100%', lineHeight: 1.2, background: 'var(--mainbg)',
-      borderRadius: compact ? 14 : 10, outline: '3px solid var(--ink)', outlineOffset: -1.5, overflow: 'hidden',
-      ...(view < 0 ? { flex: '0 0 auto' } : compact ? { height: 420, flexShrink: 0 } : { flex: '1 1 0', minHeight: 0 }),
+      display: 'flex', flexDirection: 'column', width: '100%', lineHeight: 1.2, background: 'var(--paper)',
+      borderRadius: compact ? 16 : 18, overflow: 'hidden',
+      // 大屏上展开时最多占 260 高
+      ...(view < 0 ? { flex: '0 0 auto' } : compact ? { height: 420, flexShrink: 0 } : { flex: '0 1 260px', minHeight: 120 }),
       ...style,
     }}>
       {/* 一排分类，旁边写有几条；没有的变淡、点不了 */}
       <div style={{
         display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, padding: compact ? 10 : 8, flexShrink: 0,
-        borderBottom: view < 0 ? undefined : '2px solid color-mix(in srgb, var(--ink) 18%, transparent)',
+        borderBottom: view < 0 ? undefined : '1px solid var(--line)',
       }}>
         {TABS.map((label, i) => {
           const on = i === view
@@ -172,15 +175,17 @@ export function ExtraCareView({ style }: { style?: React.CSSProperties }) {
               key={i}
               disabled={none}
               aria-pressed={on}
-              onClick={() => setPicked(i)}
+              onClick={() => {
+                if (!compact) setOpen(!(open && i === view))
+                setPicked(i)
+              }}
               style={{
                 ...rounded(compact ? 15 : 14, 800), display: 'flex', alignItems: 'center', gap: 4, padding: compact ? '6px 12px' : '5px 10px', borderRadius: 16,
-                background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--mainbg)' : none ? 'color-mix(in srgb, var(--ink) 40%, transparent)' : 'var(--ink)',
-                border: `2px ${none ? 'dashed' : 'solid'} ${none ? 'color-mix(in srgb, var(--ink) 30%, transparent)' : 'var(--ink)'}`,
+                background: on ? 'var(--ink)' : none ? 'transparent' : 'var(--panel2)', color: on ? 'var(--paper)' : none ? 'color-mix(in srgb, var(--muted) 60%, transparent)' : 'var(--ink)',
               }}
             >
               {label}
-              {i < 5 && !none ? <span style={{ ...rounded(compact ? 13 : 12, 900), color: on ? 'color-mix(in srgb, var(--mainbg) 75%, transparent)' : 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{counts[i]}</span> : null}
+              {i < 5 && !none ? <span style={{ ...rounded(compact ? 13 : 12, 900), color: on ? 'color-mix(in srgb, var(--paper) 75%, transparent)' : 'var(--muted)' }}>{counts[i]}</span> : null}
             </button>
           )
         })}

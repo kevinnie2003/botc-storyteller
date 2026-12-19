@@ -3,8 +3,8 @@ import { rounded } from '../ui/kit'
 
 /** 操作条上的按钮，primary 是实心的那个 */
 export const barButton = (primary = false): React.CSSProperties => ({
-  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, height: 48, borderRadius: 14, border: '3px solid var(--ink)',
-  background: primary ? 'var(--ink)' : 'var(--mainbg)', color: primary ? 'var(--mainbg)' : 'var(--ink)', whiteSpace: 'nowrap',
+  ...rounded(17, 800), flex: '1 1 0', minWidth: 0, height: 48, borderRadius: 14,
+  background: primary ? 'var(--accent)' : 'var(--panel2)', color: primary ? 'var(--accentInk)' : 'var(--ink)', whiteSpace: 'nowrap',
 })
 
 /** 手机上可以滚的内容区 */

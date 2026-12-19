@@ -1,4 +1,4 @@
-// SwiftUI 的 .alert 和 .confirmationDialog。用法：showAlert({ title, message, buttons })
+// 提示框和选项菜单。用法：showAlert({ title, message, buttons })
 import { create } from 'zustand'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -87,7 +87,7 @@ export function AlertHost() {
     }}>
       <div className={compact ? 'scroll-hidden' : undefined} style={{
         width: 360, maxWidth: 'calc(100vw - 32px)', background: 'var(--paper)', color: 'var(--ink)',
-        borderRadius: 20, border: '3px solid var(--ink)', padding: 22,
+        borderRadius: 20, border: '1px solid var(--line)', padding: 22,
         boxShadow: '0 10px 30px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 10,
         animation: 'st-pop .2s ease-out',
         // 手机上字多了也不出屏幕，长字会折行
@@ -112,7 +112,7 @@ export function AlertHost() {
             }}
             style={{
               ...rounded(18, 600), marginTop: 4, padding: '9.5px 13.5px', borderRadius: 12, lineHeight: 1.3,
-              border: '2.5px solid var(--ink)', outline: 'none', background: 'var(--mainbg)',
+              border: '1px solid var(--line)', outline: 'none', background: 'var(--mainbg)',
             }}
           />
         ) : null}
@@ -140,7 +140,7 @@ function AlertButtonView({ button, onClick, full, wrap }: {
       onClick={onClick}
       style={{
         ...rounded(17, 700), flex: full ? undefined : 1, width: full ? '100%' : undefined,
-        padding: '9.5px 14px', borderRadius: 14, border: `2.5px solid ${danger ? 'var(--warningRed)' : 'var(--ink)'}`,
+        padding: '9.5px 14px', borderRadius: 14, border: `1.5px solid ${danger ? 'var(--warningRed)' : 'var(--line)'}`,
         background: cancel ? 'transparent' : danger ? 'var(--warningRed)' : 'var(--ink)',
         color: cancel ? 'var(--ink)' : danger ? '#f6f1e2' : 'var(--paper)',
         ...(wrap ? { flex: '1 1 auto', minHeight: 44 } : null),
@@ -175,7 +175,7 @@ function Popover({ spec, buttons, press }: {
       <div style={{
         position: 'absolute', left, top, width, animation: 'st-fade .15s ease-out',
         display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18,
-        background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+        background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
       }}>
         {spec.message ? <div style={{ ...rounded(15), opacity: 0.75, lineHeight: 1.35, padding: '2px 4px' }}>{spec.message}</div> : null}
         {shown.map((b, i) => <AlertButtonView key={i} button={{ ...b, role: b.role === 'destructive' ? 'destructive' : 'cancel' }} onClick={() => press(b)} full />)}
@@ -202,7 +202,7 @@ function ActionSheet({ spec, buttons, press }: {
       }}>
         <div className="scroll-hidden" style={{
           minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 20,
-          background: 'var(--paper)', color: 'var(--ink)', border: '3px solid var(--ink)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+          background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
           overflowWrap: 'anywhere',
         }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 4px', textAlign: 'center', flexShrink: 0 }}>
