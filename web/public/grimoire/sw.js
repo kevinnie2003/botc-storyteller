@@ -1,4 +1,4 @@
-// 说书人离线用的 service worker。新网站上在 /grimoire/，旧网站上魔典在根目录，打包时挪到根目录（vite.config.ts）
+// 说书人离线用的 service worker，只管 /grimoire/
 // 1. 页面本身（index.html、打包出来的 js/css、public 里的图片和演示剧本）存一份，断网也能打开
 // 2. 角色图标（其他网站上的图片）第一次加载后一直留在本机，先查缓存
 // AI 提供商的接口不经过这里：只处理 GET，跨域的只处理图片
@@ -7,9 +7,6 @@ const ICON_CACHE = 'st-icons-v1'
 const DEV = new URL(self.location.href).searchParams.has('dev')
 const SCOPE = new URL('./', self.location.href).href
 const INDEX_URL = SCOPE
-/** 旧网站上这几个页面在魔典的目录下面：各有各的 sw.js（pro/ 是 online/ 以前的名字），这里都不管 */
-const OTHER_PAGES = ['online', 'maker', 'pro']
-const isOtherPage = (href) => OTHER_PAGES.some((p) => href.startsWith(SCOPE + p + '/') || href === SCOPE + p)
 
 // 开局要用的固定文件
 const SHELL_FILES = ['', 'manifest.webmanifest', 'icon.png', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
@@ -84,12 +81,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (DEV || !isShellPath(url)) return
-  // 三叉戟联机、剧本工坊由它们自己的 sw.js 缓存，也不能把它们的页面存成魔典的首页
-  if (isOtherPage(url.href)) return
   // 版本号每次都要上网取（src/ui/UpdateBanner.tsx 拿它看有没有发新版本）
   if (url.pathname.endsWith('/version.json')) return
-  // 隐私政策是单独的页面（Google 登录要求有），也不能存成魔典的首页
-  if (url.href.startsWith(SCOPE + 'privacy')) return
   if (req.mode === 'navigate') {
     event.respondWith(pageNetworkFirst(req))
   } else {
@@ -212,7 +205,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const page = list.find((c) => c.url.startsWith(SCOPE) && !isOtherPage(c.url))
+    const page = list.find((c) => c.url.startsWith(SCOPE))
     if (page) return page.focus()
     return self.clients.openWindow(SCOPE)
   })())

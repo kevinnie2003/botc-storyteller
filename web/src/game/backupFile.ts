@@ -1,5 +1,5 @@
 // 存档导出导入的文件格式和合并规则（纯函数，测试在 backupFile.test.ts；读写浏览器存储在 backup.ts）。
-// 换网址（比如搬到自己的域名）时，浏览器里的存档不会跟过去，要在旧网址导出、新网址导入。
+// 没登录账号的人换设备、换浏览器时用：一边导出，另一边导入。
 import type { GameSaveData } from './types'
 import { t } from '../i18n'
 

@@ -1,13 +1,13 @@
 # 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页：
-# 新网站 tridentbotc.com（Cloudflare）和旧网站（GitHub Pages）是同一份代码打包两次。回归流程在 regress.yml 里单独跑，不挡发布。
+# 网站是 tridentbotc.com（Cloudflare）。旧网址（GitHub Pages）只剩跳转页 old-site/，改了它才重新发布。回归流程在 regress.yml 里单独跑，不挡发布。
 # 两个都改了的话，中转部署成功后才发布网页；中转部署失败，网页也不发布
 name: Deploy
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'relay/**', '.github/workflows/deploy.yml']
-  # 手动运行时两个都部署
+    paths: ['web/**', 'relay/**', 'old-site/**', '.github/workflows/deploy.yml']
+  # 手动运行时全部部署
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,7 @@ jobs:
     outputs:
       web: ${{ steps.diff.outputs.web }}
       relay: ${{ steps.diff.outputs.relay }}
+      old: ${{ steps.diff.outputs.old }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,15 +36,16 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != push ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "web=true" >> "$GITHUB_OUTPUT"; echo "relay=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "web=true" >> "$GITHUB_OUTPUT"; echo "relay=true" >> "$GITHUB_OUTPUT"; echo "old=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
-          # 改了这个工作流本身的话两个都部署
+          # 改了这个工作流本身的话全部部署
           changed() { echo "$files" | grep -qx '.github/workflows/deploy.yml' || echo "$files" | grep -qE "^($1)/"; }
           # 中转引用了网页的 net/、game/ 里的规则（算战绩、消息格式）和 account/ 的成就，改了它们也要部署中转
           if changed web; then echo "web=true"; else echo "web=false"; fi >> "$GITHUB_OUTPUT"
           if changed 'relay|web/src/net|web/src/game|web/src/account|web/src/i18n'; then echo "relay=true"; else echo "relay=false"; fi >> "$GITHUB_OUTPUT"
+          if changed old-site; then echo "old=true"; else echo "old=false"; fi >> "$GITHUB_OUTPUT"
 
   relay:
     needs: changes
@@ -88,7 +90,7 @@ jobs:
       # 有错误就不发布：lint 只拦错误（提醒不拦），规则测试见 src/game/rules.test.ts
       - run: npm run lint
       - run: npm test
-      # 新网站：dist/，中转用自己的域名（workers.dev 在国内常被墙）
+      # 中转用自己的域名（workers.dev 在国内常被墙）
       - run: npm run build
         env:
           VITE_RELAY_URL: https://api.tridentbotc.com
@@ -96,29 +98,8 @@ jobs:
         with:
           name: trident-web
           path: web/dist
-      # 旧网站：dist-old/
-      - run: npm run build:old
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-          # 三叉戟联机的中转地址（relay/ 部署到 Cloudflare 后，在仓库的 Variables 里设 RELAY_URL）
-          VITE_RELAY_URL: ${{ vars.RELAY_URL }}
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: web/dist-old
 
-  deploy:
-    needs: build
-    # 中转没改时 relay 是跳过的，GitHub 默认会连带跳过后面的任务，所以要写 always()
-    if: always() && needs.build.result == 'success'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
-
-  # 新网站（web/wrangler.jsonc）。和旧网站各发各的，一边失败不影响另一边
+  # 网站（web/wrangler.jsonc）
   site:
     needs: build
     if: always() && needs.build.result == 'success'
@@ -145,3 +126,19 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+  # 旧网址 kevinnie2003.github.io/botc-storyteller：只有跳到新网址的几个小页面，不用打包
+  old-site:
+    needs: changes
+    if: needs.changes.outputs.old == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: old-site
+      - id: deployment
+        uses: actions/deploy-pages@v5

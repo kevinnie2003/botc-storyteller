@@ -7,9 +7,9 @@
 <p align="center">给线下血染钟楼说书人用的魔典工具：自带上千份剧本的剧本库，随便挑一份就能开局，也能上传自己的，或者拍张剧本图让 AI 生成。配版、发角色、管魔典、过夜晚、主持投票、记录整局，还有 AI 帮你配版、出主意和做复盘。开了“三叉戟联机”之后，夜里的信息可以直接发到玩家手机上。</p>
 
 <p align="center">
-  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>打开三叉戟魔典</b></a>
+  <a href="https://tridentbotc.com/grimoire/"><b>打开三叉戟魔典</b></a>
   &nbsp;·&nbsp;
-  <a href="https://kevinnie2003.github.io/botc-storyteller/online/"><b>玩家联机页面</b></a>
+  <a href="https://tridentbotc.com/online/"><b>玩家联机页面</b></a>
   &nbsp;·&nbsp;
   <a href="README.en.md">English</a>
 </p>
@@ -91,7 +91,7 @@
 ### 开房间和加入
 
 1. 说书人在齿轮面板里选“开联机房间”，点“开房间”，得到一个 4 位房间号。可以点“复制房间号”或者“复制带房间号的链接”发到群里。
-2. 玩家用手机打开 https://kevinnie2003.github.io/botc-storyteller/online/ ，输入房间号，填好昵称，点自己的座位。入座后说书人的魔典卡片和联机面板上会显示他的昵称。
+2. 玩家用手机打开 https://tridentbotc.com/online/ ，输入房间号，填好昵称，点自己的座位。入座后说书人的魔典卡片和联机面板上会显示他的昵称。
 3. 每局开一个新房间。登录了账号的玩家，在进房间那页能看到好友所在的房间，点一下就进。
 
 ![三叉戟联机](docs/images/online.jpg)

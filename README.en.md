@@ -7,9 +7,9 @@
 <p align="center">A grimoire for Storytellers running Blood on the Clocktower in person. Pick one of more than 1,000 scripts from the built-in library, upload your own, or photograph a script sheet and let AI read it. Then build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Trident Online turned on, night info goes straight to players' phones.</p>
 
 <p align="center">
-  <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>Open Storyteller</b></a>
+  <a href="https://tridentbotc.com/grimoire/"><b>Open Storyteller</b></a>
   &nbsp;·&nbsp;
-  <a href="https://kevinnie2003.github.io/botc-storyteller/online/"><b>Player page</b></a>
+  <a href="https://tridentbotc.com/online/"><b>Player page</b></a>
   &nbsp;·&nbsp;
   <a href="README.md">中文</a>
 </p>
@@ -90,7 +90,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 ### Open a room and join
 
 1. In the gear panel choose "Open online room" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
-2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
+2. Players open https://tridentbotc.com/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
 3. Open a new room for each game. Signed-in players see their friends' rooms on the join page and can join with one tap.
 
 ![Trident Online](docs/images/en/online.jpg)

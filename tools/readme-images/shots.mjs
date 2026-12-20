@@ -350,7 +350,7 @@ await step('ipad room', async () => {
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.useHost.setState({ showPanel: true }) })
   await st.waitForTimeout(1200)
   // 截图里显示线上的玩家页网址，不显示本机开发服务器的地址
-  await st.evaluate(() => { const local = `${location.origin}/`; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(local)) n.nodeValue = n.nodeValue.replace(local, 'https://kevinnie2003.github.io/botc-storyteller/') })
+  await st.evaluate(() => { const local = `${location.origin}/`; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.includes(local)) n.nodeValue = n.nodeValue.replace(local, 'https://tridentbotc.com/') })
   await snap(st, { path: D + 'ipad-room.png' })
   // 手机上往下滑：玩家私信、拉群、旁观
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1200)
