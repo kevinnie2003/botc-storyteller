@@ -98,6 +98,8 @@ jobs:
 
   deploy:
     needs: build
+    # 中转没改时 relay 是跳过的，GitHub 默认会连带跳过后面的任务，所以要写 always()
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
