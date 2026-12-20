@@ -28,7 +28,7 @@ const TRIES: [size: number, how: 'png' | 'webp' | number][] = [
   [128, 'png'], [128, 'webp'], [128, 64], [128, 32], [128, 16], [96, 32], [96, 16], [80, 16], [64, 'png'], [64, 16], [48, 'png'], [32, 'png'],
 ]
 
-async function shrinkImage(url: string): Promise<string> {
+export async function shrinkImage(url: string): Promise<string> {
   const img = new Image()
   img.src = url
   await img.decode()

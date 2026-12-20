@@ -199,7 +199,7 @@ export default {
   '今天 {time}': 'Today {time}',
   '上一局': 'Last game',
   '开新的一局': 'Start a new game',
-  '剧本库 {n} 份': '{n} scripts in the library',
+  '浏览剧本库': 'Browse the library',
   '导入剧本文件': 'Import a script',
   'JSON 文件': 'JSON file',
   '拍一张剧本图': 'From a photo of a script',

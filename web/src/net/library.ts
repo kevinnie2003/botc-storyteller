@@ -4,9 +4,17 @@ import { relayURL } from './relay'
 import { favoriteChanges, favorites, favoritesSynced, recentScripts } from '../game/libraryShelf'
 import { sortLibrary } from '../game/librarySets'
 import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry } from '../game/scriptLibrary'
+import type { RoleCatalog } from '../game/roleCatalog'
 
 export const fetchLibrary = () => accountAPI<{ list: LibraryEntry[] }>('/library').then((r) => r.list)
 export const fetchLibraryScript = (id: string) => accountAPI<unknown[]>(`/library/${encodeURIComponent(id)}`)
+/** 角色总表（剧本工坊挑角色用，几百 KB，没变过浏览器用存着的） */
+export const fetchRoleCatalog = () => accountAPI<RoleCatalog>('/library/roles')
+/** 角色总表里的图标：嵌在剧本里的（@剧本编号/第几项）换成中转的网址 */
+export function catalogImage(image: string | undefined): string {
+  const m = /^@([^/]+)\/(\d+)$/.exec(image ?? '')
+  return m ? `${relayURL()}/library/${encodeURIComponent(m[1])}/item/${m[2]}` : image ?? ''
+}
 /** 直接嵌在剧本里的恶魔图标，第几个恶魔的。at 是上传时间，改版了就重新取 */
 export const libraryIcon = (id: string, n: number, at: number) => `${relayURL()}/library/${encodeURIComponent(id)}/icon/${n}?v=${at}`
 /** 剧本的 logo 的网址，没有就是空的 */

@@ -270,7 +270,7 @@ export function Spinner({ size = 20 }: { size?: number }) {
 }
 
 /** 从开始到现在几秒，每秒走一下 */
-function useSeconds(since: number): number {
+export function useSeconds(since: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)

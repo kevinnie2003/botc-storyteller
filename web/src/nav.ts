@@ -24,6 +24,8 @@ const RESUME_KEY = 'ResumeTown'
 function resumeTown(): boolean {
   // 点了别人分享的剧本链接（net/library.ts 的 scriptLink）：先看剧本。记着的留着，看完刷新或者点“继续上一局”还能回去
   if (new URLSearchParams(location.search).has('script')) return false
+  // 剧本工坊的链接（?maker）：先到开始页打开工坊
+  if (new URLSearchParams(location.search).has('maker')) return false
   try { return localStorage.getItem(RESUME_KEY) === '1' && !!localStorage.getItem('SavedGameState') } catch { return false }
 }
 

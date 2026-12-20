@@ -53,6 +53,15 @@ More than 1,000 scripts, from official and tournament scripts to community homeb
 - Sign in to upload your own scripts for everyone to find. You can delete your uploads at any time.
 - Only have a picture of the script? "Script from a photo" lets AI copy it out and fills in icons and night reminders for characters the library knows. Check it, fix anything off, then play it or upload it.
 
+### Script Maker
+
+To make your own script, tap "Script Maker" on the home screen. No JSON writing needed.
+
+- Pick characters from the full list (every character in the library, searchable by name, ability or character set), or write your own: name, ability, icon, night reminders and reminder tokens.
+- Drag to set the night order. Official characters go to their official spots automatically. You can add special rules and jinxes too.
+- When it is done, start a game with it, save it as script JSON, upload it to the library, or make a classic-style script sheet in one of several colour schemes.
+- You can also import existing script JSON and keep editing. Drafts stay on this device.
+
 ### Storytelling on a phone
 
 The phone is the main way to run a game, and it works one-handed: seats on top, the night order or voting panel below (tap its title bar to expand or collapse it), and a bottom bar with Info, Whispers, Log and AI. Tap a character name to read its ability. Without an online room, Whispers is replaced by the notepad: build a sentence, tap "Hide" and hold up the large text.
@@ -160,6 +169,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - **AI setup**: suggests a bag and the reasoning for the script and player count. After the draw, AI can also fill in what the Storyteller decides, such as the Drunk, the red herring and Demon bluffs.
 - **Pick a script with AI**: tap "AI pick" in the script library and AI chooses three of the 1,000+ scripts to suit you, with reasons.
 - **Script from a photo**: photograph a script sheet and AI reads the characters, abilities and night order. It tells you if the library already has the script, and marks anything worth checking against the picture.
+- **AI in the Script Maker**: write a custom character's ability and AI writes its night reminders and reminder tokens. Icons and logos can be drawn with an OpenAI key; without one, copy the prompt into another image tool and upload the result.
 - **AI Storyteller advisor**: ask anything mid-game, such as "give the Savant two statements" or "how should I run tonight", and AI answers using the Grimoire and the game log.
 - **AI recap**: a long recap image with key turns, key info, how each team played and an MVP. Save it or share it. The winning team you choose at the end goes into the recap.
 - House rules written in Settings are followed by every AI feature.
@@ -168,6 +178,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 
 **Before the game**
 - Script library: more than 1,000 scripts to search, filter, save and share, and you can upload your own when signed in.
+- Script Maker: pick characters, write your own, set the night order, then play it, export JSON, upload it or make a script sheet.
 - Load script JSON (official Script Tool scripts and full-data JSON, and messy files where possible), or build one from a photo with AI.
 - Storyteller setup: team counts by player count, characters that change the setup like [+1 Outsider], and duplicate characters.
 - Bag draw, Storyteller assignment, or random assignment.

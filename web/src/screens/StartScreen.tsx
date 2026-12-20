@@ -31,6 +31,10 @@ setupPWA()
 const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 // 剧本库点开才下载
 const LibraryView = lazy(() => import('./LibraryView').then((m) => ({ default: m.LibraryView })))
+// 剧本工坊点开才下载
+const MakerView = lazy(() => import('../maker/MakerView').then((m) => ({ default: m.MakerView })))
+/** 链接里带 ?maker：一打开就是剧本工坊 */
+const makerLinked = () => new URLSearchParams(location.search).has('maker')
 
 /** 上一局什么时候存的：今天写“今天 21:40”，昨天写“昨天 21:40”，更早写日期 */
 function savedText(ms: number): string {
@@ -49,6 +53,14 @@ export function StartScreen() {
   const [openId, setOpenId] = useState('')
   // 从图片生成剧本那里过来的：看库里现成的那份，或者上传做好的
   const [fromImage, setFromImage] = useState<{ id: string; upload?: Record<string, unknown>[] } | null>(null)
+  const [showMaker, setShowMaker] = useState(makerLinked)
+  // 剧本工坊里点了“上传到剧本库”：先关掉工坊去剧本库上传，关掉剧本库再回到工坊
+  const [makerUpload, setMakerUpload] = useState<Record<string, unknown>[] | null>(null)
+  const closeMaker = () => {
+    setShowMaker(false)
+    const url = new URL(location.href)
+    if (url.searchParams.has('maker')) { url.searchParams.delete('maker'); history.replaceState(history.state, '', url.href) }
+  }
   const openFromImage = (v: { id: string; upload?: Record<string, unknown>[] }) => { setShowAIImport(false); setFromImage(v); setShowLibrary(true) }
   useEffect(() => {
     const on = () => setShowAIImport(true)
@@ -127,7 +139,7 @@ export function StartScreen() {
   /* 开新的一局：剧本库 */
   const newGame = (
       <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <HomeCardTitle title={t('开新的一局')} detail={shelf ? t('剧本库 {n} 份', { n: shelf.count.toLocaleString() }) : ''} />
+        <HomeCardTitle title={t('开新的一局')} />
         <div style={{ display: 'flex', alignItems: 'center', height: 42, borderRadius: 12, background: 'var(--panel2)', padding: '0 6px 0 0' }}>
           <button onClick={() => setShowLibrary(true)} style={{
             ...rounded(14.5, 600), flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 0 0 12px',
@@ -155,6 +167,16 @@ export function StartScreen() {
             )) : [0, 1, 2].map((i) => <div key={i} style={{ aspectRatio: '1', borderRadius: 14, background: 'var(--panel2)' }} />)}
           </div>
         ) : null}
+        {/* 不搜也能直接打开剧本库翻（2026-12-20 用户要的：以前只有点搜索框才进得去） */}
+        <button onClick={() => setShowLibrary(true)} style={{
+          ...rounded(15, 800), display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 14px', borderRadius: 12,
+          background: 'var(--panel2)', color: 'var(--ink)', textAlign: 'left',
+        }}>
+          <SFIcon name="tray.full" size={18} />
+          <span style={{ flex: 1 }}>{t('浏览剧本库')}</span>
+          {shelf ? <span style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('{n} 份', { n: shelf.count.toLocaleString() })}</span> : null}
+          <SFIcon name="chevron.right" size={14} color="var(--muted)" />
+        </button>
       </HomeCard>
   )
 
@@ -168,6 +190,7 @@ export function StartScreen() {
           }
         }} />
         <HomeTile icon="photo" title={t('图片生成剧本')} sub={t('拍一张剧本图')} onClick={() => setShowAIImport(true)} />
+        <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => setShowMaker(true)} />
       </div>
   )
 
@@ -215,7 +238,8 @@ export function StartScreen() {
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
       <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} onLibrary={(id) => openFromImage({ id })} onUpload={(upload) => { if (useAccount.getState().user) openFromImage({ id: '', upload }); else askLogin(() => setShowAccount(true)) }} />
-      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || openId || linkedScript()} picking={picking} upload={fromImage?.upload} onClose={() => { clearLinkedScript(); setShowLibrary(false); setPicking(false); setOpenId(''); setShelf(cachedShelf()); if (fromImage) { setFromImage(null); setShowAIImport(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || openId || linkedScript()} picking={picking} upload={fromImage?.upload ?? makerUpload ?? undefined} onClose={() => { clearLinkedScript(); setShowLibrary(false); setPicking(false); setOpenId(''); setShelf(cachedShelf()); if (fromImage) { setFromImage(null); setShowAIImport(true) } if (makerUpload) { setMakerUpload(null); setShowMaker(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      {showMaker ? <Suspense fallback={null}><MakerView onClose={closeMaker} onPlay={(items) => { closeMaker(); void enterNewGame(items) }} onPublish={(items) => { setShowMaker(false); setMakerUpload(items); setShowLibrary(true) }} /></Suspense> : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </HomePage>

@@ -12,7 +12,7 @@ const needsEnglish = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/
 
 // 这些文件里的中文是故意不翻的：AI 提示词（让 AI 用英文回答）、内置的中文角色数据、角色专属成就表（键是认角色用的中文名）
 const SKIP = new Set([
-  'ai/prompts.ts', 'ai/knowledge.ts', 'game/builtins.ts', 'net/roleFeats.ts',
+  'ai/prompts.ts', 'ai/knowledge.ts', 'maker/prompts.ts', 'game/builtins.ts', 'net/roleFeats.ts',
 ].map((p) => path.join(root, p)))
 
 function walk(p, out = []) {

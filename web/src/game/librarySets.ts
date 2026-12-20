@@ -48,6 +48,18 @@ export function scriptSet(roles: string[]): ScriptSet {
   return other ? 'partial' : storm ? 'storm' : lanterns ? 'lanterns' : 'official'
 }
 
+/** 一个角色是哪一套的（剧本工坊挑角色时分类用）。不在任何名单里的算原创 */
+export function roleSet(raw: string): ScriptSet {
+  const name = plain(raw)
+  if (OFFICIAL.has(name) || officialRole(name)) return 'official'
+  if (LANTERNS.has(name)) return 'lanterns'
+  if (STORM.has(name)) return 'storm'
+  if (ODYSSEY.has(name)) return 'odyssey'
+  if (STARS.has(name)) return 'stars'
+  if (CLUSTER.has(name)) return 'cluster'
+  return 'custom'
+}
+
 const cache = new WeakMap<LibraryEntry, ScriptSet>()
 /** 目录里这一条是哪一套（算过的记着） */
 export function setOf(e: LibraryEntry): ScriptSet {

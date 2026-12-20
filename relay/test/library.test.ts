@@ -215,3 +215,22 @@ describe('剧本库', () => {
     expect(await set('乱写', other.token)).toEqual([])
   })
 })
+
+describe('角色总表', () => {
+  it('汇总库里的角色，嵌着的图单独取；库变了重新算', async () => {
+    const mark = uniq(), me = await login()
+    const items = roles(mark).map((r, i) => (i === 5 ? { ...r, image: 'data:image/png;base64,iVBORw0KGgo=' } : r))
+    const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, author: '', items } })).body
+    const got = await call<{ roles: { name: string; image?: string; uses: number }[] }>('/library/roles')
+    expect(got.status).toBe(200)
+    const demon = got.body.roles.find((r) => r.name === `${mark}角色5`)!
+    expect(demon.image).toBe(`@${id}/6`)
+    const res = await exports.default.fetch(`${BASE}/library/${id}/item/6`)
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+    expect((await call('/library/roles', { headers: { 'If-None-Match': got.etag } })).status).toBe(304)
+    await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
+    const after = await call<{ roles: { name: string }[] }>('/library/roles')
+    expect(after.etag).not.toBe(got.etag)
+    expect(after.body.roles.some((r) => r.name === `${mark}角色5`)).toBe(false)
+  })
+})

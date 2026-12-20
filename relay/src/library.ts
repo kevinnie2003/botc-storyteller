@@ -3,6 +3,8 @@
 //   GET    /library/<id>            一份剧本的 JSON（不用登录）
 //   GET    /library/<id>/icon/<n>  第 n 个恶魔的图标（直接嵌在剧本里的那种，封面上用）
 //   GET    /library/<id>/logo       剧本的 logo（直接存着的那种）
+//   GET    /library/<id>/item/<n>  剧本里第 n 项直接嵌着的图标（角色总表里写 @<id>/<n> 的）
+//   GET    /library/roles           角色总表 {roles, jinxes}（剧本工坊挑角色用，web/src/game/roleCatalog.ts 汇总，库变了才重算）
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
 //   POST   /library/played {key}    有人用这个剧本开了一局，次数加一（最热排序用）。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
 //   GET    /me/library              我上传的编号 {ids}
@@ -15,6 +17,7 @@
 // 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
+import { buildRoleCatalog } from '../../web/src/game/roleCatalog'
 import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
 import { dumpTables, gunzip, gzip, loadTables, type Result } from './accounts'
 
@@ -54,6 +57,21 @@ export class Library extends DurableObject<object> {
   private get sql() { return this.ctx.storage.sql }
   /** 目录的 JSON，改了才重新拼 */
   private indexCache: { text: string; tag: string } | null = null
+  /** 角色总表的 JSON。要把每份剧本解压一遍，所以只在剧本变了以后第一次有人要时算 */
+  private rolesCache: { text: string; tag: string } | null = null
+  /** 剧本的内容变了（不是开过几局这类） */
+  private changed() { this.indexCache = null; this.rolesCache = null }
+
+  async roles(): Promise<{ text: string; tag: string }> {
+    if (!this.rolesCache) {
+      const rows = this.sql.exec<{ id: string; data: ArrayBuffer }>('SELECT id, data FROM scripts').toArray()
+      const scripts = []
+      for (const r of rows) scripts.push({ id: r.id, items: expandOfficialRoles(JSON.parse(await gunzip(r.data))).items })
+      const text = JSON.stringify(buildRoleCatalog(scripts))
+      this.rolesCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
+    }
+    return this.rolesCache
+  }
 
   async index(): Promise<{ text: string; tag: string }> {
     if (!this.indexCache) {
@@ -99,7 +117,7 @@ export class Library extends DurableObject<object> {
     const tag = cleanTags(raw.tags, userId ? UPLOAD_TAGS : undefined).join(',')
     if (same && !(old && same.id === old.id)) {
       // 重新导入剧本大全：已经有的只更新特点（大家上传的不动）
-      if (!userId && !same.user_id) { this.sql.exec('UPDATE scripts SET tag = ? WHERE id = ?', tag, same.id); this.indexCache = null }
+      if (!userId && !same.user_id) { this.sql.exec('UPDATE scripts SET tag = ? WHERE id = ?', tag, same.id); this.changed() }
       return { id: same.id, exists: true }
     }
     // 导入时换内容的不算新加的，“最新”里还排在原来的位置；加一毫秒让图片的网址变一下，不用存着的旧图
@@ -117,7 +135,7 @@ export class Library extends DurableObject<object> {
       id, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR), JSON.stringify(roles), JSON.stringify(counts), JSON.stringify(demonIcons.map((u) => (u.startsWith('http') ? u : DATA_IMAGE.test(u) ? EMBEDDED : ''))), tag, logo, now, userId, key, data)
     if (image) this.sql.exec('INSERT OR REPLACE INTO logos (id, data) VALUES (?, ?)', id, image)
     else this.sql.exec('DELETE FROM logos WHERE id = ?', id)
-    this.indexCache = null
+    this.changed()
     return { id }
   }
 
@@ -126,7 +144,7 @@ export class Library extends DurableObject<object> {
     const n = userId === undefined
       ? this.sql.exec('DELETE FROM scripts WHERE id = ?', id).rowsWritten
       : this.sql.exec('DELETE FROM scripts WHERE id = ? AND user_id = ?', id, userId).rowsWritten
-    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.sql.exec('DELETE FROM plays WHERE id = ?', id); this.indexCache = null }
+    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.sql.exec('DELETE FROM plays WHERE id = ?', id); this.changed() }
     return n > 0
   }
 
@@ -147,7 +165,7 @@ export class Library extends DurableObject<object> {
     const tag = to.tags === undefined ? row.tag : cleanTags(to.tags).join(',')
     const data = await gzip(JSON.stringify(cleanScript(JSON.parse(await gunzip(row.data)), name, author)))
     this.sql.exec('UPDATE scripts SET name = ?, author = ?, tag = ?, data = ? WHERE id = ?', name, author, tag, data, id)
-    this.indexCache = null
+    this.changed()
     return { id }
   }
 
@@ -173,14 +191,14 @@ export class Library extends DurableObject<object> {
     this.sql.exec('DELETE FROM logos WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
     this.sql.exec('DELETE FROM plays WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
     this.sql.exec('DELETE FROM scripts WHERE user_id = ?', userId)
-    this.indexCache = null
+    this.changed()
   }
 
   async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts', 'plays']))) }
   async importGz(buf: ArrayBuffer): Promise<void> {
     const dump = JSON.parse(await gunzip(buf))
     this.ctx.storage.transactionSync(() => loadTables(this.sql, dump))
-    this.indexCache = null
+    this.changed()
   }
 }
 
@@ -222,6 +240,13 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     return ok
   }
   if (request.method !== 'GET' || parts.length > 4) return notFound
+  const cached = async ({ text, tag }: { text: string; tag: string }) => {
+    // 几百 KB（传输时压缩）：没变过就回 304，浏览器用存着的
+    const h = { ...headers, ETag: tag, 'Cache-Control': 'no-cache' }
+    const asked = (request.headers.get('If-None-Match') ?? '').replace(/^W\//, '')
+    return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
+  }
+  if (parts.length === 2 && parts[1] === 'roles') return cached(await lib.roles())
   if (parts.length === 1) {
     // 目录有几百 KB（传输时压缩到几十 KB）：没变过就回 304，浏览器用存着的
     const { text, tag } = await lib.index()
@@ -234,5 +259,6 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
   const text = await lib.script(id)
   if (!text) return notFound
   if (parts.length === 2) return new Response(text, { headers })
+  if (parts[2] === 'item') return picture(((JSON.parse(text) as unknown[])[Number(parts[3])] as { image?: string } | undefined)?.image) ?? notFound
   return (parts[2] === 'icon' ? picture(scriptSummary(expandOfficialRoles(JSON.parse(text)).items).demonIcons[Number(parts[3])]) : null) ?? notFound
 }
