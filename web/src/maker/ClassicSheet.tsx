@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { nightSteps, MAKER_TEAMS, type Draft, type DraftRole } from './draft'
 import './sheetFonts'
+import { useTrimmedLogo } from './trimLogo'
 
 export const SHEET_W = 1024
 export const SHEET_H = 1384
@@ -32,7 +33,7 @@ const SERIF = SHEET_FONTS.serif
 /** 能力这些小字用系统字体（字多，下载网页字体太慢） */
 const SANS = '"PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif'
 const MAIN = { x: 72, y: 116, w: 880, h: 1180 }
-const STRIP = { y: 236, w: 54, h: 900 }
+const STRIP = { y: 236, w: 54, h: 1030 }
 
 const KEYWORDS: [string[], string][] = [
   [['镇民', '外来者', '善良'].flatMap((b) => ['角色', '玩家', '阵营'].map((s) => b + s)).concat(['善良的', '善良', '镇民', '外来者', '存活', '不会死亡', '正确', '魔典', '复活']), KW_GOOD], // i18n-ignore 认中文能力里的词
@@ -112,7 +113,7 @@ const SUN = (
 /** 一侧的夜晚条：两列竖排的标题，下面一个个图标（月亮开头、太阳结尾），图标多了就缩小 */
 function Strip({ x, label, items }: { x: number; label: [string, string]; items: React.ReactNode[] }) {
   const n = items.length
-  const size = Math.max(16, Math.min(31, Math.floor((STRIP.h - 60) / Math.max(1, n)) - 6))
+  const size = Math.max(16, Math.min(44, Math.floor((STRIP.h - 60) / Math.max(1, n)) - 7))
   return (
     <div style={{ position: 'absolute', left: x, top: STRIP.y, width: STRIP.w, height: STRIP.h, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       {label.some((l) => [...l].length > 2) ? (
@@ -154,7 +155,7 @@ export function ClassicSheet({ draft, icons }: {
   const titleFont = SHEET_FONTS[draft.sheet.font] ?? SERIF
   const [badLogo, setBadLogo] = useState('')
   const src = (url: string) => (url ? (icons ? icons[url] ?? (url.startsWith('data:') ? url : '') : url) : '')
-  const logo = src(draft.logo)
+  const logo = useTrimmedLogo(src(draft.logo))
   const main = useRef<HTMLDivElement>(null)
   const fit = useRef<HTMLDivElement>(null)
   const roles = draft.roles.filter((r) => r.name.trim())
@@ -191,6 +192,9 @@ export function ClassicSheet({ draft, icons }: {
   const gloss = glossaryOf(roles)
   const players = (draft.sheet.players ?? '7-15').trim()
   const fx = 512, fy = 1350, H = SHEET_H, bw = 58
+  // 有 logo 时标题区加高（横着的 logo 在 94 高里太小），下面的正文整体往下挪，多出来的由自动缩放消化
+  const hasLogo = !!logo && logo !== badLogo
+  const head = hasLogo ? 136 : 94, drop = head - 94
 
   return (
     <div style={{ position: 'relative', width: SHEET_W, height: SHEET_H, overflow: 'hidden', background: PAPER, color: TEXT, fontFamily: SANS, WebkitFontSmoothing: 'antialiased' }}>
@@ -203,17 +207,18 @@ export function ClassicSheet({ draft, icons }: {
       </svg>
 
       {/* 标题：有 logo 用 logo（取不到就换回文字），没有写剧本名，第一个字用强调色 */}
-      <div style={{ position: 'absolute', left: 200, top: 8, width: 624, height: 94, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {logo && logo !== badLogo ? <img src={logo} alt="" referrerPolicy="no-referrer" onError={() => setBadLogo(logo)} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : (
+      <div style={{ position: 'absolute', left: 200, top: 8, width: 624, height: head, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {/* 小图也放大到填满（剧本库里有的 logo 原图只有一两百像素宽） */}
+        {hasLogo ? <img src={logo} alt="" referrerPolicy="no-referrer" onError={() => setBadLogo(logo)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : (
           <span style={{ fontFamily: titleFont, fontWeight: 900, fontSize: titleSize(draft.name), letterSpacing: '.04em', color: theme.band, whiteSpace: 'nowrap', textShadow: '0 2px 0 rgba(255,255,255,.35)' }}>
             {[...(draft.name.trim() || t('未命名剧本'))].map((c, i) => <span key={i} style={{ color: i === 0 ? theme.accent : undefined }}>{c}</span>)}
           </span>
         )}
       </div>
       {/* 剧本作者写在标题右下 */}
-      {draft.author.trim() ? <div style={{ position: 'absolute', left: 690, top: 106, transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap', fontFamily: SANS, fontWeight: 500, fontSize: 13, letterSpacing: '.06em', color: '#2a2522' }}>{t('剧本作者：{name}', { name: draft.author.trim() })}</div> : null}
+      {draft.author.trim() ? <div style={{ position: 'absolute', left: 690, top: 106 + drop, transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap', fontFamily: SANS, fontWeight: 500, fontSize: 13, letterSpacing: '.06em', color: '#2a2522' }}>{t('剧本作者：{name}', { name: draft.author.trim() })}</div> : null}
 
-      <div ref={main} style={{ position: 'absolute', left: MAIN.x, top: MAIN.y, width: MAIN.w, height: MAIN.h, overflow: 'hidden', ['--s' as string]: 1 }}>
+      <div ref={main} style={{ position: 'absolute', left: MAIN.x, top: MAIN.y + drop, width: MAIN.w, height: MAIN.h - drop, overflow: 'hidden', ['--s' as string]: 1 }}>
         <div ref={fit}>
           {MAKER_TEAMS.filter((team) => roles.some((r) => r.team === team)).map((team, index) => {
             const list = roles.filter((r) => r.team === team)

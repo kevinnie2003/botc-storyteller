@@ -20,6 +20,7 @@ import { ClassicSheet, SHEET_H, SHEET_THEMES, SHEET_W } from './ClassicSheet'
 import { Field } from './parts'
 import { loadSheetFonts, sheetFontCSS } from './sheetFonts'
 import { fetchLibrary, libraryLogo } from '../net/library'
+import { trimLogo } from './trimLogo'
 
 const THEME_NAMES: Record<string, string> = {
   olive: t('橄榄'), crimson: t('绯红'), navy: t('深蓝'), autumn: t('秋叶'), forest: t('森林'), plum: t('紫梅'), ink: t('墨色'),
@@ -121,7 +122,10 @@ export async function renderSheet(draft: Draft): Promise<string> {
   document.body.appendChild(host)
   const root = createRoot(host)
   try {
-    root.render(<ClassicSheet draft={draft} icons={cachedIcons(urls)} />)
+    const icons = cachedIcons(urls)
+    // logo 先裁好透明边再画（屏幕外这份等不到界面里异步裁好）
+    const logo = await trimLogo(draft.logo ? icons[draft.logo] ?? (draft.logo.startsWith('data:') ? draft.logo : '') : '')
+    root.render(<ClassicSheet draft={{ ...draft, logo }} icons={{ ...icons, ...(logo ? { [logo]: logo } : {}) }} />)
     for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return ''
