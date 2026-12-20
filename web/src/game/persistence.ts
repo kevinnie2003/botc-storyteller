@@ -55,6 +55,7 @@ export function makeSaveData(s: GameState = useGame.getState()): GameSaveData {
     ...(s.startedAt ? { startedAt: s.startedAt } : {}),
     ...(s.endedAt && s.gameWinner ? { endedAt: s.endedAt } : {}),
     ...(s.endSummary ? { endSummary: s.endSummary } : {}),
+    ...(s.transcript.length ? { transcript: s.transcript } : {}),
   }
 }
 
@@ -102,6 +103,7 @@ export function applySaveData(d: GameSaveData) {
     startedAt: gameStartedAt(d),
     endedAt: gameEndedAt(d),
     endSummary: d.endSummary,
+    transcript: d.transcript ?? [],
   })
 }
 

@@ -1110,3 +1110,19 @@ describe('两个人坐同一个座位', () => {
     expect((await b.waitFor('ratePick')).up).toBe(true)
   })
 })
+
+describe('录公聊', () => {
+  it('说书人开始、停止录音，玩家都看得到；玩家发了不算', async () => {
+    const { host, players } = await openRoom(2)
+    host.send({ type: 'recording', on: true })
+    await players[0].waitFor('room', (m) => !!m.room.recording)
+    await players[1].waitFor('room', (m) => !!m.room.recording)
+    host.send({ type: 'recording', on: false })
+    await players[0].waitFor('room', (m) => !m.room.recording)
+    players[1].send({ type: 'recording', on: true })
+    await host.settle()
+    host.send({ type: 'shareSeats', on: true })
+    const m = await players[0].waitFor('room', (x) => !!x.room.shareSeats)
+    expect(m.room.recording).toBeUndefined()
+  })
+})

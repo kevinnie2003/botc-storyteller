@@ -169,6 +169,24 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, sub TEXT NOT NULL, at INTEGER NOT NULL)')
     // 好友申请（社区里点名字加的）：对方同意才加上。id 只给收到的人，不是账号编号；忽略了的留着，同一个人再申请不再推送。不备份
     sql.exec('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, at INTEGER NOT NULL, ignored INTEGER NOT NULL DEFAULT 0, UNIQUE (from_id, to_id))')
+    // 录音转文字用了多少秒（transcribe.ts）：按 UTC 的日子记，全站一行 key 是 '*'，每个说书人（账号或房间）一行。留几天，不备份
+    sql.exec('CREATE TABLE IF NOT EXISTS asr_usage (day TEXT NOT NULL, key TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (day, key))')
+  }
+
+  /**
+   * 录音转文字记账：先占上这一段的秒数，超过全站或这个人当天的上限就不给（返回 null）。
+   * seconds 是负的就是退回（转失败了）。返回全站今天还剩几秒
+   */
+  async asrUse(key: string, seconds: number, limits: { all: number; each: number }, now = Date.now()): Promise<number | null> {
+    const day = new Date(now).toISOString().slice(0, 10)
+    const used = (k: string) => this.sql.exec<{ s: number }>('SELECT seconds AS s FROM asr_usage WHERE day = ? AND key = ?', day, k).toArray()[0]?.s ?? 0
+    const all = used('*')
+    if (seconds > 0 && (all + seconds > limits.all || used(key) + seconds > limits.each)) return null
+    const add = 'INSERT INTO asr_usage (day, key, seconds) VALUES (?, ?, ?) ON CONFLICT (day, key) DO UPDATE SET seconds = MAX(0, seconds + excluded.seconds)'
+    this.sql.exec(add, day, '*', seconds)
+    this.sql.exec(add, day, key, seconds)
+    this.sql.exec('DELETE FROM asr_usage WHERE day < ?', new Date(now - 7 * DAY_MS).toISOString().slice(0, 10))
+    return Math.max(0, limits.all - all - seconds)
   }
 
   /** 邀请过谁、什么时候：同一个人一分钟内只能邀请一次（只记在内存里，够防连点） */

@@ -802,6 +802,8 @@ export interface RoomInfo {
   watchGrimoire?: boolean
   /** 说书人允许两个人坐同一个座位 */
   shareSeats?: boolean
+  /** 说书人正在录公聊转文字（白天），玩家手机上一直写着 */
+  recording?: boolean
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
 }
@@ -909,6 +911,8 @@ export type ClientMessage =
   | { type: 'watchGrimoire'; allow: boolean }
   /** 允许两个人坐同一个座位（人多时两个人玩同一个角色）；关掉以后已经一起坐的不动 */
   | { type: 'shareSeats'; on: boolean }
+  /** 开始、停止录公聊转文字 */
+  | { type: 'recording'; on: boolean }
   /**
    * logsFrom：story.logs 从第几条开始，前面的用中转已经有的（不写就是整份，以前的网页）；more：后面还有，收齐了再给旁观的人看。
    * 记录整份发会超过一条消息的上限（net/live.ts）

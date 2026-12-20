@@ -1374,3 +1374,37 @@ describe('年度总结推送', () => {
     expect(state?.after).not.toBe('')
   })
 })
+
+describe('录音转文字', () => {
+  const audio = btoa('假装是一段录音'.repeat(10).replace(/[^\x00-\x7f]/g, 'a'))
+  it('开着房间带说书人口令、或者登录了才能转；转的是这一段，不存', async () => {
+    expect((await call('/transcribe', { body: { audio, seconds: 30 } })).status).toBe(401)
+    const { token } = await register()
+    const r = await call<{ text: string; left: number }>('/transcribe', { body: { audio, seconds: 30 }, token })
+    expect(r.status).toBe(200)
+    expect(r.body.text).toBe('转好了 30 秒')
+    const room = (await call<{ code: string; hostToken: string }>('/rooms', { body: { seats: 5 } })).body
+    expect((await call('/transcribe', { body: { audio, seconds: 12.3, room: room.code }, token: room.hostToken })).body).toMatchObject({ text: '转好了 13 秒' })
+    expect((await call('/transcribe', { body: { audio, seconds: 12, room: room.code }, token: 'x' })).status).toBe(401)
+    expect((await call('/transcribe', { body: { audio: '不是 base64', seconds: 12 }, token })).status).toBe(400)
+    expect((await call('/transcribe', { body: 'x', token })).status).toBe(400)
+    const res = await exports.default.fetch(`${BASE}/transcribe`, { method: 'POST', body: JSON.stringify({ audio }) })
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+  })
+
+  it('每天的额度：全站、每个人各有上限，转失败的退回去', async () => {
+    const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+    const limits = { all: 100, each: 60 }
+    const now = Date.UTC(2026, 0, 20, 1)
+    await runInDurableObject(stub, async (a) => {
+      expect(await a.asrUse('a', 50, limits, now)).toBe(50)
+      expect(await a.asrUse('a', 20, limits, now)).toBeNull()
+      expect(await a.asrUse('b', 40, limits, now)).toBe(10)
+      expect(await a.asrUse('c', 20, limits, now)).toBeNull()
+      expect(await a.asrUse('b', -40, limits, now)).toBe(50)
+      expect(await a.asrUse('c', 20, limits, now)).toBe(30)
+      // 第二天重新算
+      expect(await a.asrUse('a', 60, limits, now + 24 * 3600_000)).toBe(40)
+    })
+  })
+})

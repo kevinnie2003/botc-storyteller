@@ -39,6 +39,8 @@
   "observability": { "enabled": true },
   // 备份用的 R2 存储桶（私有，只有中转写；daily.ts 里限了总大小，远低于免费额度）
   "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "storyteller-backup" }],
+  // 说书人白天录的公聊转成文字（transcribe.ts）：Cloudflare 自带的 Whisper，每天有免费额度，自己再限一道
+  "ai": { "binding": "AI" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] },

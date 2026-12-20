@@ -455,6 +455,7 @@ function WatchScreen() {
       </div>
       {!ended ? <TimerBar /> : null}
       {!ended ? <Watchers onClick={() => setShowChat(true)} /> : null}
+      <RecordingNotice />
       <NextRoomBar />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (
@@ -784,6 +785,7 @@ function SeatedScreen() {
       {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
+      {!ended ? <RecordingNotice /> : null}
       {!pending ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
@@ -1660,6 +1662,18 @@ function EndView() {
  * 说书人为下一局开了新房间（2026-12-12 删掉沿用房间后加的）：顶上一条，点“进入”离开这里的座位、进新房间。
  * 没登录、看不到好友房间的人也能直接过去
  */
+/** 说书人正在录公聊转文字：一直写着（加州录音要所有人知道，2026-12-20） */
+function RecordingNotice() {
+  const on = usePlayer((s) => !!s.room?.recording)
+  if (!on) return null
+  return (
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 12, background: 'color-mix(in srgb, #d23a3a 12%, var(--paper))', color: '#d23a3a', flexShrink: 0, ...rounded(14, 800) }}>
+      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d23a3a', flexShrink: 0 }} />
+      {t('说书人正在录音，公聊会转成文字给复盘用')}
+    </div>
+  )
+}
+
 function NextRoomBar() {
   const next = usePlayer((s) => s.room?.nextRoom)
   if (!next) return null

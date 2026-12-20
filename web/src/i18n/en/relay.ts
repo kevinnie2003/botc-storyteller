@@ -91,4 +91,8 @@ export default {
   '置顶的帖子太多了，先取消一个': 'Too many pinned posts. Unpin one first',
   '今天申请得太多了，明天再试': 'Too many friend requests today. Try again tomorrow',
   '这个申请已经不在了': 'This request is no longer there',
+  "开房间或登录后才能转文字": "Open a room or sign in to transcribe",
+  "今天的转文字额度用完了，明天再试": "Today's transcription allowance is used up. Try again tomorrow",
+  "这一段太长了": "This clip is too long",
+  "这一段没转出来": "This clip could not be transcribed",
 } satisfies Record<string, string>

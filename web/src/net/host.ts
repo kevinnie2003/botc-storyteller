@@ -805,6 +805,17 @@ export function setShareSeats(on: boolean) {
   userSend({ type: 'shareSeats', on })
 }
 
+/** 开始、停止录公聊：房间里记着，玩家手机上一直写着“说书人正在录音”（online/recorder.ts） */
+export function setRoomRecording(on: boolean): boolean {
+  return userSend({ type: 'recording', on })
+}
+
+/** 录音转文字认人用：开着这一局的房间就是房间号和说书人口令 */
+export function hostRoomAuth(): { room: string; token: string } | null {
+  const saved = readSaved()
+  return saved && saved.gameID === game().gameID && useHost.getState().status !== 'off' && saved.code !== DEMO_CODE ? { room: saved.code, token: saved.hostToken } : null
+}
+
 /** 允许旁观的人看魔典（允许了魔典一变就发过去） */
 export function setWatchGrimoire(allow: boolean) {
   userSend({ type: 'watchGrimoire', allow })

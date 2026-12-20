@@ -2,6 +2,7 @@
 
 import type { AchievementNote } from '../net/protocol'
 import type { VoteDraft } from './voting'
+import type { TranscriptLine } from './transcript'
 
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 
@@ -128,6 +129,8 @@ export interface GameSaveData {
   endedAt?: number
   /** 联机的结算，没开房间、以前的存档没有 */
   endSummary?: EndSummary
+  /** 白天公聊的录音转出来的文字（game/transcript.ts），没录过的没有 */
+  transcript?: TranscriptLine[]
 }
 
 export const defaultCharacter: Character = {

@@ -18,6 +18,7 @@ import { t } from '../i18n'
 import './panels.css'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
+import { RecordButton, RecordingBar } from '../online/RecordButton'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
@@ -390,14 +391,19 @@ export function VotingView() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
-      <div style={{ flexShrink: 0, padding: '4px 6px 6px' }}>
-        <SetSegments
-          full
-          options={[[1, t('提名')], [2, day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')]]}
-          value={votingPhase === 2 ? 2 : 1}
-          onChange={(v) => set({ votingPhase: v === 2 ? 2 : second && draft.to >= 0 ? 1 : 0 })}
-        />
+      <div style={{ flexShrink: 0, padding: '4px 6px 6px', display: 'flex', alignItems: 'center', gap: 6 }}>
+        {/* 录公聊转文字（online/recorder.ts）：结束了的局不录 */}
+        {ended ? null : <RecordButton />}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <SetSegments
+            full
+            options={[[1, t('提名')], [2, day.votes.length ? `${t('处决')} ${day.votes.length}` : t('处决')]]}
+            value={votingPhase === 2 ? 2 : 1}
+            onChange={(v) => set({ votingPhase: v === 2 ? 2 : second && draft.to >= 0 ? 1 : 0 })}
+          />
+        </div>
       </div>
+      <RecordingBar />
       {body}
     </div>
   )

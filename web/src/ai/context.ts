@@ -1,6 +1,7 @@
 // 当前游戏的快照，交给 AI 当上下文
 import type { Character, GameLogEntry, GameSaveData, Jinx, Reminder } from '../game/types'
 import { useGame } from '../game/store'
+import type { TranscriptLine } from '../game/transcript'
 
 export interface AIGameContext {
   playName: string
@@ -19,6 +20,8 @@ export interface AIGameContext {
   setupNotes: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
+  /** 白天公聊的录音转出来的文字（复盘时当参考） */
+  transcript?: TranscriptLine[]
 }
 
 /** 从小镇现在的状态拼出上下文 */
@@ -60,5 +63,6 @@ export function contextFromSave(game: GameSaveData): AIGameContext {
     allReminders: game.allReminders,
     setupNotes: '',
     winner: game.winner ?? '',
+    transcript: game.transcript,
   }
 }

@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import type { Character, EndSummary, GameLogEntry, Jinx, Reminder } from './types'
 import { defaultCharacter } from './types'
 import { noDraft, type VoteDraft } from './voting'
+import type { TranscriptLine } from './transcript'
 
 export interface GameState {
   // 剧本
@@ -46,6 +47,8 @@ export interface GameState {
   endedAt: number
   /** 联机的结算（玩家评选 MVP、成就统计），中转发来后存下（net/host.ts 的 keepEndSummary） */
   endSummary?: EndSummary
+  /** 白天公聊的录音转出来的文字（online/recorder.ts），存进存档 */
+  transcript: TranscriptLine[]
 
   // 弹出的面板
   selectNewCharacter: boolean
@@ -106,6 +109,7 @@ export const initialGameState: Omit<GameState, 'set'> = {
   endedAt: 0,
   // 要写出来：进小镇时 setGame 是合并，不写的话上一局的结算（赞踩、MVP）会带进新的一局
   endSummary: undefined,
+  transcript: [],
   selectNewCharacter: false,
   currentSelectedPlayerID: 0,
   selectNewReminder: false,

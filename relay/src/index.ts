@@ -15,6 +15,7 @@ import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
 import { Community, handleCommunity } from './community'
 import { handleLibrary, Library } from './library'
+import { handleTranscribe } from './transcribe'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -49,6 +50,10 @@ export interface Env {
   BACKUP?: R2Bucket
   /** 开房间限流：每个 IP 每分钟最多开几个（wrangler.jsonc 的 ratelimits） */
   ROOM_LIMIT?: RateLimit
+  /** Cloudflare 自带的 AI（录音转文字，transcribe.ts） */
+  AI?: Ai
+  /** 测试用：不调 AI，假装转好了 */
+  ASR_FAKE?: string
 }
 
 const MAX_SEATS = 20
@@ -258,6 +263,7 @@ export default {
     if (parts[0] === 'plays' && parts.length === 3 && parts[2] === 'achievements' && request.method === 'GET') return handleEndNotes(env, decodeURIComponent(parts[1]), url.searchParams.get('tz'))
     if (parts[0] === 'community') return handleCommunity(request, env, parts, () => viewerOf(request, env))
     if (parts[0] === 'library') return handleLibrary(request, env, parts)
+    if (parts[0] === 'transcribe' && parts.length === 1) return handleTranscribe(request, env)
     // 管理：修正记错的战绩（admin.ts）
     if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)
 
@@ -366,6 +372,8 @@ interface RoomData {
   watchGrimoire?: boolean
   /** 说书人允许两个人坐同一个座位（见 SeatData 的 mates） */
   shareSeats?: boolean
+  /** 说书人正在录公聊转文字：玩家手机上一直写着（transcribe.ts） */
+  recording?: boolean
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
@@ -446,6 +454,12 @@ export class Room extends DurableObject<Env> {
   async info(): Promise<RoomInfo | null> {
     const data = await this.load()
     return data ? this.publicRoom(data, false) : null
+  }
+
+  /** 是不是这个房间的说书人（录音转文字认人用） */
+  async isHost(token: string): Promise<boolean> {
+    const data = await this.load()
+    return !!data && !!token && token === data.hostToken
   }
 
   /** 剧本里嵌着的角色小图：存下，房间信息里带上编号，玩家手机看到就来取 */
@@ -859,6 +873,7 @@ export class Room extends DurableObject<Env> {
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
       watchGrimoire: !!data.watchGrimoire,
       ...(data.shareSeats ? { shareSeats: true } : {}),
+      ...(data.recording ? { recording: true } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
     }
   }
@@ -1735,6 +1750,16 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host' || !!data.shareSeats === !!msg.on) return
         if (msg.on) data.shareSeats = true
         else delete data.shareSeats
+        await this.save(false)
+        this.broadcastRoom(data)
+        return
+      }
+
+      // 说书人开始、停止录公聊（玩家手机上写着“说书人正在录音”）
+      case 'recording': {
+        if (who.role !== 'host' || !!data.recording === !!msg.on) return
+        if (msg.on) data.recording = true
+        else delete data.recording
         await this.save(false)
         this.broadcastRoom(data)
         return

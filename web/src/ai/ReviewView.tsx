@@ -1,4 +1,5 @@
 // 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图
+import { TranscriptView } from './TranscriptView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
@@ -74,9 +75,9 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
-  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
   /** 宽屏：左边是结算还是时间线（右边是 AI 复盘） */
-  const [left, setLeft] = useState<'summary' | 'timeline'>(summary ? 'summary' : 'timeline')
+  const [left, setLeft] = useState<'summary' | 'timeline' | 'talk'>(summary ? 'summary' : 'timeline')
   const onRecapRef = useRef(onRecap)
   onRecapRef.current = onRecap
   /** 画图是异步的，只认最后一次 */
@@ -270,13 +271,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
 
         {game ? (
           <>
-            <STChoiceRow<'summary' | 'timeline' | 'recap'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ['recap', t('AI 复盘')]]}
+            <STChoiceRow<'summary' | 'timeline' | 'recap' | 'talk'>
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : []), ['recap', t('AI 复盘')]]}
               value={tab}
               onChange={setTab}
             />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
-              {tab === 'summary' && summary ? summary(game) : tab === 'timeline' ? (
+              {tab === 'talk' && game.transcript?.length ? <TranscriptView lines={game.transcript} /> : tab === 'summary' && summary ? summary(game) : tab === 'timeline' || tab === 'talk' ? (
                 <ReviewTimeline game={shown ?? game} names={seatNames(shown ?? game)} />
               ) : recapImage}
             </div>
@@ -310,8 +311,18 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
       {game ? (
         <div style={{ display: 'flex', gap: 18, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
           <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {summary ? <STChoiceRow<'summary' | 'timeline'> options={[['summary', t('结算')], ['timeline', t('时间线')]]} value={left} onChange={setLeft} /> : null}
-          {left === 'summary' && summary ? (
+          {summary || game.transcript?.length ? (
+            <STChoiceRow<'summary' | 'timeline' | 'talk'>
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : [])]}
+              value={left}
+              onChange={setLeft}
+            />
+          ) : null}
+          {left === 'talk' && game.transcript?.length ? (
+            <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 4 }}>
+              <TranscriptView lines={game.transcript} />
+            </div>
+          ) : left === 'summary' && summary ? (
             <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
               {summary(game)}
             </div>

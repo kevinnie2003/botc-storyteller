@@ -5,6 +5,7 @@ import { useSettings } from '../settings/store'
 import type { AIGameContext } from './context'
 import { tipsText } from './knowledge'
 import { aiLogLines } from './logText'
+import { transcriptForAI } from '../game/transcript'
 
 export function teamCN(team: string): string {
   switch (team) {
@@ -276,6 +277,7 @@ mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：�
 
 export function recapUser(ctx: AIGameContext): string {
   const logs = aiLogLines(ctx.logs).slice(-600).join('\n')
+  const talk = transcriptForAI(ctx.transcript)
   const ending = ctx.winner === 'good' || ctx.winner === 'evil'
     ? `【结局】
 说书人判定：${ctx.winner === 'evil' ? '邪恶' : '善良'}阵营胜利。winner 必须填“${ctx.winner === 'evil' ? '邪恶' : '善良'}”，复盘也按这个结局来写。
@@ -290,7 +292,11 @@ ${grimoireText(ctx)}
 
 【完整游戏记录】
 （“—— 第2天 ——”这样的行分开每个白天和夜晚。“说书人：……”是说书人说的或发给玩家手机的话，“几号：……”是玩家说的或在手机上回的。投票行列出每个投票的人和总票数。白天得票最多的被提名者死亡记为“被处决”，旅行者记为“被流放”；其他死亡只写“死亡”。）
-${logs === '' ? '（没有记录）' : logs}`
+${logs === '' ? '（没有记录）' : logs}${talk ? `
+
+【白天公聊录音转写】
+（说书人手机录下来、机器自动转成的文字，只有白天的公聊和提名发言，分不出是谁说的，有错字和漏句。拿来了解大家当时怎么推理、怀疑谁，具体的事实以上面的游戏记录为准。）
+${talk}` : ''}`
 }
 
 // MARK: AI 配版
