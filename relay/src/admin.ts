@@ -2,6 +2,7 @@
 // 要带请求头 Authorization: Bearer <ADMIN_TOKEN>（`wrangler secret put ADMIN_TOKEN`，本地放 .dev.vars）；没设就当没有这些接口。
 //   GET    /admin/plays?name=<剧本名>&id=<gameId>   找出这一局记在了哪些账号上：手机上的座位、昵称、记的角色
 //   POST   /admin/games/<gameId>?uid=<账号编号> {存档}  换掉这个账号里的一局存档（修坏了的），保存时间记成现在
+//                      {save, recap}               连 AI 复盘一起放进去（把只在玩家战绩里的局归到说书人名下时用）
 //   GET    /admin/games/<gameId>/versions?uid=<账号编号>   这一局被换掉之前的旧版本（每局最多 3 份、留 7 天）；/versions/<n> 拿整份，再用上面的 POST 写回去
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
@@ -432,10 +433,18 @@ async function adminGames(env: Env, parts: string[], url: URL, post: Request | n
   // 换掉这个账号里的一局（修坏了的存档）：body 是整份存档，保存时间记成现在，设备同步时拿到这份
   if (post) {
     if (!id || parts.length !== 3) return json({ error: '要写局的编号' }, 400)
-    const save = await post.json().catch(() => null) as { gameID?: unknown } | null
+    // body 是整份存档；也可以写 {save, recap}，连 AI 复盘一起放进去（把别人战绩里的局归到说书人名下时用）
+    const raw = await post.json().catch(() => null) as { gameID?: unknown; save?: { gameID?: unknown }; recap?: unknown } | null
+    const save = raw && typeof raw === 'object' && raw.save && typeof raw.save === 'object' ? raw.save : raw
     if (!save || typeof save !== 'object' || save.gameID !== id) return json({ error: '存档的 gameID 和编号对不上' }, 400)
+    const recap = raw && raw !== save && raw.recap && typeof raw.recap === 'object' ? raw.recap : null
     const res = await data.putGame(id, Date.now(), JSON.stringify(save), true)
-    return 'error' in res ? json(res, 400) : json({ ok: true })
+    if ('error' in res) return json(res, 400)
+    if (recap) {
+      const r = await data.putRecap(id, JSON.stringify(recap))
+      if ('error' in r) return json(r, 400)
+    }
+    return json({ ok: true, ...(recap ? { recap: true } : {}) })
   }
   // 这一局被换掉之前的旧版本：/versions 列出来，/versions/<n> 拿整份（找回后用上面的 POST 写回去）
   if (id && parts[3] === 'versions') {

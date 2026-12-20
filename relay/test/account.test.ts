@@ -873,6 +873,12 @@ describe('说书人战绩', () => {
     for (let i = 0; i < 4; i++) await call(`/admin/games/k1?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('good', 20 + i)) })
     expect((await call<unknown[]>(`/admin/games/k1/versions?uid=${alice.user.id}`, { token: 'test-admin' })).body.length).toBe(3)
     expect((await call(`/admin/games/k2?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: JSON.parse(game('', 3)) })).status).toBe(400)
+    // 连 AI 复盘一起放进去
+    const withRecap = { ...JSON.parse(game('evil', 30)), gameID: 'k3' }
+    expect((await call(`/admin/games/k3?uid=${alice.user.id}`, { method: 'POST', token: 'test-admin', body: { save: withRecap, recap: { headline: '复盘' } } })).body).toEqual({ ok: true, recap: true })
+    const k3 = (await call<{ save: { gameID: string }; recap: { headline: string } }>(`/admin/games/k3?uid=${alice.user.id}`, { token: 'test-admin' })).body
+    expect(k3.save.gameID).toBe('k3')
+    expect(k3.recap.headline).toBe('复盘')
   })
   it('旧版本的摘要读的时候重算', async () => {
     const alice = await register()
