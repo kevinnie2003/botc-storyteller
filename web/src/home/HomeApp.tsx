@@ -24,6 +24,7 @@ import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
 import { OPEN_IMPORT } from '../ai/openPick'
 import { OPEN_RULES } from '../tutorial/ask'
+import { TutorialPicker } from '../tutorial/TutorialPicker'
 
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
 const CommunityTab = lazy(() => import('./CommunityTab').then((m) => ({ default: m.CommunityTab })))
@@ -154,6 +155,7 @@ export function HomeApp() {
       ) : null}
       <ImageScript open={image} onOpen={() => setImage(true)} onClose={() => setImage(false)} onLogin={() => go('me')} />
       <InstallTip auto={tab === 'home'} />
+      <TutorialPicker />
       <YearReviewHost />
       <AlertHost />
       <ToastHost />

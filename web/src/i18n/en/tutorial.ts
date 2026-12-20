@@ -49,8 +49,6 @@ export default {
   '右上角的“长图”会把整局记录画成一张长图。': '"Image" at the top right draws the whole log as one long image.',
   '你想怎么带局？': 'How do you want to run the game?',
   '两种都是大家坐在一起玩，区别在夜里怎么给玩家信息。': 'Both are played sitting together. The difference is how players get their info at night.',
-  '入夜后一一唤醒，举设备给玩家看': 'Wake players one by one, hold the device up',
-  '玩家用手机接收信息，不用闭眼': 'Players get info on their phones, no eyes closed',
   '打不开新手教程': 'Can\'t open the tutorial',
   '读取演示剧本失败，请检查网络后再试。': 'Couldn\'t load the demo script. Check your connection and try again.',
   '退出教程': 'Exit tutorial',
