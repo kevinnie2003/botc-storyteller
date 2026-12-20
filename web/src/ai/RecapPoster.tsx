@@ -286,7 +286,7 @@ export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData;
         <MvpCard title={t('本局最佳')} player={recap.mvpPlayer} reason={recap.mvpReason} star={FABLED} />
       ) : null}
 
-      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>{t('说书人魔典 · AI 复盘')}</div>
+      <div style={{ ...rounded(14, 600), color: black(0.4), textAlign: 'center' }}>{t('三叉戟魔典 · AI 复盘')}</div>
     </div>
   )
 }

@@ -195,7 +195,7 @@ export default {
   '重新配版': 'Set up again',
   '自己选，玩家抽牌': 'You pick, players draw',
   'AI 按剧本选角色': 'AI picks from the script',
-  '说书人魔典': 'Storyteller Grimoire',
+  '三叉戟魔典': 'Trident Grimoire',
   '今天 {time}': 'Today {time}',
   '上一局': 'Last game',
   '开新的一局': 'Start a new game',

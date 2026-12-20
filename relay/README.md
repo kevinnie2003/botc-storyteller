@@ -1,6 +1,6 @@
-# 说书人联机 中转服务
+# 三叉戟联机 中转服务
 
-说书人联机用的中转服务，跑在 Cloudflare Workers 上。每个房间是一个 Durable Object，存座位、说书人发的信息、玩家的已读和选择，用 WebSocket 推给说书人和玩家。房间一天没人用就自动删掉。
+三叉戟联机用的中转服务，跑在 Cloudflare Workers 上。每个房间是一个 Durable Object，存座位、说书人发的信息、玩家的已读和选择，用 WebSocket 推给说书人和玩家。房间一天没人用就自动删掉。
 
 消息格式和网页共用一份：`web/src/net/protocol.ts`。
 

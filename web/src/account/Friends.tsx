@@ -81,7 +81,7 @@ function FriendRow({ f, first, sub, onOpen, right }: { f: FriendInfo; first: boo
 }
 
 /**
- * 说书人联机面板里的“邀请好友”：列出好友，不在房间里的能邀请进这个房间（code）。
+ * 三叉戟联机面板里的“邀请好友”：列出好友，不在房间里的能邀请进这个房间（code）。
  * 已经在这个房间里的写着，在别的房间里的写他在哪
  */
 export function InviteFriends({ code }: { code: string }) {

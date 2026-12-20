@@ -2,9 +2,9 @@
   <img src="docs/images/icon.png" width="128" alt="Storyteller icon" />
 </p>
 
-<h1 align="center">Storyteller</h1>
+<h1 align="center">Trident Grimoire</h1>
 
-<p align="center">A grimoire for Storytellers running Blood on the Clocktower in person. Pick one of more than 1,000 scripts from the built-in library, upload your own, or photograph a script sheet and let AI read it. Then build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Online play turned on, night info goes straight to players' phones.</p>
+<p align="center">A grimoire for Storytellers running Blood on the Clocktower in person. Pick one of more than 1,000 scripts from the built-in library, upload your own, or photograph a script sheet and let AI read it. Then build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Trident Online turned on, night info goes straight to players' phones.</p>
 
 <p align="center">
   <a href="https://kevinnie2003.github.io/botc-storyteller/"><b>Open Storyteller</b></a>
@@ -35,9 +35,9 @@ Tap **Tutorial** at the bottom of the start screen and pick how you run nights: 
 1. **Load a script**: pick one from the script library, or open your own script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
 2. **Player count**: tap the gear and use + − to set the number of players.
 3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
-4. **Deal characters**: hand the phone around for the bag draw, or assign a character to each seat. With Online play you can also send each player their character.
+4. **Deal characters**: hand the phone around for the bag draw, or assign a character to each seat. With Trident Online you can also send each player their character.
 5. **Start the game**: once everyone has a character, tap "Start game" below the cards to begin the first night.
-6. **Night**: wake characters in night order and send their info straight to their phone (with Online play). Without a room, build a sentence in the notepad and hold it up.
+6. **Night**: wake characters in night order and send their info straight to their phone (with Trident Online). Without a room, build a sentence in the notepad and hold it up.
 7. **Day**: tap the sun for dawn, then nominate, vote and execute. Tap a seat number to mark death or revive.
 8. **End the game**: tap "End game" in the gear panel, choose the winning team and read the recap. Every game with characters dealt is saved automatically.
 
@@ -83,7 +83,7 @@ On a big screen the seat cards sit on the left and the night order and voting on
 - Timer: tap it to pause, reset or pick a countdown.
 - Mistakes: tap "Undo" when it appears at the bottom of the screen.
 
-## Online play
+## Trident Online
 
 Everyone still sits together, but nobody closes their eyes at night and the Storyteller doesn't walk around: info goes to players' phones, which also keeps it from leaking to the table. Nominations and votes still happen in person.
 
@@ -93,7 +93,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 2. Players open https://kevinnie2003.github.io/botc-storyteller/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
 3. Open a new room for each game. Signed-in players see their friends' rooms on the join page and can join with one tap.
 
-![Online play](docs/images/en/online.jpg)
+![Trident Online](docs/images/en/online.jpg)
 
 ### At night
 
@@ -216,7 +216,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 ## Development
 
 - `web/`: the web app, published to the link above on every push to main. See [web/README.md](web/README.md).
-- `relay/`: the Online play relay on Cloudflare Workers. See [relay/README.md](relay/README.md).
+- `relay/`: the Trident Online relay on Cloudflare Workers. See [relay/README.md](relay/README.md).
 
 ## Credits
 

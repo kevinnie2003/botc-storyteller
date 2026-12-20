@@ -112,7 +112,7 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
         </div>
       ) : null}
 
-      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('说书人魔典 · {site}', { site: SITE })}</div>
+      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('三叉戟魔典 · {site}', { site: SITE })}</div>
     </div>
   )
 }

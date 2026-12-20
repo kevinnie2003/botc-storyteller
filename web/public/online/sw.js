@@ -1,4 +1,4 @@
-// 说书人联机（玩家端）的 service worker
+// 三叉戟联机（玩家端）的 service worker
 // 1. 缓存页面的程序文件，第二次打开不用重新下载（房间、消息这些照样走网络，要联网才能玩）
 //    页面本身先上网取（拿到的总是最新版，程序文件按新的取），取不到（断网、4 秒没回）才用存下的
 //    打包出来的 assets/ 带哈希，内容不会变，存过就直接用；发了新版本时把旧版本的清掉
@@ -151,7 +151,7 @@ function withTimeout(promise, ms) {
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }
-  // 标题就是“说书人拍了拍你”，没有正文（iOS 会自己加一行“from 说书人联机”）
+  // 标题就是“说书人拍了拍你”，没有正文（iOS 会自己加一行“from 三叉戟联机”）
   // 中转按玩家页的语言写好了标题；没有标题时写中文（界面默认中文）
   // 好友邀请进房间：带着 url（?room=房间号），点开就进那个房间
   event.waitUntil(self.registration.showNotification(data.title || '说书人拍了拍你', {

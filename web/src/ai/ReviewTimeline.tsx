@@ -1,5 +1,5 @@
 // 复盘的时间线：按开局、第几夜、第几天排的整局记录，上面一排座位。
-// 说书人的复盘页（手机布局）和说书人联机玩家结束游戏后看到的是同一个
+// 说书人的复盘页（手机布局）和三叉戟联机玩家结束游戏后看到的是同一个
 import type { GameLogEntry, GameSaveData } from '../game/types'
 import { deathKinds, isExile, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
 import { teamColor } from '../game/teams'

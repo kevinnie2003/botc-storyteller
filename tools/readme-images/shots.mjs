@@ -139,6 +139,8 @@ await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(
   const ph = await ctx(390, 844)
   await ph.goto(B + '/online/'); await ph.waitForTimeout(1500)
   await snap(ph, { path: D + 'p-start.png' })
+  // ONLY_START=1 只重拍两个首页（改了名字、首页这类只影响首页的改动）
+  if (process.env.ONLY_START) { await browser.close(); process.exit(0) }
   await ph.context().close()
 }
 // 排一个 8 人板子开局：剧本 JSON、发的牌、恶魔伪装、首夜过后会有的标记

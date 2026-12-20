@@ -67,7 +67,7 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
   )
 }
 
-/** 角色名下面的玩家昵称（开着说书人联机、这个座位有人入座才显示） */
+/** 角色名下面的玩家昵称（开着三叉戟联机、这个座位有人入座才显示） */
 export function Nickname({ name, color, size }: { name: string; color: string; size: number }) {
   if (!name) return null
   return (

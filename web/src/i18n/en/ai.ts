@@ -202,7 +202,7 @@ export default {
   '邪恶方 MVP': 'Evil MVP',
   '败方 MVP': 'Losing MVP',
   '本局最佳': 'Player of the game',
-  '说书人魔典 · AI 复盘': 'Storyteller Grimoire · AI recap',
+  '三叉戟魔典 · AI 复盘': 'Trident Grimoire · AI recap',
 
   // 复盘时间线（ReviewTimeline.tsx）
   '开局': 'Setup',

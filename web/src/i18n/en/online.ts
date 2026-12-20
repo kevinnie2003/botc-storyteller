@@ -1,7 +1,7 @@
-// 说书人联机：玩家页（player/）、说书人的房间面板和夜晚顺序按钮（online/）、联机和账号的网络层（net/）
+// 三叉戟联机：玩家页（player/）、说书人的房间面板和夜晚顺序按钮（online/）、联机和账号的网络层（net/）
 export default {
   // 玩家页：进房间
-  '说书人联机': 'Online play',
+  '三叉戟联机': 'Trident Online',
   '开联机房间': 'Open online room',
   '联机房间': 'Online room',
   '数字': 'Numbers',
@@ -9,7 +9,7 @@ export default {
   '房间号（问说书人要）': 'Room code (ask the Storyteller)',
   '4位房间号': '4-letter code',
   '进入房间': 'Join room',
-  'iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间': 'On iPhone, to get alerts while in other apps: tap Share in Safari, choose "Add to Home Screen", then open Online play from the Home Screen and join the room.',
+  'iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开三叉戟联机加入房间': 'On iPhone, to get alerts while in other apps: tap Share in Safari, choose "Add to Home Screen", then open Trident Online from the Home Screen and join the room.',
   '这局还没记进战绩': "This game isn't in your stats yet",
   '现在登录，就能记下这局的角色、输赢和成就': 'Sign in now to record your role, result and achievements',
   '登录账号，可以记下每局的角色和输赢': 'Sign in to record your character and result each game',

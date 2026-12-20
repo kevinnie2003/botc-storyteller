@@ -1,4 +1,4 @@
-// 说书人联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
+// 三叉戟联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PhaseDivider } from '../online/PhaseDivider'
@@ -274,7 +274,7 @@ function JoinScreen() {
   const loginHint = useLoginHint(false)
   return (
     <HomePage>
-      <HomeHeader player title={t('说书人联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
+      <HomeHeader player title={t('三叉戟联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
       <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={rounded(17, 900)}>{t('加入房间')}</span>
@@ -305,7 +305,7 @@ function JoinScreen() {
       <FriendRooms />
       {pushState() === 'ios-install' ? (
         <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, padding: '0 4px', flexShrink: 0 }}>
-          {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开说书人联机加入房间')}
+          {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开三叉戟联机加入房间')}
         </div>
       ) : null}
       {loginHint ? (

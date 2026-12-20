@@ -1,6 +1,6 @@
 // 计时器的状态：游戏时长、白天/夜晚时长、计时器。放在组件外面，
 // 1. 手机和大屏布局来回切换时不会清零
-// 2. 说书人联机要把它同步到玩家手机上（net/host.ts）
+// 2. 三叉戟联机要把它同步到玩家手机上（net/host.ts）
 import { create } from 'zustand'
 
 export const timerState = {

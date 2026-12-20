@@ -394,7 +394,7 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
           <div style={{ ...rounded(24, 800), color: SOFT, textAlign: 'center', padding: '20px 0' }}>{t('登录后入座的对局才会记进战绩，明年见！')}</div>
         ) : null}
 
-        <div style={{ ...rounded(17, 800), color: SOFT, textAlign: 'center', marginTop: 10 }}>{t('说书人魔典 · {site}', { site: SITE })}</div>
+        <div style={{ ...rounded(17, 800), color: SOFT, textAlign: 'center', marginTop: 10 }}>{t('三叉戟魔典 · {site}', { site: SITE })}</div>
       </div>
     </div>
   )

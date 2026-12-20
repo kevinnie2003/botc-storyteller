@@ -39,7 +39,7 @@ interface ReviewProps {
   gameID: string
   /** 刚结束游戏：先看 AI 复盘，没生成过、AI 也设置好了就自动生成 */
   autoGenerate?: boolean
-  /** AI 复盘有了（生成好了，或者以前就有）：说书人联机拿去发给玩家 */
+  /** AI 复盘有了（生成好了，或者以前就有）：三叉戟联机拿去发给玩家 */
   onRecap?: (recap: RecapData) => void
   /** 结束游戏后的“结算”（玩家评选 MVP、全场表现、成就统计）：有的话放在第一页 */
   summary?: (game: GameSaveData) => React.ReactNode

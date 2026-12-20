@@ -412,7 +412,7 @@ function ensureRoom() {
   if (!host().code) void openRoom()
 }
 
-/** 打开“说书人联机”面板；open 为 false 时只打开面板，房间留给说书人自己开 */
+/** 打开“三叉戟联机”面板；open 为 false 时只打开面板，房间留给说书人自己开 */
 function openRoomPanel(scrollTo?: string, open = true) {
   if (open) ensureRoom()
   else ensureDealt()

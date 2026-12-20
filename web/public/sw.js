@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (DEV || !isShellPath(url)) return
-  // 玩家用的“说书人联机”（online/，以前叫 pro/）由它自己的 online/sw.js 缓存，这里不管，也不能把它的页面存成魔典的首页
+  // 玩家用的“三叉戟联机”（online/，以前叫 pro/）由它自己的 online/sw.js 缓存，这里不管，也不能把它的页面存成魔典的首页
   if (['online', 'pro'].some((p) => url.href.startsWith(SCOPE + p + '/') || url.href === SCOPE + p)) return
   // 版本号每次都要上网取（src/ui/UpdateBanner.tsx 拿它看有没有发新版本）
   if (url.href.startsWith(SCOPE + 'version.json')) return
@@ -192,7 +192,7 @@ function withTimeout(promise, ms) {
   })
 }
 
-// 说书人联机：玩家私信、回复说书人时的推送通知（玩家页面的通知在 online/sw.js）
+// 三叉戟联机：玩家私信、回复说书人时的推送通知（玩家页面的通知在 online/sw.js）
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }

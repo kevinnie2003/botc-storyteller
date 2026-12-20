@@ -205,7 +205,7 @@ export function StartScreen() {
 
   return (
     <HomePage wide={wide}>
-      <HomeHeader title={t('说书人魔典')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />
+      <HomeHeader title={t('三叉戟魔典')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />
 
       {wide ? (
         // 大屏分两栏：左边接着带、开新的一局，右边导入和其他入口
@@ -217,7 +217,7 @@ export function StartScreen() {
         <>{goOnCard}{newGame}{tiles}{rows}</>
       )}
 
-      {/* 玩家走错了地方：带他去说书人联机 */}
+      {/* 玩家走错了地方：带他去三叉戟联机 */}
       <button onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{
         ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,

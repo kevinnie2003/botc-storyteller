@@ -23,7 +23,7 @@ const card: React.CSSProperties = {
   background: 'var(--paper)', borderRadius: 24, }
 const label: React.CSSProperties = { ...rounded(17, 700), color: dim(60) }
 const SITE = 'kevinnie2003.github.io/botc-storyteller'
-/** 右上角画这个页面自己的彩色图标（说书人页是说书人魔典的，玩家页是说书人联机的），一看就知道出自哪里 */
+/** 右上角画这个页面自己的彩色图标（说书人页是三叉戟魔典的，玩家页是三叉戟联机的），一看就知道出自哪里 */
 const appIcon = () => `${import.meta.env.BASE_URL}${location.pathname.includes('/online') ? 'online/' : ''}icon-192.png`
 
 /** 分享图上放的成就：达成了的，稀有的、级别高的、次数多的在前，最多 8 个 */
@@ -223,7 +223,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
         </div>
       ) : null}
 
-      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('说书人魔典 · {site}', { site: SITE })}</div>
+      <div style={{ ...rounded(17, 700), color: 'rgba(0,0,0,0.45)', textAlign: 'center' }}>{t('三叉戟魔典 · {site}', { site: SITE })}</div>
     </div>
   )
 }

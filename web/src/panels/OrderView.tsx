@@ -71,7 +71,7 @@ function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] 
         </div>
         {quiet ? null : <RowTags tags={tags} />}
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
-        {/* 说书人联机：开着房间时，发信息、让他选 */}
+        {/* 三叉戟联机：开着房间时，发信息、让他选 */}
         {quiet ? null : <div style={{ color: 'var(--ink)' }}><OrderActions info={info} /></div>}
       </div>
       {done && !awake ? <span style={{ flexShrink: 0, color: soft, display: 'flex' }}><SFIcon name="checkmark" size={18} weight="bold" /></span> : null}
