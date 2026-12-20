@@ -66,7 +66,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 
 ## 部署
 
-- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/`（或中转引用的 `web/src/net/`、`web/src/game/`、`web/src/account/`、`web/src/i18n/`）先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，同时跑回归流程（`tools/regress/check.cjs`，见“测试的经验”），都过了才发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。推送后用 `gh run watch` 确认部署成功。
+- 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/`（或中转引用的 `web/src/net/`、`web/src/game/`、`web/src/account/`、`web/src/i18n/`）先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，过了就发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。回归流程（`tools/regress/check.cjs`，见“测试的经验”）在 `.github/workflows/regress.yml` 里单独跑，要 6 分钟左右，不挡发布（2026-12-20 用户嫌慢），没过时那次提交标红，要回头修。推送后用 `gh run watch` 确认部署成功。
 - 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
 - 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，有私钥，不要提交、不要贴进聊天）。
 - 定时任务 `relay/src/daily.ts`（`wrangler.jsonc` 的 crons，每小时一次，每次一小批用户）：清 90 天没用过的登录口令（`SESSION_TTL`，用一次续一次；账号页“退出登录”里有“退出所有设备”），PERF_VERSION / HOSTED_VERSION 变了在后台把每个人的战绩重算存好，每天把账号数据备份到 R2（`BACKUP` 绑定，桶叫 `storyteller-backup`，私有，存 30 天）。R2 超出免费额度会扣钱、Cloudflare 没有硬性花费上限，所以 `daily.ts` 自己限了：备份总大小超过 2 GB、当月写入超过 20 万次就停止备份，原因在 `/admin/stats` 的 `backupUsage` 里、日志里报错；Cloudflare 的账单预算提醒设成了 0.01 美元，一产生费用就发邮件。开房间按 IP 限流（每分钟 10 个，`ROOM_LIMIT`）。读数据的请求验证过的口令在 Worker 里记 30 秒，少问全站唯一的 Accounts。Workers Logs 开着（Cloudflare 后台 storyteller-relay → Logs，留 7 天）。
@@ -94,7 +94,7 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 - 行内文字要调淡用 `color: 'color-mix(in srgb, currentColor 60%, transparent)'`，别用 `opacity`：iPhone 的 Safari 会把带透明度的加粗字最右边一笔裁掉（“分钟”的“钟”缺一竖）。
 - 要输中文的框一律用 `ui/PlainTextArea`（单行加 `singleLine`），不用 `<input>`：iPhone 会在表单框上方放“自动填充联系人”挡住候选词；PlainTextArea 在输入法拼字时也不改写框里的内容（改了候选词就没了），截长度用它的 `maxLength`，别在 onChange 里 `slice`。房间号那种要整理大小写的 `<input>` 要自己处理 compositionstart/end。
 
-- 改魔典、配版的代码前后跑一遍回归流程（`tools/regress/`，2026-12-19 重写原版界面时加的）：Playwright 固定随机数种子，真的点界面走一局，最后把存档（去掉时间、编号）写成 JSON。改之前在干净的 vite（`npx vite --port 5190 --strictPort`）上跑出基准，改完再跑，两份应该一模一样；四条流程：默认一整局、`FLOW=setup` 配版的另一条路、`FLOW=reserve` 提前定角色、`FLOW=tags` 标签菜单、全局标签、死活、撤销、加减人。`SHOTS=<目录>` 每一步截图，用 `tools/regress/compare.py` 比两次的截图。四条的基准存在 `tools/regress/baseline/`，开着 vite 跑 `node tools/regress/check.cjs` 一次比完，推到 main 时 CI 也跑，不一样就不发布网页；故意改了存下来的内容（加了记录、改了标签这类），确认无误后用 `UPDATE=1` 跑一次更新基准，和代码一起提交。
+- 改魔典、配版的代码前后跑一遍回归流程（`tools/regress/`，2026-12-19 重写原版界面时加的）：Playwright 固定随机数种子，真的点界面走一局，最后把存档（去掉时间、编号）写成 JSON。改之前在干净的 vite（`npx vite --port 5190 --strictPort`）上跑出基准，改完再跑，两份应该一模一样；四条流程：默认一整局、`FLOW=setup` 配版的另一条路、`FLOW=reserve` 提前定角色、`FLOW=tags` 标签菜单、全局标签、死活、撤销、加减人。`SHOTS=<目录>` 每一步截图，用 `tools/regress/compare.py` 比两次的截图。四条的基准存在 `tools/regress/baseline/`，开着 vite 跑 `node tools/regress/check.cjs` 一次比完，推到 main 时 CI 也跑（不挡发布，不一样时那次提交标红）；故意改了存下来的内容（加了记录、改了标签这类），确认无误后用 `UPDATE=1` 跑一次更新基准，和代码一起提交。
 - 开发服务器热更新后，用 `import('/src/...')` 拿到的模块可能是另一份（store 不是同一个）。要在页面里直接调用模块做测试，就另开一个干净的 vite（比如 `npx vite --port 5190 --strictPort`），别在正在用的那个上测。
 - 多人联机流程用 Playwright 驱动无头 Chrome，加几个 `ws` 机器人玩家入座（`tools/readme-images/` 里有现成写法）。
 - 给用户试联机功能：开本地中转和网页，说书人页开新房间（本地中转会留着旧房间），后台跑 `node tools/local-room/bots.mjs <房间号>` 让机器人坐 2 号以后的座位（自动已读、随机选人、问话回“好的”），再开一个标签用玩家页坐 1 号。

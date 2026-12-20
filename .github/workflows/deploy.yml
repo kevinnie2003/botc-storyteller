@@ -1,4 +1,4 @@
-# 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页（GitHub Pages），回归流程（tools/regress）没过也不发布网页。
+# 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页（GitHub Pages）。回归流程在 regress.yml 里单独跑，不挡发布。
 # 两个都改了的话，中转部署成功后才发布网页；中转部署失败，网页也不发布
 name: Deploy
 
@@ -96,36 +96,8 @@ jobs:
         with:
           path: web/dist
 
-  # 回归流程：用浏览器真的点界面走四局，存档和 tools/regress/baseline/ 里的比，不一样就不发布网页。
-  # 和打包同时跑；界面改动本来就会改变存档的，本地确认后用 UPDATE=1 node tools/regress/check.cjs 更新基准
-  regress:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - run: |
-          npx vite --port 5190 --strictPort > vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:5190/ > /dev/null && break; sleep 1; done
-      - run: node ../tools/regress/check.cjs
-        env:
-          NODE_PATH: ${{ github.workspace }}/web/node_modules
-          TZ: Asia/Shanghai
-
   deploy:
-    needs: [build, regress]
-    if: always() && needs.build.result == 'success' && needs.regress.result == 'success'
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages

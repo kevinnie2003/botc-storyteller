@@ -1,0 +1,42 @@
+# 回归流程：用浏览器真的点界面走四局，存档和 tools/regress/baseline/ 里的比。
+# 和部署分开跑、不挡发布（要 6 分钟左右）；没过时这次提交标红、GitHub 发邮件，网页已经发出去了，要回头修。
+# 界面改动本来就会改变存档的，本地确认后用 UPDATE=1 node tools/regress/check.cjs 更新基准
+name: Regress
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'tools/regress/**', '.github/workflows/regress.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 又推了新的就停掉旧的，只看最新那次
+concurrency:
+  group: regress
+  cancel-in-progress: true
+
+jobs:
+  regress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: |
+          npx vite --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:5190/ > /dev/null && break; sleep 1; done
+      - run: node ../tools/regress/check.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/web/node_modules
+          TZ: Asia/Shanghai
