@@ -18,8 +18,9 @@ function stepsOf(way: InstallWay): Step[] {
       { icon: 'plus.app', text: t('在浏览器里再加到主屏幕') },
     ]
     case 'safari-26': return [
-      { icon: 'ellipsis', text: t('点右下角的“···”，再点“共享”') },
-      { icon: 'plus.app', text: t('点“更多”，找到“添加到主屏幕”') },
+      // iOS 26 的 Safari 有三种标签栏：“底部”共享按钮就在底栏上，“紧凑”“顶部”收在地址栏旁边的 ··· 里，网页分不出是哪种，两种都写（2026-12-20 用户发来的截图）
+      { icon: 'square.and.arrow.up', text: t('点共享按钮，没有的话先点“···”再点“共享”') },
+      add,
       done,
     ]
     case 'safari': return [{ icon: 'square.and.arrow.up', text: t('点 Safari 的共享按钮') }, add, done]

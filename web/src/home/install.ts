@@ -4,7 +4,7 @@ import { isIOS, isStandalone } from '../net/push'
 export type InstallWay =
   /** 微信、QQ 里打开的：先换到浏览器 */
   | 'in-app'
-  /** iPhone 的 Safari：iOS 26 起共享按钮收进了右下角的 ··· 里 */
+  /** iPhone 的 Safari：iOS 26 起共享按钮可能在底栏上，也可能收在 ··· 里（看标签栏选的哪种） */
   | 'safari-26' | 'safari'
   /** iPhone 上别的浏览器 */
   | 'ios-other'
