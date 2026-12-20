@@ -17,7 +17,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
 import { CommunityPreview } from './CommunityPreview'
 import { joinOnline, openGame, resumeGame } from './launch'
-import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, nightFaint, TITLE } from './NightBanner'
+import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, nightFaint, SiteName, TITLE } from './NightBanner'
 
 // 徽章图标很大，画好首页再下载
 const StatsSummary = lazy(() => import('../account/StatsView').then((m) => ({ default: m.StatsSummary })))
@@ -30,8 +30,8 @@ export function HomeTab({ narrow, right, onStart, onImage, onRecords, onLibrary,
       <div style={{ maxWidth: narrow ? 560 : 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: narrow ? 14 : 20 }}>
         {narrow ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '0 6px', flexShrink: 0 }}>
-            <img src={APP_ICON} alt="" width={30} height={30} draggable={false} style={{ display: 'block', flexShrink: 0, borderRadius: 8 }} />
-            <span style={{ fontFamily: TITLE, fontWeight: 900, fontSize: 22, letterSpacing: isEnglish ? 0 : '.08em', flex: 1, minWidth: 0 }}>{t('三叉戟')}</span>
+            <img src={APP_ICON} alt="" width={36} height={36} draggable={false} style={{ display: 'block', flexShrink: 0, borderRadius: 8 }} />
+            <SiteName size={20} />
             {right}
           </div>
         ) : null}

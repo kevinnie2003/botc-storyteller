@@ -16,8 +16,8 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ToastHost } from '../ui/Toasts'
 import { UpdateBanner } from '../ui/UpdateBanner'
-import { isEnglish, t } from '../i18n'
-import { TITLE } from './NightBanner'
+import { t } from '../i18n'
+import { SiteName } from './NightBanner'
 import { communityPath } from '../net/community'
 import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
@@ -158,7 +158,7 @@ function TopBar({ tab, onGo, right }: { tab: Tab; onGo: (t: Tab) => void; right:
       <div style={{ maxWidth: 1256, margin: '0 auto', height: 64, padding: '0 28px', display: 'flex', alignItems: 'center', gap: 28 }}>
         <NavLink id="home" on onGo={onGo} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <img src={APP_ICON} alt="" width={34} height={34} draggable={false} style={{ display: 'block', borderRadius: 9 }} />
-          <span style={{ fontFamily: TITLE, fontWeight: 900, fontSize: 21, letterSpacing: isEnglish ? 0 : '.08em' }}>{t('三叉戟')}</span>
+          <SiteName size={20} />
         </NavLink>
         <nav style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0 }}>
           {NAV.map((x) => {

@@ -2,11 +2,21 @@
 import { useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { rounded } from '../ui/kit'
-import { t } from '../i18n'
+import { isEnglish, t } from '../i18n'
 import './home.css'
 
 /** 标题用的宋体只带了首页要用的这几个字（home.css 里的 Trident Title），改了标题要重做字体 */
 export const TITLE = '"Trident Title", "Songti SC", "Noto Serif SC", ui-serif, Georgia, serif'
+
+/** 左上角的名字：底下一行小字写是做什么的，第一次来的人才知道（2026-12-20 用户要的） */
+export function SiteName({ size }: { size: number }) {
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+      <span style={{ fontFamily: TITLE, fontWeight: 900, fontSize: size, lineHeight: 1.05, letterSpacing: isEnglish ? 0 : '.08em' }}>{t('三叉戟')}</span>
+      <span style={{ ...rounded(11, 700), lineHeight: 1.1, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('血染钟楼万能工具')}</span>
+    </span>
+  )
+}
 export const NIGHT_INK = '#14182b'
 const FAINT = 'rgba(255,255,255,.64)'
 

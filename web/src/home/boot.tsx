@@ -8,7 +8,7 @@ import { t } from '../i18n'
 import { HomeApp } from './HomeApp'
 import './install'
 
-document.title = t('三叉戟 · 血染钟楼线下工具')
+document.title = t('三叉戟·血染钟楼万能工具')
 void refreshAccount()
 cachePage(HOME)
 

@@ -12,7 +12,7 @@ import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
 import { MakerView } from './MakerView'
 
-document.title = t('剧本工坊')
+document.title = t('剧本工坊·血染钟楼')
 // 在这一页登录的也把本机的存档传到账号上（和魔典一样）
 void refreshAccount()
 startCloudSync()

@@ -1,7 +1,10 @@
 // 主网站（src/home/）的英文
 export default {
   '三叉戟': 'Trident',
-  '三叉戟 · 血染钟楼线下工具': 'Trident · Blood on the Clocktower tools',
+  '三叉戟·血染钟楼万能工具': 'Trident · All-in-one Blood on the Clocktower toolkit',
+  '三叉戟魔典·血染钟楼': 'Trident Grimoire · Blood on the Clocktower',
+  '剧本工坊·血染钟楼': 'Script Maker · Blood on the Clocktower',
+  '血染钟楼万能工具': 'Blood on the Clocktower kit',
   '回到三叉戟首页': 'Back to the Trident home page',
   '首页': 'Home',
   '剧本##导航': 'Scripts',
