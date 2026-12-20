@@ -4,6 +4,12 @@
   "name": "storyteller-relay",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // 两个地址连的是同一个中转、同一批房间和账号：
+  // api.tridentbotc.com 是 2026-12-20 加的（workers.dev 在国内常被墙），DNS 和证书由 Cloudflare 自动建好；
+  // workers.dev 的旧地址一直留着：旧网站、没更新的网页在用，剧本里存的图标网址也是它。
+  // 有了 routes 以后 workers_dev 不写就当成 false，一部署旧地址就关了，所以一定要写 true
+  "workers_dev": true,
+  "routes": [{ "pattern": "api.tridentbotc.com", "custom_domain": true }],
   "durable_objects": {
     "bindings": [
       { "name": "ROOM", "class_name": "Room" },

@@ -1,6 +1,6 @@
 # 三叉戟魔典（botc-storyteller）
 
-给线下《血染钟楼》说书人用的网页魔典工具“三叉戟魔典”，加上让玩家用手机收夜晚信息的“三叉戟联机”（2026-12-20 改的名字，以前叫三叉戟魔典、三叉戟联机；三叉戟取自小恶魔的图标和 UCSD 的海神吉祥物，名字和图标里不用 Triton 和学校的形象；英文是 Trident Grimoire、Trident Online）。最早参考一个 iPad app 做的（README 的“致谢”里有），2026-12-19 整个界面重做过，往后改界面照现在的样子来，不要往原来那个 app 的样子靠（2026-12-19 用户定的：不想做得像复刻）。
+给线下《血染钟楼》说书人用的网页魔典工具“三叉戟魔典”，加上让玩家用手机收夜晚信息的“三叉戟联机”（2026-12-20 改的名字，以前叫说书人魔典、说书人联机；三叉戟取自小恶魔的图标和 UCSD 的海神吉祥物，名字和图标里不用 Triton 和学校的形象；英文是 Trident Grimoire、Trident Online）。最早参考一个 iPad app 做的（README 的“致谢”里有），2026-12-19 整个界面重做过，往后改界面照现在的样子来，不要往原来那个 app 的样子靠（2026-12-19 用户定的：不想做得像复刻）。
 
 - 说书人网址：https://kevinnie2003.github.io/botc-storyteller/
 - 玩家联机页：https://kevinnie2003.github.io/botc-storyteller/online/
@@ -11,6 +11,7 @@
 - 一律用中文回复，包括长任务后的总结。
 - 写给用户看的文字（README、说明、提交说明以外的总结）要简短，少用破折号，用逗号、“比如”之类代替；段落不要在句子中间手动换行。
 - 只有用户说“提交推送”时才 commit 和 push。推送后中转和网页都会自动部署（见“部署”一节），不用再手动 `wrangler deploy`。
+- 提交时不加 Claude 署名和 Co-Authored-By 这类行，作者用用户自己（2026-12-20 用户定的）。
 - 更新截图、图片这类生成物时，只重做受改动影响的那部分，不要整套重来。
 - 要用一个随便定的数字时（测试、示例、随机数种子这类），用 0120（用户那桌每周开血染的房间号，2026-12-20 用户说的）。真的房间号不能有 0 和 1（`CODE_CHARS`），截图里的房间号照旧用字母。
 
@@ -68,10 +69,19 @@ cd relay && npx wrangler deploy             # 手动部署中转（平时推送�
 ## 部署
 
 - 推到 main 后由 `.github/workflows/deploy.yml` 自动部署：改了 `relay/`（或中转引用的 `web/src/net/`、`web/src/game/`、`web/src/account/`、`web/src/i18n/`）先跑中转测试、部署中转到 Cloudflare，改了 `web/` 再跑 lint、规则测试、打包，过了就发布到 GitHub Pages。两个都改了的话，中转部署成功才发布网页。回归流程（`tools/regress/check.cjs`，见“测试的经验”）在 `.github/workflows/regress.yml` 里单独跑，要 6 分钟左右，不挡发布（2026-12-20 用户嫌慢），没过时那次提交标红，要回头修。推送后用 `gh run watch` 确认部署成功。
-- 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
-- 中转名是 `storyteller-relay`，地址 https://storyteller-relay.storytellerplus.workers.dev 。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，有私钥，不要提交、不要贴进聊天）。
+- 网页的网址前缀来自仓库名，中转地址来自仓库 Variables 里的 `RELAY_URL`。部署中转用仓库 Secrets 里的 `CLOUDFLARE_API_TOKEN`（只有部署 Workers 的权限，加上 tridentbotc.com 的 Workers Routes 编辑，绑域名用，名字是“GitHub Actions - storyteller-relay deploy”）和 Variables 里的 `CLOUDFLARE_ACCOUNT_ID`。
+- 中转名是 `storyteller-relay`，有两个地址：https://api.tridentbotc.com （2026-12-20 加的，workers.dev 在国内常被墙）和 https://storyteller-relay.storytellerplus.workers.dev ，连的是同一批房间和账号。旧地址一直留着（旧网站、没更新的网页在用，剧本工坊存下的图标网址也是它），所以 `relay/wrangler.jsonc` 里要写明 `workers_dev: true`：有了 `routes` 又没写，一部署旧地址就关了。推送私钥已经用 `wrangler secret put VAPID_PRIVATE_JWK` 存在 Cloudflare 上，公钥写在 `relay/wrangler.jsonc`。本地测推送要 `relay/.dev.vars`（不在 Git 里，有私钥，不要提交、不要贴进聊天）。
 - 定时任务 `relay/src/daily.ts`（`wrangler.jsonc` 的 crons，每小时一次，每次一小批用户）：清 90 天没用过的登录口令（`SESSION_TTL`，用一次续一次；账号页“退出登录”里有“退出所有设备”），PERF_VERSION / HOSTED_VERSION 变了在后台把每个人的战绩重算存好，每天把账号数据备份到 R2（`BACKUP` 绑定，桶叫 `storyteller-backup`，私有，存 30 天）。R2 超出免费额度会扣钱、Cloudflare 没有硬性花费上限，所以 `daily.ts` 自己限了：备份总大小超过 2 GB、当月写入超过 20 万次就停止备份，原因在 `/admin/stats` 的 `backupUsage` 里、日志里报错；Cloudflare 的账单预算提醒设成了 0.01 美元，一产生费用就发邮件。开房间按 IP 限流（每分钟 10 个，`ROOM_LIMIT`）。读数据的请求验证过的口令在 Worker 里记 30 秒，少问全站唯一的 Accounts。Workers Logs 开着（Cloudflare 后台 storyteller-relay → Logs，留 7 天）。
 - 管理接口 `relay/src/admin.ts`：查某一局记在了哪些账号上、看存下的复盘、按实际座位重算、换编号、按别人账号里的复盘重记（`rebuild`，玩家在说书人结算前就离开了座位、没记上的用它补，要知道他坐几号）、补上离座的人的昵称（`names`）、列出所有账号（`/admin/users`）、看某个账号正在说书的房间和替他补上结束（`/admin/hosting`，结束的结果没送到中转时用，2026-12-19）、换角色图标（剧本里嵌了大图时换成小的；战绩只记网址和 1 万字以内的嵌图）、整局删掉（修正记错的战绩）、改某几个座位的真实身份（`POST /admin/plays/<id>/roles`，结束时认错了的），看统计（`/admin/stats`），马上跑一次定时任务（`/admin/daily`），列出、恢复备份（`/admin/backups`、`/admin/restore`），找回一局存档被换掉之前的旧版本（`/admin/games/<id>/versions`，每局最多 3 份、留 7 天，存在 `UserData` 的 `game_versions` 表，不同步、不备份）。同一个存档里结束第二次（说书人没开新的一局接着玩），中转按结束记录的编号（`FinalInfo.endId`）另起战绩编号，不盖掉上一局；这个编号放在 `ended.playId` 里发给玩家页，结算页按它找这局的战绩算新达成的成就（以前按存档编号找，拿到的是第一次结束那局的，成就统计里会冒出上一局的 AI 点赞这类）。口令是 Cloudflare 上的 secret `ADMIN_TOKEN`，本机存在 `relay/.admin-token`（不在 Git 里，不要贴进聊天）。改生产数据前先问用户。
+
+### 换域名（2026-12-20 定的方案，分几次做）
+
+- 域名 tridentbotc.com 在用户的 Cloudflare 账号里（和中转同一个）。分几次做：中转加 api.tridentbotc.com，新网站上线，搬家页，最后是邮箱登录。做完一步在这里更新。
+- 路径：`/` 是主网站（入口有魔典、联机、剧本工坊，以后有社区 `/community/`），说书人魔典 `/grimoire/`，三叉戟联机 `/online/`，剧本工坊 `/maker/`。都在一个域名下，登录、存档、AI Key 才通用。新网站用 Cloudflare Workers 静态资源（Worker 名 `trident-web`）。
+- main 同时出两份、代码一样：GitHub Pages 照旧用 `/botc-storyteller/` 前缀，新网站发到 Cloudflare；旧网址上只多一个“搬到新网址”的提示，对局中不显示。不给旧网站单独开分支。不能在 GitHub Pages 上绑新域名（旧网址会自动跳走，里面的存档就搬不出来了）。
+- 搬家两条路：主路是旧网址的顶层页面 `window.open` 新网址，用 `postMessage` 传，两边严格校验 origin，数据不经过服务器，AI Key 只走这条；后备是搬家码（iPhone 主屏幕 app 用），加密后临时存在中转，不带 AI Key，存档可能有几 MB，要分块或放 R2，限大小、按 IP 限流。
+- 旧链接（`?script=`、`?maker`、`?review=`、`online/?friend=`、`online/?room=`）要一直能用；旧网址缩成搬家页以后带着参数跳到新网址对应的路径（`?maker` 跳 `/maker/`）。旧网址完整保留到至少 2027 年 1 月底（12 月 31 日有年度总结推送），之后也不删。
+- 搬家时先确认新网址的通知已经订阅成功，再关旧网址的通知。
 
 ## 中英文
 
