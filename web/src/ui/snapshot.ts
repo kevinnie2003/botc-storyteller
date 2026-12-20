@@ -21,7 +21,7 @@ const passes = (node: HTMLElement) => {
  * 画图时不带上它们的话，20 号以上的中文会用回原大小的苹方，比屏幕上宽 8%，
  * 而每个元素的宽度是照屏幕量好的，最后一个字就被挤到下一行
  */
-function localFontCSS(): string {
+export function localFontCSS(): string {
   const rules: string[] = []
   for (const sheet of Array.from(document.styleSheets)) {
     let list: CSSRuleList

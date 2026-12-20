@@ -1,6 +1,6 @@
 // 剧本图那一页：上面挑配色和标题字体，中间是缩小的预览，下面“存成图片”。
 // 存图时角色图标先下载成 data URL（取不到的写名字第一个字），按 1024×1384 的两倍画
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { t } from '../i18n'
 import { rounded } from '../ui/kit'
@@ -18,6 +18,8 @@ import { Page } from '../ui/Page'
 import { useCompact } from '../ui/compact'
 import { ClassicSheet, SHEET_H, SHEET_THEMES, SHEET_W } from './ClassicSheet'
 import { Field } from './parts'
+import { loadSheetFonts, sheetFontCSS } from './sheetFonts'
+import { fetchLibrary, libraryLogo } from '../net/library'
 
 const THEME_NAMES: Record<string, string> = {
   olive: t('橄榄'), crimson: t('绯红'), navy: t('深蓝'), autumn: t('秋叶'), forest: t('森林'), plum: t('紫梅'), ink: t('墨色'),
@@ -112,7 +114,7 @@ export function SheetTab({ draft }: { draft: Draft }) {
 
 /** 画成 PNG（data URL）：屏幕外渲染一份，等图标下载好、排版缩放好再画 */
 export async function renderSheet(draft: Draft): Promise<string> {
-  const urls = [...new Set(draft.roles.map((r) => r.image).filter((u) => u && !u.startsWith('data:')))]
+  const urls = [...new Set([...draft.roles.map((r) => r.image), draft.logo].filter((u) => u && !u.startsWith('data:')))]
   await fetchIcons(urls, 8000)
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-${SHEET_W + 100}px;top:0;width:${SHEET_W}px;pointer-events:none;`
@@ -124,8 +126,9 @@ export async function renderSheet(draft: Draft): Promise<string> {
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return ''
     await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
+    await loadSheetFonts(node)
     if (document.fonts?.ready) await document.fonts.ready
-    return await snapshotPng(node, { pixelRatio: 2, width: SHEET_W, height: SHEET_H, cacheBust: false })
+    return await snapshotPng(node, { pixelRatio: 2, width: SHEET_W, height: SHEET_H, cacheBust: false, fontEmbedCSS: await sheetFontCSS(node) })
   } finally {
     root.unmount()
     host.remove()
@@ -153,12 +156,30 @@ const lastLook = (): Partial<Draft['sheet']> => { try { return JSON.parse(localS
  * 拿一份剧本直接画剧本图（剧本库、一局里的“全部角色能力”）：不进剧本工坊，改配色、字体、人数只在这一页。
  * items 是剧本 JSON（官方角色只写 id 的也行）
  */
-export function ScriptSheetPage({ items, zIndex, onClose }: { items: unknown[]; zIndex: number; onClose: () => void }) {
+export function ScriptSheetPage({ items, logo, zIndex, onClose }: {
+  items: unknown[]
+  /** 剧本库单独存着的 logo（剧本原文里不带）；剧本自己写了的用剧本的。不传的话（一局里打开的）去剧本库找同一份剧本的 */
+  logo?: string
+  zIndex: number
+  onClose: () => void
+}) {
   const compact = useCompact()
   const [draft, setDraft] = useState<Draft>(() => {
     const d = scriptToDraft(expandOfficialRoles(items).items, newDraft())
-    return { ...d, sheet: { ...d.sheet, ...lastLook() } }
+    return { ...d, logo: d.logo || logo || '', sheet: { ...d.sheet, ...lastLook() } }
   })
+  // 一局里的剧本是从剧本库开的话，存档里没有 logo：按剧本名找角色对得上的那一份
+  useEffect(() => {
+    if (logo !== undefined || draft.logo || !draft.name.trim()) return
+    let alive = true
+    const names = new Set(draft.roles.map((r) => r.name.trim()))
+    fetchLibrary().then((list) => {
+      const hit = list.find((e) => e.name === draft.name.trim() && e.logo && e.roles.length > 0 && e.roles.every((n) => names.has(n)))
+      if (alive && hit) setDraft((d) => (d.logo ? d : { ...d, logo: libraryLogo(hit) }))
+    }).catch(() => { /* 取不到就写文字 */ })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打开时找一次
+  }, [])
   const change = (fields: Partial<Draft['sheet']>) => setDraft((d) => {
     const sheet = { ...d.sheet, ...fields }
     try { localStorage.setItem(LAST_LOOK, JSON.stringify({ theme: sheet.theme, font: sheet.font })) } catch { /* 存不下就算了 */ }

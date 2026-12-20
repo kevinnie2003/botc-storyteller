@@ -1,9 +1,10 @@
 // 经典风格的剧本图（照 botc-script-sheet 的 classic 风格）：1024×1384 的一页，米色纸面、两侧深色窄条和一道红线、
 // 底部一块墨迹写“*代表非首个夜晚”，左边窄条是首个夜晚、右边是其他夜晚的唤醒顺序。
 // 正文按类型分段、两栏排，字号整体按 --s 缩放到刚好放得下。画图时永远是这一套颜色，不跟深色模式
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { nightSteps, MAKER_TEAMS, type Draft, type DraftRole } from './draft'
+import './sheetFonts'
 
 export const SHEET_W = 1024
 export const SHEET_H = 1384
@@ -18,17 +19,18 @@ export const SHEET_THEMES: Record<string, { band: string; line: string; accent: 
   plum: { band: '#261f2c', line: '#8c3a6a', accent: '#80608f' },
   ink: { band: '#1e1e20', line: '#7a2a28', accent: '#b23a32' },
 }
-/** 标题字体：都用系统自带的，画图时不用另外下载 */
+/** 标题字体：跟着网页下载（sheetFonts.ts），iPhone 上没有宋体、楷体，只用系统的三种看不出区别 */
 export const SHEET_FONTS: Record<string, string> = {
-  serif: '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif',
-  kai: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "Noto Serif CJK SC", serif',
-  sans: '"PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif',
+  serif: '"Noto Serif SC", "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif',
+  kai: '"LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif',
+  sans: '"Noto Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
 }
 
 const PAPER = '#e8decd'
 const GOOD = '#1f6f9c', EVIL = '#8c2a26', TEXT = '#26221f', KW_GOOD = '#1f5f8c', KW_EVIL = '#9c2f2a', GOLD = '#a8851f'
 const SERIF = SHEET_FONTS.serif
-const SANS = SHEET_FONTS.sans
+/** 能力这些小字用系统字体（字多，下载网页字体太慢） */
+const SANS = '"PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif'
 const MAIN = { x: 72, y: 116, w: 880, h: 1180 }
 const STRIP = { y: 236, w: 54, h: 900 }
 
@@ -150,7 +152,9 @@ export function ClassicSheet({ draft, icons }: {
 }) {
   const theme = SHEET_THEMES[draft.sheet.theme] ?? SHEET_THEMES.olive
   const titleFont = SHEET_FONTS[draft.sheet.font] ?? SERIF
+  const [badLogo, setBadLogo] = useState('')
   const src = (url: string) => (url ? (icons ? icons[url] ?? (url.startsWith('data:') ? url : '') : url) : '')
+  const logo = src(draft.logo)
   const main = useRef<HTMLDivElement>(null)
   const fit = useRef<HTMLDivElement>(null)
   const roles = draft.roles.filter((r) => r.name.trim())
@@ -198,9 +202,9 @@ export function ClassicSheet({ draft, icons }: {
         <rect x={SHEET_W - bw - 6.5} y={0} width={5} height={H} fill={theme.line} />
       </svg>
 
-      {/* 标题：有 logo 用 logo，没有写剧本名，第一个字用强调色 */}
+      {/* 标题：有 logo 用 logo（取不到就换回文字），没有写剧本名，第一个字用强调色 */}
       <div style={{ position: 'absolute', left: 200, top: 8, width: 624, height: 94, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {draft.logo ? <img src={draft.logo} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : (
+        {logo && logo !== badLogo ? <img src={logo} alt="" referrerPolicy="no-referrer" onError={() => setBadLogo(logo)} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : (
           <span style={{ fontFamily: titleFont, fontWeight: 900, fontSize: titleSize(draft.name), letterSpacing: '.04em', color: theme.band, whiteSpace: 'nowrap', textShadow: '0 2px 0 rgba(255,255,255,.35)' }}>
             {[...(draft.name.trim() || t('未命名剧本'))].map((c, i) => <span key={i} style={{ color: i === 0 ? theme.accent : undefined }}>{c}</span>)}
           </span>

@@ -48,9 +48,21 @@ function buildVersion(): Plugin {
 // https://vite.dev/config/
 // 部署到 GitHub Pages 时网站在 /botc-storyteller/ 下面，由部署流程传 BASE_PATH 进来；本机开发还是 /
 // 两个页面：index.html 是说书人用的魔典，online/index.html 是玩家用的“说书人联机”
+// 剧本图的网页字体（@fontsource）每段都写了 woff2 和 woff 两种，浏览器都认 woff2，woff 只会白白多打包 7MB
+function woff2Only(): Plugin {
+  return {
+    name: 'woff2-only',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/@fontsource\/.*\.css$/.test(id)) return null
+      return code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '')
+    },
+  }
+}
+
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
-  plugins: [react(), preloadBoot(), buildVersion()],
+  plugins: [woff2Only(), react(), preloadBoot(), buildVersion()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   build: {
     rolldownOptions: {

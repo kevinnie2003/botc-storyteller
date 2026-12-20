@@ -406,7 +406,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   const counts = [t('镇民'), t('外来者'), t('爪牙'), t('恶魔')]
   return (<>
     {feedback ? <FeedbackForm entry={entry} onClose={() => setFeedback(false)} /> : null}
-    {sheet && script ? <Suspense fallback={null}><ScriptSheetPage items={script.items} zIndex={1010} onClose={() => setSheet(false)} /></Suspense> : null}
+    {sheet && script ? <Suspense fallback={null}><ScriptSheetPage items={script.items} logo={logo} zIndex={1010} onClose={() => setSheet(false)} /></Suspense> : null}
     {/* 写反馈时这一页还在，回来停在原来的位置 */}
     <div style={{ flex: 1, minHeight: 0, display: feedback ? 'none' : 'flex', flexDirection: 'column', position: 'relative' }}>
       {past ? (
