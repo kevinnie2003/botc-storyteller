@@ -26,6 +26,8 @@ export interface DraftRole {
   otherAt: number | null
   /** 自己写的（不是从角色总表挑的） */
   custom: boolean
+  /** 剧本里写着的英文名（englishName），剧本图上写在角色名旁边 */
+  englishName?: string
 }
 
 export interface DraftRule { name: string; text: string }
@@ -42,8 +44,11 @@ export interface Draft {
   /** 特殊规则（剧本 JSON 的 _meta.status） */
   rules: DraftRule[]
   jinxes: DraftJinx[]
-  /** 剧本图的配色（sheet.tsx 的 SHEET_THEMES）和标题字体 */
-  sheet: { theme: string; font: string; players?: string }
+  /**
+   * 剧本图：配色（ClassicSheet.tsx 的 SHEET_THEMES）、标题样式（sheetTitle.tsx 的 TITLE_STYLES，1 起的编号，不写按剧本名挑）、支持人数。
+   * font 是以前的标题字体（宋体、楷体、黑体），2026-12-20 换成九种标题样式后不再用，旧草稿里留着
+   */
+  sheet: { theme: string; font: string; title?: number; players?: string }
   createdAt: number
   updatedAt: number
 }

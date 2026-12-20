@@ -1,4 +1,4 @@
-// 剧本图那一页：上面挑配色和标题字体，中间是缩小的预览，下面“存成图片”。
+// 剧本图那一页：上面挑配色和标题样式，中间是缩小的预览，下面“存成图片”。
 // 存图时角色图标先下载成 data URL（取不到的写名字第一个字），按 1024×1384 的两倍画
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,7 +9,7 @@ import { showAlert } from '../ui/Alert'
 import { snapshotPng } from '../ui/snapshot'
 import { cachedIcons, fetchIcons } from '../ai/RecapPoster'
 import { saveImages } from '../overlays/exportImage'
-import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
+import { SetGroup, SetRow } from '../settings/SettingsKit'
 import { updateDraft } from './store'
 import { newDraft, type Draft } from './draft'
 import { scriptToDraft } from './convert'
@@ -21,12 +21,16 @@ import { Field } from './parts'
 import { loadSheetFonts, sheetFontCSS } from './sheetFonts'
 import { fetchLibrary, libraryLogo } from '../net/library'
 import { trimLogo } from './trimLogo'
+import { TITLE_STYLES, titleFont, titleStyleOf } from './sheetTitle'
 
 const THEME_NAMES: Record<string, string> = {
   olive: t('橄榄'), crimson: t('绯红'), navy: t('深蓝'), autumn: t('秋叶'), forest: t('森林'), plum: t('紫梅'), ink: t('墨色'),
 }
 
-/** 剧本图的设置：配色、标题字体、支持人数 */
+/** 九种标题样式的名字（和 sheetTitle.tsx 的 TITLE_STYLES 一一对应） */
+const titleNames = () => [t('毛笔'), t('粗宋错落'), t('小薇'), t('粗宋渐变'), t('行书'), t('黄油体'), t('龙藏体'), t('快乐体'), t('粗宋整齐')]
+
+/** 剧本图的设置：配色、标题样式、支持人数 */
 export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进草稿（从剧本直接画图时） */ onChange?: (fields: Partial<Draft['sheet']>) => void }) {
   const setSheet = onChange ?? ((fields: Partial<Draft['sheet']>) => updateDraft(draft.id, (d) => ({ ...d, sheet: { ...d.sheet, ...fields } })))
   return (
@@ -44,8 +48,21 @@ export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进
           })}
         </div>
       </SetRow>
-      <SetRow title={t('标题字体')} hint={draft.logo ? t('上传了 logo 时标题用 logo') : undefined}
-        right={<SetSegments value={draft.sheet.font} onChange={(font) => setSheet({ font })} options={[['serif', t('宋体')], ['kai', t('楷体')], ['sans', t('黑体')]]} />} />
+      <SetRow title={t('标题样式')} hint={draft.logo ? t('有 logo 时标题用 logo') : t('“自动”按剧本名挑一种，每个剧本不一样')}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+          {[0, ...TITLE_STYLES.map((_, i) => i + 1)].map((n) => {
+            const on = (draft.sheet.title ?? 0) === n
+            const font = titleFont(n ? n - 1 : titleStyleOf(draft.name.trim()))
+            return (
+              <button key={n} onClick={() => setSheet({ title: n || undefined })} style={{
+                height: 40, borderRadius: 10, padding: '0 2px', whiteSpace: 'nowrap', overflow: 'hidden',
+                background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
+                fontFamily: n ? font.family : undefined, fontWeight: n ? font.weight : 800, fontSize: n ? ([...titleNames()[n - 1]].length > 3 ? 12.5 : 15) : 13.5,
+              }}>{n ? titleNames()[n - 1] : t('自动')}</button>
+            )
+          })}
+        </div>
+      </SetRow>
       <SetRow title={t('支持人数')} hint={t('写在第一行右边，比如“7-15”。不写就不显示')}
         right={<div style={{ width: 96 }}><Field label="" value={draft.sheet.players ?? '7-15'} onChange={(players) => setSheet({ players })} max={12} inset /></div>} />
     </SetGroup>
@@ -152,7 +169,7 @@ export function SheetSide({ draft }: { draft: Draft }) {
   )
 }
 
-/** 上次选的配色、字体（从剧本直接画图时记着，下次还用） */
+/** 上次选的配色、标题样式（从剧本直接画图时记着，下次还用） */
 const LAST_LOOK = 'ScriptSheetLook'
 const lastLook = (): Partial<Draft['sheet']> => { try { return JSON.parse(localStorage.getItem(LAST_LOOK) ?? '{}') as Partial<Draft['sheet']> } catch { return {} } }
 
@@ -186,7 +203,7 @@ export function ScriptSheetPage({ items, logo, zIndex, onClose }: {
   }, [])
   const change = (fields: Partial<Draft['sheet']>) => setDraft((d) => {
     const sheet = { ...d.sheet, ...fields }
-    try { localStorage.setItem(LAST_LOOK, JSON.stringify({ theme: sheet.theme, font: sheet.font })) } catch { /* 存不下就算了 */ }
+    try { localStorage.setItem(LAST_LOOK, JSON.stringify({ theme: sheet.theme, title: sheet.title })) } catch { /* 存不下就算了 */ }
     return { ...d, sheet }
   })
   return (

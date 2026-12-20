@@ -230,7 +230,7 @@ English character data and icons come from the resources The Pandemonium Institu
 
 Achievement badge icons come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and other contributors, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
-Script sheet titles use Noto Serif SC and Noto Sans SC (Google and Adobe) and [LXGW WenKai](https://github.com/lxgw/LxgwWenKai), all under the [SIL Open Font License 1.1](https://openfontlicense.org).
+Script sheets use Noto Serif SC (Google and Adobe), and for titles Ma Shan Zheng, ZCOOL XiaoWei, Zhi Mang Xing, ZCOOL QingKe HuangYou, Long Cang and ZCOOL KuaiLe (all from [Google Fonts](https://fonts.google.com)), all under the [SIL Open Font License 1.1](https://openfontlicense.org). The sheet layout follows the classic style of [botc-script-sheet](https://github.com/kevinnie2003/botc-script-sheet).
 
 Licensed under [CC BY-NC 4.0](LICENSE), like the original project: share and adapt with attribution, no commercial use.
 

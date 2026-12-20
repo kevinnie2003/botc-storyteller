@@ -229,7 +229,7 @@ AI 需要你自己的 API Key：设置 → AI，选提供商、填 Key 和模型
 
 成就徽章的图标来自 [game-icons.net](https://game-icons.net)，作者是 Lorc、Delapouite 等，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 使用。
 
-剧本图的标题字体是思源宋体、思源黑体（Noto Serif SC、Noto Sans SC，Google 和 Adobe）和[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，都按 [SIL Open Font License 1.1](https://openfontlicense.org) 使用。
+剧本图的字体是思源宋体（Noto Serif SC，Google 和 Adobe）和标题用的马善政毛笔楷书、站酷小薇、志莽行书、站酷庆科黄油体、龙藏体、站酷快乐体（都来自 [Google Fonts](https://fonts.google.com)），都按 [SIL Open Font License 1.1](https://openfontlicense.org) 使用。剧本图的版式照 [botc-script-sheet](https://github.com/kevinnie2003/botc-script-sheet) 经典风格。
 
 本项目沿用原项目的 [CC BY-NC 4.0](LICENSE) 协议：可以分享和修改，但要署名，不能用于商业用途。
 

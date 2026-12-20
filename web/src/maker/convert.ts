@@ -37,6 +37,7 @@ export function draftToScript(d: Draft): Item[] {
   const roles = [...d.roles].sort((a, b) => MAKER_TEAMS.indexOf(a.team) - MAKER_TEAMS.indexOf(b.team)).map((r) => {
     const item: Item = { id: r.id, name: r.name.trim(), team: r.team, ability: r.ability.trim() }
     if (r.image) item.image = r.image
+    if (r.englishName?.trim()) item.englishName = r.englishName.trim()
     if (r.custom) item.edition = 'custom'
     item.firstNight = first.get(r.key) ?? 0
     item.otherNight = other.get(r.key) ?? 0
@@ -72,6 +73,7 @@ export function scriptToDraft(items: unknown[], base: Draft): Draft {
       reminders: strings(x.reminders), remindersGlobal: strings(x.remindersGlobal),
       firstNightReminder: str(x.firstNightReminder), otherNightReminder: str(x.otherNightReminder), setup: x.setup === true,
       firstAt: fi >= 0 ? fz[fi] : null, otherAt: oi >= 0 ? oz[oi] : null, custom: str(x.edition) === 'custom',
+      ...(str(x.englishName ?? x.name_en) ? { englishName: str(x.englishName ?? x.name_en) } : {}),
     }
   })
   const rules = [...(Array.isArray(meta.status) ? meta.status : []), ...(Array.isArray(meta.state) ? meta.state : [])].filter(isObj)

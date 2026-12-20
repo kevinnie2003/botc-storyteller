@@ -1,29 +1,43 @@
-// 剧本图用的网页字体：标题的宋体、黑体、楷体，和角色名、分段标题用的宋体。
-// iPhone 上没有宋体、楷体，只用系统字体的话三种标题字体都变成苹方，看不出区别。
+// 剧本图用的网页字体：角色名、分段标题、规则纸卷用的思源宋体，和九种标题样式的字体（sheetTitle.tsx）。
+// iPhone 上没有宋体、楷体这些，只用系统字体的话标题都变成苹方。
 // 字体包都按字拆成了一百来个小文件（unicode-range），网页只下载用到的字所在的那几个
+import '@fontsource/noto-serif-sc/700.css'
 import '@fontsource/noto-serif-sc/900.css'
-import '@fontsource/noto-sans-sc/900.css'
-import 'lxgw-wenkai-webfont/lxgwwenkai-bold.css'
+import '@fontsource/ma-shan-zheng/400.css'
+import '@fontsource/zcool-xiaowei/400.css'
+import '@fontsource/zhi-mang-xing/400.css'
+import '@fontsource/zcool-qingke-huangyou/400.css'
+import '@fontsource/long-cang/400.css'
+import '@fontsource/zcool-kuaile/400.css'
 import { localFontCSS } from '../ui/snapshot'
 
 /** 跟着网页下载的字体（名字和 CSS 里的 font-family 一样） */
-export const WEB_FONTS = ['Noto Serif SC', 'Noto Sans SC', 'LXGW WenKai'] as const
+export const WEB_FONTS = ['Noto Serif SC', 'Ma Shan Zheng', 'ZCOOL XiaoWei', 'Zhi Mang Xing', 'ZCOOL QingKe HuangYou', 'Long Cang', 'ZCOOL KuaiLe'] as const
 
 const firstFamily = (list: string) => list.split(',')[0].trim().replace(/^[\x22\x27]|[\x22\x27]$/g, '')
 
-/** 这块界面里每种网页字体要写哪些字 */
-function charsByFont(node: HTMLElement): Map<string, Set<number>> {
-  const out = new Map<string, Set<number>>()
+/** 这块界面里每种网页字体（按字体和字重分开）要写哪些字 */
+function charsByFont(node: HTMLElement): Map<string, { family: string; weight: string; chars: Set<number> }> {
+  const out = new Map<string, { family: string; weight: string; chars: Set<number> }>()
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const el = n.parentElement
     if (!el || !n.textContent) continue
-    const family = firstFamily(getComputedStyle(el).fontFamily)
+    const cs = getComputedStyle(el)
+    const family = firstFamily(cs.fontFamily)
     if (!(WEB_FONTS as readonly string[]).includes(family)) continue
-    const set = out.get(family) ?? new Set<number>()
-    for (const ch of n.textContent) set.add(ch.codePointAt(0) ?? 0)
-    out.set(family, set)
+    const key = `${cs.fontWeight} ${family}`
+    const entry = out.get(key) ?? { family, weight: cs.fontWeight, chars: new Set<number>() }
+    for (const ch of n.textContent) entry.chars.add(ch.codePointAt(0) ?? 0)
+    out.set(key, entry)
   }
+  return out
+}
+
+/** 每种字体要写的字（不分字重） */
+function charsByFamily(node: HTMLElement): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>()
+  for (const { family, chars } of charsByFont(node).values()) out.set(family, new Set([...(out.get(family) ?? []), ...chars]))
   return out
 }
 
@@ -48,8 +62,8 @@ const asDataURL = (blob: Blob) => new Promise<string>((resolve, reject) => {
 /** 先让浏览器把要用的字下载好（画图前调用，屏幕外的那份可能还没触发下载） */
 export async function loadSheetFonts(node: HTMLElement): Promise<void> {
   if (!document.fonts) return
-  await Promise.all([...charsByFont(node)].map(([family, chars]) =>
-    document.fonts.load(`900 16px "${family}"`, String.fromCodePoint(...chars)).catch(() => [])))
+  await Promise.all([...charsByFont(node).values()].map(({ family, weight, chars }) =>
+    document.fonts.load(`${weight} 16px "${family}"`, String.fromCodePoint(...chars)).catch(() => [])))
 }
 
 /**
@@ -57,7 +71,7 @@ export async function loadSheetFonts(node: HTMLElement): Promise<void> {
  * html-to-image 自己带字体的话会把一种字体的一百来个文件全下载一遍
  */
 export async function sheetFontCSS(node: HTMLElement): Promise<string> {
-  const need = charsByFont(node)
+  const need = charsByFamily(node)
   const rules: Promise<string>[] = []
   for (const sheet of Array.from(document.styleSheets)) {
     let list: CSSRuleList
