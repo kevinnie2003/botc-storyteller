@@ -91,7 +91,7 @@ function normalize(v) {
   page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(WEB + '/grimoire/'); await page.waitForTimeout(1500)
+  await page.goto(WEB + '/grimoire/?stay'); await page.waitForTimeout(1500)
   await page.evaluate(async () => {
     const nav = await import('/src/nav.ts')
     const json = await (await fetch('/grimoire/demo-trouble-brewing.json')).json()

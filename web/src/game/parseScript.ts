@@ -1,4 +1,4 @@
-// 读剧本 JSON 文件的内容。读不出来时说清楚是哪种情况，开始页弹提示。测试在 parseScript.test.ts
+// 读剧本 JSON 文件的内容。读不出来时说清楚是哪种情况，导入的地方弹提示。测试在 parseScript.test.ts
 import { expandOfficialRoles } from './officialRoles'
 import { t } from '../i18n'
 

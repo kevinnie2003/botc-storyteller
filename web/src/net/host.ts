@@ -738,20 +738,22 @@ function catchUp(messages: RoomMessage[], whispers: Whisper[]) {
   announceWhispers(whispers, loggedWhispers(s.allLogs, whispers, whisperText))
 }
 
-/** 房间被另一台设备接过去了：这台存好、传上去，回到开始页（留在小镇里接着点，会和那台的存档打架） */
+/** 房间被另一台设备接过去了：这台存好、传上去，回主网站（留在小镇里接着点，会和那台的存档打架） */
 function movedAway(title: string) {
   const { gameID } = game()
   stopHost()
   writeSaved(null)
-  useNav.setState({ viewNumber: 0 })
-  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接管”。'), buttons: [{ label: t('好') }] })
-  void (async () => {
+  useNav.setState({ viewNumber: 0, stay: true })
+  const saved = (async () => {
     await saveGame()
     await syncNow()
     // “继续上一局”也换成那台带到的地方
     const data = await archiveLoad(gameID)
     if (data && useNav.getState().viewNumber === 0) saveLastGame(data)
-  })()
+  })().catch(() => { /* 没传上去：存档在这台上，主网站会接着同步 */ })
+  // 看完提示再走；没网时同步要等很久，最多等 5 秒
+  const go = () => { void Promise.race([saved, new Promise((r) => setTimeout(r, 5000))]).then(() => useNav.setState({ stay: false })) }
+  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接管”。'), buttons: [{ label: t('好'), action: go }] })
 }
 
 /** 离开小镇：断开，但房间留着（一天内回来还能接着用） */

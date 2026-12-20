@@ -6,6 +6,7 @@ import { fillIcons, type IconMap } from './icons'
 import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
+import { noteRoom } from './roomState'
 import { accountAPI, accountToken, useAccount } from './account'
 
 interface PlayerState {
@@ -172,6 +173,7 @@ function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'room':
       set({ room: msg.room, ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null) })
+      noteRoom(msg.room.code, !!msg.room.ended)
       if (msg.room.icons) void loadIcons(msg.room.code, msg.room.icons)
       if (msg.room.ended) void loadFinal(msg.room.code, msg.room.ended.version)
       else if (usePlayer.getState().final) {
@@ -507,5 +509,5 @@ export function leaveRoom(freeSeat = false) {
   writeWatch(null)
   writeLastSeat('', -1)
   clearOutbox()
-  set({ code: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null })
+  set({ code: '', error: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null })
 }

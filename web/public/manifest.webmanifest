@@ -1,15 +1,18 @@
 {
+  "id": "/",
   "name": "三叉戟",
   "short_name": "三叉戟",
-  "description": "线下玩血染钟楼用的网页工具：说书人魔典、玩家联机、剧本工坊",
+  "description": "线下玩血染钟楼用的网页工具：说书人魔典、玩家联机、剧本库、剧本工坊",
   "lang": "zh-CN",
-  "start_url": "/",
+  "start_url": "/?app=1",
   "scope": "/",
-  "display": "browser",
+  "display": "standalone",
+  "orientation": "any",
   "background_color": "#efe8e6",
   "theme_color": "#efe8e6",
   "icons": [
-    { "src": "/grimoire/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/grimoire/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

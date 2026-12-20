@@ -2,8 +2,8 @@
 import { ChevronRight } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { locale, t } from '../i18n'
-import { REVIEW_OPENS, REVIEW_YEAR, reviewOpen } from './yearReview'
-import { openYearReview } from './yearReviewOpen'
+import { openYearReview, reviewOpen } from './yearReviewOpen'
+import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
 import { NIGHT_SKY } from './yearReviewSky'
 
 export function YearReviewEntry() {

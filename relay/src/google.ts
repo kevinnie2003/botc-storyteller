@@ -3,7 +3,16 @@
 const CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'
 const ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com'])
 
-export interface GoogleProfile { sub: string; name: string }
+/** email：这个邮箱确定归他时才有（见 ownEmail） */
+export interface GoogleProfile { sub: string; name: string; email?: string }
+
+/**
+ * 邮箱是不是确定归这个 Google 账号：Gmail，或者学校、公司用 Google 管理的邮箱（有 hd）。
+ * 拿别家邮箱注册的 Google 账号，邮箱后来可能换了主人，不能拿来认账号（Google 的文档也这么说）
+ */
+function ownEmail(c: { email?: string; email_verified?: boolean; hd?: string }): string {
+  return c.email_verified === true && c.email && (c.hd || /@gmail\.com$/i.test(c.email)) ? c.email : ''
+}
 
 interface Jwk extends JsonWebKey { kid?: string }
 let cached: { keys: Jwk[]; until: number } | null = null
@@ -31,7 +40,7 @@ export async function verifyGoogleToken(token: string, clientId: string, testJwk
   const parts = token.split('.')
   if (parts.length !== 3) return null
   let header: { alg?: string; kid?: string }
-  let claims: { iss?: string; aud?: string; exp?: number; sub?: string; name?: string; given_name?: string }
+  let claims: { iss?: string; aud?: string; exp?: number; sub?: string; name?: string; given_name?: string; email?: string; email_verified?: boolean; hd?: string }
   try {
     header = b64urlJSON(parts[0])
     claims = b64urlJSON(parts[1])
@@ -44,5 +53,6 @@ export async function verifyGoogleToken(token: string, clientId: string, testJwk
   if (!ok) return null
   const now = Date.now() / 1000
   if (!claims.iss || !ISSUERS.has(claims.iss) || claims.aud !== clientId || !claims.sub || !claims.exp || claims.exp < now - 60) return null
-  return { sub: String(claims.sub), name: String(claims.name ?? claims.given_name ?? '') }
+  const email = ownEmail(claims)
+  return { sub: String(claims.sub), name: String(claims.name ?? claims.given_name ?? ''), ...(email ? { email } : {}) }
 }

@@ -1,10 +1,9 @@
-// 开始页、小镇（screens/）和盖在小镇上的面板（overlays/）：选角色、选标签、记事本、整局记录、全部角色能力、传奇角色、存长图
+// 小镇（screens/）和盖在小镇上的面板（overlays/）：选角色、选标签、记事本、整局记录、全部角色能力、传奇角色、存长图
 export default {
-  // 开始页
+  // 开局
   '新手教程': 'Tutorial',
   '开始游戏': 'Start game',
   '设置': 'Settings',
-  '我是玩家，加入房间': 'I\'m a player, join a room',
   '新的一局': 'New game',
   '打开剧本 JSON': 'Open script JSON',
   // 剧本库
@@ -196,16 +195,14 @@ export default {
   '自己选，玩家抽牌': 'You pick, players draw',
   'AI 按剧本选角色': 'AI picks from the script',
   '三叉戟魔典': 'Trident Grimoire',
-  '今天 {time}': 'Today {time}',
   '上一局': 'Last game',
   '开新的一局': 'Start a new game',
-  '浏览剧本库': 'Browse the library',
-  '导入剧本文件': 'Import a script',
+  '导入剧本': 'Import a script',
+  '图片生成': 'From an image',
   'JSON 文件': 'JSON file',
   '拍一张剧本图': 'From a photo of a script',
   '说书记录': 'Games I ran',
   '还没有说书记录': 'No games yet',
   '加入房间': 'Join a room',
   '房间号问说书人要，夜里用手机收说书人的信息': 'Ask the Storyteller for the room code. Your night info arrives on this phone',
-  '我是说书人，打开魔典': 'I am the Storyteller, open the grimoire',
 } satisfies Record<string, string>

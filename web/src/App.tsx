@@ -1,10 +1,10 @@
-// 开始页和小镇两个画面
+// 魔典：小镇。不在小镇里时是 LeaveTown（开新的一局，或者回主网站）
 import { useEffect } from 'react'
 import { useSettings, isDarkNow } from './settings/store'
 import { AlertHost } from './ui/Alert'
 import { ToastHost } from './ui/Toasts'
 import { UpdateBanner } from './ui/UpdateBanner'
-import { StartScreen } from './screens/StartScreen'
+import { LeaveTown } from './screens/LeaveTown'
 import { TownScreen } from './screens/TownScreen'
 import { YearReviewHost } from './account/yearReviewOpen'
 
@@ -21,7 +21,7 @@ export default function App() {
   }, [dark])
   return (
     <>
-      {viewNumber === 0 ? <StartScreen /> : <TownScreen />}
+      {viewNumber === 0 ? <LeaveTown /> : <TownScreen />}
       <YearReviewHost />
       <AlertHost />
       <ToastHost />

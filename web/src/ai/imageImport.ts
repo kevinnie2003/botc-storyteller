@@ -3,6 +3,7 @@
 // 2. 照图抄完后从库里补图标、提示、标记（规则在 imageScript.ts）
 // 3. 库里没有的角色，再让 AI 写一次提示和标记（不带图，很短）。这一步没成也能用，可以再补
 import { create } from 'zustand'
+import { OPEN_IMPORT } from './openPick'
 import { useNav } from '../nav'
 import { fetchLibrary, fetchLibraryScript } from '../net/library'
 import type { LibraryEntry } from '../game/scriptLibrary'
@@ -16,8 +17,6 @@ import { scriptFillSystem, scriptFillUser, scriptImportSystem, scriptImportUser,
 import { aiPrepareImage, applyPatch, compactJSON, fillIcons, isCharacter, type ScriptItem } from './scriptTools'
 
 export const IMPORT_JOB = 'imageScript'
-/** 通知条上点“查看”时发的事件，开始页打开面板 */
-export const OPEN_IMPORT = 'open-image-script'
 const SAVED = 'ImageScript'
 
 interface Result {
@@ -81,7 +80,7 @@ export const looked = (id: string) => set((s) => ({ check: s.check.filter((x) =>
 
 const open = () => {
   if (useNav.getState().viewNumber === 0) window.dispatchEvent(new Event(OPEN_IMPORT))
-  else showAlert({ title: t('图片生成剧本'), message: t('离开城镇，在开始页点“开始游戏”“用图片生成剧本”就能看到。'), buttons: [{ label: t('好') }] })
+  else showAlert({ title: t('图片生成剧本'), message: t('回到首页，在“剧本”里点“图片生成”就能看到。'), buttons: [{ label: t('好') }] })
 }
 
 function run(work: (io: AIJobIO, signal: AbortSignal) => Promise<void>) {

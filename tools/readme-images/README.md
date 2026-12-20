@@ -31,10 +31,10 @@ npm install
 
 ## 图标
 
-图标的源文件在 `docs/icon/`：`storyteller.svg` 是说书人页，`online.svg` 是玩家联机页。改完 SVG 后运行：
+图标的源文件是 `docs/icon/h-site.svg`，全站只用这一个。改完 SVG 后运行：
 
 ```bash
 node icons.mjs
 ```
 
-会重新生成 `web/public/` 下 `grimoire/`、`online/`、`maker/` 里的 `icon.png`、`icon-512.png`、`icon-192.png`、`favicon.png`，以及 README 顶上的圆角 `docs/images/icon.png`。
+会重新生成 `web/public/` 下的 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png`、`apple-touch-icon.png`、`favicon.png`，以及 README 顶上的圆角 `docs/images/icon.png`。

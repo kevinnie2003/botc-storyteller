@@ -1,6 +1,13 @@
 // 年度总结页开没开（账号页的入口、推送通知点开的 ?review= 都用它）。页面本身点开了才下载（YearReview.tsx）
 import { lazy, Suspense } from 'react'
 import { create } from 'zustand'
+import { REVIEW_OPENS } from './yearReviewTime'
+
+/** 开发时能提前看（只在本机开发服务器上，localStorage 的 YearReviewPreview 设成 1） */
+export function reviewOpen(now = Date.now()): boolean {
+  if (now >= REVIEW_OPENS) return true
+  try { return import.meta.env.DEV && localStorage.getItem('YearReviewPreview') === '1' } catch { return false }
+}
 
 export const useYearReviewOpen = create<boolean>(() => false)
 export const openYearReview = () => useYearReviewOpen.setState(true, true)

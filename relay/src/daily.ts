@@ -6,6 +6,7 @@
 // 这个月写入次数超过 MAX_WRITES 就停止备份（远低于免费的 10 GB、100 万次），记下原因，/admin/stats 能看到，日志里也有报错
 // 每次只处理一小批用户（免费版每次调用能发的子请求有限），一天里每小时接着上次的往下做，做完这一天的就歇着
 import type { Env } from './index'
+import { communityOf } from './community'
 import { libraryOf } from './library'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
 
@@ -50,6 +51,7 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
   if (prog.day !== day) {
     prog = { day, done: 0 }
     report.sessions = await accounts.cleanSessions(now)
+    try { await communityOf(env).tidy(now) } catch (e) { console.error('community tidy failed', String(e)) }
     if (bucket && canWrite(10)) {
       usage.writes += await pruneBackups(bucket, now)
       const size = await bucketSize(bucket)
@@ -68,6 +70,14 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
           usage.writes++
           usage.bytes += gz.byteLength
         } catch (e) { console.error('library backup failed', String(e)) }
+      }
+      if (canWrite()) {
+        try {
+          const gz = await communityOf(env).exportGz()
+          await bucket.put(`${day}/community.json.gz`, gz)
+          usage.writes++
+          usage.bytes += gz.byteLength
+        } catch (e) { console.error('community backup failed', String(e)) }
       }
     }
   }

@@ -3,6 +3,7 @@
 //   首夜（你是谁：年度称号画成一枚角色 token、配一句能力，这一年的每一局围成一圈座位，本命角色）
 //   白天（提名、投票、高光）、黄昏（命运）、黎明（这一年解锁的成就、同桌、小事、说书人）
 // 颜色写死（夜空配浅色字），不跟深色模式走；角色图标先下载成 data URL（下载不到写名字第一个字）
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { IconType } from 'react-icons'
 import {
@@ -17,6 +18,7 @@ import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { locale, t } from '../i18n'
 import { winRate } from './stats'
 import type { YearReview } from './yearReview'
+import { YEAR_BADGES } from '../game/community'
 import { Avatar } from './avatars'
 import { Star } from 'lucide-react'
 import { isRare, type Achievement } from './achievements'
@@ -200,9 +202,6 @@ function Legend({ c, fill, text }: { c: string; fill?: boolean; text: string }) 
   )
 }
 
-/** 最多画几枚成就徽章（五枚一排） */
-const MAX_BADGES = 10
-
 /** 这一年解锁的一枚成就：夜空底上黑底徽章看不见，外面都加一圈，稀有的是金圈带星 */
 function YearBadge({ a }: { a: Achievement }) {
   const b = badgeOf(a)
@@ -248,9 +247,12 @@ function AvatarToken({ avatar, name }: { avatar?: string; name: string }) {
   )
 }
 
+/** 图上只写名字、画头像（社区里别人分享的也用这张图） */
+type PosterUser = Pick<AccountUser, 'username' | 'avatar'>
+
 const duration = (min: number) => (min >= 60 ? t('{h} 小时 {m} 分', { h: Math.floor(min / 60), m: min % 60 }) : t('{m} 分钟', { m: min }))
 
-export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearReview; icons: Record<string, string | null> }) {
+export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview; icons: Record<string, string | null> }) {
   const played = r.games > 0
   const deaths = r.death.night + r.death.executed + r.death.day + r.death.alive
   const latest = r.latest ? new Date(2000, 0, 1, r.latest.hour, r.latest.minute).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''
@@ -288,7 +290,7 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
     : p.against.games > p.same.games
       ? t('你们一起坐过 {n} 局，当了 {a} 次对手，是一对老冤家。', { n: p.games, a: p.against.games })
       : t('你们一起坐过 {n} 局，同一阵营 {s} 次，赢了 {w} 次。', { n: p.games, s: p.same.games, w: p.same.wins })
-  const badges = r.unlocked.slice(0, MAX_BADGES)
+  const badges = r.unlocked.slice(0, YEAR_BADGES)
   const dawn = !!(badges.length || p || facts.length || (r.host && !hostFirst))
 
   return (
@@ -361,7 +363,7 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
 
         {badges.length ? (
           <div style={{ ...card, gap: 20 }}>
-            <Said text={r.rare ? t('这一年你解锁了 {n} 个成就，其中 {r} 个稀有', { n: r.unlocked.length, r: r.rare }) : t('这一年你解锁了 {n} 个成就', { n: r.unlocked.length })} n={r.unlocked.length} />
+            <Said text={r.rare ? t('这一年你解锁了 {n} 个成就，其中 {r} 个稀有', { n: r.unlockedCount, r: r.rare }) : t('这一年你解锁了 {n} 个成就', { n: r.unlockedCount })} n={r.unlockedCount} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '20px 12px' }}>
               {badges.map((a) => <YearBadge key={a.id} a={a} />)}
             </div>
@@ -396,6 +398,37 @@ export function YearPoster({ user, r, icons }: { user: AccountUser; r: YearRevie
 
         <div style={{ ...rounded(17, 800), color: SOFT, textAlign: 'center', marginTop: 10 }}>{t('三叉戟魔典 · {site}', { site: SITE })}</div>
       </div>
+    </div>
+  )
+}
+
+/** 社区的帖子里：同一张图按宽度缩小，直接显示在页面上 */
+export function YearPosterView({ user, r }: { user: PosterUser; r: YearReview }) {
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ scale: 0, height: 0 })
+  const icon = r.topRole?.icon
+  const [icons, setIcons] = useState(() => cachedIcons(icon ? [icon] : []))
+  useEffect(() => {
+    if (!icon) return
+    let alive = true
+    void fetchIcons([icon], 6000).then(() => { if (alive) setIcons(cachedIcons([icon])) })
+    return () => { alive = false }
+  }, [icon])
+  useLayoutEffect(() => {
+    const measure = () => {
+      const scale = (box.current?.clientWidth ?? 0) / W
+      setSize({ scale, height: (inner.current?.offsetHeight ?? 0) * scale })
+    }
+    measure()
+    const ob = new ResizeObserver(measure)
+    if (box.current) ob.observe(box.current)
+    if (inner.current) ob.observe(inner.current)
+    return () => ob.disconnect()
+  }, [])
+  return (
+    <div ref={box} style={{ width: '100%', height: size.height, overflow: 'hidden', position: 'relative' }}>
+      <div ref={inner} style={{ position: 'absolute', left: 0, top: 0, width: W, transformOrigin: '0 0', transform: `scale(${size.scale})` }}><YearPoster user={user} r={r} icons={icons} /></div>
     </div>
   )
 }

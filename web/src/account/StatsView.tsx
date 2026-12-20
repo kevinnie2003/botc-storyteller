@@ -10,7 +10,7 @@ import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { teamColor, inkOf as colorInk } from '../game/teams'
-import { locale, t } from '../i18n'
+import { isEnglish, locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
 import { LazyAvatar } from './LazyAvatar'
@@ -533,6 +533,71 @@ const TEAM_PAGES: { rank: number; title: () => string; color?: string }[] = [
   { rank: 3, title: () => t('恶魔'), color: 'var(--demonInk)' },
   { rank: 4, title: () => t('旅行者'), color: 'var(--traveler)' },
 ]
+
+/** 主网站“我的”和首页里的摘要：几局、胜率、全场 MVP、带过几局，和几枚最好的成就。点开是全部战绩、全部成就。inCard：外面已经是一张卡片，标题也在里面 */
+export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpen: () => void; onAchievements: (list: Achievement[]) => void; inCard?: boolean }) {
+  const hidden = useAccount((s) => !!s.user?.hideStats)
+  const [data, setData] = useState<{ plays: PlayRecord[]; hosted: HostedGame[] } | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (hidden) return
+    let alive = true
+    Promise.all([fetchPlays(), fetchHosted().catch(() => [])])
+      .then(([plays, hosted]) => { if (alive) setData({ plays, hosted: counted(hosted) }) })
+      .catch((e: Error) => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [hidden])
+  const more = (
+    <button onClick={onOpen} style={{ ...rounded(14, 700), display: 'flex', alignItems: 'center', gap: 3, color: 'var(--muted)', padding: '4px 0 4px 10px' }}>
+      {t('全部战绩')}<SFIcon name="chevron.right" size={13} weight="bold" />
+    </button>
+  )
+  const box: React.CSSProperties = inCard ? { display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: 6 } : card
+  const line = (text: string) => <div style={box}><div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{text}</div></div>
+  if (hidden) return <Section title={t('我的战绩')} action={more}>{line(t('战绩已隐藏'))}</Section>
+  if (error) return <Section title={t('我的战绩')}>{line(error)}</Section>
+  if (!data) return <Section title={t('我的战绩')}>{line(t('正在读取…'))}</Section>
+  const { plays, hosted } = data
+  if (!plays.length && !hosted.length) return <Section title={t('我的战绩')}>{line(t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。'))}</Section>
+  const s = playStats(plays)
+  const h = hosted.length ? hostedStats(hosted) : null
+  const list = achievements(s, h, plays)
+  const done = sortBadges(list).filter((a) => a.done)
+  const fact = (value: React.ReactNode, name: string) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...rounded(26, 900), lineHeight: 1.1 }}>{value}</div>
+      <div style={label}>{name}</div>
+    </div>
+  )
+  return (
+    <Section title={t('我的战绩')} action={more}>
+      <div style={{ ...box, gap: inCard ? 22 : 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          {plays.length ? <>
+            {fact(s.games, t('总场次'))}
+            {fact(`${winRate(s)}%`, t('胜率'))}
+            {fact(s.peerMvp.mvp, t('全场 MVP'))}
+          </> : null}
+          {hosted.length ? fact(hosted.length, t('带过的局')) : null}
+        </div>
+        <button onClick={() => onAchievements(list)} style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ink)', minWidth: 0 }}>
+          {done.slice(0, isEnglish ? 4 : 5).map((a) => {
+            const ring = rareRing(a.id, a.level, true, 2, 2)
+            return (
+              <span key={a.id} style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...badgeFace(a.id, a.level, a.levels, true, 2) }}>
+                {ring ? <span style={ring} /> : null}
+                <BadgeGlyph name={badgeOf(a)!.now.icon} size={19} />
+              </span>
+            )
+          })}
+          <span style={{ ...rounded(14, 700), color: 'var(--muted)', marginLeft: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}>
+            {t('成就 {done}/{all}', { done: done.length, all: list.filter((a) => BADGES[a.id]).length })}<SFIcon name="chevron.right" size={13} weight="bold" />
+          </span>
+        </button>
+      </div>
+    </Section>
+  )
+}
 
 /**
  * 全部成就单独一页（从账号页打开，左上角返回）：按分类分页，阵营和角色再按角色类型分页，每页里达成的在前；

@@ -1,18 +1,14 @@
-// 三叉戟联机（玩家端）：输入房间号、选座位，夜里看手机收说书人的信息、选人回传
+// 三叉戟联机（玩家端）：选座位，夜里看手机收说书人的信息、选人回传
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { CODE_LENGTH, normalizeCode, type FriendInfo, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter, type WatchMessage } from '../net/protocol'
+import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter, type WatchMessage } from '../net/protocol'
 import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, savedWatching, sayInGroup, sayToWatchers, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
-import { relayURL } from '../net/relay'
-import { accountAvailable, fetchFriends, useAccount } from '../net/account'
-import { AccentButton, HomeCard, HomeCardTitle, HomeHeader, HomePage, HomeRow, HomeRows } from '../ui/HomeKit'
-import { AccountChip, useLoginHint } from '../account/AccountCard'
-import { takeFriendLink } from '../account/friendLink'
-import { takeReviewLink, YearReviewHost } from '../account/yearReviewOpen'
+import { accountAvailable, useAccount } from '../net/account'
+import { YearReviewHost } from '../account/yearReviewOpen'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { CachedImage } from '../ui/CachedImage'
 import { CompactSeatCard, ReminderChipView, secondaryColor } from '../town/SeatCardView'
@@ -32,7 +28,7 @@ import { phaseText } from '../game/phase'
 import { deathCauseText, PhaseBanner } from './PhaseBanner'
 import { defaultSetup } from '../game/defaultSetup'
 import { isEnglish, t } from '../i18n'
-import { GRIMOIRE } from '../site'
+import { HOME } from '../site'
 
 const teamColor: Record<string, string> = {
   townsfolk: 'var(--townsfolk)', outsider: 'var(--outsider)', minion: 'var(--minion)', demon: 'var(--demon)',
@@ -192,7 +188,7 @@ function PushSettings() {
   }
   const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
     : state === 'denied' ? t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。')
-    : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开才能收通知。')
+    : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
     : state === 'unsupported' ? t('这个浏览器收不了通知。')
     : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会提醒。')
   return (
@@ -243,17 +239,13 @@ export function PlayerApp() {
       const target = fromURL.length === CODE_LENGTH ? fromURL : saved
       if (target) joinRoom(target)
     }
-    // 打开的是别人的好友链接：问要不要加
-    takeFriendLink()
-    // 年度总结的推送通知点开的：打开年度总结
-    takeReviewLink()
     // 开着通知、登录着：把这台手机存到账号上，好友邀请时能推过来
     void syncAccountPush()
   }, [])
 
   return (
     <>
-      {!code ? <JoinScreen /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
+      {!code ? <BackHome /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
       <YearReviewHost />
       <AlertHost />
@@ -262,127 +254,18 @@ export function PlayerApp() {
   )
 }
 
-// ——— 输入房间号 ———
-function JoinScreen() {
+// ——— 不在房间里 ———
+/** 玩家页没有自己的首页，输入房间号在主网站。进不去、被关掉的先说为什么 */
+function BackHome() {
   const error = usePlayer((s) => s.error)
-  const [text, setText] = useState('')
-  // 中文输入法拼字时先不整理（整理了会把拼音来回写，好几个字母一下子填满），选完字再整理
-  const [composing, setComposing] = useState(false)
-  const value = normalizeCode(text)
-  const ready = !composing && value.length === CODE_LENGTH
-  const noRelay = !relayURL()
-  const [account, setAccount] = useState(false)
-  const loginHint = useLoginHint(false)
-  return (
-    <HomePage>
-      <HomeHeader title={t('三叉戟联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
-      <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span style={rounded(17, 900)}>{t('加入房间')}</span>
-          <span style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('房间号问说书人要，夜里用手机收说书人的信息')}</span>
-        </div>
-        <input
-          value={composing ? text : value}
-          onChange={(e) => setText(e.target.value)}
-          onCompositionStart={() => { setText(value); setComposing(true) }}
-          onCompositionEnd={(e) => { setComposing(false); setText(e.currentTarget.value) }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && ready && !e.nativeEvent.isComposing) joinRoom(value) }}
-          placeholder={t('4位房间号')}
-          autoCapitalize="characters"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          inputMode="text"
-          className="room-code-input"
-          style={{
-            ...mono(30, 900), width: '100%', height: 62, borderRadius: 13, border: 'none', outline: 'none',
-            background: 'var(--panel2)', color: 'var(--ink)', textAlign: 'center', letterSpacing: 10, padding: 0,
-          }}
-        />
-        {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
-        {noRelay ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
-        <AccentButton disabled={!ready} onClick={() => joinRoom(value)} style={{ ...rounded(17, 900), height: 50, borderRadius: 14 }}>{t('进入房间')}</AccentButton>
-      </HomeCard>
-      <FriendRooms />
-      {pushState() === 'ios-install' ? (
-        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, padding: '0 4px', flexShrink: 0 }}>
-          {t('iPhone 想在别的 app 里也收到说书人的提醒：先点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开三叉戟联机加入房间')}
-        </div>
-      ) : null}
-      {loginHint ? (
-        <HomeRows><HomeRow first icon="person.crop.circle" title={t('登录')} sub={loginHint} onClick={() => setAccount(true)} /></HomeRows>
-      ) : null}
-      {/* 说书人走错了地方：带他去魔典 */}
-      <button onClick={() => { location.href = GRIMOIRE }} style={{
-        ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
-      }}>
-        <SFIcon name="rectangle.and.pencil.and.ellipsis" size={17} />{t('我是说书人，打开魔典')}
-      </button>
-      <AccountView open={account} onClose={() => setAccount(false)} />
-    </HomePage>
-  )
-}
-
-/**
- * 进房间页：登录了的话列出好友现在在的房间（按房间合在一起，说书人写在前面），点一下就进，不用问房间号。
- * 回到前台时重新取
- */
-function FriendRooms() {
-  const token = useAccount((s) => s.token)
-  const [list, setList] = useState<FriendInfo[]>([])
   useEffect(() => {
-    if (!token) { setList([]); return }
-    let alive = true
-    const load = () => { fetchFriends().then((l) => { if (alive) setList(l) }).catch(() => {}) }
-    load()
-    const onVisible = () => { if (document.visibilityState === 'visible') load() }
-    document.addEventListener('visibilitychange', onVisible)
-    // 停在这页等朋友开房间：前台时每 20 秒再看一次
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 20_000)
-    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
-  }, [token])
-  const rooms = new Map<string, { host: FriendInfo[]; players: FriendInfo[]; at: number }>()
-  for (const f of list) {
-    if (!f.room) continue
-    const r = rooms.get(f.room.code) ?? { host: [], players: [], at: 0 }
-    ;(f.room.role === 'host' ? r.host : r.players).push(f)
-    r.at = Math.max(r.at, f.room.at)
-    rooms.set(f.room.code, r)
-  }
-  if (!rooms.size) return null
-  // 最近有人进出的房间放前面
-  const sorted = [...rooms.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, 5)
-  return (
-    <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <HomeCardTitle title={t('好友在的房间')} />
-      {sorted.map(([code, r]) => {
-        const people = [...r.host, ...r.players]
-        const names = people.map((f) => f.name).join(t('、'))
-        return (
-          <button key={code} onClick={() => joinRoom(code)} style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 10px 12px', borderRadius: 14, textAlign: 'left',
-            background: 'var(--panel2)', color: 'var(--ink)',
-          }}>
-            <span style={{ display: 'flex', flexShrink: 0 }}>
-              {people.slice(0, 3).map((f, i) => (
-                <span key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: '50%', boxShadow: '0 0 0 2px var(--panel2)', display: 'flex' }}>
-                  <LazyAvatar avatar={f.avatar} name={f.name} size={30} />
-                </span>
-              ))}
-            </span>
-            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-              <span style={{ ...mono(17, 900), display: 'block', letterSpacing: 2 }}>{code}</span>
-              <span style={{ ...rounded(13, 600), display: 'block', color: 'color-mix(in srgb, currentColor 65%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {r.host.length && !r.players.length ? t('{names} 当说书人', { names }) : r.host.length ? t('{host} 当说书人，{names} 在里面', { host: r.host.map((f) => f.name).join(t('、')), names: r.players.map((f) => f.name).join(t('、')) }) : t('{names} 在里面', { names })}
-              </span>
-            </span>
-            <span style={{ ...rounded(14, 900), padding: '7px 13px', borderRadius: 10, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>{t('进房间')}</span>
-          </button>
-        )
-      })}
-    </HomeCard>
-  )
+    const go = () => location.replace(HOME)
+    if (error) { showAlert({ title: error, buttons: [{ label: t('回首页'), action: go }] }); return }
+    // 退出时那条“离开”还在路上；换到说书人开的新房间时也会空一下（moveToRoom）
+    const timer = window.setTimeout(go, 400)
+    return () => window.clearTimeout(timer)
+  }, [error])
+  return <div style={page} />
 }
 
 /** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面） */
@@ -1657,7 +1540,7 @@ function PushPrompt() {
     )
   }
   const text = state === 'ios-install'
-    ? t('iPhone 要先添加到主屏幕才能收提醒：先在顶上的“账号”里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开重新进房间')
+    ? t('iPhone 要先添加到主屏幕才能收提醒：先在顶上的“账号”里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”重新进房间')
     : state === 'unsupported'
       ? t('夜里请一直开着这个页面，不然会错过说书人找你。')
       : t('锁屏、切到别的 app 时，说书人找你不会提醒，容易错过。')
@@ -1774,7 +1657,7 @@ function NextRoomBar() {
 function leaveWatch() {
   showAlert({
     title: t('不旁观了？'),
-    message: t('退出房间回到输入房间号的页面；入座就去选座位，参加这一局。'),
+    message: t('退出房间会回到首页；入座就去选座位，参加这一局。'),
     sheet: true,
     buttons: [
       { label: t('退出房间'), role: 'destructive', action: () => leaveRoom(true) },
@@ -1789,7 +1672,7 @@ function ExitRoomButton() {
   const seated = usePlayer((s) => s.seat >= 0)
   return (
     <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => showAlert({
-      title: t('退出房间？'), message: seated ? t('座位会空出来，回到输入房间号的页面。') : t('回到输入房间号的页面。'),
+      title: t('退出房间？'), message: seated ? t('座位会空出来，回到首页。') : t('会回到首页。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出'), role: 'destructive', action: () => leaveRoom(true) }],
     })}>{t('退出房间')}</button>
   )

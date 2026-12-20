@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="三叉戟魔典" />
+    <meta name="apple-mobile-web-app-title" content="三叉戟" />
     <meta name="theme-color" content="#efe8e6" />
-    <link rel="icon" type="image/png" href="/grimoire/favicon.png" />
+    <!-- 全站是一个主屏幕 app：每一页都链接根目录这一个 manifest -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <title>三叉戟魔典</title>
     <style>
       /* JS 还没下载好时显示的 logo（React 渲染时换掉）；很快就加载好的话不显示，免得一闪 */
@@ -20,7 +23,7 @@
     <script>try { if (JSON.parse(localStorage.getItem('settings.appearance')) === 'dark') document.documentElement.dataset.theme = 'dark' } catch { /* 读不到就用浅色 */ }</script>
   </head>
   <body>
-    <div id="root"><div id="boot-logo"><img src="/grimoire/icon-192.png" alt="" /></div></div>
+    <div id="root"><div id="boot-logo"><img src="/icon-192.png" alt="" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

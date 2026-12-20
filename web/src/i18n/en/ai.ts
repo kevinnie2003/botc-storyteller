@@ -37,7 +37,7 @@ export default {
   // AI 选剧本
   'AI 选剧本': 'Pick a script with AI',
   'AI 选': 'AI pick',
-  '离开城镇，在开始页的剧本库里点“AI 选”就能看到。': 'Leave the town, then open the script library on the start page and tap “AI pick”.',
+  '回到首页，在“剧本”里点“AI 选”就能看到。': 'Go back to the home page, open “Scripts” and tap “AI pick”.',
   '正在看你想玩什么样的…': 'Reading what you want…',
   '正在翻剧本库…': 'Searching the library…',
   '剧本库里没有别的剧本了。': 'There are no more scripts in the library.',
@@ -103,7 +103,7 @@ export default {
   '其他夜晚提示': 'Other nights reminder',
   '提醒标记：{names}': 'Reminder tokens: {names}',
   '移除这个角色': 'Remove this character',
-  '离开城镇，在开始页点“开始游戏”“用图片生成剧本”就能看到。': 'Leave town, then tap "Start game" and "Script from a photo" to see it.',
+  '回到首页，在“剧本”里点“图片生成”就能看到。': 'Go back to the home page, open “Scripts” and tap “Script from image”.',
   '已抄好 {n} / {total} 个角色…': '{n} of {total} characters done…',
   '正在从剧本库补图标和提示…': 'Adding icons and reminders from the library…',
   '正在写 {n} 个新角色的夜晚提示…': 'Writing reminders for {n:new character|new characters}…',

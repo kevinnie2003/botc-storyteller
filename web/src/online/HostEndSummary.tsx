@@ -7,7 +7,8 @@ import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, Winner } from '../net/protocol'
 import { revealRating, useHost } from '../net/host'
 import { setGame, useGame } from '../game/store'
-import { accountAvailable, fetchEndNotes } from '../net/account'
+import { accountAvailable, fetchEndNotes, useAccount } from '../net/account'
+import { composePath } from '../net/community'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
@@ -66,6 +67,7 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
   const hostedNow = useMemo(() => game.gameID ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
   const [busy, setBusy] = useState(false)
+  const signedIn = useAccount((s) => !!s.user)
   const [image, setImage] = useState<Blob | null>(null)
 
   const share = async () => {
@@ -84,12 +86,15 @@ export function HostEndSummary({ game }: { game: GameSaveData }) {
 
   return (
     <>
-      <div style={{ display: 'flex', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
         <STChoice selected={false} onClick={() => { void share() }} disabled={busy}>
           <span style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6 }}>
             <Share2 size={16} strokeWidth={2.4} />{busy ? t('正在画…') : t('存图分享')}
           </span>
         </STChoice>
+        {signedIn && game.winner && game.gameID && game.gameID !== 'demo' ? (
+          <STChoice selected={false} onClick={() => { location.href = composePath('hosted', game.gameID!) }}><span style={rounded(16, 800)}>{t('发到社区')}</span></STChoice>
+        ) : null}
       </div>
       {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}

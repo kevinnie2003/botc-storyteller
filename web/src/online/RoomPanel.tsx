@@ -751,7 +751,7 @@ function HostPush() {
   }
   const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
     : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
-    : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开才能收通知。')
+    : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
     : state === 'unsupported' ? t('这个浏览器收不了通知。')
     : t('切到别的 app 时，玩家私信、回复也会提醒你。')
   return (

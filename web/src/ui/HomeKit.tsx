@@ -1,7 +1,8 @@
-// 两个首页（说书人开始页、玩家页的进房间页）共用的样子：顶上图标和名字，下面一块一块的卡片（2026-12-19 改版）
+// 主网站、剧本工坊共用的样子：顶上图标和名字，下面一块一块的卡片（2026-12-19 改版）
 import { SFIcon } from './SFIcon'
 import { rounded } from './kit'
-import { appIcon } from '../site'
+import { APP_ICON, HOME } from '../site'
+import { t } from '../i18n'
 
 export const safeTop = 'max(14px, env(safe-area-inset-top))'
 export const safeBottom = 'max(16px, env(safe-area-inset-bottom))'
@@ -21,14 +22,14 @@ export function HomePage({ children, wide = false, width = wide ? 980 : 460 }: {
   )
 }
 
-/** 顶上一行：这一页自己的彩色图标、名字，右边放账号 */
+/** 顶上一行：图标（点了回主网站首页；从主屏幕打开的没有浏览器的返回键）、名字，右边放账号 */
 export function HomeHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '6px 2px 2px', flexShrink: 0 }}>
-      <img
-        src={appIcon()} alt="" width={46} height={46} draggable={false}
-        style={{ display: 'block', flexShrink: 0, borderRadius: 12 }}
-      />
+      <a href={HOME} aria-label={t('回到三叉戟首页')} style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, color: 'var(--muted)', margin: '-6px 0', padding: '6px 0' }}>
+        <SFIcon name="chevron.left" size={18} weight="bold" style={{ marginLeft: -5 }} />
+        <img src={APP_ICON} alt="" width={46} height={46} draggable={false} style={{ display: 'block', borderRadius: 12 }} />
+      </a>
       <div style={{ ...rounded(24, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
       {right}
     </div>
@@ -37,16 +38,6 @@ export function HomeHeader({ title, right }: { title: string; right?: React.Reac
 
 export function HomeCard({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return <div style={{ background: 'var(--paper)', borderRadius: 18, padding: 14, flexShrink: 0, ...style }}>{children}</div>
-}
-
-/** 卡片的标题，右边可以放一句小字 */
-export function HomeCardTitle({ title, detail }: { title: string; detail?: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-      <span style={rounded(17, 900)}>{title}</span>
-      {detail ? <span style={{ ...rounded(12.5, 700), color: 'var(--muted)' }}>{detail}</span> : null}
-    </div>
-  )
 }
 
 /** 强调色的主要按钮 */

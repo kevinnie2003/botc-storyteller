@@ -1,0 +1,132 @@
+// 主网站（首页、剧本库、社区、我的）的 service worker：断网时从主屏幕打开也能到首页，再进魔典。
+// 放在根目录、范围是整个网站，但魔典、联机、工坊各有自己的，浏览器按范围最长的挑，轮不到它管；
+// 那几页第一次打开、自己的还没装好时会先归它，所以这里只认主网站自己的几个网址，别的一律不碰。不收推送
+// 1. 页面先上网取，取不到（断网、4 秒没回）才用存下的；打包出来的 assets/ 带哈希，存过就直接用，发新版时清掉旧的脚本
+// 2. 角色图标和魔典存在同一份缓存里（st-icons-v1），在哪边看过的另一边不用再下载
+const SHELL_CACHE = 'home-shell-v1'
+const ICON_CACHE = 'st-icons-v1'
+const SCOPE = self.registration.scope
+/** 主网站自己的几个网址，都是同一个 index.html */
+const PAGES = ['', 'library/', 'community/', 'me/'].map((p) => new URL(p, SCOPE).pathname)
+const ASSETS = new URL('./assets/', SCOPE).href
+/** 按网址找，不看 Vary（有的服务器写 Vary: Origin，脚本请求带了 Origin 就对不上） */
+const MATCH = { ignoreVary: true }
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  event.waitUntil(cachePage().catch(() => {}))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('home-') && name !== SHELL_CACHE) await caches.delete(name)
+    }
+    await self.clients.claim()
+  })())
+})
+
+/** 只存打包出来的文件和全站的图标 */
+function cacheable(url) {
+  return url.href.startsWith(ASSETS) || url.href.startsWith(new URL('./icon-', SCOPE).href)
+}
+
+/** 页面里直接引用的文件（入口脚本、css、图标） */
+function linkedFiles(html) {
+  return [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map((m) => new URL(m[1], SCOPE))
+    .filter((u) => u.origin === self.location.origin && cacheable(u))
+    .map((u) => u.href)
+}
+
+/** 存一份最新的页面和它引用的文件；发了新版本（入口脚本换了）就清掉旧的脚本和样式，字体留着（文件名不变） */
+async function cachePage(res) {
+  const cache = await caches.open(SHELL_CACHE)
+  const fresh = res ?? await fetch(new Request(SCOPE, { cache: 'reload' }))
+  if (!fresh.ok || fresh.type !== 'basic') return
+  const files = linkedFiles(await fresh.clone().text())
+  const old = await cache.match(SCOPE, MATCH)
+  const oldFiles = old ? linkedFiles(await old.text()) : []
+  await cache.put(SCOPE, fresh)
+  if (oldFiles.length && files.some((f) => f.startsWith(ASSETS) && !oldFiles.includes(f))) {
+    for (const req of await cache.keys()) {
+      if (req.url.startsWith(ASSETS) && /\.(js|css)$/.test(req.url) && !files.includes(req.url)) await cache.delete(req)
+    }
+  }
+  await Promise.all(files.map(async (f) => { if (!(await cache.match(f, MATCH))) await cache.add(f).catch(() => {}) }))
+}
+
+// 页面告诉我们它第一次打开时（service worker 接管之前）用到的文件
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'cache-urls' || !Array.isArray(data.urls)) return
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE)
+    for (const u of data.urls) {
+      try {
+        const url = new URL(u)
+        url.hash = ''
+        if (url.origin !== self.location.origin || !cacheable(url) || await cache.match(url.href, MATCH)) continue
+        await cache.add(url.href)
+      } catch { /* 跳过 */ }
+    }
+  })())
+})
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  if (url.origin !== self.location.origin) {
+    // 别的网站：只管 <img> 的图片。生成剧本图时要读内容的请求、中转、AI 直接走网络
+    if (req.destination === 'image' && req.mode === 'no-cors' && url.protocol === 'https:') event.respondWith(icon(event, req))
+    return
+  }
+  if (req.mode === 'navigate') {
+    if (PAGES.includes(url.pathname)) event.respondWith(page(event, req))
+    return
+  }
+  if (cacheable(url)) event.respondWith(file(req, url))
+})
+
+async function page(event, req) {
+  try {
+    const res = await withTimeout(fetch(req), 4000)
+    if (res.ok) event.waitUntil(cachePage(res.clone()).catch(() => {}))
+    return res
+  } catch {
+    const cache = await caches.open(SHELL_CACHE)
+    return (await cache.match(SCOPE, MATCH)) || Response.error()
+  }
+}
+
+/** 程序文件：存过就直接用（不带哈希的图标、manifest 同时在后台更新） */
+async function file(req, url) {
+  const cache = await caches.open(SHELL_CACHE)
+  const cached = await cache.match(req, MATCH)
+  const update = () => fetch(req).then((res) => {
+    if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {})
+    return res
+  })
+  if (cached) {
+    if (!url.href.startsWith(ASSETS)) update().catch(() => {})
+    return cached
+  }
+  return update()
+}
+
+async function icon(event, req) {
+  const cache = await caches.open(ICON_CACHE)
+  const cached = await cache.match(req.url, MATCH)
+  if (cached) return cached
+  const res = await fetch(req)
+  if (res.ok || res.type === 'opaque') event.waitUntil(cache.put(req.url, res.clone()).catch(() => {}))
+  return res
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+}

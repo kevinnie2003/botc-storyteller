@@ -28,7 +28,7 @@ const shown = new Set<string>()
 
 const open = () => {
   if (useNav.getState().viewNumber === 0) window.dispatchEvent(new Event(OPEN_PICK))
-  else showAlert({ title: t('AI 选剧本'), message: t('离开城镇，在开始页的剧本库里点“AI 选”就能看到。'), buttons: [{ label: t('好') }] })
+  else showAlert({ title: t('AI 选剧本'), message: t('回到首页，在“剧本”里点“AI 选”就能看到。'), buttons: [{ label: t('好') }] })
 }
 
 function pickScripts(library: LibraryEntry[], wish: string) {

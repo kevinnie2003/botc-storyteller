@@ -2,12 +2,16 @@
 // 账号页的入口和推送通知（?review=）都打开这一页；要登录才有战绩
 import { useEffect, useState } from 'react'
 import { useAccount, fetchHosted, fetchPlays } from '../net/account'
+import { LoginOptions } from './EmailLogin'
+import { composePath } from '../net/community'
 import { Sheet } from '../ui/Sheet'
 import { rounded, STPageHeader } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { locale, t } from '../i18n'
 import { ImagePreview } from './ShareStats'
-import { REVIEW_OPENS, REVIEW_YEAR, reviewOpen, yearReview } from './yearReview'
+import { yearReview } from './yearReview'
+import { reviewOpen } from './yearReviewOpen'
+import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
 import { renderYearPoster, Stars } from './YearPoster'
 import { NIGHT_SKY } from './yearReviewSky'
 
@@ -89,14 +93,17 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
   const user = useAccount((s) => s.user)
   const [image, setImage] = useState<Blob | null>(null)
   const [error, setError] = useState('')
+  const [empty, setEmpty] = useState(false)
   useEffect(() => {
     if (!user) return
     let alive = true
     setError('')
     Promise.all([fetchPlays(), fetchHosted().catch(() => [])])
       .then(async ([plays, hosted]) => {
-        const blob = await renderYearPoster(user, yearReview(plays, hosted))
+        const r = yearReview(plays, hosted)
+        const blob = await renderYearPoster(user, r)
         if (!alive) return
+        setEmpty(!r.games && !r.host)
         if (blob) setImage(blob)
         else setError(t('没有画出来，请再试一次。'))
       })
@@ -104,14 +111,15 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     return () => { alive = false }
   }, [user])
   if (user && image) {
-    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onClose={onClose} />
+    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onPost={empty ? undefined : () => { location.href = composePath('year') }} onClose={onClose} />
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 16px' : '28px 28px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <STPageHeader title={title} onClose={onClose} />
       <div style={{ ...rounded(17, 700), lineHeight: 1.5, color: error ? 'var(--warningRed)' : undefined }}>
-        {!user ? t('登录后才有你的年度总结：关掉这一页，在账号页用 Google 账号登录。') : error || t('正在生成你的年度总结…')}
+        {!user ? t('登录后才有你的年度总结') : error || t('正在生成你的年度总结…')}
       </div>
+      {user ? null : <LoginOptions />}
     </div>
   )
 }

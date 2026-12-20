@@ -29,7 +29,7 @@ export function emptySeats(n: number) {
 const isNight = (gameState: number) => gameState === 1 || gameState === 3
 const errorAlert = (message: string) => showAlert({ title: t('错误'), message, buttons: [{ label: t('确定') }] })
 
-/** 进小镇：读首页选好的剧本开一局新的，或者接着上一局 */
+/** 进小镇：读选好的剧本开一局新的，或者接着上一局 */
 export function openTown() {
   const nav = useNav.getState()
   const base = { ...initialGameState, predefinedTags: settings().notepadTags }
@@ -109,7 +109,7 @@ export function runTown(): () => void {
   }
 }
 
-/** 点“离开城镇”：确认后回首页 */
+/** 点“离开城镇”：确认后回主网站（LeaveTown） */
 export function confirmExit() {
   showAlert({
     title: t('确定离开当前城镇吗？'),
@@ -121,15 +121,15 @@ export function confirmExit() {
   })
 }
 
-/** 在说书记录里载入另一局：先存好这一局，回首页再打开那一局 */
+/** 在说书记录里载入另一局：先存好这一局，离开小镇再打开那一局 */
 export async function loadArchive(id: string) {
   saveGame()
   const data = await archiveLoad(id)
   if (!data) { errorAlert(t('读取存档失败。')); return }
-  useNav.setState({ loadLast: true, viewNumber: 0 })
+  useNav.setState({ loadLast: true, viewNumber: 0, stay: true })
   // 离开小镇时还会存一次这一局，等它存完再写入要载入的那一局
   window.setTimeout(() => {
     saveLastGame(data)
-    useNav.setState({ viewNumber: 1 })
+    useNav.setState({ viewNumber: 1, stay: false })
   }, 600)
 }

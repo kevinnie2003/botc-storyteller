@@ -2,17 +2,9 @@
 // 纯函数，测试在 yearReview.test.ts；页面在 YearReviewPage.tsx。时间按这台设备的本地时间
 import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
-import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
+import { REVIEW_YEAR } from './yearReviewTime'
 import { achievements, isRare, type Achievement } from './achievements'
 import { hostedStats, playStats, type MateTally, type RoleTally, type Tally } from './stats'
-
-export { REVIEW_OPENS, REVIEW_YEAR }
-
-/** 开发时能提前看（只在本机开发服务器上，localStorage 的 YearReviewPreview 设成 1） */
-export function reviewOpen(now = Date.now()): boolean {
-  if (now >= REVIEW_OPENS) return true
-  try { return import.meta.env.DEV && localStorage.getItem('YearReviewPreview') === '1' } catch { return false }
-}
 
 /** 某一年（本地时间）里的毫秒范围 */
 export function yearRange(year: number): [number, number] {
@@ -73,6 +65,8 @@ export interface YearReview {
   host?: HostYear
   /** 这一年解锁的成就（第一次达成，或者升了级），稀有的、级别高的在前 */
   unlocked: Achievement[]
+  /** 一共解锁几个（社区里分享的只带前几枚徽章） */
+  unlockedCount: number
   /** 其中几个是稀有的 */
   rare: number
 }
@@ -116,7 +110,7 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
   const hosted = allHosted.filter((g) => !g.hidden && g.winner && g.savedAt >= from && g.savedAt < to)
   const unlocked = unlockedIn(allPlays, allHosted, from, to)
   const r: Omit<YearReview, 'title'> = {
-    unlocked, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
+    unlocked, unlockedCount: unlocked.length, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
     year, games: s.games, wins: s.wins, scripts: s.scripts, hours,
     topRole: s.roles[0], roles: s.roles.length,
     demon: s.byTeam.demon.games, minion: s.byTeam.minion.games, good: s.good, evil: s.evil,
@@ -139,9 +133,9 @@ const rate = (x: Tally) => (x.games ? x.wins / x.games : 0)
 
 /**
  * 年度称号：每个称号有门槛，过了门槛按超出多少打分，挑分最高的；都没过就按局数给一个普通的。
- * perfGames 是记了表现（提名、死法）的局数
+ * perfGames 是记了表现（提名、死法）的局数。id：已经定好是哪个称号（社区里别人分享的，只带编号），照这些数写字，不再挑
  */
-export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): YearTitle {
+export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number, id = ''): YearTitle {
   const g = Math.max(1, perfGames)
   const host = r.host?.games ?? 0
   const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -165,7 +159,7 @@ export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): Year
     { id: 'undaunted', name: t('屡败屡战'), why: t('输了 {n} 局，还在钟楼里', { n: r.games - r.wins }), ability: t('即使你的阵营输了，下一局你还会坐下。'), score: r.games >= 5 && (r.games - r.wins) / r.games >= 0.75 ? (r.games - r.wins) / r.games / 0.75 : 0 },
     { id: 'streak', name: t('停不下来'), why: t('最长连胜 {n} 局', { n: r.bestStreak }), ability: t('如果你上一局获胜，你这一局也会获胜。'), score: r.bestStreak >= 4 ? r.bestStreak / 4 : 0 },
   ]
-  const best = list.filter((x) => x.score >= 1).sort((a, b) => b.score - a.score)[0]
+  const best = id ? list.find((x) => x.id === id) : list.filter((x) => x.score >= 1).sort((a, b) => b.score - a.score)[0]
   if (best) return { id: best.id, name: best.name, why: best.why, ability: best.ability }
   if (r.games + host === 0) return { id: 'none', name: t('明年见'), why: t('今年还没有记下对局'), ability: t('你今年还没有入座。明年，你会坐下。') }
   if (r.games < 5) return { id: 'newcomer', name: t('初来乍到'), why: t('今年来了 {n} 局', { n: r.games + host }), ability: t('首夜，你得知这个游戏有多好玩。') }

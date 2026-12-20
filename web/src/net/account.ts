@@ -1,11 +1,11 @@
-// 账号：用 Google 账号登录（按钮在 account/GoogleButton.tsx），登录口令存在这台设备的 localStorage（说书人页和玩家页是同一个网址，登录一次两边都算）。
+// 账号：用 Google 账号或邮箱验证码登录（account/GoogleButton.tsx、EmailLogin.tsx），登录口令存在这台设备的 localStorage（说书人页和玩家页是同一个网址，登录一次两边都算）。
 // 接口在中转上，见 relay/src/accountRoutes.ts
 import { create } from 'zustand'
 import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendStats, HostedGame } from './protocol'
-import { ONLINE } from '../site'
+import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -91,6 +91,35 @@ export async function googleSignIn(credential: string): Promise<AuthResult & { n
   return r
 }
 
+/** 用邮箱登录的账号绑定 Google，以后两种都能登录 */
+export async function linkGoogle(credential: string) {
+  const user = await accountAPI<AccountUser>('/me/google', { body: { credential } })
+  saveSession(accountToken(), user)
+}
+
+let emailOn: Promise<boolean> | null = null
+/** 中转能不能发登录验证码（没设发邮件的密钥、旧版中转都不能）。问到了就记着，没网下次再问 */
+export function emailAvailable(): Promise<boolean> {
+  emailOn ??= accountAPI<{ on?: boolean }>('/auth/email').then((r) => r?.on === true, (e) => { if (!(e instanceof AccountError)) emailOn = null; return false })
+  return emailOn
+}
+
+/** 发验证码到这个邮箱，返回验证时要带的编号。bind：给登录着的账号绑定邮箱 */
+export async function sendEmailCode(email: string, bind: boolean): Promise<string> {
+  return (await accountAPI<{ id: string }>(bind ? '/me/email' : '/auth/email', { body: { email, lang } })).id
+}
+
+/** 验证码对了就登录（或绑定）。返回是不是刚新建的账号 */
+export async function verifyEmailCode(id: string, code: string, bind: boolean): Promise<boolean> {
+  if (bind) {
+    saveSession(accountToken(), await accountAPI<AccountUser>('/me/email/verify', { body: { id, code } }))
+    return false
+  }
+  const r = await accountAPI<AuthResult & { newUser?: boolean }>('/auth/email/verify', { body: { id, code } })
+  saveSession(r.token, r.user)
+  return !!r.newUser
+}
+
 export async function logout() {
   try { await accountAPI('/auth/logout', { body: { endpoint: await playerPushEndpoint() } }) } catch { /* 退不掉也照样清掉本机的 */ }
   clearSession()
@@ -136,7 +165,7 @@ export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/fri
 /** 好友链接打开时显示是谁 */
 export const lookupUser = (id: string) => accountAPI<{ id: string; name: string }>(`/me/users/${encodeURIComponent(id)}`)
 /** 我的好友链接：别人打开（登录了）就能加我为好友 */
-export const friendLink = (id: string) => new URL(`${ONLINE}?friend=${encodeURIComponent(id)}`, location.href).href
+export const friendLink = (id: string) => new URL(`${HOME}me/?friend=${encodeURIComponent(id)}`, location.href).href
 
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })

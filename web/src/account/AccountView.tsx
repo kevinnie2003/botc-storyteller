@@ -1,4 +1,4 @@
-// 账号页：用 Google 账号登录；登录后看个人信息、同步状态和战绩（StatsView），改用户名、退出；删除账号在最下面，要输入用户名确认。
+// 账号页：用 Google 账号或邮箱登录；登录后看个人信息、同步状态和战绩（StatsView），改用户名、退出；删除账号在最下面，要输入用户名确认。
 // 说书人页（设置里）和玩家页都用这一个
 import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
@@ -12,24 +12,36 @@ import { syncNow, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
 import { YearReviewEntry } from './YearReviewEntry'
 import type { Achievement } from './achievements'
+import { EmailForm, LoginOptions, useEmailOn } from './EmailLogin'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
 import { LanguagePicker } from './LanguagePicker'
 import { FriendPage, FriendsSection } from './Friends'
 import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
-import { ONLINE } from '../site'
+import { HOME, ONLINE } from '../site'
+import { isStandalone } from '../net/push'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '1px solid var(--line)',
   background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
 }
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ? '#en' : ''}`, location.href).href
+/** 主屏幕 app 里新开标签页会弹出浏览器那一层，所以就在这里打开（那一页上有回首页的链接） */
+export function PrivacyLink() {
+  return <a href={`${HOME}privacy.html${isEnglish ? '#en' : ''}`} {...(isStandalone() ? {} : { target: '_blank', rel: 'noreferrer' })} style={{ color: 'inherit' }}>{t('隐私政策')}</a>
+}
 
-/** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响） */
-const openPlayerRoom = (code: string) => {
-  window.open(new URL(`${ONLINE}?room=${encodeURIComponent(code)}`, location.href).href, '_blank')
+/** 我们存什么（账号页、主网站“我的”底下） */
+export function StoredNote() {
+  return <>{t('只保存 Google 账号的编号、邮箱、用户名、存档和战绩，不上传 AI Key。')}<PrivacyLink /></>
+}
+
+/** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响）。主屏幕 app 里没有标签页，就在这里打开 */
+function openPlayerRoom(code: string) {
+  const url = `${ONLINE}?room=${encodeURIComponent(code)}`
+  if (isStandalone()) location.href = url
+  else window.open(url, '_blank')
 }
 
 /**
@@ -73,13 +85,13 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
           <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} inviteCode={inviteCode} />
         ) : (
           <STSection title={t('登录')}>
-            <GoogleButton />
+            <LoginOptions />
           </STSection>
         )}
         {settings}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
           {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}
-          {t('只保存 Google 账号的编号、用户名、存档和战绩，不保存邮箱，不上传 AI Key。')}<a href={privacyURL} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{t('隐私政策')}</a>
+          <StoredNote />
         </div>
         {/* 说书人的语言在设置里，玩家页没有设置，放在账号页靠下 */}
         {storyteller ? null : <LanguagePicker />}
@@ -109,10 +121,14 @@ function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, invit
 }
 
 /** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换头像、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
-function Profile({ storyteller }: { storyteller: boolean }) {
+export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [binding, setBinding] = useState<'email' | 'google' | null>(null)
+  const emailOn = useEmailOn()
+  // 旧版中转不说绑没绑 Google：没有邮箱的就是用 Google 登录的
+  const google = user.google || !user.email
   const [savingAvatar, setSavingAvatar] = useState(false)
   const pickAvatar = (id: string | null) => {
     setSavingAvatar(true)
@@ -131,12 +147,15 @@ function Profile({ storyteller }: { storyteller: boolean }) {
         </button>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
           <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
-          <div style={{ ...rounded(13, 700), color: dim(60) }}>{joined ? t('{date} 加入 · Google 账号', { date: joined }) : t('Google 账号')}</div>
+          <div style={{ ...rounded(13, 700), color: dim(60) }}>{[joined ? t('{date} 加入', { date: joined }) : '', google ? t('Google 账号') : ''].filter(Boolean).join(' · ')}</div>
+          {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={pill} onClick={() => setPicking(!picking)}>{t('换头像')}</button>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
+        {emailOn ? <button style={pill} onClick={() => setBinding(binding === 'email' ? null : 'email')}>{user.email ? t('换邮箱') : t('绑定邮箱')}</button> : null}
+        {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
           message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
@@ -150,6 +169,13 @@ function Profile({ storyteller }: { storyteller: boolean }) {
       </div>
       {picking ? <AvatarPicker value={user.avatar} name={user.username} onPick={pickAvatar} busy={savingAvatar} /> : null}
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
+      {binding === 'email' && emailOn ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 400 }}>
+          <div style={{ ...rounded(13.5, 600), color: dim(60), lineHeight: 1.5 }}>{user.email ? t('换成新的邮箱后，旧的就不能用来登录了。') : t('绑定后也能用邮箱验证码登录这个账号。邮箱只有你自己看得到。')}</div>
+          <EmailForm bind onDone={() => setBinding(null)} />
+        </div>
+      ) : null}
+      {binding === 'google' ? <GoogleButton bind onDone={() => setBinding(null)} /> : null}
       {storyteller ? <SyncRow /> : null}
     </div>
   )
@@ -159,7 +185,7 @@ function Profile({ storyteller }: { storyteller: boolean }) {
  * 删除账号：页面最下面一个小按钮，点了弹窗，要输入自己的用户名才删，免得误点。
  * 云端的存档、复盘、战绩全删，本机的存档留着
  */
-function DeleteAccount() {
+export function DeleteAccount() {
   const user = useAccount((s) => s.user)
   if (!user) return null
   const ask = () => showAlert({

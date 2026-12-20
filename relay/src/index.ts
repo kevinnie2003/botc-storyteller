@@ -9,16 +9,17 @@ import {
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
-import { handleAccount, handleEndNotes } from './accountRoutes'
+import { handleAccount, handleEndNotes, viewerOf } from './accountRoutes'
 import { runDaily } from './daily'
 import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
+import { Community, handleCommunity } from './community'
 import { handleLibrary, Library } from './library'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
-export { Accounts, Library, UserData }
+export { Accounts, Community, Library, UserData }
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>
@@ -27,6 +28,8 @@ export interface Env {
   USERDATA: DurableObjectNamespace<UserData>
   /** 剧本库（全站一个，library.ts） */
   LIBRARY: DurableObjectNamespace<Library>
+  /** 社区（全站一个，community.ts） */
+  COMMUNITY: DurableObjectNamespace<Community>
   /** 推送用的 VAPID 公钥（base64url），私钥是 secret VAPID_PRIVATE_JWK */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE_JWK?: string
@@ -34,6 +37,12 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string
   /** 测试用：Google 公钥换成这里的（JSON 格式的 JWKS），见 vitest.config.ts */
   GOOGLE_TEST_JWKS?: string
+  /** 发登录验证码用的 Resend 密钥（secret，见 email.ts）；没设就没有邮箱登录 */
+  RESEND_API_KEY?: string
+  /** 验证码邮件的发件人 */
+  EMAIL_FROM?: string
+  /** 本地开发写 1：不真的发邮件，验证码印在日志里 */
+  EMAIL_DEV?: string
   /** 管理接口的口令（secret，见 admin.ts）；没设就没有管理接口 */
   ADMIN_TOKEN?: string
   /** 每天备份账号数据的 R2 存储桶（见 daily.ts）；没绑定就不备份 */
@@ -247,6 +256,7 @@ export default {
     // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
     if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
     if (parts[0] === 'plays' && parts.length === 3 && parts[2] === 'achievements' && request.method === 'GET') return handleEndNotes(env, decodeURIComponent(parts[1]), url.searchParams.get('tz'))
+    if (parts[0] === 'community') return handleCommunity(request, env, parts, () => viewerOf(request, env))
     if (parts[0] === 'library') return handleLibrary(request, env, parts)
     // 管理：修正记错的战绩（admin.ts）
     if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)

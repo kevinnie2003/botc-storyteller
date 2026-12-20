@@ -1,0 +1,15 @@
+/* 主网站。标题的宋体是思源宋体（SIL OFL 1.1）切出来的，只有“天黑请闭眼，说书人请睁眼。三叉戟”和英文字母 */
+@font-face { font-family: "Trident Title"; src: url("./title.woff2") format("woff2"); font-weight: 900; font-display: block; }
+
+/* 四格房间号上面透明的输入框。字号 16 以上 iPhone 才不会放大页面；整个透明（拼音键盘的下划线也看不见），看的是格子 */
+.code-boxes-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; outline: none; background: transparent;
+  opacity: 0; font-size: 16px; cursor: text;
+}
+
+
+@keyframes install-dim { from { opacity: 0; } }
+@keyframes install-card { from { transform: translateY(105%); } }
+.install-dim { animation: install-dim .25s ease-out; }
+.install-card { animation: install-card .38s cubic-bezier(.2, .9, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .install-card { animation: none; } }

@@ -1,4 +1,4 @@
-// 打开别人的好友链接（online/?friend=<账号编号>）：问一下要不要加他为好友。没登录的先记着，登录后接着问
+// 打开别人的好友链接（me/?friend=<账号编号>）：问一下要不要加他为好友。没登录的先记着，登录后接着问
 import { addFriend, lookupUser, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
@@ -13,7 +13,7 @@ export function takeFriendLink() {
   const id = url.searchParams.get('friend')
   // 微信里没登录：登录不了，让他换浏览器打开。网址里的 friend 留着，换过去接着加
   if (id && inWeChat() && !useAccount.getState().token) {
-    showAlert({ title: t('请在浏览器里打开'), message: t('微信里登录不了 Google 账号。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。'), buttons: [{ label: t('好') }] })
+    showAlert({ title: t('请在浏览器里打开'), message: t('微信里不能用 Google 账号登录。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。'), buttons: [{ label: t('好') }] })
     return
   }
   if (id) {
@@ -21,7 +21,7 @@ export function takeFriendLink() {
     url.searchParams.delete('friend')
     history.replaceState(history.state, '', url.href)
     if (!useAccount.getState().token) {
-      showAlert({ title: t('登录后加好友'), message: t('点下面的账号卡片用 Google 账号登录，登录后接着加好友。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('登录后加好友'), message: t('在这一页登录，登录后接着加好友。'), buttons: [{ label: t('好') }] })
     }
   }
   void askPending(id)

@@ -1,4 +1,4 @@
-// 首页的账号（玩家页、说书人开始页都有）：登录了右上角一个小牌子写战绩概况；没登录时首页那一列多一行“登录”。点开都是账号页
+// 首页（主网站、剧本工坊）右上角的账号：登录了一个小牌子写战绩概况，点开是账号页
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { accountAvailable, counted, fetchHosted, fetchPlays, useAccount } from '../net/account'
 import { SFIcon } from '../ui/SFIcon'
@@ -32,7 +32,7 @@ function useStatsLine(storyteller: boolean): string | null {
   return sub
 }
 
-/** 首页右上角：头像和战绩概况（没有战绩可写就写用户名）。没登录不显示，登录在首页那一列里（useLoginHint） */
+/** 首页右上角：头像和战绩概况（没有战绩可写就写用户名）。没登录不显示 */
 export function AccountChip({ onOpen, storyteller = false }: { onOpen: () => void; storyteller?: boolean }) {
   const user = useAccount((s) => s.user)
   const sub = useStatsLine(storyteller)
@@ -48,11 +48,4 @@ export function AccountChip({ onOpen, storyteller = false }: { onOpen: () => voi
       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub ?? user.username}</span>
     </button>
   )
-}
-
-/** 没登录时首页那一列里的“登录”：写登录了有什么用 */
-export function useLoginHint(storyteller: boolean): string {
-  const user = useAccount((s) => s.user)
-  if (!accountAvailable() || user) return ''
-  return storyteller ? t('登录后存档自动同步') : t('登录账号，可以记下每局的角色和输赢')
 }

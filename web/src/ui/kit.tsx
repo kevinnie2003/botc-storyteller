@@ -1,4 +1,4 @@
-// 设置、说书记录、开始页共用的小组件
+// 设置、说书记录共用的小组件
 import { SFIcon } from './SFIcon'
 import { useCompact } from './compact'
 import { t } from '../i18n'

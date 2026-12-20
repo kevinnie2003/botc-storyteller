@@ -1,10 +1,16 @@
 // 账号的接口（都在中转上）：
 //   POST /auth/google   {credential}                用 Google 账号登录（credential 是 Google 给的 ID token），第一次就新建账号
+//   GET  /auth/email                                能不能用邮箱登录 {on}
+//   POST /auth/email    {email, lang?}              发一封 6 位验证码 {id}（有没有账号都一样回答）
+//   POST /auth/email/verify {id, code}              验证码对了就登录，第一次就新建账号
 //   POST /auth/logout {endpoint?}                   退出这台设备（带上这台的推送地址一起摘掉）
 //   POST /auth/logout-all                           退出所有设备（丢了手机时用）
 // 登录口令 90 天没用过就失效（accounts.ts 的 SESSION_TTL）
 //   GET  /me                                        我是谁
 //   POST /me/username   {username}                  改用户名（登录也用新的）
+//   POST /me/email      {email, lang?}              给这个账号绑定（或换）邮箱：发验证码 {id}
+//   POST /me/email/verify {id, code}                验证码对了就绑定
+//   POST /me/google     {credential}                给用邮箱登录的账号绑定 Google
 //   POST /me/prefs      {hideStats?, privateStats?, avatar?}  隐藏或显示自己的战绩（战绩照样记）、给不给好友看、头像（null 是不用头像）
 //   GET  /me/friends                                好友列表（在哪个房间也在里面）
 //   POST /me/friends    {id}                        加好友（打开别人的好友链接），两边都加上
@@ -34,6 +40,8 @@ import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } f
 import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
 import { libraryOf } from './library'
+import { communityOf, handleMyCommunity } from './community'
+import { cleanEmail, emailOn, sendCode } from './email'
 
 const headers = {
   'Content-Type': 'application/json',
@@ -96,6 +104,11 @@ async function verifyFor(accounts: DurableObjectStub<Accounts>, token: string, c
   if (verified.size > 5000) verified.clear()
   return user
 }
+/** 不登录也能用的接口：带了口令就看看是谁 */
+export async function viewerOf(request: Request, env: Env): Promise<AccountUser | null> {
+  const token = bearer(request)
+  return token ? verifyFor(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), token, true) : null
+}
 const forgetUser = (id: string) => { for (const [k, v] of verified) if (v.user.id === id) verified.delete(k) }
 
 /** 同桌的人显示现在的用户名和头像（改过名的显示新名字，删了账号的不显示） */
@@ -104,19 +117,40 @@ async function withMateNames(accounts: DurableObjectStub<Accounts>, plays: PlayR
   return plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...people[m.id] })) } : p))
 }
 
+/** 发一封验证码，返回编号（验证时带上） */
+async function startCode(request: Request, env: Env, accounts: DurableObjectStub<Accounts>, b: Record<string, string>, userId?: string): Promise<Response> {
+  if (!emailOn(env)) return json({ error: '还不能用邮箱登录' }, 503)
+  const email = cleanEmail(b.email)
+  if (!email) return json({ error: '邮箱格式不对' }, 400)
+  const r = await accounts.newCode(email, request.headers.get('CF-Connecting-IP') ?? '', userId)
+  if ('error' in r) return json(r, 429)
+  const failed = await sendCode(env, email, r.code, userId ? 'bind' : 'login', b.lang === 'en')
+  if (failed) { await accounts.dropCode(r.id); return json({ error: failed }, 502) }
+  return json({ id: r.id })
+}
+const codeOf = (b: Record<string, string>): [string, string] => [String(b.id ?? '').slice(0, 80), String(b.code ?? '').replace(/\D/g, '').slice(0, 6)]
+
+async function googleProfile(env: Env, credential: string) {
+  try { return await verifyGoogleToken(credential, env.GOOGLE_CLIENT_ID ?? '', env.GOOGLE_TEST_JWKS) } catch { return null /* 取不到公钥 */ }
+}
+
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const method = request.method
 
+  if (parts[0] === 'auth' && parts[1] === 'email' && method === 'GET') return json({ on: emailOn(env) })
   if (parts[0] === 'auth' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     switch (parts[1]) {
       case 'google': {
         if (!env.GOOGLE_CLIENT_ID) return json({ error: '还没有设置 Google 登录' }, 500)
-        let profile = null
-        try { profile = await verifyGoogleToken(String(b.credential ?? ''), env.GOOGLE_CLIENT_ID, env.GOOGLE_TEST_JWKS) } catch { /* 取不到公钥 */ }
+        const profile = await googleProfile(env, String(b.credential ?? ''))
         if (!profile) return json({ error: 'Google 登录没有成功，请再试一次' }, 400)
-        return json(await accounts.googleLogin(profile.sub, profile.name))
+        return json(await accounts.googleLogin(profile.sub, profile.name, cleanEmail(profile.email)))
+      }
+      case 'email': {
+        if (parts[2] === 'verify') return reply(await accounts.emailLogin(...codeOf(b)))
+        return startCode(request, env, accounts, b)
       }
       case 'logout': {
         const hit = verified.get(bearer(request))
@@ -139,13 +173,24 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   const user = await verifyFor(accounts, token, method === 'GET')
   if (!user) return json({ error: '请重新登录' }, 401)
   // 改东西（改名、隐藏战绩等）后，记着的用户信息作废
-  if (method !== 'GET') forgetUser(user.id)
+  if (method !== 'GET' && parts[1] !== 'community') forgetUser(user.id)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
   if (parts[1] === 'username' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     return reply(await accounts.changeUsername(token, b.username))
+  }
+  if (parts[1] === 'email') {
+    if (method !== 'POST') return json({ error: 'not found' }, 404)
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    if (parts[2] === 'verify') return reply(await accounts.bindEmail(user.id, ...codeOf(b)))
+    return startCode(request, env, accounts, b, user.id)
+  }
+  if (parts[1] === 'google' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    const profile = await googleProfile(env, String(b.credential ?? ''))
+    return profile ? reply(await accounts.bindGoogle(user.id, profile.sub)) : json({ error: 'Google 登录没有成功，请再试一次' }, 400)
   }
   if (parts[1] === 'prefs' && method === 'POST') {
     const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown }>(request)) ?? {}
@@ -227,6 +272,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if ('error' in r) return json(r, 400)
     await data.wipe()
     await libraryOf(env).removeUser(user.id)
+    await communityOf(env).removeUser(user.id)
     return json({ ok: true })
   }
   if (parts[1] === 'favorites' && parts.length === 2) {
@@ -243,6 +289,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库里没有这个剧本了' }, 404)
     return json({ error: 'not found' }, 404)
   }
+  if (parts[1] === 'community') return handleMyCommunity(request, env, parts, user)
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)
     if (!b) return json({ error: '格式不对' }, 400)

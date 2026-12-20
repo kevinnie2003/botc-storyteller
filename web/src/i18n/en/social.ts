@@ -59,14 +59,14 @@ export default {
   '旁观中': 'Spectating',
   '入座': 'Take a seat',
   '不旁观了？': 'Stop watching?',
-  '退出房间回到输入房间号的页面；入座就去选座位，参加这一局。': 'Leave the room to go back to entering a room code, or take a seat to join this game.',
+  '退出房间会回到首页；入座就去选座位，参加这一局。': 'Leave the room to go back to the home page, or take a seat to join this game.',
   '正在旁观': 'Spectating',
   '说书人允许后，这里会显示魔典、夜晚顺序和记录': 'The Grimoire, night order and log show here once the Storyteller allows it',
 
   // 通知设置
   '已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。': "On. You'll get a notification when the Storyteller needs you or a friend invites you to a room, even in another app.",
   '已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。': 'Off. Turn on notifications for this site in system settings; this updates when you come back.',
-  'iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开才能收通知。': 'On iPhone, tap Share in Safari, choose “Add to Home Screen”, and open it from the Home Screen to get notifications.',
+  'iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。': 'On iPhone, tap Share in Safari, choose “Add to Home Screen”, and open Trident from the Home Screen to get notifications.',
   '还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会提醒。': "Off. Turn on to be notified when the Storyteller needs you or a friend invites you to a room, even in another app.",
   '通知已开启': 'Notifications on',
   '通知未开启': 'Notifications off',

@@ -22,9 +22,9 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
-/** 只存打包出来的文件和这一页自己的图标、manifest */
+/** 只存打包出来的文件和全站的图标 */
 function cacheable(url) {
-  if (url.href.startsWith(ASSETS)) return true
+  if (url.href.startsWith(ASSETS) || url.href.startsWith(new URL('../icon-', SCOPE).href)) return true
   return url.href.startsWith(SCOPE) && url.href !== SCOPE && !url.pathname.endsWith('/sw.js')
 }
 

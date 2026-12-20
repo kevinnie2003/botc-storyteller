@@ -1,4 +1,4 @@
-// 剧本库：开始游戏里点开，搜剧本名、作者、角色，点一份看全部角色，再用它开一局。登录了能上传，大家都能用。
+// 剧本库：魔典首页点开，主网站的“剧本”一栏也是它（embedded），搜剧本名、作者、角色，点一份看全部角色，再用它开一局。登录了能上传，大家都能用。
 // 目录和剧本在中转上（net/library.ts），整理和搜索的规则在 game/scriptLibrary.ts
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { loadGameData, type LoadedScript } from '../game/loadScript'
@@ -13,6 +13,7 @@ import { LibraryPick } from '../ai/LibraryPick'
 import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
 import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
+import { composePath } from '../net/community'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
@@ -101,7 +102,8 @@ function shareScript(entry: LibraryEntry) {
 
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')]]
 
-function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; upload?: Item[]; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+/** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
+export function LibraryContent({ openId, startPicking, upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<LibraryEntry[] | null>(null)
@@ -194,7 +196,7 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
     if (entry) change(() => { setQuery(''); setTag(''); setSet(''); setOpenEntry(entry) })
     showAlert(exists
       ? { title: t('剧本库里已经有了'), message: t('角色和能力一模一样的剧本已经有一份，不用再传。'), buttons: [{ label: t('好') }] }
-      : { title: t('上传好了'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
+      : { title: t('上传好了'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }, { label: t('发到社区'), action: () => { location.href = composePath('script', id) } }] })
   }
 
   if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
@@ -219,18 +221,18 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
       {/* 看一份剧本时列表还在，返回时停在原来的位置 */}
       <div style={{ flex: 1, minHeight: 0, display: openEntry || picking ? 'none' : 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: compact ? '12px 16px 12px' : '24px 28px 16px' }}>
-          <div style={{ ...rounded(compact ? 24 : 34, 900), flex: 1, minWidth: 0 }}>{t('剧本库')}</div>
+          <div style={{ ...rounded(compact ? 24 : 34, 900), flex: 1, minWidth: 0 }}>{title ?? t('剧本库')}</div>
           <button onClick={startUpload} style={{ ...rounded(16, 800), color: 'var(--ink)', height: 38, padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
             <SFIcon name="square.and.arrow.up" size={17} weight="bold" />{t('上传')}
           </button>
-          <button onClick={onClose} style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', height: 38, padding: '0 18px', borderRadius: 999 }}>{t('关闭')}</button>
+          {embedded ? null : <button onClick={onClose} style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', height: 38, padding: '0 18px', borderRadius: 999 }}>{t('关闭')}</button>}
           <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f) }} />
         </div>
         <div style={{ display: 'flex', gap: 8, margin: `0 ${side}px`, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, boxSizing: 'border-box', padding: '0 14px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 999, flex: 1, minWidth: 0 }}>
           <SFIcon name="magnifyingglass" size={18} weight="bold" />
           <PlainTextArea
-            singleLine value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
+            singleLine autoFocus={focusSearch} value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
             onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} placeholder={t('搜剧本名、作者、角色')}
             style={{ ...rounded(17, 700), flex: 1, minWidth: 0 }}
           />
@@ -262,6 +264,7 @@ function LibraryContent({ openId, startPicking, upload, onClose, onUse, onLogin 
           onScroll={(e) => { const el = e.currentTarget; if (shown < found.length && el.scrollTop + el.clientHeight > el.scrollHeight - 900) setShown((n) => n + PAGE) }}
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px 24px` }}
         >
+          {!tag && !only && !query.trim() ? head : null}
           {error && !list ? (
             <Empty text={error}><STBigButton title={t('再试一次')} onClick={() => { void load() }} style={{ width: 200 }} /></Empty>
           ) : !list || linking ? <Empty text={t('正在读取…')} /> : !found.length ? (
@@ -443,9 +446,14 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
             ))}
           </div>
           {script ? (
-            <button onClick={() => setSheet(true)} style={{ ...rounded(15, 800), alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <button onClick={() => setSheet(true)} style={{ ...rounded(15, 800), display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
               <SFIcon name="photo" size={16} />{t('生成剧本图')}
             </button>
+            <button onClick={() => { location.href = composePath('script', entry.id) }} style={{ ...rounded(15, 800), display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
+              <SFIcon name="bubble.left.and.bubble.right" size={16} />{t('发到社区')}
+            </button>
+            </div>
           ) : null}
           {data ? (
             /* 剧本里没写的官方旅行者不列 */

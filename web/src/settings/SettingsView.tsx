@@ -58,15 +58,16 @@ function CardLayoutPreview({ perRow, selected, width = 96 }: { perRow: number; s
 }
 
 
-export function SettingsView({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** inMe：从主网站“我的”打开的，账号、深色模式、语言那一页上已经有，不再列 */
+export function SettingsView({ open, inMe = false, onClose }: { open: boolean; inMe?: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
-      {open ? <SettingsContent onClose={onClose} /> : null}
+      {open ? <SettingsContent inMe={inMe} onClose={onClose} /> : null}
     </Sheet>
   )
 }
 
-function SettingsContent({ onClose }: { onClose: () => void }) {
+function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void }) {
   const s = useSettings()
   const compact = useCompact()
   const [showAISettings, setShowAISettings] = useState(false)
@@ -108,13 +109,14 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '24px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 16, background: 'var(--mainbg)' }}>
-      <STPageHeader title={t('设置')} onClose={onClose} />
+      <STPageHeader title={inMe ? t('说书设置') : t('设置')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 30, maxWidth: 640, margin: '0 auto' }}>
+          {inMe ? null : <>
           <SetGroup>
             <SetRow
               onClick={() => setShowAccount(true)} chevron
-              title={account ? account.username : t('用 Google 登录')}
+              title={account ? account.username : t('登录')}
               hint={account ? t('账号和战绩，存档和 AI 复盘自动同步') : t('登录后存档自动同步，当玩家时记战绩。')}
             />
           </SetGroup>
@@ -127,6 +129,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
               />
             </SetRow>
           </SetGroup>
+          </>}
 
           <SetGroup title={t('魔典座位')}>
             <SetRow title={t('摆法')} hint={t('卡片两列排开，圆桌按座位围成一圈，名册一人一行')}>
@@ -209,11 +212,11 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
           </SetGroup>
 
           {/* 标题中英都写，看不懂当前语言的人也找得到 */}
-          <SetGroup title="语言 · Language"> {/* i18n-ignore */}
+          {inMe ? null : <SetGroup title="语言 · Language"> {/* i18n-ignore */}
             <SetRow title={t('界面语言')} right={
               <SetSegments<Lang> options={[['zh', '中文'], ['en', 'English']]} value={lang} onChange={(v) => { if (v !== lang) setLang(v) }} /> /* i18n-ignore */
             } />
-          </SetGroup>
+          </SetGroup>}
 
           <SetGroup title={t('存储')}>
             <SetRow

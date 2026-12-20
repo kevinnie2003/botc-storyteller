@@ -1,5 +1,5 @@
-// 账号和数据：用 Google 账号登录，说书人的存档同步，玩家的战绩。
-// - Accounts：全站一个，存用户（Google 账号的固定编号对应哪个用户）和登录口令（只存哈希）
+// 账号和数据：用 Google 账号或者邮箱验证码登录，说书人的存档同步，玩家的战绩。
+// - Accounts：全站一个，存用户（Google 账号的固定编号、邮箱对应哪个用户）和登录口令（只存哈希）
 // - UserData：每个用户一个，存他的存档、AI 复盘、战绩
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
@@ -75,7 +75,7 @@ function randomToken(): string {
 }
 
 /**
- * 用户名：2 到 20 个字，中文、字母、数字、下划线、点、减号都行。只是显示用的名字（登录靠 Google），可以和别人重复。
+ * 用户名：2 到 20 个字，中文、字母、数字、下划线、点、减号都行。只是显示用的名字（登录靠 Google 或邮箱），可以和别人重复。
  * 表里的 name_key 列以前用来防重名（有 UNIQUE 约束，改不了），现在存用户 id
  */
 export function checkUsername(name: string): string | null {
@@ -99,9 +99,10 @@ export async function gunzip(buf: ArrayBuffer): Promise<string> {
 }
 
 // pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
-type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null }
-const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}) })
-const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar'
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null; email?: string | null }
+/** 只给本人看（登录、/me 的返回），别人看到的在 friends、profiles 里另外挑字段 */
+const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}), ...(r.email ? { email: r.email } : {}), ...(r.google_sub ? { google: true } : {}) })
+const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar, users.email'
 /** 头像是网页里那批默认头像的编号（account/avatars.tsx），这里只看格式 */
 const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
@@ -113,6 +114,16 @@ const PUSH_TTL = 180 * 24 * 60 * 60 * 1000
 const PUSH_PER_USER = 5
 /** 同一个人隔多久才能再邀请一次 */
 const INVITE_GAP = 60 * 1000
+
+/** 登录验证码：10 分钟有效，最多试 5 次 */
+const CODE_TTL = 10 * 60 * 1000
+const CODE_TRIES = 5
+/** 同一个邮箱隔多久才能再发、一小时最多几封；同一个 IP 一天最多几封；全站一天最多几封（Resend 免费版一天 100 封） */
+const CODE_GAP = 60 * 1000
+const CODE_PER_HOUR = 5
+const CODE_PER_IP = 30
+const CODE_PER_DAY = 95
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 年度总结推送发到哪了（Accounts 的 startYearPush、alarm） */
 interface YearPushState { year: number; after: string; sent: number; gone: number; done: boolean }
@@ -144,6 +155,12 @@ export class Accounts extends DurableObject<object> {
     if (!cols.includes('private_stats')) sql.exec('ALTER TABLE users ADD COLUMN private_stats INTEGER')
     // 头像：从一批默认头像里挑的编号，没挑是名字第一个字
     if (!cols.includes('avatar')) sql.exec('ALTER TABLE users ADD COLUMN avatar TEXT')
+    // 邮箱：用邮箱登录的、绑定了邮箱的才有
+    if (!cols.includes('email')) sql.exec('ALTER TABLE users ADD COLUMN email TEXT')
+    sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email)')
+    // 发出去的验证码（只存哈希）：id 是只给发起的那台设备的编号，没有它猜不了也废不掉别人的验证码。
+    // user_id 是给哪个账号绑定邮箱，登录用的是空的。留一天用来数发了几封，不备份
+    sql.exec("CREATE TABLE IF NOT EXISTS email_codes (id TEXT PRIMARY KEY, email TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, ip TEXT NOT NULL DEFAULT '')")
     // 现在在哪个房间（好友列表里写、能直接进），不备份
     sql.exec('CREATE TABLE IF NOT EXISTS presence (user_id TEXT PRIMARY KEY, room TEXT NOT NULL, role TEXT NOT NULL, at INTEGER NOT NULL)')
     // 账号上的推送订阅（玩家页开了通知、登录着时存）：好友邀请进房间时推给他。一个人最多记几台设备，不备份
@@ -162,16 +179,107 @@ export class Accounts extends DurableObject<object> {
     return token
   }
 
-  /** 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true */
-  async googleLogin(sub: string, googleName: string): Promise<AuthResult & { newUser: boolean }> {
-    let row = this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE google_sub = ?`, sub).toArray()[0] as UserRow | undefined
+  /**
+   * 用 Google 账号登录（google.ts 已经验证过）：第一次登录就新建账号，newUser 为 true。
+   * email 是确定归这个 Google 账号的邮箱：记在账号上，以后用它收验证码登录是同一个账号；已经用它登录过的也接到那个账号上
+   */
+  async googleLogin(sub: string, googleName: string, email = ''): Promise<AuthResult & { newUser: boolean }> {
+    const find = (where: string, v: string) => this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE ${where} = ?`, v).toArray()[0] as UserRow | undefined
+    let row = find('google_sub', sub)
+    const owner = email ? find('email', email) : undefined
+    if (!row && owner && !owner.google_sub) {
+      this.sql.exec('UPDATE users SET google_sub = ? WHERE id = ?', sub, owner.id)
+      row = { ...owner, google_sub: sub }
+    }
     const newUser = !row
     if (!row) {
       const id = crypto.randomUUID()
       row = { id, name: nameFromGoogle(googleName), name_key: id, google_sub: sub, created_at: Date.now() }
       this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub) VALUES (?, ?, ?, \'\', \'\', ?, ?)', row.id, row.name, row.name_key, row.created_at, sub)
     }
+    // 自己换过邮箱的、这个邮箱已经是别的账号的不动
+    if (email && !row.email && !owner) {
+      this.sql.exec('UPDATE users SET email = ? WHERE id = ?', email, row.id)
+      row = { ...row, email }
+    }
     return { token: await this.newSession(row), user: toUser(row), newUser }
+  }
+
+  /** 给这个邮箱做一个验证码（accountRoutes 拿去发邮件）。userId：给这个账号绑定邮箱用的；不传是登录用的 */
+  async newCode(email: string, ip: string, userId = ''): Promise<Result<{ id: string; code: string }>> {
+    const id = randomToken()
+    // 4294000000 是 1000000 的整数倍，超过的重抽，每个数出现的机会一样
+    let r = 0
+    do { r = crypto.getRandomValues(new Uint32Array(1))[0] } while (r >= 4_294_000_000)
+    const code = String(r % 1_000_000).padStart(6, '0')
+    const hash = await sha256(`${id}:${code}`)
+    const ipHash = ip ? (await sha256(`ip:${ip}`)).slice(0, 24) : ''
+    // 从这里到写进表里不停下来等，同时来的几个请求也数得对
+    const now = Date.now()
+    this.sql.exec('DELETE FROM email_codes WHERE at < ?', now - DAY_MS)
+    const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM email_codes WHERE ${where}`, ...args).one().n
+    if (count('email = ? AND at > ?', email, now - CODE_GAP)) return { error: '刚发过一封，请过一分钟再试' }
+    if (count('email = ? AND at > ?', email, now - 60 * 60 * 1000) >= CODE_PER_HOUR) return { error: '这个邮箱发得太频繁了，请过一小时再试' }
+    if ((ipHash && count('ip = ?', ipHash) >= CODE_PER_IP) || count('1 = 1') >= CODE_PER_DAY) return { error: '今天发的验证码太多了，请明天再试，或者用 Google 账号登录' }
+    this.sql.exec('INSERT INTO email_codes (id, email, user_id, hash, at, ip) VALUES (?, ?, ?, ?, ?, ?)', id, email, userId, hash, now, ipHash)
+    return { id, code }
+  }
+
+  /** 邮件没发出去：这个验证码作废，不算发过 */
+  async dropCode(id: string): Promise<void> { this.sql.exec('DELETE FROM email_codes WHERE id = ?', id) }
+
+  /** 验证码对不对，对的话返回是哪个邮箱；用过一次就作废 */
+  private async useCode(id: string, code: string, userId: string): Promise<Result<{ email: string }>> {
+    // 先算好哈希再查表：查、记次数、作废中间不能停下来等，不然同时发很多个请求能多猜几次
+    const hash = await sha256(`${id}:${code}`)
+    const row = this.sql.exec<{ email: string; user_id: string; hash: string; tries: number; at: number }>('SELECT email, user_id, hash, tries, at FROM email_codes WHERE id = ?', id).toArray()[0]
+    if (!row || row.user_id !== userId || !row.hash || row.tries >= CODE_TRIES || Date.now() - row.at > CODE_TTL) return { error: '验证码失效了，请重新发送' }
+    if (row.hash !== hash) {
+      this.sql.exec('UPDATE email_codes SET tries = tries + 1 WHERE id = ?', id)
+      return { error: row.tries + 1 >= CODE_TRIES ? '验证码失效了，请重新发送' : '验证码不对' }
+    }
+    this.sql.exec("UPDATE email_codes SET hash = '' WHERE id = ?", id)
+    return { email: row.email }
+  }
+
+  /** 用邮箱验证码登录：这个邮箱没有账号就新建一个，newUser 为 true。用户名不用邮箱，免得让别人看到 */
+  async emailLogin(id: string, code: string): Promise<Result<AuthResult & { newUser: boolean }>> {
+    const r = await this.useCode(id, code, '')
+    if ('error' in r) return r
+    let row = this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE email = ?`, r.email).toArray()[0] as UserRow | undefined
+    const newUser = !row
+    if (!row) {
+      const uid = crypto.randomUUID()
+      row = { id: uid, name: '玩家', name_key: uid, google_sub: null, created_at: Date.now(), email: r.email }
+      this.sql.exec("INSERT INTO users (id, name, name_key, pass, recovery, created_at, email) VALUES (?, ?, ?, '', '', ?, ?)", row.id, row.name, row.name_key, row.created_at, r.email)
+    }
+    return { token: await this.newSession(row), user: toUser(row), newUser }
+  }
+
+  private userById(id: string): Result<AccountUser> {
+    const row = this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE id = ?`, id).toArray()[0] as UserRow | undefined
+    return row ? toUser(row) : { error: '请重新登录' }
+  }
+
+  /** 给账号绑定邮箱（已经有的换成新的） */
+  async bindEmail(userId: string, id: string, code: string): Promise<Result<AccountUser>> {
+    const r = await this.useCode(id, code, userId)
+    if ('error' in r) return r
+    const other = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE email = ?', r.email).toArray()[0]
+    if (other && other.id !== userId) return { error: '这个邮箱已经有另一个账号了' }
+    this.sql.exec('UPDATE users SET email = ? WHERE id = ?', r.email, userId)
+    return this.userById(userId)
+  }
+
+  /** 给用邮箱登录的账号绑定 Google（已经绑定了的不能换） */
+  async bindGoogle(userId: string, sub: string): Promise<Result<AccountUser>> {
+    const user = this.userById(userId)
+    if ('error' in user) return user
+    const other = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE google_sub = ?', sub).toArray()[0]
+    if (other && other.id !== userId) return { error: '这个 Google 账号已经有另一个账号了' }
+    if (user.google) return other ? user : { error: '已经绑定了另一个 Google 账号' }
+    this.sql.exec('UPDATE users SET google_sub = ? WHERE id = ?', sub, userId)
+    return this.userById(userId)
   }
 
   /** 看登录口令对不对，对的话返回是谁；90 天没用过的口令失效（要重新登录） */
@@ -208,6 +316,7 @@ export class Accounts extends DurableObject<object> {
   async cleanSessions(now = Date.now()): Promise<number> {
     this.sql.exec('DELETE FROM presence WHERE at < ?', now - PRESENCE_TTL)
     this.sql.exec('DELETE FROM push_subs WHERE at < ?', now - PUSH_TTL)
+    this.sql.exec('DELETE FROM email_codes WHERE at < ?', now - DAY_MS)
     return this.sql.exec('DELETE FROM sessions WHERE used_at < ?', now - SESSION_TTL).rowsWritten
   }
 
@@ -363,6 +472,11 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE user_id = ? ORDER BY at DESC LIMIT ?)', userId, userId, PUSH_PER_USER)
   }
 
+  /** 他开着通知的设备 */
+  async pushSubs(userId: string): Promise<PushSub[]> {
+    return this.sql.exec<{ sub: string }>('SELECT sub FROM push_subs WHERE user_id = ?', userId).toArray().flatMap((r) => { try { return [JSON.parse(r.sub) as PushSub] } catch { return [] } })
+  }
+
   /** 推送服务说这个订阅没了（换了手机、关了通知） */
   async dropPush(endpoint: string): Promise<void> {
     this.sql.exec('DELETE FROM push_subs WHERE endpoint = ?', endpoint)
@@ -451,6 +565,7 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', user.id, user.id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', user.id)
+    if (user.email) this.sql.exec('DELETE FROM email_codes WHERE email = ?', user.email)
     this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
     return { id: user.id }
   }

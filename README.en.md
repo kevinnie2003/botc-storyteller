@@ -7,9 +7,7 @@
 <p align="center">A grimoire for Storytellers running Blood on the Clocktower in person. Pick one of more than 1,000 scripts from the built-in library, upload your own, or photograph a script sheet and let AI read it. Then build the setup, deal characters, run the Grimoire and the night, count votes and keep a full game log. AI can help with setup, advice and recaps. With Trident Online turned on, night info goes straight to players' phones.</p>
 
 <p align="center">
-  <a href="https://tridentbotc.com/grimoire/"><b>Open Storyteller</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://tridentbotc.com/online/"><b>Player page</b></a>
+  <a href="https://tridentbotc.com/"><b>Open tridentbotc.com</b></a>
   &nbsp;·&nbsp;
   <a href="README.md">中文</a>
 </p>
@@ -20,19 +18,19 @@
 
 ### Open it
 
-Open the link above in a browser on a phone, tablet or computer. Nothing to install. In Safari, tap Share → Add to Home Screen to open it full screen like an app. After the first visit it also works offline.
+Open the link above in a browser on a phone, tablet or computer. Nothing to install. On a phone you can add the site to your Home Screen (the home page shows how on your first visit). It then opens full screen like an app with the Grimoire, Online and Script Maker inside, and takes you straight back to your room or unfinished game. After the first visit it also works offline.
 
-The app opens in Chinese by default. To switch to English, use Language in Settings, just below Account. The player page also opens in Chinese, and players can switch it from the account button at the top right.
+The app opens in Chinese by default. To switch to English, open the Me tab (我的) and use Language.
 
 ![Start screen](docs/images/en/start.jpg)
 
 ### First time
 
-Tap **Tutorial** at the bottom of the start screen and pick how you run nights: wake players one by one and hold the device up to them, or send info to their phones so nobody has to close their eyes. The tutorial opens an 8-player Trouble Brewing demo and walks you from setup and the bag draw into the first night. The phone route also opens a room with demo players so you can try dealing characters and sending info. The demo is never saved and you can leave at any time.
+Tap **Tutorial** in the Storyteller card on the home page (also in the Me tab) and pick how you run nights: wake players one by one and hold the device up to them, or send info to their phones so nobody has to close their eyes. The tutorial opens an 8-player Trouble Brewing demo and walks you from setup and the bag draw into the first night. The phone route also opens a room with demo players so you can try dealing characters and sending info. The demo is never saved and you can leave at any time.
 
 ### Running a game
 
-1. **Load a script**: pick one from the script library, or open your own script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
+1. **Load a script**: tap Start a game on the home page, then pick one from the script library or import your own script JSON. Scripts from the official Script Tool work as is (official characters are filled in from the built-in character list), and homebrew characters are read from the JSON. You can also photograph a script sheet and let AI read it.
 2. **Player count**: tap the gear and use + − to set the number of players.
 3. **Setup**: tap "Storyteller setup" to pick characters yourself, or "AI setup" to let AI build it.
 4. **Deal characters**: hand the phone around for the bag draw, or assign a character to each seat. With Trident Online you can also send each player their character.
@@ -56,7 +54,7 @@ More than 1,000 scripts, from official and tournament scripts to community homeb
 
 ### Script Maker
 
-To make your own script, tap "Script Maker" on the home screen. No JSON writing needed.
+To make your own script, tap "Script Maker" in the Scripts tab. No JSON writing needed.
 
 - Pick characters from the full list (every character in the library, searchable by name, ability or character set), or write your own: name, ability, icon, night reminders and reminder tokens.
 - Drag to set the night order. Official characters go to their official spots automatically. You can add special rules and jinxes too.
@@ -90,7 +88,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 ### Open a room and join
 
 1. In the gear panel choose "Open online room" and tap "Open room" to get a 4-character room code. Tap "Copy room code" or "Copy link with room code" to send it to your group chat.
-2. Players open https://tridentbotc.com/online/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
+2. Players open https://tridentbotc.com/ on their phones, enter the code, type a nickname and tap their seat. Their nickname then shows on your Grimoire cards and in the room panel.
 3. Open a new room for each game. Signed-in players see their friends' rooms on the join page and can join with one tap.
 
 ![Trident Online](docs/images/en/online.jpg)
@@ -139,7 +137,7 @@ Everyone still sits together, but nobody closes their eyes at night and the Stor
 - If a player turns notifications on, their phone shows "The Storyteller nudged you" when you need them, even in another app.
 - The Storyteller can turn on notifications in the room panel to hear about player messages and replies.
 - No notification while the page is open, so a buzzing phone never gives away who is awake. Notifications never include the content.
-- On Android and computers just tap "Turn on". On iPhone and iPad, add the page to the Home Screen in Safari first and open it from there.
+- On Android and computers just tap "Turn on". On iPhone and iPad, add the site to the Home Screen in Safari first and open Trident from there.
 
 ### Ending the game
 
@@ -183,7 +181,7 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - Load script JSON (official Script Tool scripts and full-data JSON, and messy files where possible), or build one from a photo with AI.
 - Storyteller setup: team counts by player count, characters that change the setup like [+1 Outsider], and duplicate characters.
 - Bag draw, Storyteller assignment, or random assignment.
-- From the start screen: new game, continue the last game, or open a saved game.
+- Start a new game or continue an unfinished one from the home page. Past games are under Games I ran in the Me tab.
 
 **Town and Grimoire**
 - Player cards show seat number, character, ability and reminders, in a grid or around a table, with adjustable cards per row and text size.
@@ -204,8 +202,11 @@ AI uses your own API key: Settings → AI, then choose a provider and enter your
 - The whole game is logged automatically, and without a room you can add what a player said. Save the log as an image.
 - Games are saved automatically once characters are dealt, and can be loaded any time.
 - Export all saves (including AI recaps and settings, never the AI key) and import them on a new phone, browser or address.
-- Sign in with Google (Settings → Account): Storyteller saves and AI recaps sync to the cloud so you can carry on from another device; as a player, sign in before taking a seat and your character and result are recorded in "My stats", along with win rate, streaks, nominations and votes, how you died, AI recap MVPs, who you play with, achievements and your Storyteller record, and you can open a game later to see its timeline and AI recap again. Everything works without signing in, and you can delete your account any time.
+- Sign in with Google or an email code (under Me, or Settings → Account; one account can have both): Storyteller saves and AI recaps sync to the cloud so you can carry on from another device; as a player, sign in before taking a seat and your character and result are recorded in "My stats", along with win rate, streaks, nominations and votes, how you died, AI recap MVPs, who you play with, achievements and your Storyteller record, and you can open a game later to see its timeline and AI recap again. Everything works without signing in, and you can delete your account any time.
 - The recap page lists the whole game by setup, night and day, and marks the winner of finished games.
+
+**Community**
+- In Community on the main site, find people for a game (set the time, place and seats left, and others join with one tap), share your scripts and finished games, or talk rules. Anyone can read; sign in to post.
 
 **Settings**
 - Language: 中文 or English.

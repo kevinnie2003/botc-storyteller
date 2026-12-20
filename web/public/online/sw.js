@@ -36,9 +36,9 @@ function linkedFiles(html) {
     .map((u) => u.href)
 }
 
-/** 只存打包出来的文件和玩家页自己的图标、manifest；sw.js 和开发服务器的路径不存 */
+/** 只存打包出来的文件和全站的图标；sw.js 和开发服务器的路径不存 */
 function cacheable(url) {
-  if (url.href.startsWith(ASSETS)) return true
+  if (url.href.startsWith(ASSETS) || url.href.startsWith(BASE + 'icon-')) return true
   return url.href.startsWith(SCOPE) && url.pathname !== new URL(SCOPE).pathname && !url.pathname.endsWith('/sw.js')
 }
 
@@ -151,14 +151,14 @@ function withTimeout(promise, ms) {
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { /* 不是 JSON 就用默认的字 */ }
-  // 标题就是“说书人拍了拍你”，没有正文（iOS 会自己加一行“from 三叉戟联机”）
+  // 标题就是“说书人拍了拍你”，没有正文（iOS 会自己加一行“from 三叉戟”）
   // 中转按玩家页的语言写好了标题；没有标题时写中文（界面默认中文）
   // 好友邀请进房间：带着 url（?room=房间号），点开就进那个房间
   event.waitUntil(self.registration.showNotification(data.title || '说书人拍了拍你', {
     body: data.body ?? '',
     tag: data.tag || 'storyteller',
     renotify: true,
-    icon: new URL('icon-192.png', self.registration.scope).href,
+    icon: '/icon-192.png',
     data: data.url ? { url: new URL(data.url, self.registration.scope).href } : undefined,
   }))
 })

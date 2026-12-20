@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /**
@@ -58,7 +58,10 @@ function woff2Only(): Plugin {
   }
 }
 
-/** 打包完补两样东西：Cloudflare 的响应头、每个 app 的固定 id。页面的位置在 src/site.ts */
+/** 主网站的几块各有自己的网址（src/home/HomeApp.tsx 的 PATHS），都是同一个 index.html */
+const HOME_PAGES = ['library', 'community', 'me']
+
+/** 打包完补两样东西：Cloudflare 的响应头、主网站几个网址的 html。页面的位置在 src/site.ts */
 const BASE = process.env.BASE_PATH || '/'
 
 function siteFiles(): Plugin {
@@ -71,10 +74,9 @@ function siteFiles(): Plugin {
       const file = (p: string) => resolve(out, p)
       // assets/ 文件名带哈希，永远不变；版本号每次都重新取
       writeFileSync(file('_headers'), '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/version.json\n  Cache-Control: no-store\n')
-      // 每个 app 的 id 写死成它的网址：浏览器靠它认是不是同一个 app，以后改 start_url 也不会变成另一个
-      for (const dir of ['', 'grimoire/', 'online/', 'maker/']) {
-        const path = file(`${dir}manifest.webmanifest`)
-        writeFileSync(path, JSON.stringify({ id: BASE + dir, ...JSON.parse(readFileSync(path, 'utf8')) }, null, 2))
+      for (const dir of HOME_PAGES) {
+        mkdirSync(file(dir), { recursive: true })
+        copyFileSync(file('index.html'), file(`${dir}/index.html`))
       }
     },
   }

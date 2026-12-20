@@ -1,7 +1,7 @@
 // Google 官方的“使用 Google 账号登录”按钮（Google Identity Services）。
 // 点了以后 Google 弹出选账号的窗口，选好给一个 ID token，交给中转验证（net/account.ts 的 googleSignIn）
 import { useEffect, useRef, useState } from 'react'
-import { GOOGLE_CLIENT_ID, googleSignIn } from '../net/account'
+import { GOOGLE_CLIENT_ID, googleSignIn, linkGoogle } from '../net/account'
 import { rounded } from '../ui/kit'
 import { isDarkNow, useSettings } from '../settings/store'
 import { isEnglish, t } from '../i18n'
@@ -34,10 +34,13 @@ function loadGoogle(): Promise<GoogleIdApi> {
   return loading
 }
 
-export function GoogleButton() {
+/** bind：给登录着的账号绑定 Google，不是登录 */
+export function GoogleButton({ bind = false, onDone }: { bind?: boolean; onDone?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const done = useRef(onDone)
+  useEffect(() => { done.current = onDone })
   const dark = useSettings((s) => isDarkNow(s)) || (document.documentElement.dataset.theme === 'dark')
 
   useEffect(() => {
@@ -45,20 +48,21 @@ export function GoogleButton() {
     onCredential = (credential) => {
       setBusy(true)
       setError('')
-      googleSignIn(credential).catch((e: Error) => { if (alive) setError(e.message) }).finally(() => { if (alive) setBusy(false) })
+      const work: Promise<unknown> = bind ? linkGoogle(credential).then(() => done.current?.()) : googleSignIn(credential)
+      work.catch((e: Error) => { if (alive) setError(e.message) }).finally(() => { if (alive) setBusy(false) })
     }
     loadGoogle().then((api) => {
       if (!alive || !box.current) return
       box.current.innerHTML = ''
-      api.renderButton(box.current, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: isEnglish ? 'en' : 'zh_CN', width: 280 })
+      api.renderButton(box.current, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: bind ? 'continue_with' : 'signin_with', locale: isEnglish ? 'en' : 'zh_CN', width: 280 })
     }).catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false; onCredential = null }
-  }, [dark])
+  }, [dark, bind])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
       <div ref={box} style={{ minHeight: 44, opacity: busy ? 0.4 : 1 }} />
-      {busy ? <div style={{ ...rounded(14, 700) }}>{t('正在登录…')}</div> : null}
+      {busy ? <div style={{ ...rounded(14, 700) }}>{bind ? t('请稍等…') : t('正在登录…')}</div> : null}
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
     </div>
   )

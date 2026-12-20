@@ -9,7 +9,7 @@ const SCOPE = new URL('./', self.location.href).href
 const INDEX_URL = SCOPE
 
 // 开局要用的固定文件
-const SHELL_FILES = ['', 'manifest.webmanifest', 'icon.png', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
+const SHELL_FILES = ['', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -197,7 +197,7 @@ self.addEventListener('push', (event) => {
     body: data.body ?? '',
     tag: 'storyteller-host',
     renotify: true,
-    icon: SCOPE + 'icon-192.png',
+    icon: '/icon-192.png',
   }))
 })
 

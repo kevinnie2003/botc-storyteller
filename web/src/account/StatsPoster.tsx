@@ -14,7 +14,7 @@ import { badgeOf, longWord } from './StatsView'
 import { badgeFace, rareRing } from './badgeLook'
 import { BadgeGlyph } from './badgeIcons'
 import { Avatar } from './avatars'
-import { appIcon, SITE } from '../site'
+import { APP_ICON, SITE } from '../site'
 
 const W = 900
 const BG = '#efe8e6'
@@ -145,7 +145,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
           <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
           <div style={label}>{t('我的战绩 · {date}', { date })}</div>
         </div>
-        {icons[appIcon()] ? <img src={icons[appIcon()] ?? ''} alt="" style={{ width: 84, height: 84, borderRadius: 20, flexShrink: 0, display: 'block' }} /> : null}
+        {icons[APP_ICON] ? <img src={icons[APP_ICON] ?? ''} alt="" style={{ width: 84, height: 84, borderRadius: 20, flexShrink: 0, display: 'block' }} /> : null}
       </div>
 
       {/* 总览 */}
@@ -228,7 +228,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
 
 /** 画成 PNG（2 倍）。角色图标最多等几秒下载，下载不到的写名字第一个字 */
 export async function renderStatsPoster(user: AccountUser, s: PlayStats, list: Achievement[]): Promise<Blob | null> {
-  const urls = [...new Set([...s.roles.slice(0, 5).map((r) => r.icon), appIcon()].filter((u): u is string => !!u))]
+  const urls = [...new Set([...s.roles.slice(0, 5).map((r) => r.icon), APP_ICON].filter((u): u is string => !!u))]
   await fetchIcons(urls, 6000)
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;pointer-events:none;`

@@ -1,7 +1,7 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
@@ -44,6 +44,151 @@ async function register(name = uniq()) {
   expect(r.status).toBe(200)
   return { sub, username: r.body.user.username, token: r.body.token, user: r.body.user }
 }
+
+describe('邮箱登录', () => {
+  type Login = AuthResult & { newUser: boolean; error?: string }
+  let mails: { to: string[]; from: string; subject: string; text: string }[] = []
+  let fail: { status: number; name: string } | null = null
+  beforeEach(() => {
+    mails = []
+    fail = null
+    const real = globalThis.fetch
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) !== 'https://api.resend.com/emails') return real(input as RequestInfo, init)
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-key')
+      if (fail) return Response.json({ name: fail.name }, { status: fail.status })
+      mails.push(JSON.parse(String(init?.body)))
+      return Response.json({ id: 'x' })
+    })
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const address = () => `p${crypto.randomUUID().slice(0, 12)}@example.com`
+  const send = async (email: string, token?: string) => call<{ id: string; error?: string }>(token ? '/me/email' : '/auth/email', { body: { email }, token })
+  const codeIn = (i = mails.length - 1) => /\d{6}/.exec(mails[i].subject)![0]
+  const login = (id: string, code: string) => call<Login>('/auth/email/verify', { body: { id, code } })
+  const byEmail = async (email: string) => { const r = await send(email); return (await login(r.body.id, codeIn())).body }
+  /** 当作过了一会儿：把发过的时间往前拨 */
+  const later = (email: string, ms: number) => runInDurableObject(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), (_, state) => { state.storage.sql.exec('UPDATE email_codes SET at = at - ? WHERE email = ?', ms, email) })
+
+  it('收到验证码，第一次登录新建账号，再登录还是这个账号；用户名里没有邮箱', async () => {
+    expect((await call<{ on: boolean }>('/auth/email')).body).toEqual({ on: true })
+    const email = address()
+    const sent = await send(`  ${email.toUpperCase()} `)
+    expect(sent.status).toBe(200)
+    expect(Object.keys(sent.body)).toEqual(['id'])
+    expect(mails[0].to).toEqual([email])
+    const first = await login(sent.body.id, codeIn())
+    expect(first.body.newUser).toBe(true)
+    expect(first.body.user).toMatchObject({ username: '玩家', email })
+    expect(first.body.user.google).toBeUndefined()
+    // 用过的不能再用
+    expect((await login(sent.body.id, codeIn())).status).toBe(400)
+    await later(email, 61_000)
+    const again = await byEmail(email)
+    expect(again.newUser).toBe(false)
+    expect(again.user.id).toBe(first.body.user.id)
+  })
+
+  it('猜错 5 次、过了 10 分钟、编号不对，都登录不了', async () => {
+    const a = address()
+    const s = await send(a)
+    const wrong = codeIn() === '000000' ? '000001' : '000000'
+    // 同时发很多个也只算 5 次
+    const tries = await Promise.all(Array.from({ length: 8 }, () => login(s.body.id, wrong)))
+    expect(tries.every((r) => r.status === 400)).toBe(true)
+    expect((await login(s.body.id, codeIn())).body.error).toBe('验证码失效了，请重新发送')
+    const b = address()
+    const t = await send(b)
+    expect((await login('nope', codeIn())).status).toBe(400)
+    await later(b, 10 * 60_000 + 1000)
+    expect((await login(t.body.id, codeIn())).status).toBe(400)
+  })
+
+  it('一分钟只发一封，一小时最多 5 封；邮箱格式不对不发', async () => {
+    const email = address()
+    expect((await send(email)).status).toBe(200)
+    expect((await send(email)).status).toBe(429)
+    for (let i = 0; i < 4; i++) { await later(email, 61_000); expect((await send(email)).status).toBe(200) }
+    await later(email, 61_000)
+    expect((await send(email)).body.error).toBe('这个邮箱发得太频繁了，请过一小时再试')
+    expect(mails.length).toBe(5)
+    for (const bad of ['', 'abc', 'a@b', 'a b@c.com', 'a@c.com,d@e.com', 'a@c.com\nBcc: x@y.com']) expect((await send(bad)).status).toBe(400)
+  })
+
+  it('邮件没发出去：说清楚原因，不算发过', async () => {
+    const email = address()
+    fail = { status: 429, name: 'daily_quota_exceeded' }
+    expect((await send(email)).body.error).toContain('请明天再试')
+    fail = { status: 500, name: 'application_error' }
+    expect((await send(email)).body.error).toBe('邮件没有发出去，请稍后再试')
+    fail = null
+    expect((await send(email)).status).toBe(200)
+  })
+
+  it('Google 账号绑定邮箱后，两种都能登录', async () => {
+    const g = await register()
+    expect(g.user.google).toBe(true)
+    const email = address()
+    const s = await send(email, g.token)
+    // 绑定用的验证码不能拿来登录，别的账号也用不了
+    expect((await login(s.body.id, codeIn())).status).toBe(400)
+    const other = await register()
+    expect((await call('/me/email/verify', { body: { id: s.body.id, code: codeIn() }, token: other.token })).status).toBe(400)
+    const bound = await call<{ email: string }>('/me/email/verify', { body: { id: s.body.id, code: codeIn() }, token: g.token })
+    expect(bound.body.email).toBe(email)
+    await later(email, 61_000)
+    expect((await byEmail(email)).user.id).toBe(g.user.id)
+    // 好友看不到邮箱
+    await call('/me/friends', { body: { id: g.user.id }, token: other.token })
+    expect(JSON.stringify((await call('/me/friends', { token: other.token })).body)).not.toContain(email)
+  })
+
+  it('已经有账号的邮箱、Google 不能绑到另一个账号；邮箱账号能绑上 Google', async () => {
+    const email = address()
+    const mine = await byEmail(email)
+    const g = await register()
+    await later(email, 61_000)
+    const s = await send(email, g.token)
+    expect((await call<{ error: string }>('/me/email/verify', { body: { id: s.body.id, code: codeIn() }, token: g.token })).body.error).toBe('这个邮箱已经有另一个账号了')
+    const taken = await call<{ error: string }>('/me/google', { body: { credential: await googleToken({ sub: g.sub }) }, token: mine.token })
+    expect(taken.body.error).toBe('这个 Google 账号已经有另一个账号了')
+    const sub = `g-${crypto.randomUUID()}`
+    expect((await call('/me/google', { body: { credential: await googleToken({ sub }) }, token: mine.token })).body).toMatchObject({ google: true, email })
+    expect((await googleLogin({ sub, name: 'x' })).body.user.id).toBe(mine.user.id)
+  })
+
+  it('同一个邮箱算同一个账号：先 Google 后邮箱、先邮箱后 Google 都是', async () => {
+    const gmail = () => `P${crypto.randomUUID().slice(0, 12)}@gmail.com`
+    const a = gmail()
+    const g = (await googleLogin({ sub: `g-${a}`, name: '小明', email: a, email_verified: true })).body
+    expect(g.user.email).toBe(a.toLowerCase())
+    expect(await byEmail(a.toLowerCase())).toMatchObject({ newUser: false, user: { id: g.user.id, username: '小明' } })
+    const b = address().replace('example.com', 'ucsd.edu')
+    const m = await byEmail(b)
+    const linked = (await googleLogin({ sub: `g-${b}`, name: 'x', email: b, email_verified: true, hd: 'ucsd.edu' })).body
+    expect(linked).toMatchObject({ newUser: false, user: { id: m.user.id, google: true } })
+    // 以前就有的 Google 账号：再登录一次就记上邮箱
+    const old = await register()
+    const c = gmail()
+    expect((await googleLogin({ sub: old.sub, email: c, email_verified: true })).body.user).toMatchObject({ id: old.user.id, email: c.toLowerCase() })
+  })
+
+  it('Google 给的邮箱不确定归他时不认：没验证过的、别家邮箱注册的；已经绑了别的 Google 的也不动', async () => {
+    const email = address()
+    const mine = await byEmail(email)
+    for (const claims of [{ email, email_verified: true }, { email, email_verified: false, hd: 'example.com' }]) {
+      const r = (await googleLogin({ sub: `g-${crypto.randomUUID()}`, name: 'x', ...claims })).body
+      expect(r.newUser).toBe(true)
+      expect(r.user.id).not.toBe(mine.user.id)
+      expect(r.user.email).toBeUndefined()
+    }
+    const hd = { email, email_verified: true, hd: 'example.com' }
+    expect((await googleLogin({ sub: `g-1-${email}`, ...hd })).body.user.id).toBe(mine.user.id)
+    const second = (await googleLogin({ sub: `g-2-${email}`, name: 'y', ...hd })).body
+    expect(second.user.id).not.toBe(mine.user.id)
+    expect(second.user.email).toBeUndefined()
+  })
+})
 
 describe('Google 登录', () => {
   it('第一次登录新建账号，用户名取 Google 上的名字；再登录还是这个账号', async () => {

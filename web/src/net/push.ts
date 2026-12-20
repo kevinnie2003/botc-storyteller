@@ -3,7 +3,8 @@
 import { relayURL } from './relay'
 import type { PushSub } from './protocol'
 import { t } from '../i18n'
-import { ONLINE } from '../site'
+import { activeWorker } from '../offline'
+import { GRIMOIRE, ONLINE } from '../site'
 
 export type PushState =
   /** 这个浏览器不支持 */
@@ -30,12 +31,8 @@ export function pushState(): PushState {
   return Notification.permission === 'granted' ? 'granted' : Notification.permission === 'denied' ? 'denied' : 'default'
 }
 
-/** 玩家页面用 online/sw.js；说书人的魔典用主程序的 sw.js（pwa.ts 已经注册好了） */
-async function registration(): Promise<ServiceWorkerRegistration> {
-  const scope = ONLINE
-  if (location.pathname.startsWith(scope)) await navigator.serviceWorker.register(`${scope}sw.js`, { scope })
-  return navigator.serviceWorker.ready
-}
+/** 玩家页面用 online/sw.js，说书人的魔典用 grimoire/sw.js：各订各的，权限是整个网站一份，在哪边开过另一边就不用再问 */
+const registration = () => activeWorker(location.pathname.startsWith(ONLINE) ? ONLINE : GRIMOIRE)
 
 let keyCache: Uint8Array | null = null
 async function publicKey(): Promise<Uint8Array> {

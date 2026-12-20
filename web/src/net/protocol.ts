@@ -303,7 +303,7 @@ export interface SeatRole {
   icon?: string
 }
 
-// ——— 账号（用 Google 账号登录）和战绩 ———
+// ——— 账号（用 Google 账号或邮箱验证码登录）和战绩 ———
 
 export interface AccountUser {
   id: string
@@ -315,6 +315,10 @@ export interface AccountUser {
   privateStats?: boolean
   /** 头像：一批默认头像里挑的编号（account/avatars.tsx），没挑的显示名字第一个字 */
   avatar?: string
+  /** 绑定的邮箱（只给本人看） */
+  email?: string
+  /** 绑定了 Google 账号。旧版中转没有，没邮箱的就当是 Google 登录的 */
+  google?: boolean
 }
 
 /** 好友（GET /me/friends）。一起玩过一局的自动互相加上，也能打开好友链接加 */
