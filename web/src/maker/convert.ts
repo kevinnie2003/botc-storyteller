@@ -100,3 +100,18 @@ export function roleFromCatalog(c: CatalogRole, ids: Iterable<string>, image: st
     setup: !!c.setup, firstAt: c.first ?? null, otherAt: c.other ?? null, custom: false,
   }
 }
+
+/** 一局里的角色（说书人存档、玩家手机收到的剧本）写回剧本 JSON 的样子，好画剧本图 */
+export function charactersToScript(chars: { id: string; name: string; team: string; ability: string; imageURL: string; firstNightOrder: number; otherNightOrder: number }[],
+  rules: { name: string; type: number; description: string }[], infoOrder: [number, number] | undefined, name: string, author = ''): Item[] {
+  const meta: Item = { id: '_meta', name, author }
+  if (infoOrder) { meta.minionInfo = infoOrder[0]; meta.demonInfo = infoOrder[1] }
+  const status = rules.filter((r) => r.type === 0 && r.description.trim()).map((r) => ({ name: r.name, skill: r.description }))
+  if (status.length) meta.status = status
+  const seen = new Set<string>()
+  const roles = chars.filter((c) => c.name.trim() && !seen.has(c.name) && seen.add(c.name)).map((c) => ({
+    id: c.id || c.name, name: c.name, team: c.team, ability: c.ability, image: c.imageURL, firstNight: c.firstNightOrder, otherNight: c.otherNightOrder,
+  }))
+  const jinxes = rules.filter((r) => r.type !== 0 && r.description.trim()).map((r, i) => ({ id: `jinx_${i + 1}`, name: r.name, team: 'a jinxed', ability: r.description }))
+  return [meta, ...roles, ...jinxes]
+}

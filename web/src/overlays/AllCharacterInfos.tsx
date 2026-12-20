@@ -1,19 +1,22 @@
 // 全部角色能力：上面是首夜、其他夜晚的顺序（一排图标），下面每类角色一组，最后是特殊规则和相克规则。
 // 说书人页、玩家页、剧本库的预览、存成的长图都用同一份内容（CharacterInfosBody），宽的地方排两栏
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { charactersToScript } from '../maker/convert'
 import type { Character, Jinx, OrderInfo } from '../game/types'
-import { game, setGame, useGame } from '../game/store'
+import { setGame, useGame } from '../game/store'
 import { demonInfo, minionInfo } from '../game/builtins'
 import { defaultInfoOrder } from '../game/nightOrder'
 import { teamInk } from '../game/teams'
-import { lightVars } from '../ui/lightVars'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton } from '../mobile/MobilePage'
 import { Page } from '../ui/Page'
-import { preloadImages, renderToPng, saveImages, timestampName } from './exportImage'
 import { t } from '../i18n'
+
+
+/** 剧本图（经典样式，剧本工坊里的那一份），点了才下载 */
+const ScriptSheetPage = lazy(() => import('../maker/SheetTab').then((m) => ({ default: m.ScriptSheetPage })))
 
 export interface LayoutData {
   playableCharacters: Character[]
@@ -130,56 +133,35 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
   )
 }
 
-/** 画成长图（PNG 的 data URL）：剧本名，下面是两栏的全部角色能力。和别的分享图一样永远浅色 */
-export async function renderCharacterInfosImage(data: LayoutData, playName: string): Promise<string> {
-  const urls = [
-    ...data.playableCharacters, ...data.travelersInPlay, ...data.fabledInPlay,
-    ...(data.jinxes ?? []).filter((j) => j.type !== 0), minionInfo, demonInfo,
-  ].map((c) => c.imageURL).filter(Boolean)
-  const images = await preloadImages(urls)
-  const width = 820
-  return renderToPng(
-    <div style={{ ...lightVars, width, padding: '28px 28px 32px', background: '#efe8e6', color: '#2a1f21', fontFamily: 'var(--font-rounded)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ ...rounded(28, 900), minWidth: 0 }}>{playName || t('全部角色能力')}</div>
-        {playName ? <div style={{ ...rounded(14, 700), color: 'var(--muted)', flexShrink: 0 }}>{t('全部角色能力')}</div> : null}
-      </div>
-      <CharacterInfosBody data={data} columns={2} images={images} />
-    </div>,
-    width,
-    '#efe8e6',
-  )
-}
-
-/** 存成长图 */
-export async function saveCharacterInfosImage(data: LayoutData, playName: string) {
-  try {
-    const dataUrl = await renderCharacterInfosImage(data, playName)
-    await saveImages([{ name: timestampName(playName ? `${t('角色能力')}-${playName}` : t('角色能力')), dataUrl }])
-  } catch (e) {
-    console.error('Failed to render all character infos image.', e)
-  }
-}
-
 /** 全部角色能力这一页：手机上一栏，iPad 上两栏。玩家页也用这一页（玩家看到的和说书人一样） */
-export function CharacterInfosPage({ data, isSavingImage, onSave, onClose }: {
+export function CharacterInfosPage({ data, name, author, onClose }: {
   data: LayoutData
-  isSavingImage: boolean
-  onSave: () => void
+  /** 剧本名、作者：画剧本图用 */
+  name: string
+  author?: string
   onClose: () => void
 }) {
   const compact = useCompact()
+  const [sheet, setSheet] = useState(false)
   return (
-    <Page
-      title={t('全部角色能力')}
-      zIndex={115}
-      width={900}
-      onClose={onClose}
-      right={<HeaderButton icon="square.and.arrow.down" label={isSavingImage ? t('存图中') : t('存图')} onClick={onSave} disabled={isSavingImage} />}
-      bodyStyle={{ padding: compact ? '12px 12px calc(24px + env(safe-area-inset-bottom))' : '14px 20px 24px', gap: 14 }}
-    >
-      <CharacterInfosBody data={data} columns={compact ? 1 : 2} />
-    </Page>
+    <>
+      <Page
+        title={t('全部角色能力')}
+        zIndex={115}
+        width={900}
+        onClose={onClose}
+        right={<HeaderButton icon="photo" label={t('剧本图')} onClick={() => setSheet(true)} />}
+        bodyStyle={{ padding: compact ? '12px 12px calc(24px + env(safe-area-inset-bottom))' : '14px 20px 24px', gap: 14 }}
+      >
+        <CharacterInfosBody data={data} columns={compact ? 1 : 2} />
+      </Page>
+      {sheet ? (
+        <Suspense fallback={null}>
+          <ScriptSheetPage zIndex={125} onClose={() => setSheet(false)}
+            items={charactersToScript([...data.playableCharacters.filter((c) => c.team !== 'traveler'), ...data.travelersInPlay, ...data.fabledInPlay], data.jinxes ?? [], data.infoOrder, name, author)} />
+        </Suspense>
+      ) : null}
+    </>
   )
 }
 
@@ -195,18 +177,13 @@ function TownCharacterInfos() {
   const fabledInPlay = useGame((s) => s.fabled)
   const jinxes = useGame((s) => s.jinxList)
   const infoOrder = useGame((s) => s.infoOrder)
-  const [saving, setSaving] = useState(false)
-  const save = async () => {
-    setSaving(true)
-    const s = game()
-    await saveCharacterInfosImage({ playableCharacters: s.playableCharacters, travelersInPlay: s.travelers, fabledInPlay: s.fabled, jinxes: s.jinxList, infoOrder: s.infoOrder }, s.playName)
-    setSaving(false)
-  }
+  const playName = useGame((s) => s.playName)
+  const playAuthor = useGame((s) => s.playAuthor)
   return (
     <CharacterInfosPage
       data={{ playableCharacters, travelersInPlay, fabledInPlay, jinxes, infoOrder }}
-      isSavingImage={saving}
-      onSave={() => { void save() }}
+      name={playName}
+      author={playAuthor}
       onClose={() => setGame({ showAllCharacterInfos: false })}
     />
   )

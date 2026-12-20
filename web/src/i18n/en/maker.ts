@@ -29,6 +29,7 @@ const en: Record<string, string> = {
   '比如：月落鸦啼': 'e.g. Moonfall',
   '你的名字': 'Your name',
   '剧本图': 'Sheet',
+  '生成剧本图': 'Make a script sheet',
   '开一局': 'Play',
   '规则': 'Rules',
   '挑角色': 'Pick characters',

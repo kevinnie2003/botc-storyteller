@@ -51,6 +51,7 @@ More than 1,000 scripts, from official and tournament scripts to community homeb
 - Can't decide? Tap "AI pick": let AI surprise you, or say what you want, such as "several new players, less drunkenness and poison". It picks three scripts and says why.
 - Read every character and ability before you decide. Save favourites, or share a link that opens the script directly.
 - Sign in to upload your own scripts for everyone to find. You can delete your uploads at any time.
+- Have the JSON but no script sheet? Tap "Make a script sheet" on any script to draw a classic-style sheet right away. "Sheet" at the top of "All character abilities" during a game does the same, on players' phones too.
 - Only have a picture of the script? "Script from a photo" lets AI copy it out and fills in icons and night reminders for characters the library knows. Check it, fix anything off, then play it or upload it.
 
 ### Script Maker

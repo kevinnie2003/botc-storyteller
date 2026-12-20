@@ -113,9 +113,16 @@ function Strip({ x, label, items }: { x: number; label: [string, string]; items:
   const size = Math.max(16, Math.min(31, Math.floor((STRIP.h - 60) / Math.max(1, n)) - 6))
   return (
     <div style={{ position: 'absolute', left: x, top: STRIP.y, width: STRIP.w, height: STRIP.h, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ display: 'flex', gap: 2, fontFamily: SANS, fontWeight: 900, fontSize: 17, lineHeight: 1.1, color: '#fff', paddingBottom: 10 }}>
-        <span>{label[0]}</span><span>{label[1]}</span>
-      </div>
+      {label.some((l) => [...l].length > 2) ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: SANS, fontWeight: 900, fontSize: 12, lineHeight: 1.15, color: '#fff', paddingBottom: 10, whiteSpace: 'nowrap' }}>
+          <span>{label[0]}</span><span>{label[1]}</span>
+        </div>
+      ) : (
+        // 两列竖排，两列挨着：左“首个”右“夜晚”
+        <div style={{ display: 'flex', gap: 3, fontFamily: SANS, fontWeight: 900, fontSize: 17, lineHeight: 1.1, color: '#fff', paddingBottom: 10 }}>
+          {label.map((l, i) => <span key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>{[...l].map((ch, j) => <span key={j}>{ch}</span>)}</span>)}
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: Math.min(7, size / 4) }}>
         {items.map((it, i) => <div key={i} style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.6))' }}>{it}</div>)}
       </div>
@@ -128,10 +135,12 @@ const Token = ({ ch }: { ch: string }) => (
   <span style={{ width: '90%', height: '90%', borderRadius: '50%', border: '1.6px solid rgba(255,255,255,.85)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SERIF, fontWeight: 700, fontSize: '0.95em' }}>{ch}</span>
 )
 
-/** 两字一列的竖排标题：“首个夜晚”写成“首个”“夜晚”两列 */
-const twoCols = (s: string): [string, string] => {
-  const c = [...s]
-  return [c.slice(0, 2).join('\n'), c.slice(2).join('\n')]
+/** 窄条顶上的标题分两半：中文“首个夜晚”是“首个”“夜晚”两列竖排，英文按空格分成两行 */
+const twoParts = (s: string): [string, string] => {
+  const i = s.indexOf(' ')
+  if (i > 0) return [s.slice(0, i), s.slice(i + 1)]
+  const c = [...s], half = Math.ceil(c.length / 2)
+  return [c.slice(0, half).join(''), c.slice(half).join('')]
 }
 
 export function ClassicSheet({ draft, icons }: {
@@ -258,8 +267,8 @@ export function ClassicSheet({ draft, icons }: {
         </div>
       </div>
 
-      <Strip x={3} label={twoCols(t('首个夜晚'))} items={stripItems(first)} />
-      <Strip x={SHEET_W - 3 - STRIP.w} label={twoCols(t('其他夜晚'))} items={stripItems(other)} />
+      <Strip x={3} label={twoParts(t('首个夜晚'))} items={stripItems(first)} />
+      <Strip x={SHEET_W - 3 - STRIP.w} label={twoParts(t('其他夜晚'))} items={stripItems(other)} />
 
       <div style={{ position: 'absolute', left: fx, top: fy, transform: 'translate(-50%, -50%)', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: SANS, fontWeight: 900, fontSize: 16, lineHeight: 1.25, color: '#fff' }}>
         <div>{t('*代表')}</div><div>{t('非首个夜晚')}</div>

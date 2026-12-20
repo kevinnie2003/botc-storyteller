@@ -1680,7 +1680,6 @@ function PushPrompt() {
 /** 这一局剧本的全部角色能力和夜晚顺序：和说书人手机上的“全部角色能力”是同一页 */
 function ScriptPage({ onClose }: { onClose: () => void }) {
   const script = usePlayer((s) => s.script)
-  const [saving, setSaving] = useState(false)
   const data = useMemo<LayoutData>(() => {
     const toChars = (list: ScriptCharacter[] | undefined) => (list ?? []).map((c) => makeCharacter({
       id: c.id || c.name, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team as Team,
@@ -1688,13 +1687,7 @@ function ScriptPage({ onClose }: { onClose: () => void }) {
     }))
     return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [], infoOrder: script?.infoOrder }
   }, [script])
-  const save = async () => {
-    setSaving(true)
-    const { saveCharacterInfosImage } = await loadCharacterInfos()
-    await saveCharacterInfosImage(data, script?.name ?? '')
-    setSaving(false)
-  }
-  return <Suspense fallback={null}><CharacterInfosPage data={data} isSavingImage={saving} onSave={() => { void save() }} onClose={onClose} /></Suspense>
+  return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} onClose={onClose} /></Suspense>
 }
 
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
@@ -1902,7 +1895,7 @@ function IntroSheet({ onClose }: { onClose: () => void }) {
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
     ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
-    ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以存成图片。')],
+    ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以生成剧本图。')],
     ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
     ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
     ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],

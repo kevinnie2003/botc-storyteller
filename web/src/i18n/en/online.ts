@@ -436,7 +436,7 @@ export default {
   '我的角色': 'My character',
   '长按底部的按钮查看角色，松手就盖上。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。': "Press and hold the button at the bottom to see your character; let go to hide it. It locks when the game starts so people next to you can't peek. Tap the lock to open it.",
   '谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。': 'Who is alive, who still has a ghost vote, how people died, and the default setup for this player count.',
-  '这个剧本的全部角色和能力，可以存成图片。': 'Every character and ability on this script. You can save it as an image.',
+  '这个剧本的全部角色和能力，可以生成剧本图。': 'Every character and ability on this script. You can make a script sheet from it.',
   '登录后记战绩和成就；换座位、离开座位、改语言也在这里。': 'Sign in to track stats and achievements. Change seats, leave your seat or switch language here too.',
   '圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。': 'Tap a seat on the circle to mark their character and whether they seem good or evil, or jot down text. Saved only on this phone.',
   '想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。': 'Want to use an ability or talk privately? Write to the Storyteller. Everything they sent you and who you picked each night is in here too.',

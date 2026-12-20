@@ -11,7 +11,11 @@ import { cachedIcons, fetchIcons } from '../ai/RecapPoster'
 import { saveImages } from '../overlays/exportImage'
 import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { updateDraft } from './store'
-import type { Draft } from './draft'
+import { newDraft, type Draft } from './draft'
+import { scriptToDraft } from './convert'
+import { expandOfficialRoles } from '../game/officialRoles'
+import { Page } from '../ui/Page'
+import { useCompact } from '../ui/compact'
 import { ClassicSheet, SHEET_H, SHEET_THEMES, SHEET_W } from './ClassicSheet'
 import { Field } from './parts'
 
@@ -20,8 +24,8 @@ const THEME_NAMES: Record<string, string> = {
 }
 
 /** 剧本图的设置：配色、标题字体、支持人数 */
-export function SheetSettings({ draft }: { draft: Draft }) {
-  const setSheet = (fields: Partial<Draft['sheet']>) => updateDraft(draft.id, (d) => ({ ...d, sheet: { ...d.sheet, ...fields } }))
+export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进草稿（从剧本直接画图时） */ onChange?: (fields: Partial<Draft['sheet']>) => void }) {
+  const setSheet = onChange ?? ((fields: Partial<Draft['sheet']>) => updateDraft(draft.id, (d) => ({ ...d, sheet: { ...d.sheet, ...fields } })))
   return (
     <SetGroup>
       <SetRow title={t('配色')}>
@@ -138,5 +142,46 @@ export function SheetSide({ draft }: { draft: Draft }) {
         <SaveSheetButton draft={draft} />
       </div>
     </div>
+  )
+}
+
+/** 上次选的配色、字体（从剧本直接画图时记着，下次还用） */
+const LAST_LOOK = 'ScriptSheetLook'
+const lastLook = (): Partial<Draft['sheet']> => { try { return JSON.parse(localStorage.getItem(LAST_LOOK) ?? '{}') as Partial<Draft['sheet']> } catch { return {} } }
+
+/**
+ * 拿一份剧本直接画剧本图（剧本库、一局里的“全部角色能力”）：不进剧本工坊，改配色、字体、人数只在这一页。
+ * items 是剧本 JSON（官方角色只写 id 的也行）
+ */
+export function ScriptSheetPage({ items, zIndex, onClose }: { items: unknown[]; zIndex: number; onClose: () => void }) {
+  const compact = useCompact()
+  const [draft, setDraft] = useState<Draft>(() => {
+    const d = scriptToDraft(expandOfficialRoles(items).items, newDraft())
+    return { ...d, sheet: { ...d.sheet, ...lastLook() } }
+  })
+  const change = (fields: Partial<Draft['sheet']>) => setDraft((d) => {
+    const sheet = { ...d.sheet, ...fields }
+    try { localStorage.setItem(LAST_LOOK, JSON.stringify({ theme: sheet.theme, font: sheet.font })) } catch { /* 存不下就算了 */ }
+    return { ...d, sheet }
+  })
+  return (
+    <Page title={t('剧本图')} onClose={onClose} zIndex={zIndex} width={compact ? 760 : 1060} scroll={compact}
+      bodyStyle={compact ? { padding: '6px 16px 28px', gap: 16 } : { padding: 0 }}>
+      {compact ? (
+        <>
+          <SheetPreview draft={draft} />
+          <SaveSheetButton draft={draft} />
+          <SheetSettings draft={draft} onChange={change} />
+        </>
+      ) : (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 20, padding: '8px 20px 20px' }}>
+          <SheetPreview draft={draft} fill />
+          <div className="scroll-hidden" style={{ width: 300, flexShrink: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <SheetSettings draft={draft} onChange={change} />
+            <SaveSheetButton draft={draft} />
+          </div>
+        </div>
+      )}
+    </Page>
   )
 }

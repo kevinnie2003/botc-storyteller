@@ -1,6 +1,6 @@
 // 剧本库：开始游戏里点开，搜剧本名、作者、角色，点一份看全部角色，再用它开一局。登录了能上传，大家都能用。
 // 目录和剧本在中转上（net/library.ts），整理和搜索的规则在 game/scriptLibrary.ts
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { loadGameData, type LoadedScript } from '../game/loadScript'
 import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
@@ -42,6 +42,9 @@ const TEAM_INK = ['var(--townsfolk)', 'var(--outsider)', 'var(--minionInk)', 'va
 const PAGE = 60
 
 const fail = (title: string, e: unknown) => showAlert({ title, message: (e as Error).message, buttons: [{ label: t('好') }] })
+
+/** 拿这份剧本直接画剧本图，点了才下载 */
+const ScriptSheetPage = lazy(() => import('../maker/SheetTab').then((m) => ({ default: m.ScriptSheetPage })))
 
 export function LibraryView({ open, openId = '', picking = false, upload, onClose, onUse, onLogin }: {
   open: boolean
@@ -368,6 +371,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   const [past, setPast] = useState(false)
   const [logo, setLogo] = useState(libraryLogo(entry))
   const [feedback, setFeedback] = useState(false)
+  const [sheet, setSheet] = useState(false)
   useEffect(() => {
     let alive = true
     setError('')
@@ -402,6 +406,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   const counts = [t('镇民'), t('外来者'), t('爪牙'), t('恶魔')]
   return (<>
     {feedback ? <FeedbackForm entry={entry} onClose={() => setFeedback(false)} /> : null}
+    {sheet && script ? <Suspense fallback={null}><ScriptSheetPage items={script.items} zIndex={1010} onClose={() => setSheet(false)} /></Suspense> : null}
     {/* 写反馈时这一页还在，回来停在原来的位置 */}
     <div style={{ flex: 1, minHeight: 0, display: feedback ? 'none' : 'flex', flexDirection: 'column', position: 'relative' }}>
       {past ? (
@@ -437,6 +442,11 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
               </div>
             ))}
           </div>
+          {script ? (
+            <button onClick={() => setSheet(true)} style={{ ...rounded(15, 800), alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
+              <SFIcon name="photo" size={16} />{t('生成剧本图')}
+            </button>
+          ) : null}
           {data ? (
             /* 剧本里没写的官方旅行者不列 */
             <CharacterInfosBody data={{
