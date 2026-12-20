@@ -11,7 +11,7 @@ export function cardIs(c: Character | undefined, name: string): boolean {
   if (!c) return false
   if (namesOf(name).includes(c.name)) return true
   const role = ROLES[name]
-  return !!role && normalizeRoleId(c.id) === role[0]
+  return !!role && !!c.id && normalizeRoleId(c.id) === role[0]
 }
 
 /**

@@ -43,6 +43,11 @@ interface ReviewProps {
   onRecap?: (recap: RecapData) => void
   /** 结束游戏后的“结算”（玩家评选 MVP、全场表现、成就统计）：有的话放在第一页 */
   summary?: (game: GameSaveData) => React.ReactNode
+  /**
+   * 站长后台打开别人的一局（home/OwnerPage.tsx）：存档和 AI 复盘从这里拿，生成好的复盘只交给 onRecap 传上去，
+   * 不存进这台设备（不然会同步进站长自己的账号）
+   */
+  source?: { game: GameSaveData; recap: unknown }
 }
 
 export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) {
@@ -53,7 +58,7 @@ export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) 
   )
 }
 
-function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }: ReviewProps) {
+function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, source }: ReviewProps) {
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
   const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
@@ -101,7 +106,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     if (token !== renderToken.current || !alive.current) return
     setPoster(first)
     if (missing.length === 0) {
-      if (first) void recapPosterSave(gameID, first)
+      if (first && !source) void recapPosterSave(gameID, first)
       return
     }
     // 有的图标站很慢、连不上或者不允许跨域，最多等 8 秒
@@ -111,14 +116,14 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
     if (token !== renderToken.current) return
     if (alive.current) setPoster(image)
     // 图标都齐了才存，缺图标的下次打开再补画（文字内容来自存好的复盘，不会变）
-    if (image && missing.every(iconIsCached)) void recapPosterSave(gameID, image)
+    if (image && !source && missing.every(iconIsCached)) void recapPosterSave(gameID, image)
   }
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const g = await archiveLoad(gameID).catch(() => null)
-      const r = normalizeRecap(await recapLoad<unknown>(gameID).catch(() => null))
+      const g = source ? source.game : await archiveLoad(gameID).catch(() => null)
+      const r = normalizeRecap(source ? source.recap : await recapLoad<unknown>(gameID).catch(() => null))
       if (cancelled) return
       setGame(g)
       setRecap(r)
@@ -128,7 +133,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
         if (r) onRecapRef.current?.(r)
         else if (AISettings.config.apiKey !== '' && AISettings.config.model !== '') void generate(g)
       }
-      const saved = r ? await recapPosterLoad(gameID).catch(() => null) : null
+      const saved = r && !source ? await recapPosterLoad(gameID).catch(() => null) : null
       if (cancelled) return
       if (r && saved) setPoster(saved)
       else void renderPoster(g, r)
@@ -141,7 +146,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
   const latest = useRef({ game, recap, busy })
   latest.current = { game, recap, busy }
   useEffect(() => onArchiveEvent((e) => {
-    if (e.kind !== 'recap' || e.id !== gameID) return
+    if (source || e.kind !== 'recap' || e.id !== gameID) return
     const { recap: had, busy: generating } = latest.current
     if (had || generating) return
     void recapLoad<unknown>(gameID).then((raw) => {
@@ -163,8 +168,10 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary }:
       const result = recapFrom(object)
       // 说书人结束游戏时选了胜利方，就以说书人的为准
       if (g.winner === 'good' || g.winner === 'evil') result.winner = g.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
-      await recapSave(gameID, result)
-      await recapPosterDelete(gameID)
+      if (!source) {
+        await recapSave(gameID, result)
+        await recapPosterDelete(gameID)
+      }
       onRecapRef.current?.(result)
       return result
     })

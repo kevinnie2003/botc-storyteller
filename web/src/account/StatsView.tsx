@@ -1,6 +1,6 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
@@ -18,6 +18,9 @@ import { badgeFace, rareRing, teamRank } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 import { BadgeGlyph } from './badgeIcons'
+
+/** 带过的局点开看这一局的记录：和说书记录里的“复盘”是同一个页面，用到才下载 */
+const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
@@ -370,11 +373,27 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord
 
 /**
  * 说书人带过的局（同步上来的存档）：每局可以设成不计入说书人战绩，比如别人发来查问题的存档。
- * 默认收起，只写几局；展开后每行一个开关
+ * 默认收起，只写几局；展开后每行一个开关，点这一行看这一局的记录（和说书记录里的“复盘”一样，2026-12-20 用户要的）
  */
 function HostedGames({ list }: { list: HostedGame[] }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
+  const [reviewing, setReviewing] = useState('')
+  const [opening, setOpening] = useState('')
+  // 存档在本机（IndexedDB）里才看得了；这台设备还没同步下来的先同步一次
+  const view = async (g: HostedGame) => {
+    setOpening(g.id)
+    try {
+      const { archiveLoad } = await import('../game/persistence')
+      if (!await archiveLoad(g.id).catch(() => null)) {
+        const { syncNow } = await import('../game/cloudSync')
+        await syncNow().catch(() => {})
+      }
+      setReviewing(g.id)
+    } finally {
+      setOpening('')
+    }
+  }
   const toggle = async (g: HostedGame) => {
     setBusy(g.id)
     try {
@@ -391,22 +410,29 @@ function HostedGames({ list }: { list: HostedGame[] }) {
       <div style={{ ...card, gap: 0, padding: '4px 14px' }}>
         {open ? list.map((g, i) => (
           <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: g.hidden ? 0.55 : 1 }}>
-            <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+            <button
+              onClick={() => { void view(g) }} disabled={!!opening} aria-label={t('看“{name}”的记录', { name: g.playName || t('无名剧本') })}
+              style={{ flex: 1, minWidth: 0, lineHeight: 1.3, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', color: 'var(--ink)', opacity: opening === g.id ? 0.5 : 1 }}
+            >
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ ...rounded(15.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.playName || t('无名剧本')}</div>
               <div style={{ ...rounded(12, 600), color: dim(60) }}>
                 {t('{n} 人', { n: g.players })} · {new Date(g.savedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
                 {g.winner ? ` · ${g.winner === 'good' ? t('善良胜') : t('邪恶胜')}` : ` · ${t('没结束')}`}
               </div>
             </div>
+            <SFIcon name="chevron.right" size={14} weight="bold" color={dim(40)} />
+            </button>
             <button disabled={busy === g.id} onClick={() => { void toggle(g) }} style={{ ...smallPill, opacity: busy === g.id ? 0.5 : 1 }}>
               {g.hidden ? t('恢复计入') : t('不计入')}
             </button>
           </div>
         )) : null}
         <button onClick={() => setOpen(!open)} style={{ ...rounded(15, 800), padding: '12px 0', borderTop: open ? `1.5px solid ${dim(14)}` : 'none', color: 'var(--ink)' }}>
-          {open ? t('收起') : hiddenCount ? t('{n} 局，{h} 局不计入', { n: list.length, h: hiddenCount }) : t('{n} 局，点开可以设不计入', { n: list.length })}
+          {open ? t('收起') : hiddenCount ? t('{n} 局，{h} 局不计入', { n: list.length, h: hiddenCount }) : t('{n} 局，点开看记录、设不计入', { n: list.length })}
         </button>
       </div>
+      {reviewing ? <Suspense fallback={null}><ReviewView open onClose={() => setReviewing('')} gameID={reviewing} /></Suspense> : null}
     </Section>
   )
 }

@@ -55,7 +55,10 @@ export interface PostDraft {
   contact?: string
 }
 
-export interface PostAuthor { name: string; avatar?: string }
+/** 社区里的身份：站长（做这个工具的人，能设、撤管理员）、管理员；普通人不写 */
+export const COMMUNITY_ROLES = ['owner', 'admin'] as const
+export type CommunityRole = (typeof COMMUNITY_ROLES)[number]
+export interface PostAuthor { name: string; avatar?: string; role?: CommunityRole }
 /** 列表里的一条；正文太长只给开头。不带账号编号（有编号就能加好友、看到在哪个房间） */
 export interface PostSummary extends Omit<PostDraft, 'contact'> {
   id: string
@@ -64,6 +67,10 @@ export interface PostSummary extends Omit<PostDraft, 'contact'> {
   comments: number
   /** 组局报了几个人 */
   joined: number
+  /** 管理员置顶了 */
+  pinned?: true
+  /** 举报的人多先藏起来了（只有发帖的人和管理员看得到） */
+  hidden?: true
 }
 export interface PostComment {
   n: number
@@ -77,12 +84,18 @@ export interface PostComment {
   root?: number
   /** 回的是楼里的谁（直接回那一层的不写） */
   to?: string
+  /** 举报的人多先藏起来了（只有写的人和管理员看得到） */
+  hidden?: true
 }
 export interface PostDetail extends PostSummary {
   thread: PostComment[]
   mine?: true
   /** 我报名了 */
   in?: true
+  /** 我是社区管理员（站长也算） */
+  admin?: true
+  /** 我是站长 */
+  owner?: true
   /** 发帖的人和报了名的人才有 */
   contact?: string
   people?: PostAuthor[]
@@ -163,4 +176,27 @@ export function cleanPost(raw: unknown, now: number): PostDraft | { error: strin
     post.year = year
   }
   return post
+}
+
+/** 删除、封禁时写的原因最多几个字 */
+export const MAX_REASON = 100
+/** 最多置顶几个帖子 */
+export const MAX_PINS = 5
+/** 管理员能做的：ok 审核通过，remove 删掉，ban 删掉并且不让这个人再发言，unban 解封，pin / unpin 置顶；
+ *  站长还能 promote 把帖子、回复的作者设成管理员，demote 撤掉（按管理员的 key） */
+export const MOD_ACTIONS = ['ok', 'remove', 'ban', 'unban', 'pin', 'unpin', 'promote', 'demote'] as const
+export type ModAction = (typeof MOD_ACTIONS)[number]
+
+/** 管理员的“待处理”（GET /me/community/admin）。一律不带账号编号 */
+export interface ModView {
+  /** 被举报的帖子和回复；target 是帖子编号，回复是“编号#第几条” */
+  reported: { target: string; post: string; title: string; text: string; author: PostAuthor; hidden: boolean; reports: { kind: string; text: string; at: number }[] }[]
+  /** 封了的人；key 是解封用的编号 */
+  bans: { key: string; author: PostAuthor; at: number; reason: string }[]
+  /** 站长和管理员；key 是撤销用的编号 */
+  admins: { key: string; author: PostAuthor; at: number }[]
+  /** 我是站长 */
+  owner?: true
+  /** 最近的管理记录 */
+  log: { at: number; admin: string; action: ModAction; author: string; title: string; text: string; reason: string }[]
 }

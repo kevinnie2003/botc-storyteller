@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
-import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendStats, HostedGame } from './protocol'
+import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame } from './protocol'
 import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
@@ -158,6 +158,9 @@ export async function setAvatar(avatar: string | null) {
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')
 export const addFriend = (id: string) => accountAPI<FriendInfo>('/me/friends', { body: { id } })
+/** 别人在社区里点我的名字发的好友申请；同意了两边加上，忽略了不再提醒 */
+export const fetchFriendRequests = () => accountAPI<FriendRequest[]>('/me/friends/requests')
+export const answerFriendRequest = (id: string, accept: boolean) => accountAPI<{ ok: true }>(`/me/friends/requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'ignore'}`, { method: 'POST' })
 /** 邀请好友进我现在在的房间：推送到他开着通知的手机上，sent 是推到了几台（0 是他没开通知） */
 export const inviteFriend = (id: string) => accountAPI<{ sent: number }>(`/me/friends/${encodeURIComponent(id)}/invite`, { method: 'POST' })
 export const removeFriend = (id: string) => accountAPI<{ ok: true }>(`/me/friends/${encodeURIComponent(id)}/remove`, { method: 'POST' })

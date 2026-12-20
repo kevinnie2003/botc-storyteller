@@ -2,8 +2,8 @@
 // 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（online/?friend=<账号编号>，见 friendLink.ts）
 import { useEffect, useState } from 'react'
 import { DoorOpen, EyeOff, UserPlus } from 'lucide-react'
-import type { FriendInfo, FriendStats } from '../net/protocol'
-import { fetchFriends, fetchFriendStats, friendLink, inviteFriend, removeFriend, setPrivateStats, useAccount } from '../net/account'
+import type { FriendInfo, FriendRequest, FriendStats } from '../net/protocol'
+import { answerFriendRequest, fetchFriendRequests, fetchFriends, fetchFriendStats, friendLink, inviteFriend, removeFriend, setPrivateStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
@@ -117,6 +117,43 @@ export function InviteFriends({ code }: { code: string }) {
   )
 }
 
+/** 别人在社区里点我的名字发来的好友申请：同意就两边加上，忽略了不再提醒 */
+function FriendRequests() {
+  const [list, setList] = useState<FriendRequest[]>([])
+  const [busy, setBusy] = useState('')
+  useEffect(() => {
+    let alive = true
+    const load = () => fetchFriendRequests().then((l) => { if (alive) setList(l) }).catch(() => { /* 取不到就不显示 */ })
+    void load()
+    const onVisible = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible) }
+  }, [])
+  if (!list.length) return null
+  const answer = (r: FriendRequest, accept: boolean) => {
+    setBusy(r.id)
+    answerFriendRequest(r.id, accept)
+      .then(() => { setList((l) => l.filter((x) => x.id !== r.id)); if (accept) window.dispatchEvent(new Event('friends-changed')) })
+      .catch((e: Error) => showAlert({ title: t('没有处理成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .finally(() => setBusy(''))
+  }
+  return (
+    <div style={{ ...card, gap: 0, padding: '4px 14px' }}>
+      {list.map((r, i) => (
+        <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: busy === r.id ? 0.5 : 1 }}>
+          <Avatar avatar={r.avatar} name={r.name} />
+          <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+            <span style={{ ...rounded(16, 900), display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+            <span style={{ ...rounded(12, 600), display: 'block', color: dim(55) }}>{t('想加你为好友')}</span>
+          </span>
+          <button disabled={!!busy} onClick={() => answer(r, false)} style={{ ...rounded(14, 800), padding: '6px 10px', color: dim(60), flexShrink: 0 }}>{t('忽略')}</button>
+          <button disabled={!!busy} onClick={() => answer(r, true)} style={joinPill}>{t('同意')}</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** 账号页里的好友一节。onOpen：点开一个好友；onJoin：进他在的房间；inviteCode：我现在在的房间（玩家页），不在房间里的好友能邀请进来 */
 export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void; inviteCode?: string }) {
   const user = useAccount((s) => s.user)!
@@ -141,12 +178,13 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
   const add = <button style={pill} onClick={() => shareLink(user.id)}><UserPlus size={14} strokeWidth={2.4} />{t('加好友')}</button>
   return (
     <Section title={list?.length ? t('好友 {n}', { n: list.length }) : t('好友')} action={add}>
+      <FriendRequests />
       <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
         {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
           : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
             : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
-                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
+                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人，或者在社区里点别人的名字加好友。')}
               </div>
             ) : shown.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}

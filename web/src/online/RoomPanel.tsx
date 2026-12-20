@@ -195,6 +195,13 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <STSection title={t('座位')}>
               {seats.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有座位')}</div> : null}
+              {/* 谁没开通知：夜里发了信息他手机不响，叫他打开（只有说书人看得到） */}
+              {seats.some((s) => s.noPush) ? (
+                <div style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.45, display: 'flex', gap: 6 }}>
+                  <SFIcon name="bell.slash" size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  {t('{seats} 没开通知，发信息时手机不会提醒。可以让他在玩家页顶上的红色提醒里打开。', { seats: seats.flatMap((s, i) => (s.noPush ? [t('{n}号', { n: i + 1 })] : [])).join('、') })}
+                </div>
+              ) : null}
               <div data-tour="room.seats" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {seats.map((s, i) => {
                   const c = players[i]
@@ -223,6 +230,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                         <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{c?.name || t('还没分角色')}</span>
                           {changed.has(i) ? <span style={{ color: 'var(--warningRed)' }}> · {t('角色变了')}</span> : null}
+                          {s.taken && s.noPush ? <span style={{ color: 'var(--warningRed)' }}> · {t('没开通知')}</span> : null}
                         </span>
                       </button>
                       {s.taken ? (

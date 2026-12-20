@@ -41,7 +41,9 @@ import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
 import { libraryOf } from './library'
 import { communityOf, handleMyCommunity } from './community'
+import { handleOwner } from './owner'
 import { cleanEmail, emailOn, sendCode } from './email'
+import { pushToUser } from './notify'
 
 const headers = {
   'Content-Type': 'application/json',
@@ -229,6 +231,15 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       const id = typeof b.id === 'string' && b.id.length <= 80 ? b.id : ''
       return reply(id ? await accounts.addFriend(user.id, id) : { error: '格式不对' })
     }
+    // 好友申请：别人在社区里点我的名字发的（POST /me/community/<帖子>/friend）
+    if (parts[2] === 'requests') {
+      if (parts.length === 3 && method === 'GET') return json(await accounts.friendRequests(user.id))
+      const rid = parts[3] ?? ''
+      if (parts.length !== 5 || method !== 'POST' || rid.length > 40 || (parts[4] !== 'accept' && parts[4] !== 'ignore')) return json({ error: 'not found' }, 404)
+      const r = await accounts.answerFriendRequest(user.id, rid, parts[4] === 'accept')
+      if (!('error' in r) && r.friend) await pushToUser(env, accounts, r.friend.id, { zh: `${user.username} 同意了你的好友申请`, en: `${user.username} accepted your friend request` }, '/me/', 'friend') // i18n-ignore
+      return reply(r)
+    }
     const fid = decodeURIComponent(parts[2] ?? '')
     if (!fid || fid.length > 80) return json({ error: '格式不对' }, 400)
     if (parts.length === 4 && parts[3] === 'invite' && method === 'POST') {
@@ -290,6 +301,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'community') return handleMyCommunity(request, env, parts, user)
+  if (parts[1] === 'owner') return handleOwner(request, env, parts, user)
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)
     if (!b) return json({ error: '格式不对' }, 400)

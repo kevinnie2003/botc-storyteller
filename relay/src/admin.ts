@@ -16,6 +16,7 @@
 //   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
 //                      {community: true, day}      社区换成那天备份里的
 //   GET    /admin/community                          社区里被举报的；POST {action, target} 处理（community.ts，tools/community/review.mjs 用）
+//   GET    /admin/community/admins                   站长和管理员；POST {id, on, role} 设、撤，role 是 owner 设成站长（community.ts）
 //   GET    /admin/feedback                           大家对剧本库的反馈；DELETE /admin/feedback/<n> 删掉处理完的（tools/library/feedback.mjs）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
 //   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
@@ -62,7 +63,7 @@ async function findPlays(env: Env, match: (p: PlayRecord) => boolean): Promise<F
 }
 
 /** 一局记在了哪些账号上：查对照表（play_users），表里没有的（以前的）才扫全部账号 */
-async function findPlaysOf(env: Env, gameId: string): Promise<Found[]> {
+export async function findPlaysOf(env: Env, gameId: string): Promise<Found[]> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const ids = await accounts.playUsersAll(gameId)
   if (!ids.length) return findPlays(env, (p) => p.gameId === gameId)
@@ -167,6 +168,19 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       return json(out)
     }
     return json({ error: 'not found' }, 404)
+  }
+  if (parts[1] === 'community' && parts[2] === 'admins' && parts.length === 3) {
+    const db = communityOf(env)
+    let list: { id: string; role: string }[]
+    if (method === 'POST') {
+      const b = (await request.json().catch(() => null)) as { id?: unknown; on?: unknown; role?: unknown } | null
+      const id = typeof b?.id === 'string' && b.id.length <= 80 ? b.id : ''
+      if (!id || !(await accounts.userName(id))) return json({ error: '找不到这个账号' }, 400)
+      list = await db.setAdmin(id, b?.on !== false, b?.role === 'owner' ? 'owner' : 'admin')
+    } else if (method === 'GET') list = await db.admins()
+    else return json({ error: 'not found' }, 404)
+    const people = await accounts.profiles(list.map((a) => a.id))
+    return json(list.map((a) => ({ ...a, name: people[a.id]?.name ?? '' })))
   }
   if (parts[1] === 'community' && parts.length === 2) {
     if (method === 'GET') return json(await communityOf(env).reported())

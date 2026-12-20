@@ -1132,6 +1132,51 @@ describe('好友', () => {
     expect(await send('late-1')).toBe(400)
   })
 
+  it('站长后台：只有站长能用；看全站对局、开着的房间，替说书人结束、补 AI 复盘', async () => {
+    const owner = await register(uniq('站长'))
+    const host = await register(uniq('说书人'))
+    const player = await register(uniq('玩家'))
+    expect((await call('/me/owner', { token: owner.token })).status).toBe(403)
+    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, role: 'owner' } })
+    expect((await call<{ users: number }>('/me/owner', { token: owner.token })).body.users).toBeGreaterThan(0)
+    expect((await call('/me/owner', { token: host.token })).status).toBe(403)
+    // 说书人同步了一局没结束的存档、开着房间，玩家坐着
+    const save = { gameID: 'owner-1', playName: '站长帮忙的局', playersAssignedCharacters: [{ name: '小恶魔' }, { name: '洗衣妇' }], allLogs: [] }
+    expect((await call('/me/games/owner-1', { token: host.token, method: 'PUT', body: { savedAt: Date.now() - 60_000, data: JSON.stringify(save) } })).status).toBe(200)
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const h = await connect(code)
+    h.send({ type: 'hello', hostToken })
+    await h.waitFor('host')
+    h.send({ type: 'account', token: host.token, gameId: 'owner-1' })
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 1, name: '小红' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: player.token })
+    type Room = { code: string; gameId: string; uid: string; host: string; ended: unknown; seats: { name: string }[][] }
+    const rooms = async () => (await call<Room[]>('/me/owner/rooms', { token: owner.token })).body
+    await until(async () => (await rooms()).some((r) => r.code === code))
+    expect((await rooms()).find((r) => r.code === code)).toMatchObject({ gameId: 'owner-1', uid: host.user.id, host: host.user.username, ended: null })
+    // 替说书人结束：玩家进结算、战绩记上，结束了的存档存回说书人账号
+    const ended = { ...save, winner: 'evil', endedAt: Date.now() }
+    const final = { winner: 'evil', results: [true, false], recap: null, endId: 'e1', roles: [{ name: '小恶魔', evil: true }, { name: '洗衣妇', evil: false }], game: ended }
+    expect((await call('/me/owner/rooms/' + host.user.id + '/owner-1/final', { token: host.token, body: final })).status).toBe(403)
+    expect((await call('/me/owner/rooms/' + host.user.id + '/owner-1/final', { token: owner.token, body: final })).status).toBe(200)
+    expect((await p.waitFor('room', (m) => !!m.room.ended)).room.ended).toMatchObject({ winner: 'evil', gameId: 'owner-1' })
+    const one = await call<{ game: { winner?: string }; recap: unknown }>('/me/owner/games/' + host.user.id + '/owner-1', { token: owner.token })
+    expect(one.body).toMatchObject({ game: { winner: 'evil' }, recap: null })
+    const games = (await call<{ hosted: { id: string; uid: string }[]; plays: { gameId: string }[] }>('/me/owner/games', { token: owner.token })).body
+    expect(games.hosted.find((g) => g.id === 'owner-1')).toMatchObject({ uid: host.user.id })
+    expect(games.plays.find((g) => g.gameId === 'owner-1')).toBeUndefined()
+    // 补 AI 复盘：发给房间里的人，记进玩家战绩，存进说书人账号
+    const recap = { winner: '邪恶', mvp: [{ seat: 2, reason: '好' }] }
+    expect((await call<{ room?: string }>('/me/owner/games/' + host.user.id + '/owner-1/recap', { token: owner.token, body: { recap } })).body.room).toBe(code)
+    expect((await call<FinalInfo>('/me/plays/owner-1', { token: player.token })).body.recap).toMatchObject(recap)
+    expect((await call<{ recap: unknown }>('/me/owner/games/' + host.user.id + '/owner-1', { token: owner.token })).body.recap).toMatchObject(recap)
+    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+  })
+
   it('说书人换一台设备接着带：同一个账号、同一个存档才能接；原来那台断开、口令作废，玩家还在座位上', async () => {
     const host = await register(uniq('说书人'))
     const other = await register(uniq('别人'))

@@ -1003,6 +1003,20 @@ describe('房间过期', () => {
     expect(await idleHours(code)).toBe(0)
   })
 
+  it('谁没开通知只告诉说书人；玩家开了通知，说书人那边马上更新', async () => {
+    const { host, players } = await openRoom(2)
+    expect(host.room()?.seats[0].noPush).toBe(true)
+    expect(players[0].room()?.seats.some((s) => 'noPush' in s)).toBe(false)
+    const since = host.log.length
+    players[0].send({ type: 'push', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } } })
+    await host.waitFor('room', (m) => !m.room.seats[0].noPush, since)
+    expect(host.room()?.seats[0].noPush).toBeUndefined()
+    expect(host.room()?.seats[1].noPush).toBe(true)
+    const again = host.log.length
+    players[0].send({ type: 'push', sub: null })
+    await host.waitFor('room', (m) => !!m.room.seats[0].noPush, again)
+  })
+
   it('24 小时没人用就删掉，再问这个房间就说没有（说书人开房间时不再问要不要接着用）', async () => {
     const { code } = await openRoom(1)
     expect(await info(code)).toBe(200)

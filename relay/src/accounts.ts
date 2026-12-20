@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { sendPush } from './push'
 import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
@@ -108,6 +108,8 @@ const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
 /** 好友在哪个房间：入座、开房间时记下，离开座位、关房间时删掉；超过这么久没更新的当他已经不在了（房间一天没人动就删了） */
 export const PRESENCE_TTL = 12 * 60 * 60 * 1000
+/** 一个人一天最多发几个好友申请 */
+export const FRIEND_REQUESTS_PER_DAY = 20
 /** 账号上的推送订阅：半年没再存过（没再打开玩家页）就删 */
 const PUSH_TTL = 180 * 24 * 60 * 60 * 1000
 /** 一个人最多记几台设备的推送订阅 */
@@ -165,6 +167,8 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS presence (user_id TEXT PRIMARY KEY, room TEXT NOT NULL, role TEXT NOT NULL, at INTEGER NOT NULL)')
     // 账号上的推送订阅（玩家页开了通知、登录着时存）：好友邀请进房间时推给他。一个人最多记几台设备，不备份
     sql.exec('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, sub TEXT NOT NULL, at INTEGER NOT NULL)')
+    // 好友申请（社区里点名字加的）：对方同意才加上。id 只给收到的人，不是账号编号；忽略了的留着，同一个人再申请不再推送。不备份
+    sql.exec('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, at INTEGER NOT NULL, ignored INTEGER NOT NULL DEFAULT 0, UNIQUE (from_id, to_id))')
   }
 
   /** 邀请过谁、什么时候：同一个人一分钟内只能邀请一次（只记在内存里，够防连点） */
@@ -412,7 +416,40 @@ export class Accounts extends DurableObject<object> {
     for (const [a, b] of [[userId, friendId], [friendId, userId]]) {
       this.sql.exec('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, friend_id) DO UPDATE SET removed = 0', a, b, now)
     }
+    this.sql.exec('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', userId, friendId, friendId, userId)
     return this.friends(userId).find((f) => f.id === friendId) ?? { id: row.id, name: row.name, since: now }
+  }
+
+  /** 申请加好友（社区里点名字）。已经是好友的不再申请；对方也申请过我的，直接加上；申请过的不再推送 */
+  async requestFriend(fromId: string, toId: string, now = Date.now()): Promise<Result<{ state: 'sent' | 'friends' | 'added'; notify?: true }>> {
+    if (fromId === toId) return { error: '不能加自己为好友' }
+    if (!this.sql.exec('SELECT 1 FROM users WHERE id = ?', toId).toArray().length) return { error: '找不到这个账号' }
+    if (this.sql.exec('SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND removed = 0', fromId, toId).toArray().length) return { state: 'friends' }
+    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ignored = 0', toId, fromId).toArray().length) {
+      await this.addFriend(fromId, toId)
+      return { state: 'added' }
+    }
+    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?', fromId, toId).toArray().length) return { state: 'sent' }
+    if (this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND at > ?', fromId, now - DAY_MS).one().n >= FRIEND_REQUESTS_PER_DAY) return { error: '今天申请得太多了，明天再试' }
+    this.sql.exec('DELETE FROM friend_requests WHERE at < ?', now - 90 * DAY_MS)
+    this.sql.exec('INSERT INTO friend_requests (id, from_id, to_id, at) VALUES (?, ?, ?, ?)', randomToken().slice(0, 16), fromId, toId, now)
+    return { state: 'sent', notify: true }
+  }
+
+  /** 别人发给我、还没处理的好友申请（已经成了好友的不算） */
+  async friendRequests(userId: string): Promise<FriendRequest[]> {
+    return this.sql.exec<{ id: string; name: string; avatar: string | null; at: number }>(`SELECT r.id AS id, users.name AS name, users.avatar AS avatar, r.at AS at FROM friend_requests r JOIN users ON users.id = r.from_id
+      WHERE r.to_id = ? AND r.ignored = 0 AND NOT EXISTS (SELECT 1 FROM friends f WHERE f.user_id = r.to_id AND f.friend_id = r.from_id AND f.removed = 0) ORDER BY r.at DESC LIMIT 50`, userId).toArray()
+      .map((r) => ({ id: r.id, name: r.name, at: r.at, ...(r.avatar ? { avatar: r.avatar } : {}) }))
+  }
+
+  /** 同意（两边加上）或忽略好友申请 */
+  async answerFriendRequest(userId: string, requestId: string, accept: boolean): Promise<Result<{ ok: true; friend?: FriendInfo }>> {
+    const r = this.sql.exec<{ from_id: string }>('SELECT from_id FROM friend_requests WHERE id = ? AND to_id = ?', requestId, userId).toArray()[0]
+    if (!r) return { error: '这个申请已经不在了' }
+    if (!accept) { this.sql.exec('UPDATE friend_requests SET ignored = 1 WHERE id = ?', requestId); return { ok: true } }
+    const friend = await this.addFriend(userId, r.from_id)
+    return 'error' in friend ? friend : { ok: true, friend }
   }
 
   /** 删好友：两边都删，之后一起玩也不再自动加回来 */
@@ -454,6 +491,12 @@ export class Accounts extends DurableObject<object> {
   /** 说书人现在开着的房间（12 小时内记下的），没有是 null */
   async hostRoom(userId: string, now = Date.now()): Promise<string | null> {
     return this.sql.exec<{ room: string }>("SELECT room FROM presence WHERE user_id = ? AND role = 'host' AND at > ?", userId, now - PRESENCE_TTL).toArray()[0]?.room ?? null
+  }
+
+  /** 站长后台：这段时间里开着房间说书的人（房间 24 小时没人用才删，所以默认看 24 小时） */
+  async hostingNow(since = 24 * 60 * 60 * 1000, now = Date.now()): Promise<{ userId: string; room: string; at: number }[]> {
+    return this.sql.exec<{ user_id: string; room: string; at: number }>("SELECT user_id, room, at FROM presence WHERE role = 'host' AND at > ? ORDER BY at DESC", now - since).toArray()
+      .map((r) => ({ userId: r.user_id, room: r.room, at: r.at }))
   }
 
   /** 离开了这个房间（离开座位、被请出去）；已经去了别的房间的不动 */
@@ -565,6 +608,7 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', user.id, user.id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', user.id)
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', user.id)
+    this.sql.exec('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?', user.id, user.id)
     if (user.email) this.sql.exec('DELETE FROM email_codes WHERE email = ?', user.email)
     this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
     return { id: user.id }

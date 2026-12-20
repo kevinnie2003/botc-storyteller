@@ -2,7 +2,8 @@
 import { env, exports } from 'cloudflare:workers'
 import { runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { PostDetail, PostSummary } from '../../web/src/game/community'
+import type { ModView, PostDetail, PostSummary } from '../../web/src/game/community'
+import type { FriendRequest } from '../../web/src/net/protocol'
 import { POSTS_PER_DAY } from '../src/community'
 
 async function call<T = { error?: string; id: string }>(path: string, init: { method?: string; body?: unknown; token?: string } = {}) {
@@ -88,7 +89,7 @@ describe('社区', () => {
     const ids = (await list('?kind=meet')).list.map((p) => p.id)
     expect(ids.indexOf(soon)).toBeLessThan(ids.indexOf(late))
     const db = env.COMMUNITY.get(env.COMMUNITY.idFromName('global'))
-    expect((await db.list('meet', 0, Date.now() + 10 * HOUR)).list.map((p) => p.id)).not.toContain(soon)
+    expect((await db.list('meet', 0, undefined, Date.now() + 10 * HOUR)).list.map((p) => p.id)).not.toContain(soon)
     await db.tidy(Date.now() + 8 * 24 * HOUR)
     const after = (await get(soon, host.token)).body
     expect(after.contact).toBeUndefined()
@@ -160,6 +161,128 @@ describe('社区', () => {
     expect((await call('/me/community', { token: me.token, body: talk() })).body.error).toBe('你的账号不能在社区发言了')
     await admin('unban', me.user.id)
     expect((await call('/me/community', { token: me.token, body: talk() })).status).toBe(200)
+  })
+
+  it('社区管理员：看藏起来的、放出来、置顶、删回复、封禁和解封；看不到账号编号', async () => {
+    const mod = await login('小鸭鸭'), me = await login('楼主'), bad = await login('捣乱')
+    const setAdmin = (id: string, on = true) => call<{ id: string; name: string }[]>('/admin/community/admins', { token: 'test-admin', body: { id, on } })
+    expect((await call('/admin/community/admins', { body: { id: mod.user.id } })).status).not.toBe(200)
+    expect((await setAdmin(mod.user.id)).body).toContainEqual({ id: mod.user.id, role: 'admin', name: '小鸭鸭' })
+    const act = (token: string, action: string, target: string, reason = '') => call('/me/community/admin', { token, body: { action, target, reason } })
+    expect((await call('/me/community/admin', { token: me.token })).status).toBe(403)
+    expect((await act(me.token, 'remove', 'x')).body.error).toBe('你不是社区管理员')
+    expect((await call<{ admin?: true }>('/community', { token: mod.token })).body.admin).toBe(true)
+    expect((await call<{ admin?: true }>('/community', { token: me.token })).body.admin).toBeUndefined()
+
+    const id = await post(me.token, talk('要看看'))
+    for (let i = 0; i < 3; i++) await call(`/me/community/${id}/report`, { token: (await login()).token, body: { kind: 'abuse', text: '' } })
+    expect((await get(id)).status).toBe(404)
+    expect((await get(id, mod.token)).body).toMatchObject({ admin: true, hidden: true })
+    const view = await call<ModView>('/me/community/admin', { token: mod.token })
+    expect(view.body.reported.find((r) => r.target === id)).toMatchObject({ post: id, title: '要看看', author: { name: '楼主' }, hidden: true })
+    expect(JSON.stringify(view.body)).not.toContain(me.user.id)
+    await act(mod.token, 'ok', id)
+    expect((await get(id)).status).toBe(200)
+
+    await act(mod.token, 'pin', id)
+    expect((await list()).list[0]).toMatchObject({ id, pinned: true })
+    expect((await list('?kind=talk')).list.find((p) => p.id === id)?.pinned).toBe(true)
+    await act(mod.token, 'unpin', id)
+    expect((await list()).list[0]?.pinned).toBeUndefined()
+
+    const { n } = (await call<{ n: number }>(`/me/community/${id}/comments`, { token: bad.token, body: { text: '广告' } })).body
+    await act(mod.token, 'remove', `${id}#${n}`, '广告')
+    expect((await get(id)).body.thread).toEqual([])
+    const badPost = await post(bad.token, talk('又来'))
+    await act(mod.token, 'ban', badPost, '刷屏')
+    expect((await get(badPost)).status).toBe(404)
+    expect((await call('/me/community', { token: bad.token, body: talk() })).body.error).toBe('你的账号不能在社区发言了')
+    const after = (await call<ModView>('/me/community/admin', { token: mod.token })).body
+    const ban = after.bans.find((b) => b.author.name === '捣乱')
+    expect(ban).toMatchObject({ reason: '刷屏' })
+    expect(after.log.slice(0, 2)).toMatchObject([{ action: 'ban', admin: '小鸭鸭', author: '捣乱', title: '又来', reason: '刷屏' }, { action: 'remove', author: '捣乱', text: '广告', reason: '广告' }])
+    expect(JSON.stringify(after)).not.toContain(bad.user.id)
+    await act(mod.token, 'unban', ban!.key)
+    expect((await call('/me/community', { token: bad.token, body: talk() })).status).toBe(200)
+
+    const mod2 = await login('过客')
+    await setAdmin(mod2.user.id)
+    expect((await act(mod.token, 'ban', await post(mod2.token, talk()))).body.error).toBe('不能封禁管理员')
+    await setAdmin(mod2.user.id, false)
+    expect((await call('/me/community/admin', { token: mod2.token })).status).toBe(403)
+    await setAdmin(mod.user.id, false)
+  })
+
+  it('站长：设、撤管理员，能封管理员；管理员封不了站长；名字旁边写身份、不带账号编号', async () => {
+    const owner = await login('小鸭鸭'), mod = await login('过客'), plain = await login('路人')
+    const setRole = (id: string, role?: string, on = true) => call<{ id: string; role: string; name: string }[]>('/admin/community/admins', { token: 'test-admin', body: { id, on, role } })
+    expect((await setRole(owner.user.id, 'owner')).body).toContainEqual({ id: owner.user.id, role: 'owner', name: '小鸭鸭' })
+    const act = (token: string, action: string, target: string) => call<{ error?: string }>('/me/community/admin', { token, body: { action, target, reason: '' } })
+    const modPost = await post(mod.token, talk('过客的帖子'))
+    const ownerPost = await post(owner.token, talk('站长的帖子'))
+    expect((await act(owner.token, 'promote', modPost)).status).toBe(200)
+    expect((await act(owner.token, 'promote', modPost)).body.error).toBe('已经是管理员了')
+    // 名字旁边的身份
+    const page = (await list()).list
+    expect(page.find((p) => p.id === modPost)?.author).toMatchObject({ name: '过客', role: 'admin' })
+    expect(page.find((p) => p.id === ownerPost)?.author).toMatchObject({ name: '小鸭鸭', role: 'owner' })
+    expect((await get(modPost, owner.token)).body).toMatchObject({ admin: true, owner: true, author: { role: 'admin' } })
+    expect((await get(modPost, mod.token)).body.owner).toBeUndefined()
+    // 管理员不能设、撤管理员，封不了站长
+    const plainPost = await post(plain.token, talk('路人的帖子'))
+    expect((await act(mod.token, 'promote', plainPost)).body.error).toBe('只有站长能设、撤管理员')
+    expect((await act(mod.token, 'ban', ownerPost)).body.error).toBe('不能封禁管理员')
+    const view = (await call<ModView>('/me/community/admin', { token: owner.token })).body
+    expect(view.owner).toBe(true)
+    expect(view.admins.map((a) => [a.author.name, a.author.role])).toEqual([['小鸭鸭', 'owner'], ['过客', 'admin']])
+    expect(JSON.stringify(view)).not.toContain(mod.user.id)
+    expect(JSON.stringify(view)).not.toContain(owner.user.id)
+    expect((await call<ModView>('/me/community/admin', { token: mod.token })).body.owner).toBeUndefined()
+    const ownerKey = view.admins.find((a) => a.author.role === 'owner')!.key
+    expect((await act(owner.token, 'demote', ownerKey)).body.error).toBe('不能撤销站长')
+    expect((await act(owner.token, 'demote', view.admins.find((a) => a.author.name === '过客')!.key)).status).toBe(200)
+    expect((await call('/me/community/admin', { token: mod.token })).status).toBe(403)
+    expect((await call<ModView>('/me/community/admin', { token: owner.token })).body.log[0]).toMatchObject({ action: 'demote', admin: '小鸭鸭', author: '过客' })
+    // 站长能封管理员，封了就不是管理员了
+    await act(owner.token, 'promote', plainPost)
+    expect((await act(owner.token, 'ban', plainPost)).status).toBe(200)
+    expect((await call<ModView>('/me/community/admin', { token: owner.token })).body.admins.map((a) => a.author.name)).toEqual(['小鸭鸭'])
+    await setRole(owner.user.id, undefined, false)
+  })
+
+  it('在社区里加好友：发申请，对方同意才加上；忽略了的不再提醒', async () => {
+    const a = await login('甲甲'), b = await login('乙乙'), c = await login('丙丙')
+    const id = await post(a.token, talk())
+    const ask = (token: string, n?: number) => call<{ state: string; error?: string }>(`/me/community/${id}/friend`, { token, body: n === undefined ? {} : { n } })
+    const requests = async (token: string) => (await call<FriendRequest[]>('/me/friends/requests', { token })).body
+    const friends = async (token: string) => (await call<{ name: string }[]>('/me/friends', { token })).body.map((f) => f.name)
+    expect((await ask(a.token)).body.error).toBe('不能加自己为好友')
+    expect((await ask(b.token)).body.state).toBe('sent')
+    expect((await ask(b.token)).body.state).toBe('sent')
+    const got = await requests(a.token)
+    expect(got).toMatchObject([{ name: '乙乙' }])
+    expect(JSON.stringify(got)).not.toContain(b.user.id)
+    expect(await friends(a.token)).toEqual([])
+    expect((await call(`/me/friends/requests/${got[0].id}/ignore`, { token: a.token, body: {} })).status).toBe(200)
+    expect(await requests(a.token)).toEqual([])
+    expect((await ask(b.token)).body.state).toBe('sent')
+    expect(await requests(a.token)).toEqual([])
+    // 回复的人：甲申请加丙，丙同意
+    const { n } = (await call<{ n: number }>(`/me/community/${id}/comments`, { token: c.token, body: { text: '你好' } })).body
+    expect((await ask(a.token, n)).body.state).toBe('sent')
+    const [r] = await requests(c.token)
+    expect((await call(`/me/friends/requests/${r.id}/accept`, { token: b.token, body: {} })).body).toMatchObject({ error: '这个申请已经不在了' })
+    expect((await call(`/me/friends/requests/${r.id}/accept`, { token: c.token, body: {} })).status).toBe(200)
+    expect(await friends(c.token)).toEqual(['甲甲'])
+    expect(await friends(a.token)).toEqual(['丙丙'])
+    expect((await ask(a.token, n)).body.state).toBe('friends')
+    // 两个人互相申请：后申请的直接加上
+    const d = await login('丁丁')
+    const dn = (await call<{ n: number }>(`/me/community/${id}/comments`, { token: d.token, body: { text: '我也来' } })).body.n
+    expect((await ask(d.token)).body.state).toBe('sent')
+    expect((await ask(a.token, dn)).body.state).toBe('added')
+    expect((await friends(d.token))).toEqual(['甲甲'])
+    expect(await requests(a.token)).toEqual([])
   })
 
   it('发得太多、太快会拦住；翻页不重不漏', async () => {

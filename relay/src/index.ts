@@ -513,7 +513,40 @@ export class Room extends DurableObject<Env> {
     return this.setFinal(data.hostToken, body)
   }
 
-  /** 说书人换一台设备接着带（同一个账号、同一个存档）：换新口令，原来那台断开，玩家不受影响 */
+  /**
+   * 站长后台补 AI 复盘（owner.ts）：这一局结束了才收，换掉原来的（说书人或玩家生成的都换），
+   * 和说书人传的一样发给所有人、记进战绩；不写是谁生成的
+   */
+  async ownerRecap(gameId: string, body: string): Promise<string> {
+    const data = await this.load()
+    if (!data?.ended) return '游戏还没结束'
+    if (body.length > 200_000) return '复盘太大了'
+    let final: FinalInfo
+    try { final = JSON.parse((await this.ctx.storage.get<string>('final')) ?? '') as FinalInfo } catch { return '还没有复盘' }
+    if ((final.game as { gameID?: unknown } | null)?.gameID !== gameId) return '不是这一局'
+    let recap: unknown
+    try { recap = JSON.parse(body) } catch { return '格式不对' }
+    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不对'
+    if (final.recap) this.dropStaleMvp(data, final.recap, recap)
+    const { recapBy: _by, ...rest } = final
+    const next: FinalInfo = { ...rest, recap }
+    await this.ctx.storage.put('final', JSON.stringify(next))
+    const { recapBy: _was, ...ended } = data.ended
+    data.ended = { ...ended, version: (data.endedSeq = (data.endedSeq ?? data.ended.version) + 1) }
+    await this.save()
+    this.broadcastRoom(data)
+    await this.recordPlays(data, next, data.ended.results)
+    return 'ok'
+  }
+
+  /** 站长后台看一局的结算（owner.ts）：和说书人看到的房间一样（MVP、赞踩、成就统计、座位昵称），只给这一局 */
+  async ownerView(gameId: string): Promise<RoomInfo | null> {
+    const data = await this.load()
+    if (!data || (data.ended?.gameId ?? data.hostGameId) !== gameId) return null
+    return this.roomInfo(data)
+  }
+
+    /** 说书人换一台设备接着带（同一个账号、同一个存档）：换新口令，原来那台断开，玩家不受影响 */
   async takeHost(userId: string, gameId: string): Promise<TakenRoom | null> {
     const room = await this.hostedBy(userId)
     const data = this.data
@@ -819,7 +852,9 @@ export class Room extends DurableObject<Env> {
       seats: data.seats.map((s, i) => {
         const ps = peopleOf(s)
         const avatar = ps.find((p) => p.avatar)?.avatar
-        return { taken: s.token !== null, name: seatNameOf(s), online: online.has(i), ...(avatar ? { avatar } : {}), ...(ps.length > 1 ? { names: ps.map((p) => p.name) } : {}) }
+        // 没开通知（手机上没给权限、iPhone 没加到主屏幕）：只给说书人看，见 broadcastRoom（2026-12-20 用户要的）
+        const noPush = s.token !== null && ps.some((p) => !p.push)
+        return { taken: s.token !== null, name: seatNameOf(s), online: online.has(i), ...(avatar ? { avatar } : {}), ...(ps.length > 1 ? { names: ps.map((p) => p.name) } : {}), ...(noPush ? { noPush } : {}) }
       }),
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id) })),
       watchGrimoire: !!data.watchGrimoire,
@@ -899,8 +934,9 @@ export class Room extends DurableObject<Env> {
     // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
     // 旁观的人名单、成就统计只给说书人；赞踩在说书人公布以后才给大家看
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
-    const pub: RoomInfo = { ...room, ended, spectators: undefined }
-    const hidden: RoomInfo = { ...pub, seats: room.seats.map((s) => ({ ...s, online: s.taken })) }
+    const seats = room.seats.map(({ noPush: _, ...s }) => s)
+    const pub: RoomInfo = { ...room, ended, spectators: undefined, seats }
+    const hidden: RoomInfo = { ...pub, seats: seats.map((s) => ({ ...s, online: s.taken })) }
     // 旁观的人看得到还有谁在旁观、在不在线（2026-12-18）；玩家在不在线照样看不到
     const watcher: RoomInfo = { ...hidden, spectators: room.spectators }
     for (const ws of this.sockets(except)) {
@@ -913,7 +949,8 @@ export class Room extends DurableObject<Env> {
   private publicRoom(data: RoomData, hide: boolean): RoomInfo {
     const room = this.roomInfo(data)
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
-    return { ...room, ended, spectators: undefined, ...(hide ? { seats: room.seats.map((s) => ({ ...s, online: s.taken })) } : {}) }
+    const seats = room.seats.map(({ noPush: _, ...s }) => s)
+    return { ...room, ended, spectators: undefined, seats: hide ? seats.map((s) => ({ ...s, online: s.taken })) : seats }
   }
 
   /** 某个座位所在的群（说书人是 -1，收到全部） */
@@ -1153,6 +1190,7 @@ export class Room extends DurableObject<Env> {
           if (gone && p.push?.endpoint === sub.endpoint) {
             delete p.push
             await this.save()
+            this.broadcastRoom(data)
           }
         })
         .catch((e) => console.log('push failed', String(e)))
@@ -1466,9 +1504,12 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player') return
         const me = this.personOf(data, who)
         if (!me) return
+        const had = !!me.push
         if (sub && pushAllowed(sub)) me.push = keepSub(sub)
         else delete me.push
         await this.save(false)
+        // 开没开通知变了：说书人的联机面板跟着变
+        if (had !== !!me.push) this.broadcastRoom(data)
         return
       }
 

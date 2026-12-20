@@ -248,6 +248,8 @@ export default {
   '空座位': 'Empty seat',
   '还没分角色': 'No character yet',
   '角色变了': 'Character changed',
+  '没开通知': 'Notifications off',
+  '{seats} 没开通知，发信息时手机不会提醒。可以让他在玩家页顶上的红色提醒里打开。': '{seats}: notifications are off, so their phone will not alert them when you send something. They can turn them on from the red banner at the top of the player page.',
   '私聊': 'Chat',
   '这个玩家要重新选座位。坐错位置时用。': 'They will need to pick a seat again. Use this if someone sat in the wrong seat.',
   '移除': 'Remove',

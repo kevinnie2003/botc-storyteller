@@ -1,7 +1,7 @@
 // 社区帖子里共用的几块：类别标签、组局的时间地点、一局的结果、剧本，首页、列表和帖子页都用
 import { useEffect, useState } from 'react'
 import { LazyAvatar } from '../account/LazyAvatar'
-import { POST_KINDS, type GameCard, type MeetInfo, type PostAuthor, type PostKind, type PostSummary } from '../game/community'
+import { POST_KINDS, type CommunityRole, type GameCard, type MeetInfo, type PostAuthor, type PostKind, type PostSummary } from '../game/community'
 import { reviewOpen } from '../account/yearReviewOpen'
 import type { LibraryEntry } from '../game/scriptLibrary'
 import { teamInk } from '../game/teams'
@@ -25,16 +25,33 @@ export const tint = (color: string) => `color-mix(in srgb, ${color} 14%, var(--p
 export const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 export const clamp = (lines: number): React.CSSProperties => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' })
 
+/** 置顶这类灰色小标；red 是已隐藏这类要注意的 */
+export function GreyTag({ icon, text, red = false }: { icon?: string; text: string; red?: boolean }) {
+  return <span style={{ ...rounded(12, 800), flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 7px', borderRadius: 8, background: red ? 'color-mix(in srgb, var(--warningRed) 12%, var(--paper))' : 'var(--panel2)', color: red ? 'var(--warningRed)' : 'var(--muted)' }}>{icon ? <SFIcon name={icon} size={11} weight="bold" /> : null}{text}</span>
+}
+
 export function KindTag({ kind }: { kind: PostKind }) {
   const k = KINDS[kind]
   return <span style={{ ...rounded(12, 800), flexShrink: 0, padding: '3px 8px', borderRadius: 8, color: k.color, background: tint(k.color) }}>{k.name}</span>
 }
 
-export function Byline({ author, at, size = 26, children }: { author: PostAuthor; at: number; size?: number; children?: React.ReactNode }) {
+/** 写的人和时间。onName：点头像、名字（帖子页里点了加好友） */
+/** 名字旁边的站长、管理员 */
+export function RoleBadge({ role }: { role?: CommunityRole }) {
+  if (!role) return null
+  const owner = role === 'owner'
+  return (
+    <span style={{ ...rounded(11.5, 800), padding: owner ? '2px 7px' : '2px 7px 2px 5px', borderRadius: 7, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3, background: owner ? 'var(--ink)' : 'var(--panel2)', color: owner ? 'var(--paper)' : 'var(--ink)' }}>
+      {owner ? null : <SFIcon name="checkmark.shield" size={12} />}{owner ? t('站长') : t('管理员')}
+    </span>
+  )
+}
+
+export function Byline({ author, at, size = 26, onName, children }: { author: PostAuthor; at: number; size?: number; onName?: (e: React.MouseEvent<HTMLElement>) => void; children?: React.ReactNode }) {
+  const who = <><LazyAvatar avatar={author.avatar} name={author.name} size={size} /><span style={{ ...rounded(14, 800), ...oneLine }}>{author.name}</span><RoleBadge role={author.role} /></>
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-      <LazyAvatar avatar={author.avatar} name={author.name} size={size} />
-      <span style={{ ...rounded(14, 800), ...oneLine }}>{author.name}</span>
+      {onName ? <button onClick={onName} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, color: 'var(--ink)', padding: 0 }}>{who}</button> : who}
       <span style={{ ...rounded(13, 600), color: 'var(--muted)', flexShrink: 0 }}>{listTimeText(at)}</span>
       <span style={{ flex: 1 }} />{children}
     </span>

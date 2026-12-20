@@ -2,7 +2,7 @@
 import { game, setGame } from '../game/store'
 import { makeLog } from '../game/log'
 import { archiveSave, makeSaveData, recapLoad, saveLastGame } from '../game/persistence'
-import { isEvil, trueRoleName } from '../game/rules'
+import { resultsOf, rolesOf } from '../game/seatRoles'
 import type { RecapData } from '../ai/RecapPoster'
 import type { RoomInfo, SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
@@ -15,23 +15,10 @@ import { settings } from '../settings/store'
 export const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
 
 /** 每个座位赢没赢（谁算邪恶见 game/rules.ts 的 isEvil） */
-export function seatResults(winner: Winner): boolean[] {
-  return seatRoles().map((r) => r.evil === (winner === 'evil'))
-}
+export const seatResults = (winner: Winner): boolean[] => resultsOf(seatRoles(), winner)
 
 /** 每个座位的真实身份和阵营：登录了账号的玩家，记进他的战绩 */
-export function seatRoles(): SeatRole[] {
-  const s = game()
-  const names = new Set([...s.playableCharacters, ...s.travelers, ...s.characters].map((c) => c.name).filter(Boolean))
-  const all = [...s.playableCharacters, ...s.travelers, ...s.characters]
-  const held = new Set(s.playersAssignedCharacters.map((c) => c?.name).filter(Boolean))
-  return s.playersAssignedCharacters.map((c, i) => {
-    const name = trueRoleName(c, s.playersStates[i], names, held)
-    // 挂着“是酒鬼”：类型和图标用剧本里酒鬼的，不用手上那张镇民牌的
-    const real = name === c.name ? c : all.find((x) => x.name === name) ?? c
-    return { name, evil: isEvil(c, s.playersStates[i], real.team), team: real.team, icon: real.imageURL }
-  })
-}
+export const seatRoles = (): SeatRole[] => rolesOf(game())
 
 /** 齿轮面板里的“结束游戏”：先确认，再选胜利方 */
 export function confirmEndGame() {

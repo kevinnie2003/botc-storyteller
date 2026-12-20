@@ -1,5 +1,5 @@
 // 主网站的“我的”：账号、战绩和成就的摘要、好友、说书记录、新手教程、设置。点开的战绩、成就、好友、一局盖在上面，左上角返回
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { DeleteAccount, Profile, StoredNote } from '../account/AccountView'
 import { FriendPage, FriendsSection } from '../account/Friends'
 import { LoginOptions } from '../account/EmailLogin'
@@ -26,6 +26,10 @@ import { SFIcon } from '../ui/SFIcon'
 import { useCanInstall } from './InstallTip'
 import { OPEN_INSTALL } from './install'
 import { joinOnline, resumeGame } from './launch'
+import { isOwner } from '../net/owner'
+
+// 站长后台：只有站长用，用到时才下载
+const OwnerPage = lazy(() => import('./OwnerPage').then((m) => ({ default: m.OwnerPage })))
 
 /** 说书记录里打开一局：记成最近的一局，到魔典里接着带、看复盘 */
 async function openGame(id: string) {
@@ -46,7 +50,14 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const [friend, setFriend] = useState<FriendInfo | null>(null)
   const canInstall = useCanInstall()
   const [archive, setArchive] = useState(startRecords)
-  const covered = !!user && (stats || !!play || !!badges || !!friend)
+  const [owner, setOwner] = useState(false)
+  const [backstage, setBackstage] = useState(false)
+  const uid = user?.id
+  useEffect(() => {
+    setOwner(false)
+    if (uid) void isOwner(uid).then(setOwner)
+  }, [uid])
+  const covered = !!user && (stats || !!play || !!badges || !!friend || backstage)
   const side = compact ? 18 : 28
   const layer = (hidden: boolean, body: React.ReactNode) => (
     <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 760, margin: '0 auto', boxSizing: 'border-box', padding: `${compact ? 12 : 24}px ${side}px 0`, display: hidden ? 'none' : 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>{body}</div>
@@ -71,6 +82,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const records = (
     <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('带过的局：继续、复盘、导出')} onClick={() => setArchive(true)} />
       <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('规则、怎么用三叉戟联机、怎么带局')} onClick={startAnyTutorial} />
+      {owner ? <HomeRow icon="checkmark.shield" title={t('站长后台')} sub={t('全站对局、替说书人结算、补 AI 复盘、数据和反馈')} onClick={() => setBackstage(true)} /> : null}
       {canInstall ? <HomeRow icon="plus.app" title={t('添加到主屏幕')} sub={t('像 app 一样打开，能收提醒')} onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL))} /> : null}
     </HomeRows>
   )
@@ -91,6 +103,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
       {user && friend ? layer(!!badges, <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={joinOnline} onAchievements={setBadges} />) : null}
       {user && badges ? layer(!!play, <AchievementsPage list={badges} onBack={() => setBadges(null)} />) : null}
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
+      {user && owner && backstage ? layer(false, <Suspense fallback={null}><OwnerPage onBack={() => setBackstage(false)} /></Suspense>) : null}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
         {compact || !user ? (
           <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings />{foot}</div>

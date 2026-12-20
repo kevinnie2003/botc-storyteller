@@ -170,6 +170,8 @@ export interface SeatInfo {
    * 只有一个人时没有；name 是合起来的（“小明、小红”），显示用 name 就行
    */
   names?: string[]
+  /** 坐在这里的人（两个人坐一起时其中一个）没开通知：只有说书人收到（2026-12-20 用户要的） */
+  noPush?: true
 }
 
 export type Winner = 'good' | 'evil'
@@ -333,6 +335,9 @@ export interface FriendInfo {
   /** 现在在哪个房间（入座、开房间时记下，12 小时内的），能直接进 */
   room?: { code: string; role: 'host' | 'player'; at: number }
 }
+
+/** 别人发给我的好友申请（GET /me/friends/requests）。id 是这个申请的编号，不是账号编号 */
+export interface FriendRequest { id: string; name: string; avatar?: string; at: number }
 
 /** 好友的战绩（GET /me/friends/<id>/plays） */
 export interface FriendStats { name: string; plays: PlayRecord[]; hosted: HostedGame[] }
