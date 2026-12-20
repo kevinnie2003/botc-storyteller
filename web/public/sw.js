@@ -7,7 +7,7 @@ const SHELL_CACHE = 'home-shell-v1'
 const ICON_CACHE = 'st-icons-v1'
 const SCOPE = self.registration.scope
 /** 主网站自己的几个网址，都是同一个 index.html */
-const PAGES = ['', 'library/', 'community/', 'me/'].map((p) => new URL(p, SCOPE).pathname)
+const PAGES = ['', 'library/', 'community/', 'me/', 'rules/'].map((p) => new URL(p, SCOPE).pathname)
 const ASSETS = new URL('./assets/', SCOPE).href
 /** 按网址找，不看 Vary（有的服务器写 Vary: Origin，脚本请求带了 Origin 就对不上） */
 const MATCH = { ignoreVary: true }

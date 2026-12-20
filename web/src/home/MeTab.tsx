@@ -1,5 +1,5 @@
 // 主网站的“我的”：账号、战绩和成就的摘要、好友、说书记录、新手教程、设置。点开的战绩、成就、好友、一局盖在上面，左上角返回
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DeleteAccount, Profile, StoredNote } from '../account/AccountView'
 import { FriendPage, FriendsSection } from '../account/Friends'
 import { LoginOptions } from '../account/EmailLogin'
@@ -7,15 +7,18 @@ import { PlayDetail } from '../account/PlayDetail'
 import { AchievementsPage, StatsSummary, StatsView, type OpenPlay } from '../account/StatsView'
 import { YearReviewEntry } from '../account/YearReviewEntry'
 import type { Achievement } from '../account/achievements'
-import { savedLang, setLang, t, type Lang } from '../i18n'
-import { accountAvailable, useAccount } from '../net/account'
+import { lang as uiLang, savedLang, setLang, t, type Lang } from '../i18n'
+import { accountAPI, accountAvailable, accountToken, useAccount } from '../net/account'
+import { askPermission, getSubscription, isIOS, pushState, type PushState } from '../net/push'
+import { ONLINE } from '../site'
+import { showAlert } from '../ui/Alert'
 import type { FriendInfo } from '../net/protocol'
 import { archiveLoad, saveLastGame } from '../game/persistence'
 import { ArchiveView } from '../settings/ArchiveView'
 import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { SettingsView } from '../settings/SettingsView'
 import { useSettings } from '../settings/store'
-import { startTutorial } from '../tutorial/ask'
+import { startAnyTutorial } from '../tutorial/ask'
 import { useCompact } from '../ui/compact'
 import { HomeCard, HomeRow, HomeRows } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
@@ -67,7 +70,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const friends = user ? <FriendsSection onOpen={setFriend} onJoin={joinOnline} /> : null
   const records = (
     <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('带过的局：继续、复盘、导出')} onClick={() => setArchive(true)} />
-      <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('学会带一局')} onClick={startTutorial} />
+      <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('规则、怎么用三叉戟联机、怎么带局')} onClick={startAnyTutorial} />
       {canInstall ? <HomeRow icon="plus.app" title={t('添加到主屏幕')} sub={t('像 app 一样打开，能收提醒')} onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL))} /> : null}
     </HomeRows>
   )
@@ -126,6 +129,7 @@ function Settings() {
           full options={[['light', t('浅色')], ['dark', t('深色')], ['game', t('跟随昼夜')]]} value={appearance} onChange={(v) => set('appearance', v)}
         />
       </SetRow>
+      <NotifyRow />
       <SetRow title={t('说书设置')} hint={t('魔典座位、带局习惯、AI')} chevron onClick={() => setAll(true)} />
       <SettingsView inMe open={all} onClose={() => setAll(false)} />
       {/* 中英都写，看不懂当前语言的人也找得到 */}
@@ -134,4 +138,49 @@ function Settings() {
       } />
     </SetGroup>
   )
+}
+
+/**
+ * 通知：权限整个网站一份，以前只在房间里问（玩家页的红色提醒、说书人的联机面板）。
+ * 这里也能开；登录着的话顺便用玩家页的订阅存到账号上，好友邀请、年度总结推得到（和 net/player.ts 的 syncAccountPush 一样）
+ */
+function NotifyRow() {
+  const [state, setState] = useState<PushState>(pushState)
+  useEffect(() => {
+    const check = () => setState(pushState())
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [])
+  const detail = {
+    granted: t('已开启'), default: t('未开启'), denied: t('已关闭'), 'ios-install': t('先添加到主屏幕'), unsupported: t('不支持'),
+  }[state]
+  const saveToAccount = async () => {
+    if (!accountToken()) return
+    try {
+      const sub = await getSubscription(ONLINE)
+      if (sub) await accountAPI('/me/push', { body: { sub: { ...sub, lang: uiLang } } })
+    } catch { /* 进房间时还会再存 */ }
+  }
+  const onClick = async () => {
+    if (state === 'default') {
+      const next = await askPermission()
+      setState(next)
+      if (next === 'granted') void saveToAccount()
+      return
+    }
+    if (state === 'ios-install') { window.dispatchEvent(new Event(OPEN_INSTALL)); return }
+    if (state === 'granted') {
+      void saveToAccount()
+      showAlert({ title: t('通知已开启'), message: t('说书人找你、有人私信、好友邀请你进房间时，手机会弹提醒。想关掉的话，在系统设置里关这个 app 的通知。'), buttons: [{ label: t('好') }] })
+      return
+    }
+    showAlert({
+      title: state === 'denied' ? t('通知被关掉了') : t('这个浏览器收不到通知'),
+      message: state === 'denied'
+        ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。')
+        : t('换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。'),
+      buttons: [{ label: t('好') }],
+    })
+  }
+  return <SetRow title={t('通知')} hint={t('说书人找你、私信、好友邀请')} detail={detail} chevron onClick={() => void onClick()} />
 }

@@ -59,7 +59,7 @@ function woff2Only(): Plugin {
 }
 
 /** 主网站的几块各有自己的网址（src/home/HomeApp.tsx 的 PATHS），都是同一个 index.html */
-const HOME_PAGES = ['library', 'community', 'me']
+const HOME_PAGES = ['library', 'community', 'me', 'rules']
 
 /** 打包完补两样东西：Cloudflare 的响应头、主网站几个网址的 html。页面的位置在 src/site.ts */
 const BASE = process.env.BASE_PATH || '/'

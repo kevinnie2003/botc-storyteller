@@ -10,7 +10,7 @@ import { relayURL } from '../net/relay'
 import { myRoom } from '../net/roomState'
 import { LibraryCover } from '../screens/LibraryCover'
 import { APP_ICON, HOME, MAKER, ONLINE } from '../site'
-import { startTutorial } from '../tutorial/ask'
+import { openRules, startPlayerTutorial, startTutorial } from '../tutorial/ask'
 import { AccentButton } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -97,7 +97,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
     </NightCard>
   )
   const player = (
-    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('房间号问说书人要')}>
+    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('房间号问说书人要')} right={<NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
       {roomRow}
       {noRelay}
       <CodeBoxes button={t('进房间')} onJoin={joinOnline} />
@@ -191,7 +191,8 @@ function Tools({ onImage, onRecords }: { onImage: () => void; onRecords: () => v
     { go: () => { location.href = MAKER }, icon: 'pencil', title: t('剧本工坊'), sub: t('做剧本、出图') },
     { go: onImage, icon: 'photo', title: t('图片生成剧本'), sub: t('拍一张剧本图') },
     { go: onRecords, icon: 'list.bullet.clipboard', title: t('说书记录'), sub: t('继续、复盘') },
-    { go: startTutorial, icon: 'questionmark.circle', title: t('新手教程'), sub: t('学会带一局') },
+    { go: openRules, icon: 'questionmark.circle', title: t('新手规则'), sub: t('第一次玩看这里') },
+    { go: startTutorial, icon: 'play.fill', title: t('说书人教程'), sub: t('学会带一局') },
   ]
   return (
     <Panel>

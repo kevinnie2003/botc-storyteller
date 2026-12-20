@@ -8,6 +8,7 @@ import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
 import { accountAPI, accountToken, useAccount } from './account'
+import { isPlayerDemo, PLAYER_DEMO_CODE, startPlayerDemo } from './playerDemo'
 
 interface PlayerState {
   code: string
@@ -101,7 +102,8 @@ function writeLastSeat(code: string, seat: number) {
 export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, error: '', sending: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
-let socket: RoomSocket | null = null
+/** 真的房间连中转；新手教程的演示房间（playerDemo.ts）在本机模拟，有一样的 send / stop */
+let socket: Pick<RoomSocket, 'send' | 'stop'> & { expectReply?: RoomSocket['expectReply'] } | null = null
 let seatToken = ''
 let watchToken = ''
 /** 刚空出来的座位、刚才旁观用的口令：网不好时“离开”可能没送到，入座、旁观时再带给中转清一次 */
@@ -175,7 +177,8 @@ function onMessage(msg: ServerMessage) {
       set({ room: msg.room, ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null) })
       noteRoom(msg.room.code, !!msg.room.ended)
       if (msg.room.icons) void loadIcons(msg.room.code, msg.room.icons)
-      if (msg.room.ended) void loadFinal(msg.room.code, msg.room.ended.version)
+      // 演示房间没有复盘可取
+      if (msg.room.ended && msg.room.code !== PLAYER_DEMO_CODE) void loadFinal(msg.room.code, msg.room.ended.version)
       else if (usePlayer.getState().final) {
         // 说书人开了新的一局（沿用这个房间）
         finalVersion = 0
@@ -280,7 +283,7 @@ export function joinRoom(code: string) {
   forgetIcons()
   clearOutbox()
   set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, error: '' })
-  socket = new RoomSocket(
+  socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
     () => (seatToken ? { type: 'hello', seatToken } : watchToken ? { type: 'hello', watchToken } : { type: 'hello' }),
     onMessage,
@@ -449,7 +452,7 @@ function sendSure(key: string, msg: ClientMessage): boolean {
   outbox.set(key, msg)
   if (msg.type === 'whisper') syncSending()
   const ok = !!socket?.send(msg)
-  if (ok) socket?.expectReply()
+  if (ok) socket?.expectReply?.()
   return ok
 }
 function clearOutbox() {

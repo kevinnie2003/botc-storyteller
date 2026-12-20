@@ -10,6 +10,8 @@ export const GRIMOIRE = `${base}grimoire/`
 export const ONLINE = `${base}online/`
 /** 剧本工坊，带斜杠 */
 export const MAKER = `${base}maker/`
+/** 血染钟楼新手规则（主网站里的一页），带斜杠 */
+export const RULES = `${base}rules/`
 
 /** 分享图底下写的网址 */
 export const SITE = 'tridentbotc.com'

@@ -1,7 +1,7 @@
 // 主网站：首页、剧本（剧本库）、社区、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
 // 全站只有这一个首页：说书人从这里选剧本开局、看说书记录，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AccountChip } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
 import { takeReviewLink, YearReviewHost } from '../account/yearReviewOpen'
@@ -10,7 +10,7 @@ import { playInGrimoire } from '../game/handoff'
 import { accountAvailable, useAccount } from '../net/account'
 import { linkedScript } from '../net/library'
 import { isDarkNow, useSettings } from '../settings/store'
-import { APP_ICON, HOME, MAKER } from '../site'
+import { APP_ICON, HOME, MAKER, RULES } from '../site'
 import { AlertHost } from '../ui/Alert'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -23,10 +23,12 @@ import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
 import { OPEN_IMPORT } from '../ai/openPick'
+import { OPEN_RULES } from '../tutorial/ask'
 
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
 const CommunityTab = lazy(() => import('./CommunityTab').then((m) => ({ default: m.CommunityTab })))
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
+const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
 export type Tab = 'home' | 'library' | 'community' | 'me'
 /** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */
@@ -46,6 +48,8 @@ const NAV: { tab?: Tab; href?: string; title: string }[] = [
 const mq = window.matchMedia('(max-width: 939px), (max-height: 499px)')
 const useNarrow = () => useSyncExternalStore((cb) => { mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }, () => mq.matches)
 
+/** 新手规则（/rules/）不是一栏，盖在上面；关掉回到打开它的那一栏 */
+const rulesNow = () => location.pathname.replace(/\/$/, '') === RULES.replace(/\/$/, '')
 const tabNow = (): Tab => TABS.find((x) => PATHS[x.id].replace(/\/$/, '') === location.pathname.replace(/\/$/, ''))?.id ?? 'home'
 
 export function HomeApp() {
@@ -61,6 +65,14 @@ export function HomeApp() {
   const [records, setRecords] = useState(0)
 
   const [community, setCommunity] = useState({ openId: '', key: 0 })
+  const [rules, setRules] = useState(rulesNow)
+  // 在这一页里点开的才能按返回键回去；直接打开 /rules/ 的关掉时换成首页
+  const rulesPushed = useRef(false)
+  const openRules = () => { if (rulesNow()) return; history.pushState(null, '', RULES); rulesPushed.current = true; setRules(true) }
+  const closeRules = () => {
+    if (rulesPushed.current) { rulesPushed.current = false; history.back(); return }
+    history.replaceState(null, '', PATHS[tab]); setRules(false)
+  }
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
   const show = (next: Tab) => { setTab(next); setSeen((l) => (l.includes(next) ? l : [...l, next])) }
@@ -83,10 +95,14 @@ export function HomeApp() {
     show('library')
   }
   useEffect(() => {
-    const back = () => show(tabNow())
+    const back = () => { setRules(rulesNow()); if (!rulesNow()) { rulesPushed.current = false; show(tabNow()) } }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
+  useEffect(() => {
+    window.addEventListener(OPEN_RULES, openRules)
+    return () => window.removeEventListener(OPEN_RULES, openRules)
+  })
   // 打开的是别人的好友链接、年度总结的推送通知（都在“我的”）
   useEffect(() => { takeFriendLink(); takeReviewLink() }, [])
   // 图片生成好了剧本，点通知上的“查看”
@@ -107,7 +123,7 @@ export function HomeApp() {
   ) : <AccountChip onOpen={() => go('me')} />
 
   const page = (id: Tab, body: React.ReactNode) => (seen.includes(id) ? (
-    <div key={id} style={{ flex: 1, minHeight: 0, display: tab === id ? 'flex' : 'none', flexDirection: 'column' }}>
+    <div key={id} style={{ flex: 1, minHeight: 0, display: tab === id && !(rules && !narrow) ? 'flex' : 'none', flexDirection: 'column' }}>
       <Suspense fallback={<div style={{ ...rounded(15, 700), color: 'var(--muted)', margin: 'auto' }}>{t('正在读取…')}</div>}>{body}</Suspense>
     </div>
   ) : null)
@@ -131,6 +147,11 @@ export function HomeApp() {
       {page('community', <CommunityTab key={community.key} openId={community.openId} onScript={openLibrary} onLogin={() => go('me')} />)}
       {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}
       {narrow ? <TabBar tab={tab} onGo={go} /> : null}
+      {rules ? (
+        <div style={narrow ? { position: 'fixed', inset: 0, zIndex: 50 } : { flex: 1, minHeight: 0, position: 'relative' }}>
+          <Suspense fallback={null}><RulesPage onClose={closeRules} overlay={narrow} /></Suspense>
+        </div>
+      ) : null}
       <ImageScript open={image} onOpen={() => setImage(true)} onClose={() => setImage(false)} onLogin={() => go('me')} />
       <InstallTip auto={tab === 'home'} />
       <YearReviewHost />

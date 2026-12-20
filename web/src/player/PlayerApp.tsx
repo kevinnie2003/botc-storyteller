@@ -4,6 +4,7 @@ import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { CODE_LENGTH, normalizeCode, type GrimoireInfo, type GroupInfo, type GrimoireReminder, type RoomMessage, type ScriptCharacter, type WatchMessage } from '../net/protocol'
+import { isPlayerDemo, PLAYER_DEMO_CODE } from '../net/playerDemo'
 import { ackMessage, askGroup, changeSeat, clearGroupAsk, seenMessage, claimSeat, joinRoom, leaveRoom, moveToRoom, rateHost, replyMessage, respondMessage, savedPlayerRoom, savedWatching, sayInGroup, sayToWatchers, sendAchievements, sendWhisper, stopWatching, syncAccountPush, syncPush, usePlayer, voteMvp, watchRoom } from '../net/player'
 import { ConfirmButton, MvpCard } from '../online/MvpCard'
 import { CHOOSE_TEAMS, chooseResult, chooseTeamLabel, chooseWhat, isTextChoose } from '../net/choose'
@@ -116,6 +117,8 @@ const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.Spec
 const SpectatorLog = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorLog })))
 const CharacterInfosPage = lazy(() => loadCharacterInfos().then((m) => ({ default: m.CharacterInfosPage })))
 const SeatNotes = lazy(() => import('./SeatNotes').then((m) => ({ default: m.SeatNotes })))
+const PlayerTour = lazy(() => import('./PlayerTour').then((m) => ({ default: m.PlayerTour })))
+const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
 let prefetched = false
 function prefetchEnd() {
@@ -220,6 +223,8 @@ export function PlayerApp() {
   // 打开时：网址里带了房间号（带房间号的链接、好友邀请的通知）就进那个房间，否则回到上次的房间。
   // 还坐在别的房间里的先回那个房间、问一下，免得误点通知就丢了座位
   useEffect(() => {
+    // 新手教程：进本机模拟的演示房间（main.tsx 已经把 localStorage 换成了内存里的一份）
+    if (isPlayerDemo()) { joinRoom(PLAYER_DEMO_CODE); return }
     const url = new URL(location.href)
     const fromURL = normalizeCode(url.searchParams.get('room') ?? '')
     // 用过就从网址里去掉，免得离开那个房间后一刷新又进去了
@@ -247,6 +252,7 @@ export function PlayerApp() {
     <>
       {!code ? <BackHome /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
+      {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
       <YearReviewHost />
       <AlertHost />
       <UpdateBanner />
@@ -350,7 +356,7 @@ function SeatScreen() {
         <div style={{ ...rounded(16, 600), opacity: 0.7, textAlign: 'center', marginTop: 40 }}>{t('正在进入房间…')}</div>
       ) : (
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div data-tour="seat-name" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>{t('你的昵称（必填）')}</div>
             <PlainTextArea singleLine value={name} onChange={setName} maxLength={12} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()} placeholder={t('大家都认得的名字')} style={field} />
             <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('其他玩家选人时会看到“几号 · 昵称”')}</div>
@@ -365,7 +371,7 @@ function SeatScreen() {
           {room.seats.length === 0 ? (
             <div style={{ ...rounded(15, 600), opacity: 0.7 }}>{t('说书人还没定人数，请稍等')}</div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 10 }}>
+            <div data-tour="seat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 10 }}>
               {room.seats.map((s, i) => {
                 // 昵称和你一样、那台手机又不在线：是你自己的座位，可以坐回去（比如从 Safari 换到主屏幕）。
                 // 两个人坐一起时看不出谁在线，昵称对上就让点，中转再认
@@ -696,6 +702,13 @@ function SeatedScreen() {
   const [showNotes, setShowNotes] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   const [showIntro, setShowIntro] = useState(false)
+  const [showRules, setShowRules] = useState(false)
+  // 第一次入座弹出的使用说明里点了“新手规则”
+  useEffect(() => {
+    const open = () => setShowRules(true)
+    window.addEventListener(OPEN_PLAYER_RULES, open)
+    return () => window.removeEventListener(OPEN_PLAYER_RULES, open)
+  }, [])
   const accountName = usePlayer((s) => s.accountName)
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const [showGroup, setShowGroup] = useState(false)
@@ -747,7 +760,7 @@ function SeatedScreen() {
         {ended ? <ExitRoomButton /> : null}
       </div>
       {/* 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看 */}
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
         <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.2" size={18} /><span>{t('玩家')}</span>
         </button>
@@ -768,26 +781,28 @@ function SeatedScreen() {
 
       {!ended ? <TimerBar /> : null}
       {!pending && !ended ? parkedMessages.map((m) => <ParkedBar key={m.id} m={m} onOpen={() => setParked((v) => v.filter((x) => x !== m.id))} />) : null}
-      {!pending && !ended ? <FirstHint /> : null}
-      {!pending && !ended ? <PushPrompt /> : null}
+      {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
+      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
+      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {!pending ? <NextRoomBar /> : null}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
       {/* 群聊按钮人人都有，没被拉群的点进去是空的：免得有群聊按钮的人（比如邪恶阵营）被人看出来 */}
       {!pending && !ended ? (
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-          <button style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => setShowWhisper(true)}>
+        <div data-tour="player-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <button data-tour="whisper-button" style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => setShowWhisper(true)}>
             {t('私信说书人')}<CountDot n={unreadSent} />
           </button>
           <GroupButton onClick={() => setShowGroup(true)} />
-          <button style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
+          <button data-tour="notes-button" style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
         </div>
       ) : null}
       {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
-      {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} /> : null}
+      {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} onRules={() => { setShowIntro(false); setShowRules(true) }} /> : null}
+      {showRules ? <Suspense fallback={null}><RulesPage overlay onClose={() => setShowRules(false)} /></Suspense> : null}
       {showGroup ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
@@ -808,6 +823,9 @@ function SeatedScreen() {
             </STChoice>
             <STChoice selected={false} onClick={() => { setShowAccount(false); setShowIntro(true) }}>
               <span style={rounded(16, 800)}>{t('使用说明')}</span>
+            </STChoice>
+            <STChoice selected={false} onClick={() => { setShowAccount(false); setShowRules(true) }}>
+              <span style={rounded(16, 800)}>{t('新手规则')}</span>
             </STChoice>
             <STChoice selected={false} onClick={() => showAlert({
               title: t('离开座位？'), message: [
@@ -1180,7 +1198,7 @@ function RoleHold({ role, label = t('长按查看我的角色'), lockable = fals
   // 先把角色图标下载好，长按显示时不会空着
   useEffect(() => { preloadIcon(role.imageURL, 96) }, [role.imageURL])
   return (
-    <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+    <div data-tour="role-hold" style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
       <button
         disabled={isLocked}
         onPointerDown={start}
@@ -1390,7 +1408,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
     </div>
   )
   return (
-    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+    <div data-tour="whisper-page" style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('私信说书人')}</div>
         <CloseButton onClick={onClose} />
@@ -1407,7 +1425,7 @@ function WhisperPage({ onClose }: { onClose: () => void }) {
         })}
         {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
       </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
+      <div data-tour="whisper-input" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('想和说书人说的话')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
@@ -1423,7 +1441,7 @@ const statBox: React.CSSProperties = {
 
 function PlayersPage({ onClose }: { onClose: () => void }) {
   return (
-    <div style={{ ...page, zIndex: 40, gap: 12 }}>
+    <div data-tour="players-page" style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('玩家列表')}</div>
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1614,7 +1632,7 @@ function EndView() {
         <span style={{ ...rounded(16, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)' }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果；和给说书人打分一起放在最上面，结束后第一眼就看到 */}
-      {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (
+      {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (<div data-tour="mvp">
         <MvpCard
           mvp={ended.mvp}
           seats={(seats ?? []).map((s, i) => ({ nick: s.name, role: final?.roles?.[i] }))}
@@ -1622,7 +1640,7 @@ function EndView() {
           me={seat}
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
         />
-      ) : null}
+      </div>) : null}
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
       {seat >= 0 ? <RateHost /> : null}
       {seat >= 0 ? <AccountLine when="end" /> : null}
@@ -1631,7 +1649,7 @@ function EndView() {
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
       {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
-      {!final?.game ? (
+      {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
     </div>
@@ -1771,10 +1789,12 @@ function FirstHint() {
     try { localStorage.setItem(INTRO_KEY, '1') } catch { /* 存不了就算了 */ }
     setHidden(true)
   }
-  return <IntroSheet onClose={close} />
+  return <IntroSheet onClose={close} onRules={() => { close(); window.dispatchEvent(new Event(OPEN_PLAYER_RULES)) }} />
 }
 
-function IntroSheet({ onClose }: { onClose: () => void }) {
+const OPEN_PLAYER_RULES = 'trident-player-rules'
+
+function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules: () => void }) {
   const rows: [string, string, string][] = [
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
     ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
@@ -1803,7 +1823,8 @@ function IntroSheet({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         ))}
-        <button onClick={onClose} style={{ ...bigButton(true), padding: '12px 0', marginTop: 4 }}>{t('知道了')}</button>
+        <button onClick={onRules} style={{ ...bigButton(false), padding: '12px 0', marginTop: 4 }}>{t('第一次玩血染钟楼？看新手规则')}</button>
+        <button onClick={onClose} style={{ ...bigButton(true), padding: '12px 0' }}>{t('知道了')}</button>
       </div>
     </div>
   )

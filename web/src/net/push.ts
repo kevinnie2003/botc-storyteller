@@ -32,7 +32,7 @@ export function pushState(): PushState {
 }
 
 /** 玩家页面用 online/sw.js，说书人的魔典用 grimoire/sw.js：各订各的，权限是整个网站一份，在哪边开过另一边就不用再问 */
-const registration = () => activeWorker(location.pathname.startsWith(ONLINE) ? ONLINE : GRIMOIRE)
+const registration = (scope?: string) => activeWorker(scope ?? (location.pathname.startsWith(ONLINE) ? ONLINE : GRIMOIRE))
 
 let keyCache: Uint8Array | null = null
 async function publicKey(): Promise<Uint8Array> {
@@ -48,10 +48,10 @@ async function publicKey(): Promise<Uint8Array> {
 const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) =>
   !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i])
 
-/** 拿到推送订阅：没有就订一个（服务器换了公钥也重新订） */
-export async function getSubscription(): Promise<PushSub | null> {
+/** 拿到推送订阅：没有就订一个（服务器换了公钥也重新订）。scope 不填就按这一页是玩家页还是魔典 */
+export async function getSubscription(scope?: string): Promise<PushSub | null> {
   if (pushState() !== 'granted') return null
-  const reg = await registration()
+  const reg = await registration(scope)
   const key = await publicKey()
   let sub = await reg.pushManager.getSubscription()
   if (sub && !sameKey(sub.options.applicationServerKey, key)) {

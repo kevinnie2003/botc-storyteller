@@ -28,6 +28,8 @@ export function deathCauseText(d: PublicDeath | undefined): string {
   return d?.cause === 'executed' ? t('被处决') : d?.cause === 'exiled' ? t('被流放') : t('死亡')
 }
 
+export const CLOSE_PHASE_BANNER = 'trident-close-phase-banner'
+
 export function PhaseBanner() {
   const code = usePlayer((s) => s.code)
   const phase = usePlayer((s) => s.room?.phase ?? '')
@@ -43,6 +45,13 @@ export function PhaseBanner() {
     // 同一个房间里换了阶段才弹（刚进房间、换了房间不弹）
     if (prev.startsWith(`${code}|`) && phaseOrder(phase) && !ended) setShown(phase)
   }, [code, phase, ended])
+
+  // 演示房间的教程替玩家关掉（“帮我做”、往下走时）
+  useEffect(() => {
+    const close = () => setShown('')
+    window.addEventListener(CLOSE_PHASE_BANNER, close)
+    return () => window.removeEventListener(CLOSE_PHASE_BANNER, close)
+  }, [])
 
   // 换到下一个阶段、游戏结束了就收起
   const open = !!shown && shown === phase && !ended
@@ -78,6 +87,7 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
 
   return (
     <div
+      data-tour="phase-banner"
       style={{
         position: 'fixed', inset: 0, zIndex: 60, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 20, animation: 'st-fade .2s ease-out',
