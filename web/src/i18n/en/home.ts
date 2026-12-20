@@ -82,4 +82,8 @@ export default {
   "点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。": "Tap the icon to the left of the address bar (or the browser's site settings), set Notifications to Allow, then reload the page.",
   "换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。": "Open this in a browser like Chrome or Safari, or add it to your Home Screen and open it from there.",
   "说书人找你、私信、好友邀请": "Storyteller alerts, messages, friend invites",
+  "怎么打开": "How to turn on",
+  "通知还没开": "Notifications are off",
+  "iPhone 要先把三叉戟添加到主屏幕，从主屏幕打开才能收到提醒。": "On iPhone, add Trident to your Home Screen and open it from there to get alerts.",
+  "开了以后，说书人叫你、有人私信、好友邀请你进房间时，手机会弹提醒。": "Turn them on to get an alert when the Storyteller needs you, someone messages you, or a friend invites you to a room.",
 } satisfies Record<string, string>

@@ -244,36 +244,77 @@ export function PoisonDemo({ roles }: { roles: RoleMap }) {
 }
 
 // ——— 8 怎么赢：最后三个人 ———
+/**
+ * 最后三人：一局 7 人局的残局，所有人报过的身份和信息摆在一起，自己盘出恶魔。
+ * 真相：1 洗衣妇、2 厨师、3 共情者、4 小恶魔（伪装成没人报的士兵）、5 红唇女郎（第一天被处决）、6 送葬者、7 占卜师。
+ * 第1天处决 5，第2夜杀 1，第2天处决 2，第3夜杀 6（送葬者第2夜看到了 5，第3夜已经死了）
+ * 关键：爪牙已经处决了，死了的人都是好人；没有投毒者、没有男爵（就没有酒鬼），好人的信息都是真的；厨师的 1 对邪恶只能是 4、5
+ */
+const final = (): { id: string; claim: string; alive: boolean; how?: string; says: string }[] => [
+  { id: 'washerwoman', claim: 'washerwoman', alive: false, how: t('第2夜死亡'), says: t('2 号或 7 号是占卜师。') },
+  { id: 'chef', claim: 'chef', alive: false, how: t('第2天被处决'), says: t('有 1 对邪恶玩家挨着坐。') },
+  { id: 'empath', claim: 'empath', alive: true, says: t('昨晚我两边的 4 号和 7 号里有 1 个邪恶。') },
+  { id: 'imp', claim: 'soldier', alive: true, says: t('恶魔杀不了我，所以我一直活着。') },
+  { id: 'scarletwoman', claim: 'monk', alive: false, how: t('第1天被处决'), says: t('我是僧侣，今晚我来保护大家。') },
+  { id: 'undertaker', claim: 'undertaker', alive: false, how: t('第3夜死亡'), says: t('第1天处决的 5 号是红唇女郎。') },
+  { id: 'fortuneteller', claim: 'fortuneteller', alive: true, says: t('昨晚我验了 3 号和 4 号：有恶魔。') },
+]
 export function FinalDemo({ roles }: { roles: RoleMap }) {
   const [pick, setPick] = useState(-1)
-  const ids = ['empath', 'imp', 'chef']
-  const claims = [t('“我是共情者，我两边有 1 个邪恶。”'), t('“我是厨师，第一夜看到 0。”'), t('“我是厨师！他在撒谎。”')]
+  const shown = pick >= 0
+  const name = (id: string) => roles[id]?.name ?? id
   return (
     <Box title={t('你来决定处决谁')}>
-      <div style={{ ...rounded(14, 600), lineHeight: 1.55 }}>{t('只剩 3 个人活着，恶魔就在里面。今天处决错了，晚上恶魔再杀一个，只剩 2 人，邪恶就赢了。')}</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {ids.map((id, i) => {
-          const r = roles[id], shown = pick >= 0
+      <div style={{ ...rounded(14, 600), lineHeight: 1.55 }}>{t('7 人局到了第3天，只剩 3 个人活着。今天处决错了，晚上恶魔再杀一个，邪恶就赢了。下面是整局大家说过的话，盘一盘谁是恶魔，再点他处决。')}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {final().map((x, i) => {
+          const truth = roles[x.id], claimed = roles[x.claim]
+          const lie = x.id !== x.claim
           return (
-            <button key={id} onClick={() => setPick(i)} disabled={shown} style={{
-              display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, textAlign: 'left', color: 'var(--ink)',
-              background: shown && r ? tint(teamInk(r.team), 18) : 'var(--mainbg)', outline: pick === i ? '2px solid var(--ink)' : 'none',
+            <button key={i} onClick={() => setPick(i)} disabled={shown || !x.alive} style={{
+              display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 10px', borderRadius: 14, textAlign: 'left', color: 'var(--ink)',
+              background: shown && truth ? tint(teamInk(truth.team), truth.team === 'demon' || truth.team === 'minion' ? 20 : 10) : 'var(--mainbg)',
+              outline: pick === i ? '2px solid var(--ink)' : 'none', cursor: x.alive && !shown ? 'pointer' : 'default',
             }}>
-              <span style={{ width: 40, height: 40, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--paper)' }}>
-                {shown && r ? <CachedImage url={r.image} size={38} /> : <span style={rounded(15, 900)}>{['A', 'B', 'C'][i]}</span>}
+              <span style={{
+                width: 30, height: 30, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(14, 900),
+                background: x.alive ? 'var(--ink)' : 'transparent', color: x.alive ? 'var(--paper)' : 'var(--muted)', border: x.alive ? 'none' : '1.5px dashed var(--muted)',
+              }}>{i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ ...rounded(14.5, 800), color: claimed ? teamInk(claimed.team) : undefined }}>
+                    {t('说自己是{role}', { role: name(x.claim) })}
+                  </span>
+                  <span style={{ ...rounded(12, 700), ...muted }}>{x.alive ? t('活着') : x.how}</span>
+                </span>
+                <span style={{ ...rounded(13.5, 600), lineHeight: 1.45, color: x.alive ? 'var(--ink)' : 'color-mix(in srgb, currentColor 72%, transparent)' }}>{x.says}</span>
+                {shown && truth ? (
+                  <span style={{ ...rounded(12.5, 800), color: teamInk(truth.team) }}>{lie ? t('其实是{role}', { role: truth.name }) : t('真的是{role}', { role: truth.name })}</span>
+                ) : null}
               </span>
-              <span style={{ ...rounded(14, 700), lineHeight: 1.45, flex: 1 }}>{claims[i]}</span>
-              {pick === i ? <span style={{ ...rounded(12.5, 900), flexShrink: 0 }}>{t('处决')}</span> : null}
+              {shown && truth ? <CachedImage url={truth.image} size={34} /> : pick === i ? <span style={{ ...rounded(12.5, 900), flexShrink: 0 }}>{t('处决')}</span> : null}
             </button>
           )
         })}
       </div>
-      {pick >= 0 ? (
-        <div style={{ ...rounded(14.5, 700), lineHeight: 1.55 }}>
-          {pick === 1 ? t('处决了恶魔，善良获胜！B 和 C 都说自己是厨师，总有一个在撒谎，这次你猜对了。') : t('处决错了。晚上恶魔杀掉一人，只剩 2 人，邪恶获胜。B 是恶魔：他和 C 抢厨师，总有一个在撒谎。')}
+      {shown ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ ...rounded(15, 900), lineHeight: 1.5 }}>{pick === 3 ? t('处决了恶魔，善良获胜！') : t('处决错了，晚上恶魔再杀一人，邪恶获胜。恶魔是 4 号。')}</div>
+          <div style={{ ...rounded(13.5, 700), ...muted }}>{t('可以这样盘：')}</div>
+          {[
+            t('送葬者说 5 号是红唇女郎，所以 5 号说自己是僧侣是在撒谎。7 人局只有 1 个爪牙，已经处决了，剩下的邪恶只有恶魔，而恶魔还活着，所以死了的 1、2、6 号都是好人，他们的话可信。'),
+            t('爪牙是红唇女郎，不是投毒者，所以没人被下毒；也不是男爵，7 人局默认没有外来者，只有男爵在场才会多出两个，所以也没有酒鬼。好人的信息都是真的。'),
+            t('厨师说有 1 对邪恶挨着坐。5 号是邪恶，他旁边是 4 号和 6 号，6 号是好人，所以 4 号是恶魔。'),
+            t('再对一对：洗衣妇说 2 号或 7 号是占卜师，2 号是好人、说自己是厨师，所以 7 号是真的占卜师，他说 3、4 里有恶魔；共情者说 4、7 里有 1 个邪恶。两条都指向 4 号。占卜师的“有恶魔”也可能是干扰项，所以单看这一条不够，要和别的信息一起看。'),
+            t('4 号报的士兵没人和他抢，正因为他挑了一个不在场的角色。邪恶一般不和好人撞身份，要靠信息之间对不对得上来抓他。'),
+          ].map((line, i) => (
+            <div key={i} style={{ display: 'flex', gap: 8, ...rounded(13.5, 600), lineHeight: 1.55 }}>
+              <span style={{ ...rounded(13.5, 900), flexShrink: 0 }}>{i + 1}.</span><span>{line}</span>
+            </div>
+          ))}
+          <Button onClick={() => setPick(-1)} style={{ alignSelf: 'flex-start' }}>{t('重来')}</Button>
         </div>
       ) : null}
-      {pick >= 0 ? <Button onClick={() => setPick(-1)}>{t('重来')}</Button> : null}
     </Box>
   )
 }

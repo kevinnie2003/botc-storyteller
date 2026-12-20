@@ -7,7 +7,7 @@ import {
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
-import { BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
+import { Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'house': { icon: House },
@@ -17,6 +17,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'mappin': { icon: MapPin },
   'books.vertical': { icon: LibraryBig },
   'xmark': { icon: X },
+  'bell': { icon: Bell },
   'bell.slash': { icon: BellOff },
   'bubble.left.and.bubble.right': { icon: MessagesSquare },
   'plus': { icon: Plus },

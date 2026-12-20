@@ -20,7 +20,7 @@ import { SettingsView } from '../settings/SettingsView'
 import { useSettings } from '../settings/store'
 import { startAnyTutorial } from '../tutorial/ask'
 import { useCompact } from '../ui/compact'
-import { HomeCard, HomeRow, HomeRows } from '../ui/HomeKit'
+import { AccentButton, HomeCard, HomeRow, HomeRows } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { useCanInstall } from './InstallTip'
@@ -93,10 +93,10 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
         {compact || !user ? (
-          <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}{summary}{friends}{records}<Settings />{foot}</div>
+          <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings />{foot}</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 24, alignItems: 'start', maxWidth: 1200, margin: '0 auto' }}>
-            <div style={column}>{account}{friends}</div>
+            <div style={column}>{account}<NotifyCard />{friends}</div>
             <div style={column}>{summary}{records}<Settings />{foot}</div>
           </div>
         )}
@@ -142,18 +142,17 @@ function Settings() {
 
 /**
  * 通知：权限整个网站一份，以前只在房间里问（玩家页的红色提醒、说书人的联机面板）。
- * 这里也能开；登录着的话顺便用玩家页的订阅存到账号上，好友邀请、年度总结推得到（和 net/player.ts 的 syncAccountPush 一样）
+ * “我的”里也能开：没开时账号下面放一张卡片（开好就消失），设置里一直有一行。
+ * 登录着的话顺便用玩家页的订阅存到账号上，好友邀请、年度总结推得到（和 net/player.ts 的 syncAccountPush 一样）
  */
-function NotifyRow() {
+function useNotify() {
   const [state, setState] = useState<PushState>(pushState)
   useEffect(() => {
     const check = () => setState(pushState())
     document.addEventListener('visibilitychange', check)
-    return () => document.removeEventListener('visibilitychange', check)
+    window.addEventListener(NOTIFY_CHANGED, check)
+    return () => { document.removeEventListener('visibilitychange', check); window.removeEventListener(NOTIFY_CHANGED, check) }
   }, [])
-  const detail = {
-    granted: t('已开启'), default: t('未开启'), denied: t('已关闭'), 'ios-install': t('先添加到主屏幕'), unsupported: t('不支持'),
-  }[state]
   const saveToAccount = async () => {
     if (!accountToken()) return
     try {
@@ -161,10 +160,11 @@ function NotifyRow() {
       if (sub) await accountAPI('/me/push', { body: { sub: { ...sub, lang: uiLang } } })
     } catch { /* 进房间时还会再存 */ }
   }
-  const onClick = async () => {
+  const act = async () => {
     if (state === 'default') {
       const next = await askPermission()
       setState(next)
+      window.dispatchEvent(new Event(NOTIFY_CHANGED))
       if (next === 'granted') void saveToAccount()
       return
     }
@@ -182,5 +182,37 @@ function NotifyRow() {
       buttons: [{ label: t('好') }],
     })
   }
-  return <SetRow title={t('通知')} hint={t('说书人找你、私信、好友邀请')} detail={detail} chevron onClick={() => void onClick()} />
+  return { state, act: () => void act() }
+}
+const NOTIFY_CHANGED = 'trident-notify-changed'
+
+function NotifyRow() {
+  const { state, act } = useNotify()
+  const detail = {
+    granted: t('已开启'), default: t('未开启'), denied: t('已关闭'), 'ios-install': t('先添加到主屏幕'), unsupported: t('不支持'),
+  }[state]
+  return <SetRow title={t('通知')} hint={t('说书人找你、私信、好友邀请')} detail={detail} chevron onClick={act} />
+}
+
+/** 通知没开时放在账号下面，开好就消失；浏览器根本不支持的不放 */
+function NotifyCard() {
+  const { state, act } = useNotify()
+  if (state === 'granted' || state === 'unsupported') return null
+  const button = state === 'ios-install' ? t('先添加到主屏幕') : state === 'denied' ? t('怎么打开') : t('开启通知')
+  return (
+    <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <span style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--accent)', color: 'var(--accentInk)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <SFIcon name="bell" size={22} />
+        </span>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={rounded(17, 900)}>{state === 'denied' ? t('通知被关掉了') : t('通知还没开')}</span>
+          <span style={{ ...rounded(13.5, 600), color: 'var(--muted)', lineHeight: 1.45 }}>
+            {state === 'ios-install' ? t('iPhone 要先把三叉戟添加到主屏幕，从主屏幕打开才能收到提醒。') : t('开了以后，说书人叫你、有人私信、好友邀请你进房间时，手机会弹提醒。')}
+          </span>
+        </div>
+      </div>
+      <AccentButton onClick={act}>{button}</AccentButton>
+    </HomeCard>
+  )
 }
