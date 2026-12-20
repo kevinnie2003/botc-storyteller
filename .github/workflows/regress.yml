@@ -35,7 +35,7 @@ jobs:
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: |
           npx vite --port 5190 --strictPort > vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:5190/ > /dev/null && break; sleep 1; done
+          for i in $(seq 60); do curl -sf http://localhost:5190/grimoire/ > /dev/null && break; sleep 1; done
       - run: node ../tools/regress/check.cjs
         env:
           NODE_PATH: ${{ github.workspace }}/web/node_modules

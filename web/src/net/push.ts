@@ -3,6 +3,7 @@
 import { relayURL } from './relay'
 import type { PushSub } from './protocol'
 import { t } from '../i18n'
+import { ONLINE } from '../site'
 
 export type PushState =
   /** 这个浏览器不支持 */
@@ -31,7 +32,7 @@ export function pushState(): PushState {
 
 /** 玩家页面用 online/sw.js；说书人的魔典用主程序的 sw.js（pwa.ts 已经注册好了） */
 async function registration(): Promise<ServiceWorkerRegistration> {
-  const scope = `${import.meta.env.BASE_URL}online/`
+  const scope = ONLINE
   if (location.pathname.startsWith(scope)) await navigator.serviceWorker.register(`${scope}sw.js`, { scope })
   return navigator.serviceWorker.ready
 }
@@ -68,7 +69,7 @@ export async function getSubscription(): Promise<PushSub | null> {
 export async function playerPushEndpoint(): Promise<string | undefined> {
   try {
     if (!supported()) return undefined
-    const reg = await navigator.serviceWorker.getRegistration(`${import.meta.env.BASE_URL}online/`)
+    const reg = await navigator.serviceWorker.getRegistration(ONLINE)
     return (await reg?.pushManager.getSubscription())?.endpoint
   } catch { return undefined }
 }

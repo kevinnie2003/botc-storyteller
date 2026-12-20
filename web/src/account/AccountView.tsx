@@ -18,6 +18,7 @@ import { LanguagePicker } from './LanguagePicker'
 import { FriendPage, FriendsSection } from './Friends'
 import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
+import { ONLINE } from '../site'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '1px solid var(--line)',
@@ -28,7 +29,7 @@ const privacyURL = new URL(`${import.meta.env.BASE_URL}privacy.html${isEnglish ?
 
 /** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响） */
 const openPlayerRoom = (code: string) => {
-  window.open(new URL(`${import.meta.env.BASE_URL}online/?room=${encodeURIComponent(code)}`, location.href).href, '_blank')
+  window.open(new URL(`${ONLINE}?room=${encodeURIComponent(code)}`, location.href).href, '_blank')
 }
 
 /**

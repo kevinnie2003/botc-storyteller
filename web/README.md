@@ -6,14 +6,15 @@
 
 ## 发布
 
-main 分支上 `web/` 有改动时，GitHub Actions 会先跑 lint 和规则测试，再打包并发布到 GitHub Pages（`.github/workflows/deploy.yml`）。
+main 分支上 `web/` 有改动时，GitHub Actions 会先跑 lint 和规则测试，再打包发布到 Cloudflare 和 GitHub Pages（`.github/workflows/deploy.yml`）。
 
 ## 开发
 
 ```bash
 npm install
 npm run dev      # 开发服务器
-npm run build    # 打包到 dist/
+npm run build    # 打包到 dist/（tridentbotc.com）
+npm run build:old  # 打包到 dist-old/（GitHub Pages 上的旧网址）
 npm test         # 游戏规则的自动测试（src/game/rules.test.ts）
 npm run lint     # oxlint
 ```

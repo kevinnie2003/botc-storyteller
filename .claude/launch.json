@@ -13,7 +13,6 @@
         "--port",
         "5180",
         "--strictPort"
-        
       ],
       "port": 5180
     },
@@ -31,7 +30,6 @@
         "--port",
         "5181",
         "--strictPort"
-        
       ],
       "port": 5181
     },
@@ -45,6 +43,23 @@
         "dev"
       ],
       "port": 8787
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "relay",
+        "exec",
+        "--",
+        "wrangler",
+        "dev",
+        "--config",
+        "web/wrangler.jsonc",
+        "--port",
+        "5200"
+      ],
+      "port": 5200
     }
   ]
 }

@@ -8,7 +8,7 @@ const EN = process.env.README_LANG === 'en'
 const D = EN ? 'shots-en/' : 'shots/'
 // 对局里用到的文字。酒鬼不发牌（酒鬼是“是酒鬼”标记），板子里放管家当外来者
 const L = EN ? {
-  script: '/demo-trouble-brewing-en.json',
+  script: '/grimoire/demo-trouble-brewing-en.json',
   board: ['Washerwoman', 'Fortune Teller', 'Empath', 'Poisoner', 'Butler', 'Imp', 'Undertaker', 'Monk'],
   bluffs: ['Chef', 'Slayer', 'Mayor'],
   marks: [[2, 'Washerwoman', 'Townsfolk'], [6, 'Washerwoman', 'Wrong'], [1, 'Poisoner', 'Poisoned'], [7, 'Fortune Teller', 'Red Herring']],
@@ -34,7 +34,7 @@ const L = EN ? {
     ft: ['No', 'No', 'Yes'], to: 'To #2: ',
   },
 } : {
-  script: '/demo-trouble-brewing.json',
+  script: '/grimoire/demo-trouble-brewing.json',
   board: ['洗衣妇', '占卜师', '共情者', '投毒者', '管家', '小恶魔', '送葬者', '僧侣'],
   bluffs: ['厨师', '猎手', '镇长'],
   marks: [[2, '洗衣妇', '镇民'], [6, '洗衣妇', '错误'], [1, '投毒者', '中毒'], [7, '占卜师', '红鲱鱼']],
@@ -127,7 +127,7 @@ const st = await ctx(1180, 820)
   }, [entries, shelf, list.length])
   else console.log('  （没取到线上剧本库，开始页的封面是空的）')
 }
-await st.goto(B + '/')
+await st.goto(B + '/grimoire/')
 await st.waitForTimeout(1500)
 if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
 // 开始页：说书人页（iPad）和玩家联机页（手机）各一张
@@ -505,7 +505,7 @@ await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.cl
 // ——— 配版（手机）：选牌页上选好这一局的 8 张，底下是“玩家盲选”“玩家开抽” ———
 await step('phone setup', async () => {
   const ph = await ctx(390, 844)
-  await ph.goto(B + '/'); await ph.waitForTimeout(1500)
+  await ph.goto(B + '/grimoire/'); await ph.waitForTimeout(1500)
   await ph.evaluate(async (L) => {
     const nav = await import('/src/nav.ts')
     const json = await (await fetch(L.script)).json()
@@ -532,7 +532,7 @@ await step('pit-hag', async () => {
     sv.json = JSON.parse(readFileSync(sv.file, 'utf8'))
   }
   const host = await ctx(1180, 820)
-  await host.goto(B + '/'); await host.waitForTimeout(1500)
+  await host.goto(B + '/grimoire/'); await host.waitForTimeout(1500)
   await setupBoard(host, sv)
   await host.evaluate(async () => { const a = await import('/src/game/actions.ts'); a.goDay(); await new Promise((r) => setTimeout(r, 300)); a.goNight() })
   const room = await openRoom(host)

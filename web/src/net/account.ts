@@ -5,6 +5,7 @@ import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { t } from '../i18n'
 import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendStats, HostedGame } from './protocol'
+import { ONLINE } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -135,7 +136,7 @@ export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/fri
 /** 好友链接打开时显示是谁 */
 export const lookupUser = (id: string) => accountAPI<{ id: string; name: string }>(`/me/users/${encodeURIComponent(id)}`)
 /** 我的好友链接：别人打开（登录了）就能加我为好友 */
-export const friendLink = (id: string) => new URL(`${import.meta.env.BASE_URL}online/?friend=${encodeURIComponent(id)}`, location.href).href
+export const friendLink = (id: string) => new URL(`${ONLINE}?friend=${encodeURIComponent(id)}`, location.href).href
 
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })

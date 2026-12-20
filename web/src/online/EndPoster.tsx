@@ -10,6 +10,7 @@ import { EveryoneTable } from './PerfCard'
 import { tallyAchievements, TallyLine } from '../account/EndStats'
 import { isEnglish, locale, t } from '../i18n'
 import { clockText, lengthText } from './gameTime'
+import { SITE } from '../site'
 
 const W = 900
 const BG = '#efe8e6'
@@ -17,7 +18,6 @@ const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 16, padding: 22, minWidth: 0, boxSizing: 'border-box',
   background: 'var(--paper)', borderRadius: 24, }
-const SITE = 'kevinnie2003.github.io/botc-storyteller'
 
 export interface EndPosterData {
   playName: string

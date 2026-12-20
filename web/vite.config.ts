@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /**
@@ -45,9 +46,6 @@ function buildVersion(): Plugin {
   }
 }
 
-// https://vite.dev/config/
-// 部署到 GitHub Pages 时网站在 /botc-storyteller/ 下面，由部署流程传 BASE_PATH 进来；本机开发还是 /
-// 两个页面：index.html 是说书人用的魔典，online/index.html 是玩家用的“三叉戟联机”
 // 剧本图的网页字体（@fontsource）每段都写了 woff2 和 woff 两种，浏览器都认 woff2，woff 只会白白多打包 7MB
 function woff2Only(): Plugin {
   return {
@@ -60,16 +58,52 @@ function woff2Only(): Plugin {
   }
 }
 
+/**
+ * 同一份代码打包两次（页面的位置在 src/site.ts）：
+ * - 新网站 tridentbotc.com（npm run build → dist/）：/ 是入口页，魔典 /grimoire/，联机 /online/，剧本工坊 /maker/
+ * - 旧网站 GitHub Pages（npm run build:old → dist-old/）：部署流程传 BASE_PATH=/botc-storyteller/，
+ *   魔典一直在根目录，所以打包好以后把 grimoire/ 挪上来，盖掉入口页
+ */
+const OLD_SITE = process.env.OLD_SITE === '1'
+const BASE = process.env.BASE_PATH || '/'
+
+function siteLayout(): Plugin {
+  let out = ''
+  return {
+    name: 'site-layout',
+    apply: 'build',
+    configResolved(c) { out = resolve(c.root, c.build.outDir) },
+    closeBundle() {
+      const file = (p: string) => resolve(out, p)
+      const grimoire = OLD_SITE ? '' : 'grimoire/'
+      if (OLD_SITE) {
+        rmSync(file('index.html'), { force: true })
+        rmSync(file('manifest.webmanifest'), { force: true })
+        for (const f of readdirSync(file('grimoire'))) renameSync(file(`grimoire/${f}`), file(f))
+        rmSync(file('grimoire'), { recursive: true })
+        writeFileSync(file('index.html'), readFileSync(file('index.html'), 'utf8').replaceAll(`"${BASE}grimoire/`, `"${BASE}`))
+      } else {
+        // Cloudflare 的响应头：assets/ 文件名带哈希，永远不变；版本号每次都重新取
+        writeFileSync(file('_headers'), '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/version.json\n  Cache-Control: no-store\n')
+      }
+      // 每个 app 的 id 写死成它的网址：浏览器靠它认是不是同一个 app，以后改 start_url 也不会变成另一个。
+      // 没写过 id 的等于 start_url，所以旧网站上装过的还是同一个
+      for (const dir of [grimoire, 'online/', 'maker/', ...(OLD_SITE ? [] : [''])]) {
+        const path = file(`${dir}manifest.webmanifest`)
+        writeFileSync(path, JSON.stringify({ id: BASE + dir, ...JSON.parse(readFileSync(path, 'utf8')) }, null, 2))
+      }
+    },
+  }
+}
+
+// https://vite.dev/config/
 export default defineConfig({
-  base: process.env.BASE_PATH || '/',
-  plugins: [woff2Only(), react(), preloadBoot(), buildVersion()],
-  define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
+  base: BASE,
+  plugins: [woff2Only(), react(), preloadBoot(), buildVersion(), siteLayout()],
+  define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID), 'import.meta.env.VITE_OLD_SITE': JSON.stringify(OLD_SITE ? '1' : '') },
   build: {
     rolldownOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        online: resolve(import.meta.dirname, 'online/index.html'),
-      },
+      input: Object.fromEntries(['index.html', 'grimoire/index.html', 'online/index.html', 'maker/index.html'].map((p) => [p.split('/')[0].replace('.html', ''), resolve(import.meta.dirname, p)])),
     },
   },
 })

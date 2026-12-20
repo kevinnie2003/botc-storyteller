@@ -2,7 +2,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { parseScriptJSON } from '../game/parseScript'
 import { shrinkIcons } from '../game/shrinkIcons'
+import { hasHandoff, takeHandoff } from '../game/handoff'
 import { useNav } from '../nav'
+import { MAKER, ONLINE } from '../site'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { SFIcon } from '../ui/SFIcon'
@@ -31,10 +33,6 @@ setupPWA()
 const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 // 剧本库点开才下载
 const LibraryView = lazy(() => import('./LibraryView').then((m) => ({ default: m.LibraryView })))
-// 剧本工坊点开才下载
-const MakerView = lazy(() => import('../maker/MakerView').then((m) => ({ default: m.MakerView })))
-/** 链接里带 ?maker：一打开就是剧本工坊 */
-const makerLinked = () => new URLSearchParams(location.search).has('maker')
 
 /** 上一局什么时候存的：今天写“今天 21:40”，昨天写“昨天 21:40”，更早写日期 */
 function savedText(ms: number): string {
@@ -53,14 +51,6 @@ export function StartScreen() {
   const [openId, setOpenId] = useState('')
   // 从图片生成剧本那里过来的：看库里现成的那份，或者上传做好的
   const [fromImage, setFromImage] = useState<{ id: string; upload?: Record<string, unknown>[] } | null>(null)
-  const [showMaker, setShowMaker] = useState(makerLinked)
-  // 剧本工坊里点了“上传到剧本库”：先关掉工坊去剧本库上传，关掉剧本库再回到工坊
-  const [makerUpload, setMakerUpload] = useState<Record<string, unknown>[] | null>(null)
-  const closeMaker = () => {
-    setShowMaker(false)
-    const url = new URL(location.href)
-    if (url.searchParams.has('maker')) { url.searchParams.delete('maker'); history.replaceState(history.state, '', url.href) }
-  }
   const openFromImage = (v: { id: string; upload?: Record<string, unknown>[] }) => { setShowAIImport(false); setFromImage(v); setShowLibrary(true) }
   useEffect(() => {
     const on = () => setShowAIImport(true)
@@ -94,6 +84,11 @@ export function StartScreen() {
     const playJSON = await shrinkIcons(items)
     useNav.setState({ playJSON, loadLast: false, viewNumber: 1 })
   }
+
+  // 从剧本工坊点“用这个剧本开一局”过来的：直接开局
+  useEffect(() => {
+    if (hasHandoff()) void takeHandoff().then((items) => { if (items) void enterNewGame(items) })
+  }, [])
 
   const openArchive = async (id: string) => {
     const data = await archiveLoad(id)
@@ -190,7 +185,7 @@ export function StartScreen() {
           }
         }} />
         <HomeTile icon="photo" title={t('图片生成剧本')} sub={t('拍一张剧本图')} onClick={() => setShowAIImport(true)} />
-        <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => setShowMaker(true)} />
+        <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => { location.href = MAKER }} />
       </div>
   )
 
@@ -218,7 +213,7 @@ export function StartScreen() {
       )}
 
       {/* 玩家走错了地方：带他去三叉戟联机 */}
-      <button onClick={() => { location.href = `${import.meta.env.BASE_URL}online/` }} style={{
+      <button onClick={() => { location.href = ONLINE }} style={{
         ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
       }}>
@@ -238,8 +233,7 @@ export function StartScreen() {
 
       <SettingsView open={showSettings} onClose={() => setShowSettings(false)} />
       <AIScriptImport open={showAIImport} onClose={() => setShowAIImport(false)} onEnter={(items) => { void enterNewGame(items) }} onLibrary={(id) => openFromImage({ id })} onUpload={(upload) => { if (useAccount.getState().user) openFromImage({ id: '', upload }); else askLogin(() => setShowAccount(true)) }} />
-      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || openId || linkedScript()} picking={picking} upload={fromImage?.upload ?? makerUpload ?? undefined} onClose={() => { clearLinkedScript(); setShowLibrary(false); setPicking(false); setOpenId(''); setShelf(cachedShelf()); if (fromImage) { setFromImage(null); setShowAIImport(true) } if (makerUpload) { setMakerUpload(null); setShowMaker(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
-      {showMaker ? <Suspense fallback={null}><MakerView onClose={closeMaker} onPlay={(items) => { closeMaker(); void enterNewGame(items) }} onPublish={(items) => { setShowMaker(false); setMakerUpload(items); setShowLibrary(true) }} /></Suspense> : null}
+      {showLibrary ? <Suspense fallback={null}><LibraryView open openId={fromImage?.id || openId || linkedScript()} picking={picking} upload={fromImage?.upload} onClose={() => { clearLinkedScript(); setShowLibrary(false); setPicking(false); setOpenId(''); setShelf(cachedShelf()); if (fromImage) { setFromImage(null); setShowAIImport(true) } }} onUse={(items) => { clearLinkedScript(); if (fromImage) resetImport(); void enterNewGame(items) }} onLogin={() => setShowAccount(true)} /></Suspense> : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
       <ArchiveView open={showArchive} onClose={() => setShowArchive(false)} onLoad={(id) => { void openArchive(id) }} />
     </HomePage>

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:old": "OLD_SITE=1 BASE_PATH=${BASE_PATH:-/botc-storyteller/} vite build --outDir dist-old",
     "lint": "oxlint",
     "test": "vitest run && node scripts/i18n-check.mjs --quiet",
     "preview": "vite preview"

@@ -3,6 +3,7 @@ import { useNav } from '../nav'
 import { showAlert } from '../ui/Alert'
 import { isEnglish, t } from '../i18n'
 import { expandOfficialRoles } from '../game/officialRoles'
+import { GRIMOIRE } from '../site'
 
 /** 两种都是大家坐在一起玩，区别在夜里怎么给玩家信息 */
 export function startTutorial() {
@@ -21,7 +22,7 @@ export function startTutorial() {
 async function open(demoMode: 'hold' | 'phone') {
   try {
     // 英文的演示剧本是官方格式，角色只写 id，和开始页读剧本一样从英文官方角色库补全
-    const res = await fetch(`${import.meta.env.BASE_URL}${isEnglish ? 'demo-trouble-brewing-en.json' : 'demo-trouble-brewing.json'}`)
+    const res = await fetch(`${GRIMOIRE}${isEnglish ? 'demo-trouble-brewing-en.json' : 'demo-trouble-brewing.json'}`)
     const items = expandOfficialRoles((await res.json()) as unknown[]).items
     useNav.setState({ playJSON: items, loadLast: false, demo: true, demoMode, viewNumber: 1 })
   } catch {

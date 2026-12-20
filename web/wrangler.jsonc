@@ -1,0 +1,12 @@
+// 新网站 tridentbotc.com：Cloudflare Workers 静态资源，没有代码，只把 dist/（npm run build）放上去，访问不限次数、不收费。
+// 推到 main 后由 .github/workflows/deploy.yml 部署；www 跳到这里，在 www/wrangler.jsonc
+{
+  "$schema": "../relay/node_modules/wrangler/config-schema.json",
+  "name": "trident-web",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "tridentbotc.com", "custom_domain": true }],
+  // 只用自己的域名：workers.dev 上再开一份的话，存档、登录是分开的，容易走错
+  "workers_dev": false,
+  "preview_urls": false
+}

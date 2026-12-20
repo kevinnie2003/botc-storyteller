@@ -1,33 +1,43 @@
-// 剧本工坊：自己做剧本。草稿列表 → 一份剧本（角色、夜晚顺序、规则和相克、剧本图）。
-// 首页的“做剧本”和 ?maker 链接打开（StartScreen），点开才下载
-import { useEffect, useRef } from 'react'
+// 剧本工坊：自己做剧本。草稿列表 → 一份剧本（角色、夜晚顺序、规则和相克、剧本图）。单独一个页面（maker/index.html）
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { t, locale } from '../i18n'
-import { Page } from '../ui/Page'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { showAlert } from '../ui/Alert'
+import { useCompact } from '../ui/compact'
+import { HomeHeader, HomePage } from '../ui/HomeKit'
+import { AccountChip } from '../account/AccountCard'
 import { parseScriptJSON } from '../game/parseScript'
+import { playInGrimoire } from '../game/handoff'
 import { SetGroup, SetRow } from '../settings/SettingsKit'
-import { addDraft, loadDrafts, openDraft, removeDraft, useMaker } from './store'
+import { GRIMOIRE } from '../site'
+import { addDraft, flushDrafts, loadDrafts, openDraft, removeDraft, useMaker } from './store'
 import { scriptToDraft } from './convert'
 import type { Draft } from './draft'
 import { DraftEditor } from './DraftEditor'
 
+// 上传到剧本库、账号页点开才下载
+const LibraryView = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryView })))
+const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
+
 const Z = 120
 type Item = Record<string, unknown>
 
-export function MakerView({ onClose, onPlay, onPublish }: {
-  onClose: () => void
-  /** 用这份剧本开一局 */
-  onPlay: (items: Item[]) => void
-  /** 上传到剧本库 */
-  onPublish: (items: Item[]) => void
-}) {
+export function MakerView() {
   const { drafts, loaded, openId } = useMaker()
   const setOpenId = openDraft
-  useEffect(() => { void loadDrafts() }, [])
+  useEffect(() => {
+    void loadDrafts()
+    const save = () => { void flushDrafts() }
+    window.addEventListener('pagehide', save)
+    return () => window.removeEventListener('pagehide', save)
+  }, [])
   const open = drafts.find((d) => d.id === openId)
   const fileInput = useRef<HTMLInputElement>(null)
+  const wide = !useCompact()
+  const [showAccount, setShowAccount] = useState(false)
+  // 点了“上传到剧本库”：盖一层剧本库，关掉回到正在改的这一份
+  const [upload, setUpload] = useState<Item[] | null>(null)
 
   const importFile = async (file: File) => {
     const fail = (message: string) => showAlert({ title: t('读不了这个剧本'), message, buttons: [{ label: t('好') }] })
@@ -38,10 +48,16 @@ export function MakerView({ onClose, onPlay, onPublish }: {
     setOpenId(addDraft((d) => scriptToDraft(parsed.items, d)))
   }
 
-  if (open) return <DraftEditor draft={open} zIndex={Z} onBack={() => setOpenId(null)} onPlay={onPlay} onPublish={onPublish} />
+  // 开局在魔典那一页：草稿先存好，再带着剧本过去
+  const play = (items: Item[]) => {
+    void flushDrafts().then(() => playInGrimoire(items)).catch(() => showAlert({
+      title: t('打不开魔典'), message: t('这台设备存不下这份剧本。可以先存成剧本 JSON，再到三叉戟魔典里导入。'), buttons: [{ label: t('好') }],
+    }))
+  }
 
   return (
-    <Page title={t('剧本工坊')} onClose={onClose} zIndex={Z} width={720} bodyStyle={{ padding: '6px 16px 24px', gap: 18 }}>
+    <HomePage wide={wide} width={wide ? 720 : undefined}>
+      <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />
       <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: '0 4px' }}>
         {t('从角色总表里挑角色，也可以自己写原创角色。做好以后能直接开局、存成剧本 JSON、生成剧本图，或者上传到剧本库给大家用。')}
       </div>
@@ -61,7 +77,18 @@ export function MakerView({ onClose, onPlay, onPublish }: {
       {loaded && !drafts.length ? (
         <div style={{ ...rounded(14, 600), color: 'var(--muted)', textAlign: 'center', padding: '30px 0' }}>{t('还没有剧本。点“新建剧本”开始做第一份。')}</div>
       ) : null}
-    </Page>
+
+      <button onClick={() => { location.href = GRIMOIRE }} style={{
+        ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
+      }}>
+        <SFIcon name="rectangle.and.pencil.and.ellipsis" size={17} />{t('打开三叉戟魔典')}
+      </button>
+
+      {open && !upload ? <DraftEditor draft={open} zIndex={Z} onBack={() => setOpenId(null)} onPlay={play} onPublish={setUpload} /> : null}
+      {upload ? <Suspense fallback={null}><LibraryView open upload={upload} onClose={() => setUpload(null)} onUse={play} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
+    </HomePage>
   )
 }
 

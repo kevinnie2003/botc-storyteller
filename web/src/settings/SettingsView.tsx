@@ -15,6 +15,7 @@ import { useAccount } from '../net/account'
 import { savedLang, setLang, t, type Lang } from '../i18n'
 import { CompactSeatCard, ReminderChipView } from '../town/SeatCardView'
 import { teamIdColor } from '../game/teams'
+import { GRIMOIRE } from '../site'
 
 // 账号页（连着战绩、成就）点开才下载
 /** 字号设置下面的示例卡片：和魔典上的一样，选了马上看到大小 */
@@ -224,7 +225,7 @@ function SettingsContent({ onClose }: { onClose: () => void }) {
 
           {/* TPI 的社区内容政策：用了官方给工具作者的角色数据，要清楚地显示 CCC 标志 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '0 4px' }}>
-            <img src={`${import.meta.env.BASE_URL}ccc-sleeve.png`} alt="Community Created Content" style={{ width: 110, height: 'auto', flexShrink: 0 }} />
+            <img src={`${GRIMOIRE}ccc-sleeve.png`} alt="Community Created Content" style={{ width: 110, height: 'auto', flexShrink: 0 }} />
             <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', lineHeight: 1.45 }}>
               {t('非官方的社区工具，与 Blood on the Clocktower 和 The Pandemonium Institute 没有关系。英文角色资料来自 TPI 给社区工具作者公开的资源。')}
             </div>

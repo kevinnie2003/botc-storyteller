@@ -1,31 +1,32 @@
 // 两个首页（说书人开始页、玩家页的进房间页）共用的样子：顶上图标和名字，下面一块一块的卡片（2026-12-19 改版）
 import { SFIcon } from './SFIcon'
 import { rounded } from './kit'
+import { appIcon } from '../site'
 
 export const safeTop = 'max(14px, env(safe-area-inset-top))'
 export const safeBottom = 'max(16px, env(safe-area-inset-bottom))'
 
 /** 整页：一列居中，内容多了整页滑 */
-/** wide：大屏（iPad、电脑）放宽，内容分两栏 */
-export function HomePage({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
+/** wide：大屏（iPad、电脑）放宽，内容分两栏；width：内容最宽多少 */
+export function HomePage({ children, wide = false, width = wide ? 980 : 460 }: { children: React.ReactNode; wide?: boolean; width?: number }) {
   return (
     <div className="scroll-hidden" style={{
       position: 'fixed', inset: 0, overflowY: 'auto', background: 'var(--mainbg)', color: 'var(--ink)',
       paddingTop: wide ? `calc(${safeTop} + 24px)` : safeTop, paddingBottom: safeBottom, paddingLeft: wide ? 32 : 18, paddingRight: wide ? 32 : 18,
     }}>
-      <div style={{ maxWidth: wide ? 980 : 460, minHeight: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: wide ? 18 : 14 }}>
+      <div style={{ maxWidth: width, minHeight: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: wide ? 18 : 14 }}>
         {children}
       </div>
     </div>
   )
 }
 
-/** 顶上一行：彩色图标、名字，右边放账号 */
-export function HomeHeader({ title, player = false, right }: { title: string; player?: boolean; right?: React.ReactNode }) {
+/** 顶上一行：这一页自己的彩色图标、名字，右边放账号 */
+export function HomeHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '6px 2px 2px', flexShrink: 0 }}>
       <img
-        src={`${import.meta.env.BASE_URL}${player ? 'online/' : ''}icon-192.png`} alt="" width={46} height={46} draggable={false}
+        src={appIcon()} alt="" width={46} height={46} draggable={false}
         style={{ display: 'block', flexShrink: 0, borderRadius: 12 }}
       />
       <div style={{ ...rounded(24, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>

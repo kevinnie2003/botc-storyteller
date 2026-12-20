@@ -31,6 +31,14 @@ function persist(d: Draft) {
   timers.set(d.id, window.setTimeout(() => { timers.delete(d.id); void set(d.id, d, db).catch(() => {}) }, 400))
 }
 
+/** 还没存的马上存好：要离开这一页时调用（去魔典开局、关掉网页） */
+export async function flushDrafts() {
+  const ids = [...timers.keys()]
+  for (const id of ids) window.clearTimeout(timers.get(id))
+  timers.clear()
+  await Promise.all(useMaker.getState().drafts.filter((d) => ids.includes(d.id)).map((d) => set(d.id, d, db).catch(() => {})))
+}
+
 /** 新建一份，返回编号 */
 export function addDraft(fill: (d: Draft) => Draft = (d) => d): string {
   const d = fill(newDraft())
@@ -53,6 +61,7 @@ export function updateDraft(id: string, change: (d: Draft) => Draft) {
 
 export function removeDraft(id: string) {
   window.clearTimeout(timers.get(id))
+  timers.delete(id)
   useMaker.setState((s) => ({ drafts: s.drafts.filter((d) => d.id !== id) }))
   void del(id, db).catch(() => {})
 }

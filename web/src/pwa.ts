@@ -1,8 +1,8 @@
-// 离线支持：注册 service worker（public/sw.js），挂上 manifest。
+// 离线支持：注册 service worker（public/grimoire/sw.js），挂上 manifest。
+import { GRIMOIRE } from './site'
+
 // 角色图标存在 Cache Storage 里，设置页的“图标缓存”读写的就是这一份
 export const ICON_CACHE = 'st-icons-v1'
-
-const base = import.meta.env.BASE_URL
 
 function addHeadLink(rel: string, href: string) {
   if (document.head.querySelector(`link[rel="${rel}"]`)) return
@@ -18,13 +18,13 @@ let started = false
 export function setupPWA() {
   if (started || typeof window === 'undefined') return
   started = true
-  addHeadLink('manifest', `${base}manifest.webmanifest`)
-  addHeadLink('apple-touch-icon', `${base}icon.png`)
+  addHeadLink('manifest', `${GRIMOIRE}manifest.webmanifest`)
+  addHeadLink('apple-touch-icon', `${GRIMOIRE}icon.png`)
   if (!('serviceWorker' in navigator)) return
   // 开发服务器上只缓存图标，不缓存页面本身，免得改了代码看不到
-  const url = `${base}sw.js${import.meta.env.DEV ? '?dev=1' : ''}`
+  const url = `${GRIMOIRE}sw.js${import.meta.env.DEV ? '?dev=1' : ''}`
   const register = () => {
-    navigator.serviceWorker.register(url, { scope: base }).then(async (reg) => {
+    navigator.serviceWorker.register(url, { scope: GRIMOIRE }).then(async (reg) => {
       await navigator.serviceWorker.ready
       if (import.meta.env.DEV) return
       // 第一次打开时页面已经在 service worker 接管之前加载完了，把已经用到的文件告诉它，一起存起来

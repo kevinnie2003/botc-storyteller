@@ -1,4 +1,5 @@
-# 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页（GitHub Pages）。回归流程在 regress.yml 里单独跑，不挡发布。
+# 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页：
+# 新网站 tridentbotc.com（Cloudflare）和旧网站（GitHub Pages）是同一份代码打包两次。回归流程在 regress.yml 里单独跑，不挡发布。
 # 两个都改了的话，中转部署成功后才发布网页；中转部署失败，网页也不发布
 name: Deploy
 
@@ -87,14 +88,23 @@ jobs:
       # 有错误就不发布：lint 只拦错误（提醒不拦），规则测试见 src/game/rules.test.ts
       - run: npm run lint
       - run: npm test
+      # 新网站：dist/，中转用自己的域名（workers.dev 在国内常被墙）
       - run: npm run build
+        env:
+          VITE_RELAY_URL: https://api.tridentbotc.com
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trident-web
+          path: web/dist
+      # 旧网站：dist-old/
+      - run: npm run build:old
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
           # 三叉戟联机的中转地址（relay/ 部署到 Cloudflare 后，在仓库的 Variables 里设 RELAY_URL）
           VITE_RELAY_URL: ${{ vars.RELAY_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: web/dist
+          path: web/dist-old
 
   deploy:
     needs: build
@@ -107,3 +117,31 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # 新网站（web/wrangler.jsonc）。和旧网站各发各的，一边失败不影响另一边
+  site:
+    needs: build
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: tridentbotc.com
+      url: https://tridentbotc.com
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: trident-web
+          path: web/dist
+      # wrangler 用中转装的那一份
+      - run: npm ci
+        working-directory: relay
+      - run: npx wrangler deploy --config ../web/wrangler.jsonc && npx wrangler deploy --config ../web/www/wrangler.jsonc
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

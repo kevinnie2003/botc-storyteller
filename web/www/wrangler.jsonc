@@ -1,0 +1,10 @@
+// www.tridentbotc.com 跳到 tridentbotc.com（路径和参数都带上）。静态资源的 Worker 不能按域名跳转，所以单独一个
+{
+  "$schema": "../../relay/node_modules/wrangler/config-schema.json",
+  "name": "trident-www",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "www.tridentbotc.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

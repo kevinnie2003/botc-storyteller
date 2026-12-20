@@ -32,6 +32,7 @@ import { phaseText } from '../game/phase'
 import { deathCauseText, PhaseBanner } from './PhaseBanner'
 import { defaultSetup } from '../game/defaultSetup'
 import { isEnglish, t } from '../i18n'
+import { GRIMOIRE } from '../site'
 
 const teamColor: Record<string, string> = {
   townsfolk: 'var(--townsfolk)', outsider: 'var(--outsider)', minion: 'var(--minion)', demon: 'var(--demon)',
@@ -274,7 +275,7 @@ function JoinScreen() {
   const loginHint = useLoginHint(false)
   return (
     <HomePage>
-      <HomeHeader player title={t('三叉戟联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
+      <HomeHeader title={t('三叉戟联机')} right={<AccountChip onOpen={() => setAccount(true)} />} />
       <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={rounded(17, 900)}>{t('加入房间')}</span>
@@ -312,7 +313,7 @@ function JoinScreen() {
         <HomeRows><HomeRow first icon="person.crop.circle" title={t('登录')} sub={loginHint} onClick={() => setAccount(true)} /></HomeRows>
       ) : null}
       {/* 说书人走错了地方：带他去魔典 */}
-      <button onClick={() => { location.href = import.meta.env.BASE_URL }} style={{
+      <button onClick={() => { location.href = GRIMOIRE }} style={{
         ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
       }}>

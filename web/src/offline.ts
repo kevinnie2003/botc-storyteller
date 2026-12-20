@@ -1,9 +1,9 @@
-// 玩家页的 service worker（public/online/sw.js）：缓存程序文件，第二次打开不用重新下载；推送通知也是它
-// 开发服务器上不注册（net/push.ts 开通知时还是会注册）
+// 玩家页（public/online/sw.js）和剧本工坊（public/maker/sw.js）的 service worker：缓存程序文件，第二次打开不用重新下载；
+// 玩家页的推送通知也是它。开发服务器上不注册（net/push.ts 开通知时还是会注册）。魔典的在 pwa.ts
 
-export function cachePlayerPage() {
+/** scope：这一页的目录（site.ts 的 ONLINE、MAKER），sw.js 就在里面 */
+export function cachePage(scope: string) {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
-  const scope = `${import.meta.env.BASE_URL}online/`
   const register = () => {
     navigator.serviceWorker.register(`${scope}sw.js`, { scope }).then(async (reg) => {
       await navigator.serviceWorker.ready

@@ -14,6 +14,7 @@ import { badgeOf, longWord } from './StatsView'
 import { badgeFace, rareRing } from './badgeLook'
 import { BadgeGlyph } from './badgeIcons'
 import { Avatar } from './avatars'
+import { appIcon, SITE } from '../site'
 
 const W = 900
 const BG = '#efe8e6'
@@ -22,9 +23,6 @@ const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 16, padding: 22, minWidth: 0, boxSizing: 'border-box',
   background: 'var(--paper)', borderRadius: 24, }
 const label: React.CSSProperties = { ...rounded(17, 700), color: dim(60) }
-const SITE = 'kevinnie2003.github.io/botc-storyteller'
-/** 右上角画这个页面自己的彩色图标（说书人页是三叉戟魔典的，玩家页是三叉戟联机的），一看就知道出自哪里 */
-const appIcon = () => `${import.meta.env.BASE_URL}${location.pathname.includes('/online') ? 'online/' : ''}icon-192.png`
 
 /** 分享图上放的成就：达成了的，稀有的、级别高的、次数多的在前，最多 8 个 */
 function topBadges(list: Achievement[]): Achievement[] {

@@ -1,6 +1,7 @@
 // 把 docs/icon/ 里的 SVG 导出成网站要用的 PNG：
-//   storyteller.svg → web/public/icon.png（1024）、icon-512.png、icon-192.png、favicon.png（64），以及 README 用的圆角 docs/images/icon.png
+//   storyteller.svg → web/public/grimoire/icon.png（1024）、icon-512.png、icon-192.png、favicon.png（64），以及 README 用的圆角 docs/images/icon.png
 //   online.svg      → web/public/online/ 下同样的一套
+//   maker.svg       → web/public/maker/ 下同样的一套（先用魔典的图标换了底色，图标以后统一重做，2026-12-20）
 // 用法：node icons.mjs
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
@@ -10,8 +11,9 @@ const root = process.env.ROOT || resolve('../..')
 // 直接把 SVG 内容嵌进页面，不依赖从磁盘加载
 const svg = (name) => 'data:image/svg+xml;base64,' + readFileSync(resolve(root, 'docs/icon', name)).toString('base64')
 const jobs = [
-  ['storyteller.svg', 'web/public'],
+  ['storyteller.svg', 'web/public/grimoire'],
   ['online.svg', 'web/public/online'],
+  ['maker.svg', 'web/public/maker'],
 ]
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const shot = async (src, size, out, radius = 0) => {

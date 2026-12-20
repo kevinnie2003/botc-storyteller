@@ -26,10 +26,11 @@ import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
 import { teamInk } from '../game/teams'
+import { ONLINE } from '../site'
 
 /** 玩家打开的网址 */
 export function playerURL(code?: string): string {
-  const url = new URL(`${import.meta.env.BASE_URL}online/`, location.href)
+  const url = new URL(ONLINE, location.href)
   if (code) url.searchParams.set('room', code)
   return url.href
 }

@@ -24,6 +24,7 @@ import { badgeOf, longWord } from './StatsView'
 import { badgeFace } from './badgeLook'
 import { BadgeGlyph } from './badgeIcons'
 import { NIGHT_SKY } from './yearReviewSky'
+import { SITE } from '../site'
 
 const W = 900
 const LIGHT = '#f6f1e2'
@@ -33,7 +34,6 @@ const GOOD = '#4aa3ee'
 const EVIL = '#e5533f'
 const INK = '#2a2236'
 const SERIF = 'ui-serif, "Songti SC", STSong, "Noto Serif SC", "Source Han Serif SC", serif'
-const SITE = 'kevinnie2003.github.io/botc-storyteller'
 
 /** 每个年度称号 token 上画的图（game-icons 的剪影） */
 const TITLE_ICONS: Record<string, IconType> = {

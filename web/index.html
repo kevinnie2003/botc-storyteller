@@ -2,25 +2,85 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="三叉戟魔典" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#efe8e6" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <title>三叉戟魔典</title>
+    <meta name="description" content="线下玩《血染钟楼》用的网页工具：说书人魔典、玩家手机联机、剧本工坊" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/grimoire/icon.png" />
+    <link rel="icon" type="image/png" href="/grimoire/favicon.png" />
+    <title>三叉戟 · 血染钟楼线下工具</title>
+    <!-- 主网站的入口页（只有新网站有，旧网站打包时不要它）。不用 React，几 KB，打开就有。
+         文字中英文都写在这里，按 localStorage 的 Language 显示一种；颜色和 src/theme.css 一样，改的时候一起改 -->
+    <script>
+      // 带参数的链接（?script=、?maker、?review=、?friend=、?room=）到对应的页面去
+      (function () {
+        var q = new URLSearchParams(location.search)
+        var to = q.has('maker') ? 'maker/' : q.has('script') ? 'grimoire/' + location.search : ['room', 'friend', 'review'].some(function (k) { return q.has(k) }) ? 'online/' + location.search : ''
+        if (to) location.replace('/' + to)
+        try {
+          if (localStorage.getItem('Language') === 'en') { document.documentElement.lang = 'en'; document.title = 'Trident · Blood on the Clocktower tools' }
+          if (JSON.parse(localStorage.getItem('settings.appearance')) === 'dark') document.documentElement.dataset.theme = 'dark'
+        } catch (e) { /* 读不到就用中文、浅色 */ }
+      })()
+    </script>
     <style>
-      /* JS 还没下载好时显示的 logo（React 渲染时换掉）；很快就加载好的话不显示，免得一闪 */
-      html, body { margin: 0; background: #efe8e6; }
-      :root[data-theme="dark"], :root[data-theme="dark"] body { background: #1e191a; }
-      #boot-logo { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; animation: boot-logo-in .35s ease-out .3s both; }
-      #boot-logo img { width: 96px; height: 96px; border-radius: 23px; box-sizing: border-box; }
-      @keyframes boot-logo-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+      :root { --ink: #2a1f21; --muted: #7f6f6d; --bg: #efe8e6; --paper: #fbf7f6; }
+      :root[data-theme="dark"] { --ink: #f2e9e6; --muted: #a3938f; --bg: #1e191a; --paper: #2b2325; color-scheme: dark; }
+      html[lang="en"] .zh, html:not([lang="en"]) .en { display: none; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+        font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        padding: max(48px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+      }
+      main { width: 100%; max-width: 460px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+      h1 { margin: 0; font-size: 34px; font-weight: 900; line-height: 1.2; }
+      .lead { margin: 4px 0 14px; color: var(--muted); font-size: 16px; font-weight: 600; line-height: 1.5; }
+      main a { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; background: var(--paper); color: inherit; text-decoration: none; }
+      main a:active { opacity: .7; }
+      main img { width: 60px; height: 60px; border-radius: 14px; flex-shrink: 0; display: block; }
+      b { display: block; font-size: 19px; font-weight: 900; }
+      main a span span { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 1.4; text-wrap: balance; }
+      html[lang="en"] main a span.zh, html:not([lang="en"]) main a span.en { display: none; }
+      footer { margin: 36px auto 0; max-width: 460px; text-align: center; color: var(--muted); font-size: 12.5px; font-weight: 600; line-height: 1.6; }
+      footer a { color: inherit; }
+      @media (min-width: 900px) {
+        main, footer { max-width: 900px; }
+        main nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+        main a { flex-direction: column; align-items: flex-start; padding: 22px; gap: 18px; }
+        main img { width: 76px; height: 76px; border-radius: 18px; }
+        h1 { font-size: 42px; }
+      }
+      nav { display: flex; flex-direction: column; gap: 12px; }
     </style>
-    <script>try { if (JSON.parse(localStorage.getItem('settings.appearance')) === 'dark') document.documentElement.dataset.theme = 'dark' } catch { /* 读不到就用浅色 */ }</script>
   </head>
   <body>
-    <div id="root"><div id="boot-logo"><img src="/icon-192.png" alt="" /></div></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <main>
+      <div>
+        <h1><span class="zh">三叉戟</span><span class="en">Trident</span></h1>
+        <p class="lead"><span class="zh">线下玩《血染钟楼》用的网页工具，打开就能用。</span><span class="en">Web tools for playing Blood on the Clocktower in person.</span></p>
+      </div>
+      <nav>
+        <a href="/grimoire/">
+          <img src="/grimoire/icon-192.png" alt="" />
+          <span class="zh"><b>三叉戟魔典</b><span>说书人带局：配版、夜晚顺序、提名投票</span></span>
+          <span class="en"><b>Trident Grimoire</b><span>For the Storyteller: setup, night order, votes</span></span>
+        </a>
+        <a href="/online/">
+          <img src="/online/icon-192.png" alt="" />
+          <span class="zh"><b>三叉戟联机</b><span>玩家用手机进房间，收说书人的信息</span></span>
+          <span class="en"><b>Trident Online</b><span>For players: join a room and get your info by phone</span></span>
+        </a>
+        <a href="/maker/">
+          <img src="/maker/icon-192.png" alt="" />
+          <span class="zh"><b>剧本工坊</b><span>自己做剧本，生成剧本图</span></span>
+          <span class="en"><b>Script Maker</b><span>Make your own script and script sheet</span></span>
+        </a>
+      </nav>
+    </main>
+    <footer>
+      <span class="zh">非官方的社区工具，与 Blood on the Clocktower 和 The Pandemonium Institute 没有关系。<br /><a href="/privacy.html">隐私政策</a> · <a href="https://github.com/kevinnie2003/botc-storyteller">GitHub</a></span>
+      <span class="en">An unofficial community tool, not affiliated with Blood on the Clocktower or The Pandemonium Institute.<br /><a href="/privacy.html#en">Privacy policy</a> · <a href="https://github.com/kevinnie2003/botc-storyteller">GitHub</a></span>
+    </footer>
   </body>
 </html>

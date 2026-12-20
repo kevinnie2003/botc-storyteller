@@ -37,4 +37,4 @@ npm install
 node icons.mjs
 ```
 
-会重新生成 `web/public/` 和 `web/public/online/` 里的 `icon.png`、`icon-512.png`、`icon-192.png`、`favicon.png`，以及 README 顶上的圆角 `docs/images/icon.png`。
+会重新生成 `web/public/` 下 `grimoire/`、`online/`、`maker/` 里的 `icon.png`、`icon-512.png`、`icon-192.png`、`favicon.png`，以及 README 顶上的圆角 `docs/images/icon.png`。
