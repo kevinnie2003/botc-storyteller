@@ -18,7 +18,9 @@ import { libraryOf } from './library'
 import { findPlaysOf } from './admin'
 import { mvpOf } from '../../web/src/net/playMetrics'
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+// 网页在 tridentbotc.com，中转在 api.tridentbotc.com：每个返回都要带跨域头，不然浏览器拿不到（测试里不走浏览器，看不出来）
+const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
 const LIST = 400
 
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
@@ -64,7 +66,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
     // 房间还在：带上说书人看到的房间（结算页的 MVP、赞踩、成就统计、昵称），站长替他存图分享
     const code = (await accounts.hostingNow()).find((h) => h.userId === a)?.room
     const room = code ? await env.ROOM.get(env.ROOM.idFromName(code)).ownerView(b) : null
-    return new Response(`{"savedAt":${g.savedAt},"game":${g.data},"recap":${recap ?? 'null'},"room":${JSON.stringify(room)}}`, { headers: { 'Content-Type': 'application/json' } })
+    return new Response(`{"savedAt":${g.savedAt},"game":${g.data},"recap":${recap ?? 'null'},"room":${JSON.stringify(room)}}`, { headers })
   }
   if (what === 'games' && a && b && c === 'recap' && method === 'POST') {
     const body = (await request.json().catch(() => null)) as { recap?: unknown } | null
@@ -94,7 +96,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
   if (what === 'plays' && a && method === 'GET') {
     const raw = await dataOf(url.searchParams.get('uid') ?? '').playDetail(a)
-    return raw ? new Response(raw, { headers: { 'Content-Type': 'application/json' } }) : json({ error: '找不到这一局' }, 404)
+    return raw ? new Response(raw, { headers }) : json({ error: '找不到这一局' }, 404)
   }
 
   if (what === 'rooms' && !a && method === 'GET') {

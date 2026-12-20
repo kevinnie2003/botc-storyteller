@@ -1139,6 +1139,11 @@ describe('好友', () => {
     expect((await call('/me/owner', { token: owner.token })).status).toBe(403)
     await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, role: 'owner' } })
     expect((await call<{ users: number }>('/me/owner', { token: owner.token })).body.users).toBeGreaterThan(0)
+    // 网页和中转不在同一个域名：返回要带跨域头，不然浏览器拿不到（2026-12-20 上线后入口一直不出来）
+    for (const path of ['/me/owner', '/me/owner/games', '/me/owner/rooms', '/me/owner/users', '/me/owner/feedback']) {
+      const res = await exports.default.fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${owner.token}` } })
+      expect(res.headers.get('Access-Control-Allow-Origin'), path).toBe('*')
+    }
     expect((await call('/me/owner', { token: host.token })).status).toBe(403)
     // 说书人同步了一局没结束的存档、开着房间，玩家坐着
     const save = { gameID: 'owner-1', playName: '站长帮忙的局', playersAssignedCharacters: [{ name: '小恶魔' }, { name: '洗衣妇' }], allLogs: [] }
