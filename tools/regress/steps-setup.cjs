@@ -42,9 +42,11 @@ module.exports = async ({ page, tap, tour }) => {
   await tap(tour('card.icon'), { wait: 900 })
   await tap('窃贼', { button: true, wait: 900 })
   await tap('邪恶', { button: true, last: true, wait: 900 })
-  // 离开小镇，从说书记录再打开这一局
+  // 离开小镇，到主网站“我的”里的说书记录再打开这一局（魔典自己没有开始页了）
   await tap(tour('menu.exit'), { wait: 1200 })
   await tap('确定', { button: true, last: true, wait: 1500 })
+  await page.goto(new URL('/me/', page.url()).href); await page.waitForTimeout(1500)
   await tap('说书记录', { wait: 1500 })
-  await tap('载入这一局', { button: true, wait: 2500 })
+  await tap('载入这一局', { button: true, wait: 0 })
+  await page.waitForURL(/\/grimoire\//); await page.waitForTimeout(2500)
 }
