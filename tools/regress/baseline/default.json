@@ -158,7 +158,7 @@
    {
     "audioURL": "",
     "characterName": "占卜师",
-    "logText": "6号玩家 占卜师 获得标签 中毒，来源为：3 投毒者",
+    "logText": "6号玩家 占卜师 获得标记 中毒，来源为：3 投毒者",
     "message": "中毒",
     "messager": 6,
     "playerCharacters": [
@@ -178,7 +178,7 @@
    {
     "audioURL": "",
     "characterName": "共情者",
-    "logText": "1号玩家 共情者 获得标签 干扰项，来源为：6 占卜师",
+    "logText": "1号玩家 共情者 获得标记 干扰项，来源为：6 占卜师",
     "message": "干扰项",
     "messager": 1,
     "playerCharacters": [
@@ -198,7 +198,7 @@
    {
     "audioURL": "",
     "characterName": "僧侣",
-    "logText": "4号玩家 僧侣 获得标签 主人，来源为：7 管家",
+    "logText": "4号玩家 僧侣 获得标记 主人，来源为：7 管家",
     "message": "主人",
     "messager": 4,
     "playerCharacters": [
@@ -218,7 +218,7 @@
    {
     "audioURL": "",
     "characterName": "共情者",
-    "logText": "1号玩家 共情者 获得标签 镇民，来源为：2 洗衣妇",
+    "logText": "1号玩家 共情者 获得标记 镇民，来源为：2 洗衣妇",
     "message": "镇民",
     "messager": 1,
     "playerCharacters": [
@@ -238,7 +238,7 @@
    {
     "audioURL": "",
     "characterName": "送葬者",
-    "logText": "8号玩家 送葬者 获得标签 错误，来源为：2 洗衣妇",
+    "logText": "8号玩家 送葬者 获得标记 错误，来源为：2 洗衣妇",
     "message": "错误",
     "messager": 8,
     "playerCharacters": [
@@ -425,7 +425,7 @@
    {
     "audioURL": "",
     "characterName": "僧侣",
-    "logText": "4号玩家 僧侣 失去标签 主人，来源为：管家",
+    "logText": "4号玩家 僧侣 失去标记 主人，来源为：管家",
     "message": "主人",
     "messager": 4,
     "playerCharacters": [
@@ -457,7 +457,7 @@
    {
     "audioURL": "",
     "characterName": "占卜师",
-    "logText": "6号玩家 占卜师 失去标签 中毒，来源为：投毒者",
+    "logText": "6号玩家 占卜师 失去标记 中毒，来源为：投毒者",
     "message": "中毒",
     "messager": 6,
     "playerCharacters": [
@@ -477,7 +477,7 @@
    {
     "audioURL": "",
     "characterName": "共情者",
-    "logText": "1号玩家 共情者 获得标签 中毒，来源为：3 投毒者",
+    "logText": "1号玩家 共情者 获得标记 中毒，来源为：3 投毒者",
     "message": "中毒",
     "messager": 1,
     "playerCharacters": [
@@ -497,7 +497,7 @@
    {
     "audioURL": "",
     "characterName": "洗衣妇",
-    "logText": "2号玩家 洗衣妇 获得标签 死亡，来源为：5 小恶魔",
+    "logText": "2号玩家 洗衣妇 获得标记 死亡，来源为：5 小恶魔",
     "message": "死亡",
     "messager": 2,
     "playerCharacters": [
@@ -517,7 +517,7 @@
    {
     "audioURL": "",
     "characterName": "共情者",
-    "logText": "1号玩家 共情者 失去标签 镇民，来源为：洗衣妇",
+    "logText": "1号玩家 共情者 失去标记 镇民，来源为：洗衣妇",
     "message": "镇民",
     "messager": 1,
     "playerCharacters": [
@@ -537,7 +537,7 @@
    {
     "audioURL": "",
     "characterName": "送葬者",
-    "logText": "8号玩家 送葬者 失去标签 错误，来源为：洗衣妇",
+    "logText": "8号玩家 送葬者 失去标记 错误，来源为：洗衣妇",
     "message": "错误",
     "messager": 8,
     "playerCharacters": [
@@ -738,7 +738,7 @@
    {
     "audioURL": "",
     "characterName": "全局",
-    "logText": "添加全局标签：善良，来源为：善良",
+    "logText": "添加全局标记：善良，来源为：善良",
     "message": "善良",
     "messager": -20,
     "playerCharacters": [
@@ -756,7 +756,7 @@
    {
     "audioURL": "",
     "characterName": "说书人",
-    "logText": "21号玩家： 3号说自己是厨师",
+    "logText": "21号玩家：3号说自己是厨师",
     "message": "3号说自己是厨师",
     "messager": 21,
     "playerCharacters": [
@@ -772,7 +772,7 @@
    {
     "audioURL": "",
     "characterName": "说书人",
-    "logText": "21号玩家： 游戏结束：善良阵营胜利",
+    "logText": "21号玩家：游戏结束：善良阵营胜利",
     "message": "游戏结束：善良阵营胜利",
     "messager": 21,
     "playerCharacters": [

@@ -146,7 +146,7 @@ function SeatScreen() {
   }
   // 说书人允许两个人坐同一个座位：坐着一个人的座位也能点，先问一句
   const askShare = (i: number, who: string) => showAlert({
-    title: t('和 {who} 一起坐 {n} 号？', { who, n: i + 1 }),
+    title: t('和 {who} 一起坐 {n}号？', { who, n: i + 1 }),
     message: t('你们两个人玩同一个角色，两个人的手机都收到这个座位的信息，谁回都算。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('一起坐'), action: () => pick(i, true) }],
   })
@@ -169,7 +169,7 @@ function SeatScreen() {
           </div>
           {/* 新的一局重新选座位：上一局的座位还空着，一键坐回去 */}
           {lastSeat >= 0 && lastSeat < room.seats.length && !room.seats[lastSeat].taken ? (
-            <button style={bigButton(true, !named)} disabled={!named} onClick={() => pick(lastSeat)}>{t('坐回 {n} 号', { n: lastSeat + 1 })}</button>
+            <button style={bigButton(true, !named)} disabled={!named} onClick={() => pick(lastSeat)}>{t('坐回 {n}号', { n: lastSeat + 1 })}</button>
           ) : null}
           <AccountLine when="seat" />
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>

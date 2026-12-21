@@ -74,7 +74,7 @@ export async function startRecording(): Promise<void> {
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
   if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
-  if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
+  if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机功能暂时不能用') }); return }
   if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
   if (!(await mic.start())) {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
@@ -189,7 +189,7 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
       return { error: b.error ?? '', code: b.code, status: res.status }
     } catch {
       // 断网、超时：过一会再试，三次都不行就算了
-      if (attempt >= 2) return { error: t('连不上联机服务，请检查网络'), status: 0 }
+      if (attempt >= 2) return { error: t('连不上服务器，请检查网络'), status: 0 }
       await new Promise((r) => setTimeout(r, [3000, 10_000][attempt]))
     }
   }
@@ -231,7 +231,7 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number) {
       setRec((s) => ({ failed: s.failed + 1 }))
       if (r.code === 'key') {
         stopRecording()
-        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，也可以在那里改用联机服务。') })
+        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声

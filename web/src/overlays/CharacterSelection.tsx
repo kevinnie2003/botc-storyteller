@@ -78,7 +78,7 @@ function askTravelerTeam(slot: number, name: string) {
   const tag = (r: typeof goodReminder) => () => addSeatReminder([slot], { ...r, from: t(r.from), effect: t(r.effect) })
   showAlert({
     title: t('{n}号 {name} 是哪个阵营？', { n: slot + 1, name }),
-    message: t('选了会给他加上对应的阵营标签。'),
+    message: t('选了会给他加上对应的阵营标记。'),
     buttons: [
       { label: t('善良'), action: tag(goodReminder) },
       { label: t('邪恶'), action: tag(evilReminder) },

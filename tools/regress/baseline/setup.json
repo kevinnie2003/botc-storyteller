@@ -158,7 +158,7 @@
    {
     "audioURL": "",
     "characterName": "",
-    "logText": "恶魔得知伪装: 厨师",
+    "logText": "恶魔得知伪装：厨师",
     "message": "",
     "messager": 0,
     "playerCharacters": [
@@ -174,7 +174,7 @@
    {
     "audioURL": "",
     "characterName": "",
-    "logText": "恶魔得知伪装: 猎手",
+    "logText": "恶魔得知伪装：猎手",
     "message": "",
     "messager": 0,
     "playerCharacters": [
@@ -190,7 +190,7 @@
    {
     "audioURL": "",
     "characterName": "",
-    "logText": "恶魔得知伪装: 圣徒",
+    "logText": "恶魔得知伪装：圣徒",
     "message": "",
     "messager": 0,
     "playerCharacters": [
@@ -222,7 +222,7 @@
    {
     "audioURL": "",
     "characterName": "窃贼",
-    "logText": "1号玩家 窃贼 获得标签 邪恶，来源为：邪恶",
+    "logText": "1号玩家 窃贼 获得标记 邪恶，来源为：邪恶",
     "message": "邪恶",
     "messager": 1,
     "playerCharacters": [

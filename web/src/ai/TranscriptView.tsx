@@ -30,7 +30,7 @@ export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?
             <div key={`${l.at}-${l.private?.seat ?? ''}`} className="selectable-text" style={{ display: 'flex', gap: 10, padding: '8px 12px', borderRadius: 12, background: l.private ? 'color-mix(in srgb, #7a5cc0 10%, var(--paper))' : 'var(--paper)' }}>
               <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', flexShrink: 0, paddingTop: 2 }}>{time(l.at)}</span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                {l.private ? <span style={{ ...rounded(12, 800), color: '#7a5cc0' }}>{t('私聊 · {n}号{name}的手机', { n: l.private.seat + 1, name: l.private.name })}</span> : null}
+                {l.private ? <span style={{ ...rounded(12, 800), color: '#7a5cc0' }}>{t('私聊 · {n}号 {name} 的手机', { n: l.private.seat + 1, name: l.private.name })}</span> : null}
                 <span style={{ ...rounded(15, 500), lineHeight: 1.5 }}>{l.text}</span>
               </span>
             </div>

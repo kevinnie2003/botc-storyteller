@@ -65,7 +65,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: compact ? 20 : 24, minWidth: 0 }
 
   const account = !accountAvailable() ? (
-    <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
+    <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('服务器还没准备好，暂时不能用账号')}</div>
   ) : user ? (
     <><Profile storyteller /><YearReviewEntry /></>
   ) : (

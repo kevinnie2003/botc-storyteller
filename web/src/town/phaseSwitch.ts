@@ -54,7 +54,7 @@ export function askGoDay() {
   // 先点死再天亮：死亡记在夜里，算昨晚死的
   showAlert({
     title: t('确定天亮？'),
-    message: [t('{who} 挂着“死亡”标签，还活着。', { who: seatList(seats) }), waitLine].filter(Boolean).join('\n'),
+    message: [t('{who} 挂着“死亡”标记，还活着。', { who: seatList(seats) }), waitLine].filter(Boolean).join('\n'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('天亮，{who} 死亡', { who: seatList(seats) }), role: 'destructive', action: () => { dieAtDawn(seats); goDay() } },

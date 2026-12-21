@@ -34,7 +34,7 @@ export function PrivacyLink() {
 
 /** 我们存什么（账号页、主网站“我的”底下） */
 export function StoredNote() {
-  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不上传 AI Key。')}<PrivacyLink /></>
+  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不会保存你的 AI Key。')}<PrivacyLink /></>
 }
 
 /** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响）。主屏幕 app 里没有标签页，就在这里打开 */
@@ -80,7 +80,7 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {top}
         {!accountAvailable() ? (
-          <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用账号')}</div>
+          <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('服务器还没准备好，暂时不能用账号')}</div>
         ) : user ? (
           <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} inviteCode={inviteCode} />
         ) : (

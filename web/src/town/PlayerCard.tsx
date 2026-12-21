@@ -38,7 +38,7 @@ export function ReminderChip({ index, reminderIndex, reminder, fontScale, compac
 export function PlusButton({ index, size = 26 }: { index: number; size?: number }) {
   return (
     <button
-      aria-label={t('加标签')}
+      aria-label={t('加标记')}
       onClick={() => openTagPicker(index)}
       data-tour={index === 0 ? 'card.plus' : undefined}
       style={{

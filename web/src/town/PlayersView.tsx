@@ -42,19 +42,19 @@ function GlobalTags() {
           height: compact ? 34 : 38, padding: '0 14px 0 10px', borderRadius: 19,
         }}
       >
-        <SFIcon name="plus" size={16} weight="bold" />{t('全局标签')}
+        <SFIcon name="plus" size={16} weight="bold" />{t('全局标记')}
       </button>
     )
   }
   return (
     <div data-tour="globalTags" className="scroll-hidden" style={{ overflowX: 'auto', overflowY: 'hidden', background: 'var(--paper)', borderRadius: 16, flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: compact ? '7px 10px' : '9px 12px', width: 'max-content', minWidth: '100%' }}>
-        <div style={{ ...rounded(13, 800), color: 'var(--muted)', flexShrink: 0, marginRight: 4, whiteSpace: 'nowrap' }}>{t('全局标签')}</div>
+        <div style={{ ...rounded(13, 800), color: 'var(--muted)', flexShrink: 0, marginRight: 4, whiteSpace: 'nowrap' }}>{t('全局标记')}</div>
         {globalStates.map((r, i) => (
           <GlobalChip key={`${i}-${r.from}-${r.effect}`} reminder={r} reminderIndex={i} />
         ))}
         <button
-          aria-label={t('加标签')}
+          aria-label={t('加标记')}
           onClick={() => openTagPicker(-2)}
           style={{
             width: 28, height: 28, borderRadius: '50%', color: 'var(--muted)', boxShadow: 'inset 0 0 0 1.5px var(--line)', flexShrink: 0,

@@ -14,14 +14,14 @@ describe('座位的记录', () => {
     })
     expect(aliveLog(2, ch('圣徒', 'outsider'), true).type).toBe(12)
   })
-  it('座位上的标签移除、倒置', () => {
+  it('座位上的标记移除、倒置', () => {
     expect(pick(tagLog('remove', 1, tag, ch('厨师', 'townsfolk')))).toEqual({
       message: '中毒', messager: 2, source: '投毒者', type: 14, characterName: '厨师',
       playerNumbers: [2], playerCharacters: ['厨师', '投毒者'], playerTeams: [0, 2],
     })
     expect(tagLog('reverse', 1, tag, ch('厨师', 'townsfolk')).type).toBe(15)
   })
-  it('全局标签移除、倒置', () => {
+  it('全局标记移除、倒置', () => {
     expect(pick(tagLog('remove', 'global', tag))).toEqual({
       message: '中毒', messager: -10, source: '投毒者', type: 17, characterName: '全局',
       playerNumbers: [4], playerCharacters: ['投毒者'], playerTeams: [2],

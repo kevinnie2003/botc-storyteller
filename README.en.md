@@ -124,7 +124,7 @@ To try things first, players get a demo room and Storytellers a demo town, guide
 
 ## AI features
 
-AI uses your own key: choose a provider in Settings and enter the key and model. Claude, DeepSeek, OpenAI, Gemini, OpenRouter and any OpenAI-compatible API work. The key stays in this browser and is never uploaded. Everything except AI works without one.
+AI uses your own key: choose a provider in Settings and enter the key and model. Claude, DeepSeek, OpenAI, Gemini, OpenRouter and any OpenAI-compatible API work. The key stays in this browser and is not uploaded. The only exception: when you use your own OpenAI key to turn recordings into text in an online room, the key is held in that room and deleted with the room. Everything except AI works without one.
 
 - **AI setup**: builds the setup for the script and player count, and after the draw fills in the Drunk, Red Herring and Demon bluffs.
 - **AI advisor**: ask anything mid-game; it reads the Grimoire and the game log.

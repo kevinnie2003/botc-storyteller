@@ -8,7 +8,7 @@ const L = (type: number, messager = 0, extra: Partial<GameLogEntry> = {}) =>
   ({ id: `s${n++}`, timestamp: n, type, messager, playerNumbers: [], playerCharacters: [], message: '', source: '', characterName: '', logText: '', audioURL: '', playerTeams: [], ...extra }) as GameLogEntry
 
 describe('只看一个座位', () => {
-  it('留下他的角色、被唤醒、标签、发言、发给他的、提名和那次投票、死亡；空着的分段标题去掉', () => {
+  it('留下他的角色、被唤醒、标记、发言、发给他的、提名和那次投票、死亡；空着的分段标题去掉', () => {
     const logs = [
       L(0, 3), L(0, 4), L(8), L(9),
       L(2, 3), L(2, 4),

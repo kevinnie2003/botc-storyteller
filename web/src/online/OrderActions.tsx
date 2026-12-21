@@ -412,7 +412,7 @@ function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: str
 function confirmGrimoire(seat: number, characterName: string) {
   showAlert({
     title: t('把魔典发给 {n}号 {name}？', { n: seat + 1, name: characterName }),
-    message: t('他会看到此刻魔典的全部内容，包括角色、死活、标签和恶魔伪装。要作假请先改魔典。天亮自动收回。'),
+    message: t('他会看到此刻魔典的全部内容，包括角色、死活、标记和恶魔伪装。要作假请先改魔典。天亮自动收回。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('发魔典'), action: () => { sendGrimoire(seat) } },

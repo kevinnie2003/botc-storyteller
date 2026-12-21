@@ -60,7 +60,7 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
         >{index + 1}</button>
         {/* 加标签：和号码对称放在右上角（2026-12-19，以前要先点角色名、在中间点 ⊕，用户找不到） */}
         <button
-          aria-label={t('加标签')}
+          aria-label={t('加标记')}
           onClick={() => openTagPicker(index)}
           data-tour={first ? 'card.plus' : undefined}
           style={{

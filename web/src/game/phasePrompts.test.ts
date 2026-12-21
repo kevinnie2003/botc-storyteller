@@ -30,7 +30,7 @@ describe('天亮时挂着死亡标签的人', () => {
 })
 
 describe('天亮点死后移除“死亡”标签', () => {
-  it('只移除点死的座位上没倒置的“死亡”，别的标签、别的座位不动', () => {
+  it('只移除点死的座位上没倒置的“死亡”，别的标记、别的座位不动', () => {
     const states = [[tag('死亡'), tag('中毒')], [tag('死亡')], [tag('死亡', true)]]
     expect(withoutDeathTags(states, [0, 2])).toEqual([[tag('中毒')], [tag('死亡')], [tag('死亡', true)]])
   })

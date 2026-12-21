@@ -36,7 +36,7 @@ export function offerSourceTags(seat: number, trigger?: Reminder) {
   const who = seatName(seat)
   showAlert({
     title: trigger ? t('{who} 挂上了“{effect}”', { who, effect: trigger.effect }) : t('{who} 死亡了', { who }),
-    message: t('{who} 放的这些标签要移除或倒置吗？', { who }),
+    message: t('{who} 放的这些标记要移除或倒置吗？', { who }),
     content: <TagChoices tags={tags} initial={choices} onChange={(k, c) => { choices[k] = c }} />,
     buttons: [
       { label: t('都不动'), role: 'cancel' },
@@ -60,7 +60,7 @@ function TagChoices({ tags, initial, onChange }: { tags: PlacedTag[]; initial: C
         <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ ...rounded(16, 800), overflowWrap: 'anywhere' }}>
             {tag.place === 'global'
-              ? t('全局标签“{effect}”', { effect: tag.reminder.effect })
+              ? t('全局标记“{effect}”', { effect: tag.reminder.effect })
               : t('{who} 的“{effect}”', { who: seatName(tag.place), effect: tag.reminder.effect })}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -116,7 +116,7 @@ function applyChoices(seat: number, tags: PlacedTag[], choices: Choice[]) {
   if (!entries.length) return
   const ids = new Set(entries.map((e) => e.id))
   setGame({ playersStates: states, globalStates: globals, allLogs: [...s.allLogs, ...entries] })
-  registerUndo(t('已处理 {who} 放的标签', { who: seatName(seat) }), () => {
+  registerUndo(t('已处理 {who} 放的标记', { who: seatName(seat) }), () => {
     setGame((st) => ({
       playersStates: st.playersStates.map((list, i) => (touched.has(i) ? s.playersStates[i] ?? list : list)),
       globalStates: touchedGlobal ? s.globalStates : st.globalStates,

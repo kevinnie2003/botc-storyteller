@@ -91,7 +91,7 @@ describe('随机发角色', () => {
 })
 
 describe('开始游戏的记录', () => {
-  it('每个座位的角色和标签，伪装，游戏开始、第一夜', () => {
+  it('每个座位的角色和标记，伪装，游戏开始、第一夜', () => {
     const poisoned: Reminder = { from: '投毒者', effect: '中毒', team: 2, isGlobal: false, playerId: 2, isReversed: false }
     const logs = openingLogs([ch('洗衣妇', 'townsfolk'), ch('投毒者', 'minion')], [[poisoned], []],
       [ch('厨师', 'townsfolk'), defaultCharacter, ch('圣徒', 'outsider')])

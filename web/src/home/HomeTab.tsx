@@ -86,7 +86,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
       ))}
     </div>
   ) : null
-  const noRelay = relayURL() ? null : <div style={{ ...rounded(14, 700), color: '#ffb4a8' }}>{t('联机服务未配置，暂时无法使用')}</div>
+  const noRelay = relayURL() ? null : <div style={{ ...rounded(14, 700), color: '#ffb4a8' }}>{t('联机功能暂时不能用')}</div>
 
   const storyteller = (
     <NightCard

@@ -11,7 +11,7 @@ describe('disablingTag', () => {
     expect(disablingTag(makeReminder('Poisoner', 'Poisoned'))).toBe('impaired')
     expect(disablingTag(makeReminder('Sailor', 'Drunk'))).toBe('impaired')
   })
-  it('“是酒鬼”、倒置了的、别的标签不算', () => {
+  it('“是酒鬼”、倒置了的、别的标记不算', () => {
     expect(disablingTag(makeReminder('酒鬼', '是酒鬼'))).toBeNull()
     expect(disablingTag(makeReminder('Drunk', 'Is The Drunk'))).toBeNull()
     expect(disablingTag({ ...makeReminder('投毒者', '中毒'), isReversed: true })).toBeNull()
@@ -28,7 +28,7 @@ describe('placedBy', () => {
   const global = makeReminder('僧侣', '全场', 0, true, 2)
   const s = { playersStates: [[protect], [other, flipped], [self], [kill]], globalStates: [global] }
 
-  it('只列这个座位放在别人身上、还生效的标签，加上全局的', () => {
+  it('只列这个座位放在别人身上、还生效的标记，加上全局的', () => {
     expect(placedBy(s, 2)).toEqual([{ place: 0, reminder: protect }, { place: 'global', reminder: global }])
   })
   it('刚放上去触发询问的那个不算', () => {

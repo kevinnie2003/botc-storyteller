@@ -109,7 +109,7 @@ function addGlobalReminder(selected: Reminder) {
     playerNumbers: [selected.playerId], playerCharacters: [selected.from], playerTeams: [selected.team],
   })
   setGame({ globalStates: [...s.globalStates, selected], allLogs: entry ? [...s.allLogs, entry] : s.allLogs })
-  registerUndo(t('已加上全局标签“{effect}”', { effect: selected.effect }), () => {
+  registerUndo(t('已加上全局标记“{effect}”', { effect: selected.effect }), () => {
     setGame((st) => {
       const i = st.globalStates.findLastIndex((x) => reminderId(x) === id)
       if (i < 0) return {}
@@ -136,7 +136,7 @@ function pick(selected: Reminder) {
   if (!old.length) { place(); return }
   const names = old.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
   showAlert({
-    title: t('{seats} 已有“{effect}”标签', { seats: names, effect: selected.effect }),
+    title: t('{seats} 已有“{effect}”标记', { seats: names, effect: selected.effect }),
     buttons: [
       {
         label: t('移到 {n}号', { n: target + 1 }),
@@ -174,7 +174,7 @@ function grouped(list: Reminder[]): { title: string; items: Reminder[] }[] {
   if (!mine.length) return [{ title: '', items: list }]
   return [
     { title: `${t('{n}号', { n: awake + 1 })} ${s.playersAssignedCharacters[awake]?.name ?? ''}`, items: mine },
-    { title: t('其他标签'), items: list.filter((r) => r.playerId !== awake) },
+    { title: t('其他标记'), items: list.filter((r) => r.playerId !== awake) },
   ]
 }
 const groupTitle: React.CSSProperties = { ...rounded(15, 800), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }
@@ -210,14 +210,14 @@ function CustomTag({ onDone, onCancel }: { onDone: (r: Reminder) => void; onCanc
       background: 'var(--sheetdim)', animation: 'st-fade .25s ease-in-out',
     }}>
       <div style={{ width: '100%', maxWidth: 380, background: 'var(--paper)', borderRadius: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(0,0,0,.2)' }}>
-        <div style={rounded(19, 900)}>{t('新标签')}</div>
+        <div style={rounded(19, 900)}>{t('新标记')}</div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={rounded(15, 700)}>{t('标签名字')}</span>
+          <span style={rounded(15, 700)}>{t('标记名字')}</span>
           <PlainTextArea
             singleLine
             autoFocus
             value={name}
-            placeholder={t('输入标签名字')}
+            placeholder={t('输入标记名字')}
             onChange={setName}
             onEnter={done}
             style={{
@@ -228,7 +228,7 @@ function CustomTag({ onDone, onCancel }: { onDone: (r: Reminder) => void; onCanc
           />
         </label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={rounded(15, 700)}>{t('标签来源')}</span>
+          <span style={rounded(15, 700)}>{t('标记来源')}</span>
           <SelectField options={sources} value={source} onChange={setSource} />
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -254,7 +254,7 @@ function TagView() {
     pick(r)
   }
   return (
-    <Page title={target >= 0 ? t('给 {n}号 加标签', { n: target + 1 }) : t('加全局标签')} zIndex={112} width={640} onClose={() => setGame({ selectNewReminder: false })} scroll={false}>
+    <Page title={target >= 0 ? t('给 {n}号 加标记', { n: target + 1 }) : t('加全局标记')} zIndex={112} width={640} onClose={() => setGame({ selectNewReminder: false })} scroll={false}>
       <div data-tour="tag.panel" className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '14px 12px 24px' : '18px 22px 28px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {groups.map((g, gi) => (
           <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: gi ? 10 : 0 }}>

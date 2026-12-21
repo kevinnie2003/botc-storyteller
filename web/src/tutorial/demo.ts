@@ -278,11 +278,11 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('点一个格子，在列表中选择角色。使用 AI 补完配版时，AI 会一并选好。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['setup.start'], title: t('开始游戏'), lines: [
-      t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。齿轮面板中也有这个按钮。'),
+      t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。右上角的齿轮菜单里也有这个按钮。'),
       t('分好角色后会自动存档，无需手动保存。请点“开始游戏”。'),
     ], prepare: () => { ensureDealt(); closePanels(false, 'setup') }, interactive: true, done: () => game().gameState !== 0 },
     { targets: ['rightPanel'], title: t('首夜：按顺序唤醒'), lines: [
-      t('右侧按顺序列出今晚要唤醒的角色和需要说的话。已死亡的会标出，身上的标签（例如“中毒”）显示在名字下方。顶部可以切换“第一晚”和“其他晚”。'),
+      t('右侧按顺序列出今晚要唤醒的角色和需要说的话。已死亡的会标出，身上的标记（例如“中毒”）显示在名字下方。顶部可以切换“首夜”和“其他夜晚”。'),
       t('已唤醒的变淡并打勾，正在唤醒的带边框。点最下方的“下一个”按顺序唤醒，也可以直接点某一行，都会记入整局记录。不需要唤醒和不在场的角色收在最后，点开才会列出。'),
       t('请点最下方的按钮，唤醒第一个角色。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().allLogs.some((l) => l.type === 2) },
@@ -298,25 +298,25 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     }, interactive: true, freeTaps: true, cardCorner: 'topTrailing',
     // 关掉记事本，就自动进入下一步
     done: () => !game().showNotepad, skipLabel: t('下一步') },
-    { targets: ['card.plus'], title: t('加标签'), lines: [
-      t('夜里有玩家中毒或醉酒时，给他加上标签。'),
+    { targets: ['card.plus'], title: t('加标记'), lines: [
+      t('夜里有玩家中毒或醉酒时，给他加上标记。'),
       t('请点 1 号卡片上的 ⊕。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().selectNewReminder },
-    { targets: ['tag.panel'], title: t('选一个标签'), lines: [
-      t('这里列出本剧本的全部提醒标签，前面的号码和图标表示它来自哪个角色。'),
-      t('点一个标签即可加上，正在唤醒的角色的标签排在最前面。不需要时点右上角的 ✕ 关闭。'),
+    { targets: ['tag.panel'], title: t('选一个标记'), lines: [
+      t('这里列出本剧本的全部提醒标记，前面的号码和图标表示它来自哪个角色。'),
+      t('点一个标记即可加上，正在唤醒的角色的标记排在最前面。不需要时点右上角的 ✕ 关闭。'),
     ], prepare: () => {
       ensureStarted()
       setGame({ showNotepad: false })
       if (!game().selectNewReminder) setGame({ currentSelectedPlayerIDForReminder: 0, selectedReminderIndex: -1, selectNewReminder: true })
     }, interactive: true, done: () => !game().selectNewReminder },
-    { targets: ['card.tags'], title: t('移除和倒置标签'), lines: [
-      t('标签显示在卡片下方。'),
-      t('点标签可以选择“移除”或“倒置”，倒置表示效果暂时失效。'),
+    { targets: ['card.tags'], title: t('移除和倒置标记'), lines: [
+      t('标记显示在卡片下方。'),
+      t('点标记可以选择“移除”或“倒置”，倒置表示效果暂时失效。'),
       t('操作有误时，点屏幕底部的“撤销”。'),
     ], prepare: () => { ensureStarted(); ensureTagged(); closePanels() } },
-    { targets: ['globalTags'], title: t('全局标签'), lines: [
-      t('卡片下方的“＋ 全局标签”用于作用于全场的效果，例如传奇角色或特殊规则。添加后显示在最上方，点标签可以移除或倒置。'),
+    { targets: ['globalTags'], title: t('全局标记'), lines: [
+      t('卡片下方的“＋ 全局标记”用于作用于全场的效果，例如传奇角色或特殊规则。添加后显示在最上方，点标记可以移除或倒置。'),
     ], prepare: () => { ensureStarted(); closePanels(false, 'setup') } },
     { targets: ['menu.sun'], title: t('天亮'), lines: [
       t('夜里的事全部完成后，点太阳进入白天。'),
@@ -342,7 +342,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { goDay(); closePanels(); ensureBlock(); setGame({ votingPhase: 2 }) }, interactive: true,
     done: () => dayState(game().allLogs, game().aliveCount, players().length).executed >= 0 },
     { targets: ['menu.log'], title: t('整局记录'), lines: [
-      t('发角色、标签、死亡、提名和投票都会自动记录。请点这个图标，打开整局记录。'),
+      t('发角色、标记、死亡、提名和投票都会自动记录。请点这个图标，打开整局记录。'),
     ], prepare: () => closePanels(), interactive: true, done: () => game().showConversation },
     { targets: ['log.panel'], title: t('记发言、存长图'), lines: [
       t('顶部一排座位号，点一个只显示和这个座位有关的记录，再点一次显示全部。'),
@@ -352,18 +352,18 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { closePanels(); setGame({ showConversation: true }) }, interactive: true, freeTaps: true,
     done: () => !game().showConversation, skipLabel: t('下一步') },
     { targets: ['vote.night'], title: t('入夜'), lines: [
-      t('一天结束时，点提名投票面板最下方的“入夜”（也可以点顶栏的月亮）。右侧会换成“其他晚”的唤醒顺序。'),
+      t('一天结束时，点提名投票面板最下方的“入夜”（也可以点顶栏的月亮）。右侧会换成“其他夜晚”的唤醒顺序。'),
     ], prepare: () => { goDay(); closePanels(); setMobileUI({ sheetExpanded: true }) }, interactive: true, done: () => game().gameState === 3 },
     { targets: ['menu.sun'], title: t('夜里有人死了'), lines: () => [
-      t('从第二夜起，恶魔每晚杀死一名玩家。恶魔选择后，给被杀的玩家加上“死亡”标签，演示中已经给{n}号加好。', { n: victimSeat() + 1 }),
-      t('点太阳天亮时，确认框会列出挂着“死亡”标签的玩家，选“天亮，{n}号 死亡”即可。', { n: victimSeat() + 1 }),
+      t('从第二夜起，恶魔每晚杀死一名玩家。恶魔选择后，给被杀的玩家加上“死亡”标记，演示中已经给{n}号加好。', { n: victimSeat() + 1 }),
+      t('点太阳天亮时，确认框会列出挂着“死亡”标记的玩家，选“天亮，{n}号 死亡”即可。', { n: victimSeat() + 1 }),
       t('被僧侣保护、士兵这类情况下玩家不会死亡，此时选“只天亮”。也可以随时点座位号，让玩家死亡或复活。'),
     ], prepare: () => { goNight(); closePanels(); ensureKillTag() }, interactive: true,
     // 选“只天亮”也算做完（被保护没死），不然天亮后卡在这一步
     done: () => game().gameState === 2 },
     { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
-      t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。'),
-      t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      t('在右上角的齿轮菜单中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。'),
+      t('一局结束后，在右上角的齿轮菜单中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
       t('左上角的返回箭头回到首页，分好角色的对局都会自动存档。多数操作之后，屏幕底部会出现“撤销”。'),
       t('主要流程到此结束。还可以继续了解计时器、局势和相克、传奇角色、AI 说书和角色能力。'),
     ], prepare: () => closePanels(), branch: t('继续了解') },
@@ -475,7 +475,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const openPanel: TourStep[] = [
     { targets: ['menu.gear', 'gear.room'], title: t('开房间'), lines: [
       t('让玩家用手机接收信息，需要先开一个房间。'),
-      t('请打开右上角的齿轮面板，点“开联机房间”。'),
+      t('请点右上角的齿轮，再点“开联机房间”。'),
     ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => host().showPanel },
     // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去），圈房间号
     { targets: ['room.open', 'room.code'], title: t('开房间'), lines: () => [
@@ -540,9 +540,9 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   ]
 
   const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
-    t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。'),
+    t('一局结束后，在右上角的齿轮菜单中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。'),
     t('下一局开新房间后，还在这个房间的玩家手机上会出现“说书人开了新房间”，点“进入”就能过去。'),
-    t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+    t('右上角齿轮菜单里的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
     t('左上角的返回箭头回到首页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
   ], prepare: () => closePanels(), branch: t('继续了解') }
 
@@ -565,7 +565,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const wake = byTitle(t('首夜：按顺序唤醒'))
   if (wake) {
     wake.lines = [
-      compact ? t('底部的流程面板按顺序列出今晚要唤醒的角色和需要说的话，点标题栏可以收起或展开。') : t('右侧按顺序列出今晚要唤醒的角色和需要说的话，身上的标签显示在名字下方。'),
+      compact ? t('底部的流程面板按顺序列出今晚要唤醒的角色和需要说的话，点标题栏可以收起或展开。') : t('右侧按顺序列出今晚要唤醒的角色和需要说的话，身上的标记显示在名字下方。'),
       t('玩家无需闭眼，按顺序把信息逐一发到对应玩家的手机上即可。'),
       t('请点最下方的按钮，轮到第一个角色，这一步会记入整局记录。'),
     ]
@@ -630,12 +630,12 @@ function applyPhone(steps: TourStep[]) {
       t('点一个格子选择角色。使用 AI 补完配版时，AI 会一并选好。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
-      t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。齿轮面板中也有这个按钮。'),
+      t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。右上角的齿轮菜单里也有这个按钮。'),
       t('分好角色后会自动存档。请点“开始游戏”。'),
     ] },
     [t('首夜：按顺序唤醒')]: { lines: [
       t('底部的流程面板按顺序列出今晚要唤醒的角色和需要说的话，点标题栏可以收起或展开。'),
-      t('已唤醒的变淡并打勾，正在唤醒的带边框，身上的标签显示在名字下方。点最下方的“下一个”按顺序唤醒，也可以直接点某一行，都会记入整局记录。'),
+      t('已唤醒的变淡并打勾，正在唤醒的带边框，身上的标记显示在名字下方。点最下方的“下一个”按顺序唤醒，也可以直接点某一行，都会记入整局记录。'),
       t('请点最下方的按钮，唤醒第一个角色。'),
     ], after: expandSheet },
     [t('给玩家看信息：打开记事本')]: { lines: [
@@ -643,13 +643,13 @@ function applyPhone(steps: TourStep[]) {
       t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
       t('请点底部的“记事本”。'),
     ] },
-    [t('选一个标签')]: { phoneCard: 'middle' },
-    [t('加标签')]: { lines: [t('夜里有玩家中毒或醉酒时，给他加上标签。请点 1 号卡片上的 ⊕。')] },
-    [t('移除和倒置标签')]: { lines: [
-      t('标签显示在卡片下方，点标签可以选择“移除”或“倒置”。'),
+    [t('选一个标记')]: { phoneCard: 'middle' },
+    [t('加标记')]: { lines: [t('夜里有玩家中毒或醉酒时，给他加上标记。请点 1 号卡片上的 ⊕。')] },
+    [t('移除和倒置标记')]: { lines: [
+      t('标记显示在卡片下方，点标记可以选择“移除”或“倒置”。'),
       t('操作有误时，点屏幕下方出现的“撤销”。'),
     ] },
-    [t('全局标签')]: { after: () => scrollTown('setup') },
+    [t('全局标记')]: { after: () => scrollTown('setup') },
     [t('天亮')]: { lines: [
       t('夜里的事全部完成后，点上方的太阳进入白天。'),
       t('第一夜恶魔不杀人，所以第一天早上没有人死亡。'),
@@ -681,7 +681,7 @@ function applyPhone(steps: TourStep[]) {
       openInfo()
       window.setTimeout(() => document.querySelector('[data-tour="menu.infos"]')?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 400)
     } },
-    [t('整局记录')]: { lines: [t('发角色、标签、死亡、提名和投票都会自动记录。请点底部的“记录”，打开整局记录。')] },
+    [t('整局记录')]: { lines: [t('发角色、标记、死亡、提名和投票都会自动记录。请点底部的“记录”，打开整局记录。')] },
     [t('记发言、存长图')]: { lines: [
       t('顶部一排座位号，点一个只显示和这个座位有关的记录，再点一次显示全部。'),
       t('下方选择一名玩家，输入他说的话后点“记下”。'),
@@ -690,8 +690,8 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('入夜')]: { lines: [t('一天结束时，点提名投票面板最下方的“入夜”（也可以点上方的月亮）。')] },
     [t('结束、复盘和离开')]: { lines: [
-      t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，结果和复盘会发到每名玩家的手机上。'),
-      t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      t('在右上角的齿轮菜单中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。一局结束后，在右上角的齿轮菜单中点“结束游戏”并选择胜利方，结果和复盘会发到每名玩家的手机上。'),
+      t('右上角齿轮菜单里的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
       t('左上角的返回箭头回到首页。多数操作之后，屏幕下方会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
     ] },
   }

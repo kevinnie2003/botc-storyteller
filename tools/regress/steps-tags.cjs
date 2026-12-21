@@ -12,16 +12,16 @@ module.exports = async ({ page, tap, tour, plus, board }) => {
   await tag(6, '中毒')
   await tag(2, '镇民')
   await tag(4, '主人')
-  // 标签菜单：倒置、取消倒置、移除，再撤销移除
-  await tap(chip('中毒'), { wait: 700 }); await tap('倒置', { button: true, wait: 700 })
-  await tap(chip('中毒'), { wait: 700 }); await tap('取消倒置', { button: true, wait: 700 })
+  // 标签菜单：倒置、恢复生效、移除，再撤销移除
+  await tap(chip('中毒'), { wait: 700 }); await tap('倒置（暂不生效）', { button: true, wait: 700 })
+  await tap(chip('中毒'), { wait: 700 }); await tap('恢复生效', { button: true, wait: 700 })
   await tap(chip('镇民'), { wait: 700 }); await tap('移除', { button: true, wait: 700 })
   await tap('撤销', { button: true, wait: 700 })
   await tap(chip('主人'), { wait: 700 }); await tap('移除', { button: true, wait: 700 })
   // 全局标签：加上、倒置、移除
-  await tap('全局标签', { button: true, exact: false, zone: [100, 240], wait: 900 })
+  await tap('全局标记', { button: true, exact: false, zone: [100, 240], wait: 900 })
   await tap('保护', { wait: 700 })
-  await tap(chip('保护'), { wait: 700 }); await tap('倒置', { button: true, wait: 700 })
+  await tap(chip('保护'), { wait: 700 }); await tap('倒置（暂不生效）', { button: true, wait: 700 })
   await tap(chip('保护'), { wait: 700 }); await tap('移除', { button: true, wait: 700 })
   await tap('撤销', { button: true, wait: 700 })
   // 点号码：1号死亡、撤销；再死亡、复活

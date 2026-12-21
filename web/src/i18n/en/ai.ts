@@ -16,8 +16,7 @@ export default {
   '配版时留下的待办：': 'To-dos left from setup:',
   '开始': 'Start',
   '重新生成': 'Regenerate',
-  "开局不用加标签。": 'No starting reminders needed.',
-  '恶魔伪装：{names}': 'Demon bluffs: {names}',
+  "开局不用加标记。": 'No starting reminders needed.',
   '应用到魔典': 'Apply to Grimoire',
 
   // AI 配版
@@ -157,10 +156,9 @@ export default {
   '测试连接': 'Test connection',
   '录音': 'Recordings',
   '标着“私聊”的是玩家用自己手机录的私聊。': 'Lines marked Private were recorded on a player\'s own phone.',
-  '私聊 · {n}号{name}的手机': 'Private · #{n} {name}\'s phone',
+  "私聊 · {n}号 {name} 的手机": 'Private · #{n} {name}\'s phone',
   'Key 可以用。': 'The key works.',
   "免费（每天限量）": "Free (daily limit)",
-  "不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。": 'Transcribed by Cloudflare Whisper, no key needed. The whole site gets 200 minutes a day, and you need an open room or to be signed in.',
   '用上面填的 OpenAI Key。': 'Uses the OpenAI key above.',
   '在上面填 OpenAI 的 Key。': 'Enter the OpenAI key above.',
   'OpenAI 的 Key': 'OpenAI key',
@@ -175,7 +173,7 @@ export default {
   '智谱 GLM': 'Zhipu GLM',
   '自定义 (OpenAI 兼容)': 'Custom (OpenAI compatible)',
   '可以用一个 Key 访问多家模型。': 'One key for models from many providers.',
-  '任何兼容 OpenAI Chat Completions 的服务，自己填接口地址和模型 ID。': 'Any OpenAI Chat Completions compatible service. Enter the API URL and model ID yourself.',
+  "兼容 OpenAI 格式的中转或自建服务，自己填接口地址和模型名。": "Any OpenAI-compatible service or proxy. Enter the API URL and model name yourself.",
 
   // 请求出错（client.ts、common.tsx）
   "还没有设置 AI。请先在 AI 设置里填好 Key 和模型。": 'AI is not set up yet. Add an API key and model in AI settings first.',
@@ -188,8 +186,8 @@ export default {
   '模型的回复太长被截断了，请重试或换一个模型。': 'The reply was too long and got cut off. Try again or use another model.',
   "AI 的回复读不出来，请重试：{detail}": "Couldn’t read the AI’s reply. Try again: {detail}",
   '网络没有连接，请联网后重试。': 'No network connection. Connect and try again.',
-  "连不上 {host}，可能是网络不通，也可能是 {provider} 不让网页直接连。": "Can’t reach {host}. The network may be down, or {provider} may not accept requests from web pages.",
-  "请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者把接口地址换成代理。": "Switch to another provider in AI settings, such as Claude or OpenRouter, or point the API URL at a proxy.",
+  "连不上 {provider}（{host}），可能是网络不通，也可能是对方不让网页直接连。": "Can’t reach {provider} ({host}). The network may be down, or the provider may not accept requests from web pages.",
+  "请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者在接口地址里填中转地址。": "Switch to another provider in AI settings, such as Claude or OpenRouter, or enter a proxy address as the API URL.",
   '（这个模型可能不支持图片输入，请换一个支持图片的模型）': ' (this model may not accept images, try one that does)',
   '连接中断了，请重试。（{error}）': 'The connection dropped. Please try again. ({error})',
   "AI 太久没有回应，请检查网络，或者 AI 设置里的接口地址。": "The AI took too long to respond. Check your network or the API URL in AI settings.",
@@ -255,9 +253,7 @@ export default {
   '查看': 'View',
   '公聊太长，正在先总结（{n}/{total}）…': 'The table talk is long, summarizing it first ({n}/{total})…',
   "录音转文字": "Recording to text",
-  "说书人录的公聊、玩家录的私聊都用 Cloudflare 的 Whisper 转，不用 Key。全站每天一共能转 200 分钟。不开联机房间时要先登录才能录。": "The Storyteller's table talk and players' private chats are transcribed with Cloudflare's Whisper, no key needed. The whole site can transcribe 200 minutes a day. Without an online room you need to sign in to record.",
-  "说书人录的公聊、玩家录的私聊都用你的 OpenAI Key 转（gpt-transcribe），认得更准，不占全站的额度。按 OpenAI 的价格收费，大约每分钟 0.45 美分。开着联机房间时 Key 交给联机服务暂存在这个房间里，你关了网页也照样转。": "The Storyteller's table talk and players' private chats are transcribed with your OpenAI key (gpt-transcribe): more accurate, and it doesn't use the site's daily allowance. Billed at OpenAI's price, about 0.45 cents a minute. With an online room open, the key is kept by the online service in that room only, so it keeps transcribing even if you close the page.",
   "录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。": "Recorded table talk and private chats, transcribed automatically in roughly 30-second pieces. Expect some mistakes.",
   "不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。": "No key needed, the site transcribes for free. Everyone on the site shares 200 minutes a day; when they run out, try again tomorrow. Without a room, sign in first.",
-  "公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。开着房间时你关了网页也照样转。": "Table talk and private chats are transcribed with your own OpenAI key: more accurate, and it doesn't use the site's 200 daily minutes. OpenAI charges by use, about 0.45 cents a minute. With a room open it keeps going even if you close the page.",
+  "公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分（约 3 分钱）。开着房间时你关了网页也照样转。": "Table talk and private chats are transcribed with your own OpenAI key: more accurate, and it doesn't use the site's 200 daily minutes. OpenAI charges by use, about 0.45 cents a minute. With a room open it keeps going even if you close the page.",
 } satisfies Record<string, string>

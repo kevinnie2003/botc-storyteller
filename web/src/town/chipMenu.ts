@@ -11,7 +11,7 @@ const seat = (n: number) => t('{n}号', { n: n + 1 })
 
 /** 这个标签放在谁身上、是谁的，比如“3号 共情者 · 来自 4号 投毒者” */
 function whose(target: ReminderTarget, from: string, playerId: number): string {
-  const on = target === 'global' ? t('全局标签') : `${seat(target)} ${game().playersAssignedCharacters[target]?.name ?? ''}`
+  const on = target === 'global' ? t('全局标记') : `${seat(target)} ${game().playersAssignedCharacters[target]?.name ?? ''}`
   // 善良、邪恶、手写的标签来源是说书人，不用写来自谁
   if (playerId < 0 || !from) return on
   return t('{on}，来自 {from}', { on, from: `${seat(playerId)} ${from}` })
@@ -33,7 +33,7 @@ export function useChipPress(target: ReminderTarget, index: number) {
         anchor: ref.current,
         buttons: [
           { label: t('移除'), role: 'destructive', action: remove },
-          { label: r.isReversed ? t('取消倒置') : t('倒置'), action: reverse },
+          { label: r.isReversed ? t('恢复生效') : t('倒置（暂不生效）'), action: reverse },
           { label: t('取消'), role: 'cancel' },
         ],
       })

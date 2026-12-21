@@ -80,7 +80,7 @@ export const aiProviders: AIProvider[] = [
     id: 'custom', name: t('自定义 (OpenAI 兼容)'), style: 'openAI',
     defaultBaseURL: '',
     defaultModels: [],
-    note: t('任何兼容 OpenAI Chat Completions 的服务，自己填接口地址和模型 ID。'),
+    note: t('兼容 OpenAI 格式的中转或自建服务，自己填接口地址和模型名。'),
   },
 ]
 

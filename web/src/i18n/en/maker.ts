@@ -67,7 +67,6 @@ const en: Record<string, string> = {
   '排在第几个，到“夜晚顺序”里拖动。': 'Drag it into place under “Night order”.',
   '提醒标记': 'Reminder tokens',
   '标记': 'Tokens',
-  '全局标记': 'Global tokens',
   '用顿号隔开，比如“中毒、死亡”。全局标记是不放在座位上的那种。': 'Separate with commas, like “Poisoned, Dead”. Global tokens are not placed on a seat.',
   '影响配版': 'Changes setup',
   '能力里有方括号的打开，配版时会提醒说书人': 'Turn on if the ability has square brackets. The Storyteller is reminded during setup',

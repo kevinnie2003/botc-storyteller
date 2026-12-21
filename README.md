@@ -50,7 +50,7 @@
 
 ![夜里选人](docs/images/choose.jpg)
 
-私信列表里有每个座位的往来和群聊，点词块拼一句话就能发。
+私信列表里有每个座位的往来和群聊，点常用词块拼一句话就能发。
 
 ![私信](docs/images/whisper.jpg)
 
@@ -124,7 +124,7 @@
 
 ## AI 功能
 
-AI 用你自己的 Key：在设置里选提供商，填 Key 和模型，支持 Claude、DeepSeek、OpenAI、Gemini、OpenRouter 以及 OpenAI 兼容的接口。Key 只存在这个浏览器里，不上传。不填也能用除 AI 以外的所有功能。
+AI 用你自己的 Key：在设置里选提供商，填 Key 和模型，支持 Claude、DeepSeek、OpenAI、Gemini、OpenRouter 以及 OpenAI 兼容的接口。Key 只存在这个浏览器里，不上传；只有开着联机房间、用自己的 OpenAI Key 录音转文字时，Key 会暂存在这个房间里，房间删除时一起删掉。不填也能用除 AI 以外的所有功能。
 
 - **AI 配版**：按剧本和人数配好角色，抽完还能补上醉酒、红鲱鱼、恶魔伪装。
 - **AI 说书顾问**：局中随时问，它会看魔典和整局记录回答。

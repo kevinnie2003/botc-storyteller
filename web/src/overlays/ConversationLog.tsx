@@ -195,7 +195,7 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
       if (fixed) return null
       return (
         <Line>
-          {strong(t('全局标签'))}
+          {strong(t('全局标记'))}
           {entry.type === 16 ? null : <span>{entry.type === 17 ? t('移除') : t('倒置')}</span>}
           <Tag effect={entry.message} team={team0} from={char0} seat={source} />
         </Line>

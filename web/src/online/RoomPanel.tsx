@@ -117,7 +117,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         {!code ? (
           <STSection title={t('线下联机')}>
             <STRow title={t('夜里用手机发信息')} hint={t('玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。')} />
-            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机服务未配置，暂时无法使用')}</div> : null}
+            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机功能暂时不能用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {elsewhere ? (
               <STRow title={t('这一局的房间 {code} 在另一台设备上', { code: elsewhere })} hint={t('接管后那台会断开，玩家不用重新进。')}>
@@ -133,7 +133,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : elsewhere ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
-            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先在齿轮面板里定好玩家人数')}</div> : null}
+            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先点右上角的齿轮，定好玩家人数')}</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
               <div style={{ ...rounded(14), opacity: 0.6 }}>{t('第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。')}</div>
@@ -968,7 +968,7 @@ function PrivateTalk() {
   return (
     <STSection title={t('私聊录音')}>
       <STRow title={t('允许玩家录私聊')} hint={(VoiceSettings.usesGPT
-        ? t('用你的 OpenAI Key 转，大约每分钟 0.45 美分。Key 只存在这个房间里，不给任何人。')
+        ? t('用你的 OpenAI Key 转，大约每分钟 0.45 美分（约 3 分钱）。Key 只存在这个房间里，不给任何人。')
         : t('不用 Key，网站免费转，全站所有人每天一共 200 分钟，用完了第二天再录。')) + ' ' +
         t('玩家在自己手机上点“录私聊”才录。你关了这一页也照样转，旁观的人马上看得到，结束后大家在复盘的“录音”里看，AI 复盘也会参考。')}>
         <div style={{ display: 'flex', gap: 10 }}>

@@ -19,8 +19,6 @@ export default {
   '{group}：{who}': '{group}: {who}',
   '{group}：{n} 条新消息': '{group}: {n} new messages',
   '拉群': 'Group chats',
-  '把几个玩家拉进一个群': 'Put some players in a group chat',
-  '群里的人和你都能发消息，别人看不到。比如让邪恶阵营夜里商量。玩家也可以申请拉群，你同意了才建。新的一局自动解散。': 'Members and you can send messages; nobody else sees them. For example, let the evil team talk at night. Players can ask for a group too; it starts once you approve. Groups end when a new game starts.',
   '拉群…': 'New group…',
   '聊天': 'Chat',
   '编辑': 'Edit',
@@ -36,9 +34,6 @@ export default {
   '（没有人）': '(nobody)',
   '还没有人说话': 'No messages yet',
   '发到群里': 'Message the group',
-  '群聊：{name}': 'Group chat: {name}',
-  '群聊（{n} 个）': 'Group chats ({n})',
-  '· {n} 条新消息': '· {n} new',
 
   // 旁观
   '旁观': 'Spectate',
@@ -60,7 +55,6 @@ export default {
   '入座': 'Take a seat',
   '不旁观了？': 'Stop watching?',
   '退出房间会回到首页；入座就去选座位，参加这一局。': 'Leave the room to go back to the home page, or take a seat to join this game.',
-  '正在旁观': 'Spectating',
   '说书人允许后，这里会显示魔典、夜晚顺序和记录': 'The Grimoire, night order and log show here once the Storyteller allows it',
 
   // 通知设置
@@ -468,7 +462,6 @@ export default {
   '{who} 想拉群“{name}”': '{who} wants a group “{name}”',
   '同意，建群': 'Approve',
   '不同意': 'Decline',
-  '{n} 个玩家想拉群，去看看': '{n:player wants|players want} a group, view',
   '拉群##申请': 'New group',
   '网不好，连上后再发': 'Connection is poor, send again once connected',
   "选要拉进群的人。说书人同意后才建群，群里的人才看得到。": 'Pick who to add. The group starts once the Storyteller approves, and only then can the others see it.',

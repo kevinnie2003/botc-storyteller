@@ -19,6 +19,6 @@ export function parseScriptJSON(text: string): ParsedScript {
   // 英文官方剧本里官方角色只写 id（"washerwoman"），从英文官方角色库补全
   const items = Array.isArray(root) ? expandOfficialRoles(root).items : []
   const isRole = (it: Record<string, unknown>) => typeof it.id === 'string' && !it.id.includes('_meta') && typeof it.name === 'string' && typeof it.team === 'string' && typeof it.ability === 'string'
-  if (!items.some(isRole)) return { error: t('文件里没有找到角色。剧本 JSON 里每个角色都要写编号（id）、名字（name）、阵营（team）和能力（ability）。') }
+  if (!items.some(isRole)) return { error: t('文件里没有找到角色。如果是从网上或群里下载的剧本，可能格式不标准，换一份试试；自己写的话，每个角色都要有编号（id）、名字（name）、阵营（team）和能力（ability）。') }
   return { items }
 }

@@ -57,7 +57,7 @@ async function tap(what, opts = {}) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${String(stepNo).padStart(3, '0')}.png`) })
 }
 const tour = (name) => page.locator(`[data-tour="${name}"]`)
-const plus = (seat) => page.getByRole('button', { name: '加标签' }).nth(seat)
+const plus = (seat) => page.getByRole('button', { name: '加标记' }).nth(seat)
 
 /** 存档里每次都不一样的值去掉：时间、编号 */
 function normalize(v) {

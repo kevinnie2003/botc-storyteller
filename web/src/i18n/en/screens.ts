@@ -5,7 +5,6 @@ export default {
   '开始游戏': 'Start game',
   '设置': 'Settings',
   '新的一局': 'New game',
-  '打开剧本 JSON': 'Open script JSON',
   // 剧本库
   '剧本库': 'Script library',
   '搜剧本名、作者、角色': 'Search name, author or character',
@@ -49,7 +48,6 @@ export default {
   '读不了这张图片': 'Could not read this image',
   '换一张 PNG 或 JPG 试试。': 'Try a PNG or JPG.',
   '作者': 'Author',
-  '作者：{author}': 'By {author}',
   '再试一次': 'Try again',
   '上传后所有说书人都能搜到、使用。别人的剧本请写对作者，作者不愿意公开的不要传。': 'Every Storyteller will be able to find and use it. Credit the author of scripts that are not yours, and do not upload scripts their author does not want public.',
   '正在上传…': 'Uploading…',
@@ -86,7 +84,6 @@ export default {
   '收到了，谢谢': 'Got it, thank you',
   "网站管理员看过后会处理。": "The site admin will look at it.",
   '没有发出去': 'Not sent',
-  '用图片生成剧本': 'Script from a photo',
   '接着玩': 'Continue',
   '继续上一局': 'Resume last game',
   '打开存档': 'Open saved games',
@@ -109,13 +106,12 @@ export default {
   '为{n}号选角色': 'Character for #{n}',
 
   // 选标签
-  '已给 {n} 号加上“{effect}”': 'Added "{effect}" to #{n}',
   '已给 {seats} 加上“{effect}”': 'Added "{effect}" to {seats}',
-  '已加上全局标签“{effect}”': 'Added global reminder "{effect}"',
-  '给 {n}号 加标签': 'Add a reminder to #{n}',
-  '加全局标签': 'Add a global reminder',
-  '其他标签': 'Other reminders',
-  '{seats} 已有“{effect}”标签': '{seats} still has "{effect}"',
+  "已加上全局标记“{effect}”": 'Added global reminder "{effect}"',
+  "给 {n}号 加标记": 'Add a reminder to #{n}',
+  "加全局标记": 'Add a global reminder',
+  "其他标记": 'Other reminders',
+  "{seats} 已有“{effect}”标记": '{seats} still has "{effect}"',
   '移到 {n}号': 'Move it to #{n}',
   '两个都保留': 'Keep both',
   '已将“{effect}”移到 {n}号': 'Moved "{effect}" to #{n}',
@@ -126,12 +122,10 @@ export default {
   '自定义': 'Custom',
   '返回': 'Back',
   '确认': 'Confirm',
-  '新标签': 'New reminder',
-  '标签名字': 'Reminder text',
-  '输入标签名字': 'Reminder text',
-  '标签来源': 'From',
-  '标签名字：': 'Text:',
-  '标签来源：': 'From:',
+  "新标记": 'New reminder',
+  "标记名字": 'Reminder text',
+  "输入标记名字": 'Reminder text',
+  "标记来源": 'From',
 
   // 记事本
   '记事本': 'Notepad',
@@ -141,12 +135,10 @@ export default {
   // 整局记录
   '整局记录': 'Game log',
   '把整局记录存成长图吗？': 'Save the game log as an image?',
-  '把全部记录画成一张长图，存进相册。': 'Draws the whole log as one long image and saves it to your photos.',
   '已存进相册': 'Saved to photos',
   '已下载': 'Downloaded',
   '长图': 'Image',
   '存成长图': 'Save as image',
-  '输入聊天内容': 'Type a message',
   '说': 'ST',
   '，来源为：': ', from ',
   '获得角色': 'gets this character',
@@ -159,7 +151,6 @@ export default {
   '复活': 'Revived',
   '进入游戏': 'Joins the game',
   '游戏开始': 'Game starts',
-  '恶魔得知伪装:': 'Demon learns bluff:',
 
   // 全部角色能力
   '首个夜晚': 'First night',
@@ -171,7 +162,6 @@ export default {
   '相克规则': 'Jinxes',
   '特殊规则': 'Special rules',
   '私货商人': 'Bootlegger',
-  '存图中': 'Saving…',
   '存图': 'Save image',
 
   // 传奇角色
@@ -188,7 +178,7 @@ export default {
   '读不了这个剧本': "Can't read this script",
   '文件没有读出来。如果存在网盘里，先把它下载到手机上再试。': "The file couldn't be read. If it's in cloud storage, download it to your device first.",
   '这个文件不是剧本 JSON，或者没有下载完整。请重新下载一份再试。': "This file isn't a script JSON, or it didn't download completely. Download it again and retry.",
-  '文件里没有找到角色。剧本 JSON 里每个角色都要写编号（id）、名字（name）、阵营（team）和能力（ability）。': 'No characters found in this file. Each character in a script JSON needs an id, name, team and ability.',
+  "文件里没有找到角色。如果是从网上或群里下载的剧本，可能格式不标准，换一份试试；自己写的话，每个角色都要有编号（id）、名字（name）、阵营（team）和能力（ability）。": "No characters found in this file. If you downloaded it, the format may be non-standard, so try another copy. If you wrote it, each character needs an id, name, team and ability.",
   '安排醉酒、干扰项和恶魔伪装': 'Drunk, red herring and Demon bluffs',
   '重新配版': 'Set up again',
   '自己选，玩家抽牌': 'You pick, players draw',
@@ -202,6 +192,4 @@ export default {
   '拍一张剧本图': 'From a photo of a script',
   '说书记录': 'Games I ran',
   '还没有说书记录': 'No games yet',
-  '加入房间': 'Join a room',
-  '房间号问说书人要，夜里用手机收说书人的信息': 'Ask the Storyteller for the room code. Your night info arrives on this phone',
 } satisfies Record<string, string>

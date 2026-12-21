@@ -24,7 +24,7 @@
   <p class="dim">适用于“三叉戟”主网站，以及“三叉戟魔典”“三叉戟联机”“剧本工坊”三个页面。更新于 2026 年 12 月。</p>
 
   <h2>不登录时</h2>
-  <p>存档、设置、AI Key 都只存在你的浏览器里，不会上传。开联机房间时，房间里的消息经过我们的中转服务器转发，一天没人用的房间会自动删除。开始一局时，如果用的是剧本库里的剧本，服务器会给这个剧本的开局次数加一，只有总次数，不记是谁开的。</p>
+  <p>存档、设置、AI Key 都只存在你的浏览器里，不会上传（只有一个例外，见下面的“录音转文字”）。开联机房间时，房间里的消息经过我们的中转服务器转发，一天没人用的房间会自动删除。开始一局时，如果用的是剧本库里的剧本，服务器会给这个剧本的开局次数加一，只有总次数，不记是谁开的。</p>
 
   <h2>用 Google 账号登录时</h2>
   <p>我们只从 Google 拿到三样东西：你的 Google 账号的固定编号（用来认出是你）、你在 Google 上的名字（第一次登录时用作用户名，之后可以改）和邮箱（这样用同一个邮箱收验证码登录，进的是同一个账号）。我们拿不到你的密码。</p>
@@ -35,10 +35,10 @@
   <h2>登录以后</h2>
   <p>会保存在我们服务器上的：</p>
   <ul>
-    <li>你的用户名；</li>
-    <li>你当说书人时的存档和 AI 复盘（用于在不同设备之间同步）；</li>
-    <li>你当玩家时每局的角色、阵营、输赢、提名投票和死活，以及这一局的精简复盘（用于“我的战绩”，可以点开看）；</li>
-    <li>同一局里也登录了账号的玩家的账号编号（用于“常一起玩的人”，显示的是他们现在的用户名）；</li>
+    <li>你的用户名。</li>
+    <li>你当说书人时的存档和 AI 复盘（用于在不同设备之间同步）。</li>
+    <li>你当玩家时每局的角色、阵营、输赢、提名投票和死活，以及这一局的精简复盘（用于“我的战绩”，可以点开看）。</li>
+    <li>同一局里也登录了账号的玩家的账号编号（用于“常一起玩的人”，显示的是他们现在的用户名）。</li>
     <li>你的好友（一起玩过一局的说书人和玩家会自动成为好友，也可以用好友链接加），以及你现在在哪个房间（入座或开房间时记下，离开后删掉，只给好友看）。好友能看你的战绩，可以在账号页设成不给看。</li>
     <li>玩家页开了通知、登录着时，这台设备的推送地址（浏览器的推送服务给的，不含你的个人信息），用来在好友邀请你进房间时提醒你；最多记 5 台设备，半年没用就删，删除账号时一起删。</li>
     <li>你上传到剧本库的剧本。这些是公开的，所有人都能搜到、使用；别人看不到是谁上传的。你可以随时在剧本库里删掉，删除账号时一起删。</li>
@@ -46,7 +46,10 @@
     <li>你在剧本库里收藏了哪些剧本，删除账号时一起删。</li>
     <li>你对剧本库里某个剧本的反馈，包括你自己填的联系方式（可以不填）。只有网站管理员看得到，处理完就删掉。</li>
   </ul>
-  <p>AI Key 不会上传。这些数据存在 Cloudflare 的服务器上，只用于上面这些功能。除了你上传到剧本库的剧本、发验证码时交给 Resend 的邮箱，不会卖给或分享给任何人，也不用于广告。</p>
+  <p>AI Key 不存进账号。这些数据存在 Cloudflare 的服务器上，只用于上面这些功能。除了你上传到剧本库的剧本、发验证码时交给 Resend 的邮箱，不会卖给或分享给任何人，也不用于广告。</p>
+
+  <h2>录音转文字</h2>
+  <p>说书人在白天点了录音、玩家点了“录私聊”时，手机每 30 秒把一段录音交给转文字的服务，转好就扔，不留录音：没填 Key 时交给我们的服务器，用 Cloudflare 的语音识别转；说书人填了自己的 OpenAI Key 时交给 OpenAI 转。开着联机房间时，录音先传到这个房间，由服务器转，所以说书人的 OpenAI Key 也会暂存在这个房间里（不发给任何人），房间删除时一起删掉。转出来的文字存进这一局的存档，游戏结束后房间里的人都能看到，也会写进 AI 复盘。录音前会先弹框提醒，请告诉在场的每个人。</p>
 
   <h2>删除</h2>
   <p>在账号页点“删除账号”，会立即删除你的账号和服务器上的全部存档、复盘和战绩，无法恢复。你浏览器里本地的存档不受影响。</p>
@@ -61,7 +64,7 @@
     <p class="dim">Applies to the Trident home page and to Trident Grimoire, Trident Online and Script Maker. Updated December 2026.</p>
 
     <h2>Without signing in</h2>
-    <p>Saves, settings and AI keys are stored only in your browser and are never uploaded. When you open an online room, messages in the room are forwarded through our relay server. Rooms unused for a day are deleted automatically. When you start a game with a script from the library, the server adds one to that script's play count. Only the total is kept, not who played it.</p>
+    <p>Saves, settings and AI keys are stored only in your browser and are not uploaded (with one exception, see "Recording to text" below). When you open an online room, messages in the room are forwarded through our relay server. Rooms unused for a day are deleted automatically. When you start a game with a script from the library, the server adds one to that script's play count. Only the total is kept, not who played it.</p>
 
     <h2>Signing in with Google</h2>
     <p>We get only three things from Google: your Google account's permanent ID (to recognize you), your name on Google (used as your username the first time you sign in, and you can change it later) and your email (so that signing in with a code sent to the same email opens the same account). We never get your password.</p>
@@ -76,12 +79,17 @@
       <li>your saves and AI recaps as a Storyteller (to sync them between devices);</li>
       <li>your character, team, result, nominations, votes and whether you survived for each game as a player, plus a slim recap of that game (for "My stats", where you can open it again);</li>
       <li>the account IDs of other signed-in players at the same table (for "Played with", which shows their current usernames);</li>
-      <li>your friends (the Storyteller and players you finish a game with become friends automatically, or add each other with a friend link) and which room you are in right now (saved when you take a seat or open a room, removed when you leave, shown only to friends). Friends can see your stats unless you turn that off on the account page.</li>
-      <li>if you turn on notifications on the player page while signed in, this device's push address (given by the browser's push service, with no personal details), used to tell you when a friend invites you to a room; up to 5 devices, removed after six months unused or when you delete the account.</li>
-      <li>scripts you upload to the script library. These are public: anyone can find and use them, but nobody can see who uploaded them. You can remove them from the library at any time, and they are removed when you delete the account.</li>
-      <li>The community was closed in December 2026. Posts, replies and game sign-ups you made there are no longer shown to anyone; they stay on the server and are removed when you delete the account. Contact details and sign-up lists are removed a week after the game.</li>
+      <li>your friends (the Storyteller and players you finish a game with become friends automatically, or add each other with a friend link) and which room you are in right now (saved when you take a seat or open a room, removed when you leave, shown only to friends). Friends can see your stats unless you turn that off on the account page;</li>
+      <li>if you turn on notifications on the player page while signed in, this device's push address (given by the browser's push service, with no personal details), used to tell you when a friend invites you to a room; up to 5 devices, removed after six months unused or when you delete the account;</li>
+      <li>scripts you upload to the script library. These are public: anyone can find and use them, but nobody can see who uploaded them. You can remove them from the library at any time, and they are removed when you delete the account;</li>
+      <li>The community was closed in December 2026. Posts, replies and game sign-ups you made there are no longer shown to anyone; they stay on the server and are removed when you delete the account. Contact details and sign-up lists are removed a week after the game;</li>
+      <li>which scripts you bookmark in the script library, removed when you delete the account;</li>
+      <li>feedback you send about a script in the library, including contact details if you choose to give them. Only site administrators can see it, and it is deleted once handled.</li>
     </ul>
-    <p>AI keys are never uploaded. This data is stored on Cloudflare's servers and used only for the features above. Apart from scripts you upload to the library and the email address passed to Resend to send codes, it is never sold or shared with anyone, and never used for ads.</p>
+    <p>AI keys are not saved to your account. This data is stored on Cloudflare's servers and used only for the features above. Apart from scripts you upload to the library and the email address passed to Resend to send codes, it is never sold or shared with anyone, and never used for ads.</p>
+
+    <h2>Recording to text</h2>
+    <p>When the Storyteller turns on recording during the day, or a player taps "Record private chat", the phone hands each 30-second clip to a transcription service and the audio is thrown away once it has been turned into text. Without a key, clips go to our server and are transcribed by Cloudflare's speech recognition; if the Storyteller entered their own OpenAI key, they are transcribed by OpenAI. While an online room is open, clips are uploaded to that room and transcribed by our server, so the Storyteller's OpenAI key is also held in that room (never sent to anyone) and deleted when the room is deleted. The text is kept in that game's save, everyone in the room can read it after the game ends, and it is used in the AI recap. The app asks before recording starts; please tell everyone at the table.</p>
 
     <h2>Deletion</h2>
     <p>Tap "Delete account" on the account page to immediately delete your account and all your saves, recaps and stats on the server. This cannot be undone. Saves stored locally in your browser are not affected.</p>

@@ -40,7 +40,7 @@ export function toggleAlive(index: number) {
   }))
   // 死了的人放在别人身上的标签（“受保护”“中毒”这类）问一下要不要移除、倒置
   if (!nowAlive) offerSourceTags(index)
-  registerUndo(nowAlive ? t('{n} 号已复活', { n: index + 1 }) : t('{n} 号已死亡', { n: index + 1 }), () => {
+  registerUndo(nowAlive ? t('{n}号已复活', { n: index + 1 }) : t('{n}号已死亡', { n: index + 1 }), () => {
     setGame((st) => {
       if (index >= st.playersIsAlive.length) return {}
       return {
@@ -68,7 +68,7 @@ export function requestToggleAlive(index: number) {
   if (s.gameState === 0 || index >= s.playersIsAlive.length) return
   if (!settings().confirmDeath) return toggleAlive(index)
   showAlert({
-    title: s.playersIsAlive[index] ? t('让 {n} 号死亡吗？', { n: index + 1 }) : t('让 {n} 号复活吗？', { n: index + 1 }),
+    title: s.playersIsAlive[index] ? t('让 {n}号死亡吗？', { n: index + 1 }) : t('让 {n}号复活吗？', { n: index + 1 }),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('确定'), role: 'destructive', action: () => toggleAlive(index) },
@@ -92,8 +92,8 @@ function changeTag(op: 'remove' | 'reverse', target: ReminderTarget, position: n
   else flip()
   setGame((s) => ({ allLogs: [...s.allLogs, entry] }))
   const message = target === 'global'
-    ? (op === 'remove' ? t('已移除全局标签“{effect}”', { effect: tag.effect }) : t('已倒置全局标签“{effect}”', { effect: tag.effect }))
-    : (op === 'remove' ? t('已移除 {n}号 的标签“{effect}”', { n: target + 1, effect: tag.effect }) : t('已倒置“{effect}”', { effect: tag.effect }))
+    ? (op === 'remove' ? t('已移除全局标记“{effect}”', { effect: tag.effect }) : t('已倒置全局标记“{effect}”', { effect: tag.effect }))
+    : (op === 'remove' ? t('已移除 {n}号 的标记“{effect}”', { n: target + 1, effect: tag.effect }) : t('已倒置“{effect}”', { effect: tag.effect }))
   registerUndo(message, () => {
     if (op === 'remove') {
       const now = [...tagsAt(target)]
@@ -159,7 +159,7 @@ export function removeLastPlayer() {
   if (!canDropLastSeat(s)) return
   const { next, removed } = dropLastSeat(s)
   setGame(next)
-  registerUndo(t('已删除 {n} 号', { n: s.playersAssignedCharacters.length }), () => {
+  registerUndo(t('已删除 {n}号', { n: s.playersAssignedCharacters.length }), () => {
     setGame((st) => restoreLastSeat(st, removed))
   })
 }
@@ -170,7 +170,7 @@ export function addPlayer() {
   const { joinLog, ...next } = addSeat(s)
   setGame(next)
   const added = s.playerCount + 1
-  registerUndo(t('已加入 {n} 号', { n: added }), () => {
+  registerUndo(t('已加入 {n}号', { n: added }), () => {
     const st = game()
     // 只在最后一位还是刚加的空位时撤销
     if (st.playersAssignedCharacters.length !== added || st.playersAssignedCharacters.at(-1)?.name !== '') return

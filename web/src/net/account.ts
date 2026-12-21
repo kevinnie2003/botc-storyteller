@@ -55,7 +55,7 @@ export class AccountError extends Error {
 
 export async function accountAPI<T>(path: string, init: { method?: string; body?: unknown; raw?: string } = {}): Promise<T> {
   const base = relayURL()
-  if (!base) throw new Error(t('联机服务未配置，暂时无法使用账号'))
+  if (!base) throw new Error(t('服务器还没准备好，暂时不能用账号'))
   const token = accountToken()
   let res: Response
   try {
