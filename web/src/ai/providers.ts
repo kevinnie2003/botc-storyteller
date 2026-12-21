@@ -30,7 +30,7 @@ export const aiProviders: AIProvider[] = [
   {
     id: 'anthropic', name: 'Claude (Anthropic)', style: 'anthropic',
     defaultBaseURL: 'https://api.anthropic.com',
-    defaultModels: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
+    defaultModels: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
     keyURL: 'https://platform.claude.com/settings/keys',
   },
   {

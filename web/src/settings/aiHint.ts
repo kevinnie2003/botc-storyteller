@@ -3,7 +3,7 @@
 import { t } from '../i18n'
 
 const providers: { id: string; name: string; baseURL: string; model: string }[] = [
-  { id: 'anthropic', name: 'Claude (Anthropic)', baseURL: 'https://api.anthropic.com', model: 'claude-opus-5-5' },
+  { id: 'anthropic', name: 'Claude (Anthropic)', baseURL: 'https://api.anthropic.com', model: 'claude-opus-5-6' },
   { id: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', model: 'deepseek-v4-pro' },
   { id: 'openai', name: 'OpenAI', baseURL: 'https://api.openai.com/v1', model: '' },
   { id: 'gemini', name: 'Gemini (Google)', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', model: '' },
