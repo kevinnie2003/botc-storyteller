@@ -8,7 +8,6 @@ export default {
   '回到三叉戟首页': 'Back to the Trident home page',
   '首页': 'Home',
   '剧本##导航': 'Scripts',
-  '社区': 'Community',
   '我的': 'Me',
   '天黑请闭眼，': 'Night falls.',
   '说书人请睁眼。': 'Storyteller, wake up.',

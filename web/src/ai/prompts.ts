@@ -277,7 +277,7 @@ mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：�
 
 export function recapUser(ctx: AIGameContext): string {
   const logs = aiLogLines(ctx.logs).slice(-600).join('\n')
-  const talk = transcriptForAI(ctx.transcript)
+  const talk = ctx.talkSummary ?? transcriptForAI(ctx.transcript)
   const ending = ctx.winner === 'good' || ctx.winner === 'evil'
     ? `【结局】
 说书人判定：${ctx.winner === 'evil' ? '邪恶' : '善良'}阵营胜利。winner 必须填“${ctx.winner === 'evil' ? '邪恶' : '善良'}”，复盘也按这个结局来写。
@@ -294,9 +294,24 @@ ${grimoireText(ctx)}
 （“—— 第2天 ——”这样的行分开每个白天和夜晚。“说书人：……”是说书人说的或发给玩家手机的话，“几号：……”是玩家说的或在手机上回的。投票行列出每个投票的人和总票数。白天得票最多的被提名者死亡记为“被处决”，旅行者记为“被流放”；其他死亡只写“死亡”。）
 ${logs === '' ? '（没有记录）' : logs}${talk ? `
 
-【白天公聊录音转写】
-（说书人手机录下来、机器自动转成的文字，只有白天的公聊和提名发言，分不出是谁说的，有错字和漏句。拿来了解大家当时怎么推理、怀疑谁，具体的事实以上面的游戏记录为准。）
+${ctx.talkSummary ? `【白天公聊要点】
+（说书人手机录下来、机器自动转成文字，太长了，先按时间一段一段总结成了要点。只有白天的公聊和提名发言，分不出是谁说的，有错漏。拿来了解大家当时怎么推理、怀疑谁，具体的事实以上面的游戏记录为准。）` : `【白天公聊录音转写】
+（说书人手机录下来、机器自动转成的文字，只有白天的公聊和提名发言，分不出是谁说的，有错字和漏句。拿来了解大家当时怎么推理、怀疑谁，具体的事实以上面的游戏记录为准。）`}
 ${talk}` : ''}`
+}
+
+/** 公聊太长、复盘放不下时，先一段一段总结（ai/recapTalk.ts） */
+export const talkSummarySystem = `你在帮血染钟楼的说书人整理一局游戏白天公聊的录音转写，给之后的 AI 复盘当参考。
+转写是机器从录音转的：只有白天的公聊和提名发言，分不出是谁说的，有错字、漏句和听错的词。
+把给你的这一段压缩成要点，按时间顺序，保留“—— 第几天 ——”的分段：
+- 有人跳了什么身份、报了什么信息（带上座位号和角色名）
+- 大家怀疑谁、为什么，有哪些对立的说法
+- 提名谁、提名的理由和被提名的人怎么辩解
+- 明显的转折，比如有人改口、信息对不上
+只写转写里有的，不要猜、不要补、不要评价谁打得好。听不清、对不上的地方照原样带过或者略掉。直接输出要点，不要开场白。`
+
+export function talkSummaryUser(chunk: string, n: number, total: number): string {
+  return `${total > 1 ? `这是第 ${n} 段，一共 ${total} 段。\n\n` : ''}${chunk}`
 }
 
 // MARK: AI 配版

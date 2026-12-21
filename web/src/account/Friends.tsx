@@ -117,7 +117,7 @@ export function InviteFriends({ code }: { code: string }) {
   )
 }
 
-/** 别人在社区里点我的名字发来的好友申请：同意就两边加上，忽略了不再提醒 */
+/** 好友申请（以前别人在社区里点我的名字发的，社区删了，没处理的还能同意）：同意就两边加上，忽略了不再提醒 */
 function FriendRequests() {
   const [list, setList] = useState<FriendRequest[]>([])
   const [busy, setBusy] = useState('')
@@ -184,7 +184,7 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
           : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
             : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
-                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人，或者在社区里点别人的名字加好友。')}
+                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
               </div>
             ) : shown.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}

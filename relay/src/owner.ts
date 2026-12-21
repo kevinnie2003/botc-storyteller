@@ -1,4 +1,4 @@
-// 站长后台（2026-12-20 用户要的）：站长（社区的 owner，community.ts 的 admins 表）用自己的登录口令在 app 里
+// 站长后台（2026-12-20 用户要的）：站长（community.ts 的 admins 表里的 owner，用 /admin/owners 设）用自己的登录口令在 app 里
 // 看全站对局、看正开着的房间、替说书人结算、补 AI 复盘、看数据和剧本库反馈，不用每次找命令行。
 // 删一局、按备份恢复、改座位重算这些改不回来的照旧只能用管理口令（admin.ts）。
 //   GET    /me/owner                                 是不是站长（不是返回 403），带上数据统计
@@ -29,7 +29,7 @@ export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; people: { uid: string; name: string; seat: number }[] }
 
 export async function handleOwner(request: Request, env: Env, parts: string[], user: AccountUser): Promise<Response> {
-  if ((await communityOf(env).roleOf(user.id)) !== 'owner') return json({ error: '只有站长能用' }, 403)
+  if (!(await communityOf(env).isOwner(user.id))) return json({ error: '只有站长能用' }, 403)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')) as DurableObjectStub<Accounts>
   const dataOf = (uid: string) => env.USERDATA.get(env.USERDATA.idFromName(uid))
   const method = request.method

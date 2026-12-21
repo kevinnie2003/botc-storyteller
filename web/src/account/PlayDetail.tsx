@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { FinalInfo, PlayRecord } from '../net/protocol'
 import { fetchPlayDetail, useAccount } from '../net/account'
-import { composePath } from '../net/community'
 import { FinalReview } from '../ai/FinalReview'
 import { PerfCard } from '../online/PerfCard'
 import { MvpCard } from '../online/MvpCard'
@@ -49,7 +48,6 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {play.playName || t('无名剧本')}
         </div>
-        {final ? <button onClick={() => { location.href = composePath('game', play.gameId) }} style={{ ...rounded(15, 800), height: 38, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>{t('发到社区')}</button> : null}
       </div>
       {/* 下面整页一起滑：输赢、我的表现、时间线和 AI 复盘 */}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>

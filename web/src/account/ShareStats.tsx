@@ -54,7 +54,7 @@ export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achie
 }
 
 /** 画好的图：预览，保存到相册（手机上是系统分享）、分享（不能分享文件就复制或下载）。说书人结算图也用 */
-export function ImagePreview({ image, name, title, shareTitle, onPost, onClose }: { image: Blob; name: string; title: string; shareTitle: string; /** 有就多一个“发到社区” */ onPost?: () => void; onClose: () => void }) {
+export function ImagePreview({ image, name, title, shareTitle, onClose }: { image: Blob; name: string; title: string; shareTitle: string; onClose: () => void }) {
   const [url, setURL] = useState('')
   const [message, setMessage] = useState('')
   useEffect(() => {
@@ -96,7 +96,6 @@ export function ImagePreview({ image, name, title, shareTitle, onPost, onClose }
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <STChoice selected onClick={() => { void save() }}><span style={rounded(16, 800)}>{t('保存到相册')}</span></STChoice>
         <STChoice selected={false} onClick={() => { void share() }}><span style={rounded(16, 800)}>{t('分享')}</span></STChoice>
-        {onPost ? <STChoice selected={false} onClick={onPost}><span style={rounded(16, 800)}>{t('发到社区')}</span></STChoice> : null}
         {message ? <span style={{ ...rounded(14, 700), color: dim(60) }}>{message}</span> : null}
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 18 }}>

@@ -1140,7 +1140,7 @@ describe('好友', () => {
 
   it('网页出错的报告：谁都能发，同样的错只记一行、数次数；只有站长看得到、能删', async () => {
     const owner = await register(uniq('站长'))
-    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, role: 'owner' } })
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
     const err = { page: '/online/', msg: 'TypeError: x is undefined', stack: 'at f (boot.js:1:2)', ua: 'iPhone', ver: 'v0120' }
     expect((await call('/errors', { body: err })).status).toBe(200)
     expect((await call('/errors', { body: err })).status).toBe(200)
@@ -1160,7 +1160,7 @@ describe('好友', () => {
     const host = await register(uniq('说书人'))
     const player = await register(uniq('玩家'))
     expect((await call('/me/owner', { token: owner.token })).status).toBe(403)
-    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, role: 'owner' } })
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
     expect((await call<{ users: number }>('/me/owner', { token: owner.token })).body.users).toBeGreaterThan(0)
     // 网页和中转不在同一个域名：返回要带跨域头，不然浏览器拿不到（2026-12-20 上线后入口一直不出来）
     for (const path of ['/me/owner', '/me/owner/games', '/me/owner/rooms', '/me/owner/users', '/me/owner/feedback']) {
@@ -1202,7 +1202,7 @@ describe('好友', () => {
     expect((await call<{ room?: string }>('/me/owner/games/' + host.user.id + '/owner-1/recap', { token: owner.token, body: { recap } })).body.room).toBe(code)
     expect((await call<FinalInfo>('/me/plays/owner-1', { token: player.token })).body.recap).toMatchObject(recap)
     expect((await call<{ recap: unknown }>('/me/owner/games/' + host.user.id + '/owner-1', { token: owner.token })).body.recap).toMatchObject(recap)
-    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
   })
 
   it('说书人换一台设备接着带：同一个账号、同一个存档才能接；原来那台断开、口令作废，玩家还在座位上', async () => {

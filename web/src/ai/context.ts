@@ -22,6 +22,8 @@ export interface AIGameContext {
   winner?: string
   /** 白天公聊的录音转出来的文字（复盘时当参考） */
   transcript?: TranscriptLine[]
+  /** 公聊太长、AI 放不下时，先让 AI 一段一段总结出来的要点（ai/recapTalk.ts），有它就用它代替原文 */
+  talkSummary?: string
 }
 
 /** 从小镇现在的状态拼出上下文 */

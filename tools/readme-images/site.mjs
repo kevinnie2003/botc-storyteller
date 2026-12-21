@@ -1,5 +1,5 @@
-// 拍主网站这一半的 README 截图：首页、剧本库、剧本工坊、社区、新手规则和教程、“我的”。对局里的截图在 shots.mjs。
-// 剧本库、角色总表从线上剧本库取（只读，fake.mjs 的 liveLibrary），账号、社区喂假数据（fakeAccount），不碰站长后台。
+// 拍主网站这一半的 README 截图：首页、剧本库、剧本工坊、新手规则和教程、“我的”。对局里的截图在 shots.mjs。
+// 剧本库、角色总表从线上剧本库取（只读，fake.mjs 的 liveLibrary），账号喂假数据（fakeAccount），不碰站长后台。
 // ONLY=home,maker 只拍这几组
 import { chromium } from 'playwright-core'
 import { useAppleLikeFonts } from './appleFonts.mjs'
@@ -78,14 +78,14 @@ await boot.context().close()
 const plays = statsPlays({ gameID: 'readme-game', playName: EN ? 'Trouble Brewing' : '暗流涌动', chars: tb.chars }, me())
 const login = { login: true, plays, chars: tb.chars }
 
-// ——— 首页：电脑上的主网站（顶栏：首页、剧本、剧本工坊、社区）、手机首页（夜空横幅里“我是玩家”“我是说书人”） ———
+// ——— 首页：电脑上的主网站（顶栏：首页、剧本、剧本工坊）、手机首页（夜空横幅里“我是玩家”“我是说书人”） ———
 await step('home', async () => {
   const p = await open(1440, 900, login)
   await p.goto(B + '/'); await p.waitForTimeout(2500)
   await snap(p, 'home-wide.png')
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(1500)
   await snap(p, 'home-phone.png')
-  // 往下滑：剧本库、我的战绩、社区
+  // 往下滑：剧本库、我的战绩
   await p.evaluate(() => { const s = [...document.querySelectorAll('.scroll-hidden, [style*="overflow"]')].find((el) => el.scrollHeight > el.clientHeight + 50); if (s) s.scrollTop = 560 })
   await p.waitForTimeout(800); await snap(p, 'home-phone-2.png')
   await p.context().close()
@@ -143,20 +143,6 @@ await step('maker', async () => {
   await sheet('sheet-a.png', 'olive', undefined, logo)
   await sheet('sheet-b.png', 'navy', 2, '')
   await sheet('sheet-c.png', 'crimson', 5, '')
-  await p.context().close()
-})
-
-// ——— 社区：列表（置顶、组局、分享对局、分享剧本、讨论）和组局帖子（报名、楼中楼、站长和管理员） ———
-await step('community', async () => {
-  const p = await open(390, 844, login)
-  await p.goto(B + '/community/'); await p.waitForTimeout(2500)
-  await snap(p, 'com-list.png')
-  await p.goto(B + '/community/?post=meet1'); await p.waitForTimeout(2500)
-  await snap(p, 'com-meet.png')
-  await p.evaluate(() => { const s = [...document.querySelectorAll('*')].filter((el) => el.scrollHeight > el.clientHeight + 50 && getComputedStyle(el).overflowY === 'auto').pop(); if (s) s.scrollTop = s.scrollHeight })
-  await p.waitForTimeout(800); await snap(p, 'com-meet-2.png')
-  await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(B + '/community/'); await p.waitForTimeout(2500)
-  await snap(p, 'com-wide.png')
   await p.context().close()
 })
 

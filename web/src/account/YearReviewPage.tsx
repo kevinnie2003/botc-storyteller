@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { useAccount, fetchHosted, fetchPlays } from '../net/account'
 import { LoginOptions } from './EmailLogin'
-import { composePath } from '../net/community'
 import { Sheet } from '../ui/Sheet'
 import { rounded, STPageHeader } from '../ui/kit'
 import { useCompact } from '../ui/compact'
@@ -93,7 +92,6 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
   const user = useAccount((s) => s.user)
   const [image, setImage] = useState<Blob | null>(null)
   const [error, setError] = useState('')
-  const [empty, setEmpty] = useState(false)
   useEffect(() => {
     if (!user) return
     let alive = true
@@ -103,7 +101,6 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
         const r = yearReview(plays, hosted)
         const blob = await renderYearPoster(user, r)
         if (!alive) return
-        setEmpty(!r.games && !r.host)
         if (blob) setImage(blob)
         else setError(t('没有画出来，请再试一次。'))
       })
@@ -111,7 +108,7 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     return () => { alive = false }
   }, [user])
   if (user && image) {
-    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onPost={empty ? undefined : () => { location.href = composePath('year') }} onClose={onClose} />
+    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onClose={onClose} />
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 16px' : '28px 28px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>

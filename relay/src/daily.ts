@@ -71,14 +71,6 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
           usage.bytes += gz.byteLength
         } catch (e) { console.error('library backup failed', String(e)) }
       }
-      if (canWrite()) {
-        try {
-          const gz = await communityOf(env).exportGz()
-          await bucket.put(`${day}/community.json.gz`, gz)
-          usage.writes++
-          usage.bytes += gz.byteLength
-        } catch (e) { console.error('community backup failed', String(e)) }
-      }
     }
   }
 

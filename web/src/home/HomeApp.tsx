@@ -1,4 +1,4 @@
-// 主网站：首页、剧本（剧本库）、社区、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
+// 主网站：首页、剧本（剧本库）、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
 // 全站只有这一个首页：说书人从这里选剧本开局、看说书记录，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -18,7 +18,6 @@ import { ToastHost } from '../ui/Toasts'
 import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
 import { NavLink, SiteTopBar } from './SiteTopBar'
-import { communityPath } from '../net/community'
 import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
@@ -27,7 +26,6 @@ import { OPEN_RULES } from '../tutorial/ask'
 import { TutorialPicker } from '../tutorial/TutorialPicker'
 
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
-const CommunityTab = lazy(() => import('./CommunityTab').then((m) => ({ default: m.CommunityTab })))
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
 const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
@@ -38,7 +36,6 @@ import { PATHS } from './SiteTopBar'
 const TABS: { id: Tab; icon: string; title: string }[] = [
   { id: 'home', icon: 'house', title: t('首页') },
   { id: 'library', icon: 'books.vertical', title: t('剧本##导航') },
-  { id: 'community', icon: 'bubble.left.and.bubble.right', title: t('社区') },
   { id: 'me', icon: 'person.crop.circle', title: t('我的') },
 ]
 /** 竖着的 iPad 也用手机的排法：顶栏和两栏的夜空放不下 */
@@ -47,6 +44,8 @@ const useNarrow = () => useSyncExternalStore((cb) => { mq.addEventListener('chan
 
 /** 新手规则（/rules/）不是一栏，盖在上面；关掉回到打开它的那一栏 */
 const rulesNow = () => location.pathname.replace(/\/$/, '') === RULES.replace(/\/$/, '')
+// 社区 2026-12-21 删掉了：以前分享出去的帖子链接（/community/?post=…）打开回首页
+if (location.pathname.replace(/\/$/, '').endsWith('/community')) history.replaceState(null, '', PATHS.home)
 const tabNow = (): Tab => TABS.find((x) => PATHS[x.id].replace(/\/$/, '') === location.pathname.replace(/\/$/, ''))?.id ?? 'home'
 
 export function HomeApp() {
@@ -61,7 +60,6 @@ export function HomeApp() {
   const [image, setImage] = useState(false)
   const [records, setRecords] = useState(0)
 
-  const [community, setCommunity] = useState({ openId: '', key: 0 })
   const [rules, setRules] = useState(rulesNow)
   // 在这一页里点开的才能按返回键回去；直接打开 /rules/ 的关掉时换成首页
   const rulesPushed = useRef(false)
@@ -76,14 +74,7 @@ export function HomeApp() {
   const go = (next: Tab) => {
     if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.pushState(null, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
-    if (next === 'community') setCommunity((c) => ({ openId: '', key: next === tab || c.openId ? c.key + 1 : c.key }))
     show(next)
-  }
-  /** 从首页直接看一个帖子 */
-  const openPost = (openId: string) => {
-    setCommunity((c) => ({ openId, key: c.key + 1 }))
-    history.pushState(null, '', communityPath(openId))
-    show('community')
   }
   /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
   const openLibrary = (openId = '', search = false, picking = false, starting = false) => {
@@ -131,7 +122,7 @@ export function HomeApp() {
       paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)',
     }}>
       {narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
-      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={() => { setRecords((n) => n + 1); go('me') }} onLibrary={openLibrary} onCommunity={(id) => (id ? openPost(id) : go('community'))} onMe={() => go('me')} />)}
+      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={() => { setRecords((n) => n + 1); go('me') }} onLibrary={openLibrary} onMe={() => go('me')} />)}
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
@@ -141,7 +132,6 @@ export function HomeApp() {
           />
         </div>
       ))}
-      {page('community', <CommunityTab key={community.key} openId={community.openId} onScript={openLibrary} onLogin={() => go('me')} />)}
       {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}
       {narrow ? <TabBar tab={tab} onGo={go} /> : null}
       {rules ? (

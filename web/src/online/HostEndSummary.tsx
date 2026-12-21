@@ -1,15 +1,14 @@
 // 说书人结束游戏后的“结算”：和玩家结算页看到的一样（玩家评选 MVP、全场表现），再加上这局玩家达成了哪些成就（有几个稀有的），
 // 可以存成一张图分享。放在结束游戏后的复盘页里（ai/ReviewView 的 summary）。成就统计和画图的代码用到时才加载。
 // 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）。
-// 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不发社区、不算站长自己的说书人成就
+// 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不算站长自己的说书人成就
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, RoomInfo, Winner } from '../net/protocol'
 import { revealRating, useHost } from '../net/host'
 import { setGame, useGame } from '../game/store'
-import { accountAvailable, fetchEndNotes, useAccount } from '../net/account'
-import { composePath } from '../net/community'
+import { accountAvailable, fetchEndNotes } from '../net/account'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
@@ -71,7 +70,6 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const hostedNow = useMemo(() => game.gameID ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
   const [busy, setBusy] = useState(false)
-  const signedIn = useAccount((s) => !!s.user)
   const [image, setImage] = useState<Blob | null>(null)
 
   const share = async () => {
@@ -96,9 +94,6 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
             <Share2 size={16} strokeWidth={2.4} />{busy ? t('正在画…') : t('存图分享')}
           </span>
         </STChoice>
-        {!owner && signedIn && game.winner && game.gameID && game.gameID !== 'demo' ? (
-          <STChoice selected={false} onClick={() => { location.href = composePath('hosted', game.gameID!) }}><span style={rounded(16, 800)}>{t('发到社区')}</span></STChoice>
-        ) : null}
       </div>
       {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}

@@ -1,18 +1,18 @@
-// 主网站电脑上的顶栏：图标和名字、首页／剧本库／剧本工坊／社区，右边是账号。剧本工坊那一页（单独的页面）也用它
+// 主网站电脑上的顶栏：图标和名字、首页／剧本库／剧本工坊，右边是账号。剧本工坊那一页（单独的页面）也用它
 import { HOME, MAKER } from '../site'
 import { rounded } from '../ui/kit'
 import { APP_ICON } from '../site'
 import { t } from '../i18n'
 import { SiteName } from './NightBanner'
 
-export type Tab = 'home' | 'library' | 'community' | 'me'
+export type Tab = 'home' | 'library' | 'me'
 /** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */
-export const PATHS: Record<Tab, string> = { home: HOME, library: `${HOME}library/`, community: `${HOME}community/`, me: `${HOME}me/` }
+export const PATHS: Record<Tab, string> = { home: HOME, library: `${HOME}library/`, me: `${HOME}me/` }
 
 /** 顶栏中间那一排：有 tab 的在主网站里切换，有 href 的是别的页面 */
 const NAV: { id: Tab | 'maker'; href: string; title: string }[] = [
   { id: 'home', href: PATHS.home, title: t('首页') }, { id: 'library', href: PATHS.library, title: t('剧本库') },
-  { id: 'maker', href: MAKER, title: t('剧本工坊') }, { id: 'community', href: PATHS.community, title: t('社区') },
+  { id: 'maker', href: MAKER, title: t('剧本工坊') },
 ]
 
 /** 导航是真的链接：能在新标签页打开；有 onGo 的（主网站里）直接点就在这一页切换 */

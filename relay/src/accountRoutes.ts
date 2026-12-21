@@ -40,7 +40,7 @@ import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } f
 import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
 import { libraryOf } from './library'
-import { communityOf, handleMyCommunity } from './community'
+import { communityOf } from './community'
 import { handleOwner } from './owner'
 import { cleanEmail, emailOn, sendCode } from './email'
 import { pushToUser } from './notify'
@@ -175,7 +175,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   const user = await verifyFor(accounts, token, method === 'GET')
   if (!user) return json({ error: '请重新登录' }, 401)
   // 改东西（改名、隐藏战绩等）后，记着的用户信息作废
-  if (method !== 'GET' && parts[1] !== 'community') forgetUser(user.id)
+  if (method !== 'GET') forgetUser(user.id)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
@@ -231,7 +231,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       const id = typeof b.id === 'string' && b.id.length <= 80 ? b.id : ''
       return reply(id ? await accounts.addFriend(user.id, id) : { error: '格式不对' })
     }
-    // 好友申请：别人在社区里点我的名字发的（POST /me/community/<帖子>/friend）
+    // 好友申请：以前别人在社区里点我的名字发的（社区删了，没处理的还能同意、忽略）
     if (parts[2] === 'requests') {
       if (parts.length === 3 && method === 'GET') return json(await accounts.friendRequests(user.id))
       const rid = parts[3] ?? ''
@@ -300,7 +300,6 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库里没有这个剧本了' }, 404)
     return json({ error: 'not found' }, 404)
   }
-  if (parts[1] === 'community') return handleMyCommunity(request, env, parts, user)
   if (parts[1] === 'owner') return handleOwner(request, env, parts, user)
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)

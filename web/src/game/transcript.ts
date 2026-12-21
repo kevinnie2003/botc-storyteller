@@ -42,15 +42,30 @@ export function addLine(lines: TranscriptLine[], line: TranscriptLine): Transcri
 }
 
 /** 给 AI 复盘用的文字：按天分开，每段写几点几分，太长从前面截掉 */
-export function transcriptForAI(lines: TranscriptLine[] | undefined, max = 12000): string {
-  if (!lines?.length) return ''
-  const out: string[] = []
-  let phase = ''
+export function transcriptForAI(lines: TranscriptLine[] | undefined): string {
+  return transcriptChunks(lines, Infinity)[0] ?? ''
+}
+
+/**
+ * 整局公聊太长、AI 放不下时，切成每段不超过 size 字的几段（按句切，不切开一句），每段开头都写着是第几天，
+ * 让 AI 一段一段先总结（ai/recapTalk.ts）。一句本身就超过 size 的单独成一段
+ */
+export function transcriptChunks(lines: TranscriptLine[] | undefined, size: number): string[] {
+  if (!lines?.length) return []
+  const chunks: string[] = []
+  let cur: string[] = [], len = 0, phase = ''
   for (const l of lines) {
-    if (l.phase !== phase) { phase = l.phase; out.push(`—— ${phase} ——`) }
     const d = new Date(l.at)
-    out.push(`[${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}] ${l.text}`)
+    const line = `[${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}] ${l.text}`
+    const head = l.phase !== phase || !cur.length ? `—— ${l.phase} ——` : ''
+    const add = (head ? head.length + 1 : 0) + line.length + 1
+    if (cur.length && len + add > size) {
+      chunks.push(cur.join('\n')); cur = []; len = 0
+      cur.push(`—— ${l.phase} ——`); len += l.phase.length + 7
+    } else if (head) { cur.push(head); len += head.length + 1 }
+    phase = l.phase
+    cur.push(line); len += line.length + 1
   }
-  const text = out.join('\n')
-  return text.length > max ? text.slice(text.length - max) : text
+  if (cur.length) chunks.push(cur.join('\n'))
+  return chunks
 }

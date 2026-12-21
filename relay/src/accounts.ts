@@ -108,8 +108,6 @@ const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
 /** 好友在哪个房间：入座、开房间时记下，离开座位、关房间时删掉；超过这么久没更新的当他已经不在了（房间一天没人动就删了） */
 export const PRESENCE_TTL = 12 * 60 * 60 * 1000
-/** 一个人一天最多发几个好友申请 */
-export const FRIEND_REQUESTS_PER_DAY = 20
 /** 账号上的推送订阅：半年没再存过（没再打开玩家页）就删 */
 const PUSH_TTL = 180 * 24 * 60 * 60 * 1000
 /** 一个人最多记几台设备的推送订阅 */
@@ -468,22 +466,6 @@ export class Accounts extends DurableObject<object> {
     }
     this.sql.exec('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', userId, friendId, friendId, userId)
     return this.friends(userId).find((f) => f.id === friendId) ?? { id: row.id, name: row.name, since: now }
-  }
-
-  /** 申请加好友（社区里点名字）。已经是好友的不再申请；对方也申请过我的，直接加上；申请过的不再推送 */
-  async requestFriend(fromId: string, toId: string, now = Date.now()): Promise<Result<{ state: 'sent' | 'friends' | 'added'; notify?: true }>> {
-    if (fromId === toId) return { error: '不能加自己为好友' }
-    if (!this.sql.exec('SELECT 1 FROM users WHERE id = ?', toId).toArray().length) return { error: '找不到这个账号' }
-    if (this.sql.exec('SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND removed = 0', fromId, toId).toArray().length) return { state: 'friends' }
-    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ignored = 0', toId, fromId).toArray().length) {
-      await this.addFriend(fromId, toId)
-      return { state: 'added' }
-    }
-    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?', fromId, toId).toArray().length) return { state: 'sent' }
-    if (this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND at > ?', fromId, now - DAY_MS).one().n >= FRIEND_REQUESTS_PER_DAY) return { error: '今天申请得太多了，明天再试' }
-    this.sql.exec('DELETE FROM friend_requests WHERE at < ?', now - 90 * DAY_MS)
-    this.sql.exec('INSERT INTO friend_requests (id, from_id, to_id, at) VALUES (?, ?, ?, ?)', randomToken().slice(0, 16), fromId, toId, now)
-    return { state: 'sent', notify: true }
   }
 
   /** 别人发给我、还没处理的好友申请（已经成了好友的不算） */

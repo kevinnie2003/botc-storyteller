@@ -14,8 +14,9 @@ import { SFIcon } from '../ui/SFIcon'
 import { CachedImage } from '../ui/CachedImage'
 import { runAIJob, useAIJob } from './jobs'
 import { contextFromSave } from './context'
-import { recapSystem, recapUser, withHouseRules } from './prompts'
-import { AIActions, AIButton, AIErrorText, aiRequestJSON, downloadBlob } from './common'
+import { recapSystem, withHouseRules } from './prompts'
+import { recapJSON } from './recapTalk'
+import { AIActions, AIButton, AIErrorText, downloadBlob } from './common'
 import { shareFiles } from '../ui/shareFiles'
 import { AISettingsView } from './AISettingsView'
 import { AISettings } from './providers'
@@ -164,7 +165,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     const ctx = contextFromSave(g)
     setSavedMessage('')
     await runAIJob('recap', gameID, { title: t('AI 复盘') }, async (io) => {
-      const object = await aiRequestJSON(withHouseRules(recapSystem), recapUser(ctx), t('正在写复盘…'), io)
+      const object = await recapJSON(withHouseRules(recapSystem), ctx, io)
       // 生成时说书人关掉了复盘页也照样存下来、发给玩家
       const result = recapFrom(object)
       // 说书人结束游戏时选了胜利方，就以说书人的为准

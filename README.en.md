@@ -122,12 +122,6 @@ To try things first, players get a demo room and Storytellers a demo town, guide
 
 ![Try it first](docs/images/en/tutorial.jpg)
 
-## Community
-
-Set up a game night (time, place, how many more players, one tap to sign up), share a game you played or a script you like, and talk rules. Anyone can read; sign in to post, reply and add friends.
-
-![Community](docs/images/en/community.jpg)
-
 ## AI features
 
 AI uses your own key: choose a provider in Settings and enter the key and model. Claude, DeepSeek, OpenAI, Gemini, OpenRouter and any OpenAI-compatible API work. The key stays in this browser and is never uploaded. Everything except AI works without one.

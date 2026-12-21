@@ -531,5 +531,4 @@ export default {
   '想加你为好友': 'Wants to be your friend',
   '忽略': 'Ignore',
   '同意': 'Accept',
-  '一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人，或者在社区里点别人的名字加好友。': 'People you have played with become friends automatically (the storyteller and signed-in players). You can also tap “Add friend” to send someone your friend link, or tap a name in Community to add them.',
 } satisfies Record<string, string>

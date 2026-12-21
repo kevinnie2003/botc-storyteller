@@ -122,12 +122,6 @@
 
 ![先试一遍](docs/images/tutorial.jpg)
 
-## 社区
-
-约人开局（时间、地点、还差几人，别人点一下报名），分享打过的一局和喜欢的剧本，聊规则。不登录也能看，登录后能发帖、回复、加好友。
-
-![社区](docs/images/community.jpg)
-
 ## AI 功能
 
 AI 用你自己的 Key：在设置里选提供商，填 Key 和模型，支持 Claude、DeepSeek、OpenAI、Gemini、OpenRouter 以及 OpenAI 兼容的接口。Key 只存在这个浏览器里，不上传。不填也能用除 AI 以外的所有功能。

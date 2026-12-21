@@ -70,4 +70,5 @@ export default {
   '没有出错的位置。': 'No location recorded.',
   '第一次：{time}': 'First seen: {time}',
   '修好了，删掉': 'Fixed, delete',
+  '联系方式：{contact}': 'Contact: {contact}',
 }

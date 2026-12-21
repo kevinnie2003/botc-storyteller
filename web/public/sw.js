@@ -1,4 +1,4 @@
-// 主网站（首页、剧本库、社区、我的）的 service worker：断网时从主屏幕打开也能到首页，再进魔典。
+// 主网站（首页、剧本库、我的）的 service worker：断网时从主屏幕打开也能到首页，再进魔典。
 // 放在根目录、范围是整个网站，但魔典、联机、工坊各有自己的，浏览器按范围最长的挑，轮不到它管；
 // 那几页第一次打开、自己的还没装好时会先归它，所以这里只认主网站自己的几个网址，别的一律不碰。不收推送
 // 1. 页面先上网取，取不到（断网、4 秒没回）才用存下的；打包出来的 assets/ 带哈希，存过就直接用，发新版时清掉旧的脚本
@@ -7,6 +7,7 @@ const SHELL_CACHE = 'home-shell-v1'
 const ICON_CACHE = 'st-icons-v1'
 const SCOPE = self.registration.scope
 /** 主网站自己的几个网址，都是同一个 index.html */
+// community/ 是以前社区的网址，留着让旧的帖子链接打开后回到首页
 const PAGES = ['', 'library/', 'community/', 'me/', 'rules/'].map((p) => new URL(p, SCOPE).pathname)
 const ASSETS = new URL('./assets/', SCOPE).href
 /** 按网址找，不看 Vary（有的服务器写 Vary: Origin，脚本请求带了 Origin 就对不上） */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, cleanTranscript, transcriptForAI } from './transcript'
+import { addLine, cleanTranscript, transcriptChunks, transcriptForAI } from './transcript'
 
 describe('公聊转写整理', () => {
   it('扔掉 Whisper 编出来的视频结尾话', () => {
@@ -20,6 +20,15 @@ describe('公聊转写整理', () => {
     expect(lines.map((l) => l.text)).toEqual(['先说的', '后说的'])
     expect(transcriptForAI(lines)).toBe('—— 第1天 ——\n[20:01] 先说的\n—— 第2天 ——\n[21:05] 后说的')
     expect(transcriptForAI(undefined)).toBe('')
-    expect(transcriptForAI(lines, 10)).toHaveLength(10)
+    // 多长都整段给，不截
+    const many = Array.from({ length: 2000 }, (_, i) => ({ at: new Date(2026, 0, 20, 20, 0).getTime() + i * 1000, phase: i < 1000 ? '第1天' : '第2天', text: '我觉得3号是恶魔，因为他昨天跳了厨师' }))
+    expect(transcriptForAI(many)).toContain(`—— 第2天 ——`)
+    expect(transcriptForAI(many).split('\n')).toHaveLength(2002)
+    // 放不下时切成几段：每段不超过这么长、开头写着第几天，合起来一句不少
+    const parts = transcriptChunks(many, 5000)
+    expect(parts.length).toBeGreaterThan(5)
+    for (const p of parts) { expect(p.length).toBeLessThanOrEqual(5000); expect(p.startsWith('—— 第')).toBe(true) }
+    expect(parts.join('\n').split('\n').filter((l) => l.startsWith('[')).length).toBe(2000)
+    expect(transcriptChunks(lines, Infinity)).toEqual([transcriptForAI(lines)])
   })
 })

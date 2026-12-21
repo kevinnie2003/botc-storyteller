@@ -19,11 +19,10 @@ const sheet = (src, w = 470) => `<div class="sheet"><img src="${dir}/${src}" sty
 
 // 英文版的标题和说明，按文件名对上
 const english = {
-  'home.jpg': ['Trident', 'Grimoire, phone play, script library and maker, tutorials and community'],
+  'home.jpg': ['Trident', 'Grimoire, phone play, script library and maker, and tutorials'],
   'library.jpg': ['Script library', 'Over a thousand scripts to search and filter; open one to see every character, and upload your own'],
   'maker.jpg': ['Script maker', 'Pick characters, write your own, arrange the night order, and watch the sheet update on the right'],
   'sheets.jpg': ['Script sheets', 'Classic style in seven colours and nine title styles, from any script JSON'],
-  'community.jpg': ['Community', 'Set up a game night, share games and scripts, and talk rules'],
   'learn.jpg': ['Beginner rules', 'Nine short chapters with small examples to tap through, and a quiz at the end'],
   'tutorial.jpg': ['Try it first', 'Pick a tutorial, then walk through a pretend room on the real player screens'],
   'grimoire.jpg': ['Grimoire on your phone', 'Run the whole game one-handed; seats as cards, a round table or a list'],
@@ -41,13 +40,12 @@ const english = {
   'stats.jpg': ['My stats', 'Sign in and every game is recorded: win rate, votes, MVPs and achievements'],
   'me.jpg': ['Me', 'Avatar, stats, friends and notifications, plus how to add the site to your home screen'],
 }
-// 主网站在前（首页、剧本库、工坊、社区、新手），后面是说书人和玩家；手机说书是主力，说书人这边几乎都拍手机，平板只留一张
+// 主网站在前（首页、剧本库、工坊、新手），后面是说书人和玩家；手机说书是主力，说书人这边几乎都拍手机，平板只留一张
 const slides = [
-  ['home.jpg', '三叉戟', '血染钟楼万能工具：说书人魔典、玩家手机联机、剧本库、剧本工坊、新手教程和社区', mac('home-wide.png', 1060) + phone('home-phone.png', 330)],
+  ['home.jpg', '三叉戟', '血染钟楼万能工具：说书人魔典、玩家手机联机、剧本库、剧本工坊和新手教程', mac('home-wide.png', 1060) + phone('home-phone.png', 330)],
   ['library.jpg', '剧本库', '上千份剧本，能搜能筛，点开先看全部角色，登录后也能上传自己的', phone('lib-list.png') + phone('lib-script.png') + phone('lib-script-2.png')],
   ['maker.jpg', '剧本工坊', '挑角色、写原创角色、排夜晚顺序，右边的剧本图跟着变', mac('maker-wide.png', 1320)],
   ['sheets.jpg', '剧本图', '经典样式，七种配色、九种标题，手上只有剧本 JSON 也能直接生成', sheet('sheet-a.png') + sheet('sheet-b.png') + sheet('sheet-c.png')],
-  ['community.jpg', '社区', '约人开局、分享对局和剧本、聊规则', phone('com-list.png') + phone('com-meet.png') + phone('com-meet-2.png')],
   ['learn.jpg', '新手规则', '九章规则，每章配能动手点的小例子，最后有小测验', mac('rules-wide.png', 1060) + phone('rules-phone.png', 330)],
   ['tutorial.jpg', '先试一遍', '选一个教程，在模拟的房间里把真界面点一遍', phone('tut-picker.png') + phone('tour-05.png') + phone('tour-06.png')],
   ['grimoire.jpg', '手机就是魔典', '一只手就能带完一局，座位摆成卡片、圆桌还是名册随你选', phone('phone-cards.png') + phone('phone-ring.png') + phone('phone-ledger.png')],

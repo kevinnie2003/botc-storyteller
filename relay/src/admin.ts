@@ -15,9 +15,7 @@
 //   POST   /admin/library {scripts}                  往剧本库导入一批（library.ts，tools/library/import.mjs 用）
 //   DELETE /admin/library/<id>                       从剧本库删掉一份
 //   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
-//                      {community: true, day}      社区换成那天备份里的
-//   GET    /admin/community                          社区里被举报的；POST {action, target} 处理（community.ts，tools/community/review.mjs 用）
-//   GET    /admin/community/admins                   站长和管理员；POST {id, on, role} 设、撤，role 是 owner 设成站长（community.ts）
+//   GET    /admin/owners                             站长的账号编号和名字；POST {id, on} 设、撤站长（community.ts）
 //   GET    /admin/feedback                           大家对剧本库的反馈；DELETE /admin/feedback/<n> 删掉处理完的（tools/library/feedback.mjs）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
 //   POST   /admin/plays/<gameId>/icons {icons}       换角色图标：icons 是 { 角色名: 网址或嵌着的小图 }，战绩和存下的复盘都换（剧本里嵌了大图时）
@@ -139,18 +137,12 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'backups' && method === 'GET') return env.BACKUP ? json(await backupDays(env.BACKUP)) : json({ error: '没有绑定 R2（BACKUP）' }, 400)
   if (parts[1] === 'restore' && method === 'POST') {
     if (!env.BACKUP) return json({ error: '没有绑定 R2（BACKUP）' }, 400)
-    const b = (await request.json().catch(() => null)) as { user?: string; day?: string; library?: boolean; community?: boolean } | null
+    const b = (await request.json().catch(() => null)) as { user?: string; day?: string; library?: boolean } | null
     if (b?.library && /^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) {
       const lib = await env.BACKUP.get(`${b.day}/library.json.gz`)
       if (!lib) return json({ error: '那天没有剧本库的备份' }, 404)
       await libraryOf(env).importGz(await lib.arrayBuffer())
       return json({ restored: 'library', day: b.day })
-    }
-    if (b?.community && /^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) {
-      const gz = await env.BACKUP.get(`${b.day}/community.json.gz`)
-      if (!gz) return json({ error: '那天没有社区的备份' }, 404)
-      await communityOf(env).importGz(await gz.arrayBuffer())
-      return json({ restored: 'community', day: b.day })
     }
     if (!b?.user || !/^\d{4}-\d{2}-\d{2}$/.test(b.day ?? '')) return json({ error: '要 user 和 day（YYYY-MM-DD）' }, 400)
     const obj = await env.BACKUP.get(`${b.day}/users/${b.user}.json.gz`)
@@ -170,26 +162,18 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     }
     return json({ error: 'not found' }, 404)
   }
-  if (parts[1] === 'community' && parts[2] === 'admins' && parts.length === 3) {
+  if (parts[1] === 'owners' && parts.length === 2) {
     const db = communityOf(env)
-    let list: { id: string; role: string }[]
+    let ids: string[]
     if (method === 'POST') {
-      const b = (await request.json().catch(() => null)) as { id?: unknown; on?: unknown; role?: unknown } | null
+      const b = (await request.json().catch(() => null)) as { id?: unknown; on?: unknown } | null
       const id = typeof b?.id === 'string' && b.id.length <= 80 ? b.id : ''
       if (!id || !(await accounts.userName(id))) return json({ error: '找不到这个账号' }, 400)
-      list = await db.setAdmin(id, b?.on !== false, b?.role === 'owner' ? 'owner' : 'admin')
-    } else if (method === 'GET') list = await db.admins()
+      ids = await db.setOwner(id, b?.on !== false)
+    } else if (method === 'GET') ids = await db.owners()
     else return json({ error: 'not found' }, 404)
-    const people = await accounts.profiles(list.map((a) => a.id))
-    return json(list.map((a) => ({ ...a, name: people[a.id]?.name ?? '' })))
-  }
-  if (parts[1] === 'community' && parts.length === 2) {
-    if (method === 'GET') return json(await communityOf(env).reported())
-    if (method === 'POST') {
-      const b = (await request.json().catch(() => null)) as { action?: unknown; target?: unknown } | null
-      return json(await communityOf(env).moderate(String(b?.action ?? ''), String(b?.target ?? '')))
-    }
-    return json({ error: 'not found' }, 404)
+    const people = await accounts.profiles(ids)
+    return json(ids.map((id) => ({ id, name: people[id]?.name ?? '' })))
   }
   if (parts[1] === 'feedback') {
     if (parts.length === 2 && method === 'GET') return json(await libraryOf(env).feedback())

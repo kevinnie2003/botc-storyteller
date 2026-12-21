@@ -9,8 +9,9 @@ import { uploadRecap } from '../net/player'
 import { rounded } from '../ui/kit'
 import { aiErrorText } from './client'
 import { contextFromSave } from './context'
-import { recapSystem, recapUser } from './prompts'
-import { AIButton, AIBusy, aiCard, AIErrorText, aiRequestJSON, useAIReady } from './common'
+import { recapSystem } from './prompts'
+import { recapJSON } from './recapTalk'
+import { AIButton, AIBusy, aiCard, AIErrorText, useAIReady } from './common'
 import { AISettingsView } from './AISettingsView'
 import { recapFrom } from './RecapPoster'
 import { t } from '../i18n'
@@ -39,7 +40,7 @@ async function generate(final: FinalInfo) {
     if (signal.aborted) return
     say(t('正在思考…'))
     // 和说书人那边一样的提示词（不加说书人的本店规矩：那是说书人设置里的）
-    const object = await aiRequestJSON(recapSystem, recapUser(contextFromSave(final.game as GameSaveData)), t('正在写复盘…'), { progress: say, signal })
+    const object = await recapJSON(recapSystem, contextFromSave(final.game as GameSaveData), { progress: say, signal })
     if (signal.aborted) return
     const recap = recapFrom(object)
     // 胜负以说书人结束游戏时选的为准

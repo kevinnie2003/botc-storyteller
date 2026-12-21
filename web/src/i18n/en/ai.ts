@@ -242,4 +242,5 @@ export default {
   '{title}没有生成出来': '{title} failed',
   '{title}好了': '{title} is ready',
   '查看': 'View',
+  '公聊太长，正在先总结（{n}/{total}）…': 'The table talk is long, summarizing it first ({n}/{total})…',
 } satisfies Record<string, string>
