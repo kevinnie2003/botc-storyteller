@@ -151,6 +151,8 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS friends (user_id TEXT NOT NULL, friend_id TEXT NOT NULL, created_at INTEGER NOT NULL, removed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, friend_id))')
     // 第一次建表：以前一起玩过的（按 play_users）都加上
     if (!hadFriends) sql.exec('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) SELECT DISTINCT a.user_id, b.user_id, ? FROM play_users a JOIN play_users b ON a.game_id = b.game_id AND a.user_id != b.user_id', Date.now())
+    // 自动和所有人是好友的账号（站长，2026-12-21 用户要的）：设的时候和已有的人都加上，之后新注册的也加上
+    sql.exec('CREATE TABLE IF NOT EXISTS auto_friends (user_id TEXT PRIMARY KEY)')
     // 不给好友看战绩
     if (!cols.includes('private_stats')) sql.exec('ALTER TABLE users ADD COLUMN private_stats INTEGER')
     // 头像：从一批默认头像里挑的编号，没挑是名字第一个字
@@ -248,6 +250,7 @@ export class Accounts extends DurableObject<object> {
       const id = crypto.randomUUID()
       row = { id, name: nameFromGoogle(googleName), name_key: id, google_sub: sub, created_at: Date.now() }
       this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub) VALUES (?, ?, ?, \'\', \'\', ?, ?)', row.id, row.name, row.name_key, row.created_at, sub)
+      this.addAutoFriends(id)
     }
     // 自己换过邮箱的、这个邮箱已经是别的账号的不动
     if (email && !row.email && !owner) {
@@ -304,6 +307,7 @@ export class Accounts extends DurableObject<object> {
       const uid = crypto.randomUUID()
       row = { id: uid, name: '玩家', name_key: uid, google_sub: null, created_at: Date.now(), email: r.email }
       this.sql.exec("INSERT INTO users (id, name, name_key, pass, recovery, created_at, email) VALUES (?, ?, ?, '', '', ?, ?)", row.id, row.name, row.name_key, row.created_at, r.email)
+      this.addAutoFriends(uid)
     }
     return { token: await this.newSession(row), user: toUser(row), newUser }
   }
@@ -453,6 +457,30 @@ export class Accounts extends DurableObject<object> {
     const list = [...new Set(ids.filter((id) => typeof id === 'string' && id))].slice(0, 40)
     const now = Date.now()
     for (const a of list) for (const b of list) if (a !== b) this.sql.exec('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)', a, b, now)
+  }
+
+  /** 新账号：和自动加所有人的账号（站长）互相加上 */
+  private addAutoFriends(userId: string): void {
+    const now = Date.now()
+    for (const { user_id: a } of this.sql.exec<{ user_id: string }>('SELECT user_id FROM auto_friends').toArray()) {
+      if (a === userId) continue
+      for (const [x, y] of [[a, userId], [userId, a]]) this.sql.exec('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)', x, y, now)
+    }
+  }
+
+  /** 设、撤自动和所有人是好友（设站长时跟着设）：设的时候和现在所有账号互相加上，删过的也恢复；撤了已经加上的不动 */
+  async setAutoFriend(userId: string, on: boolean): Promise<number> {
+    if (!on) {
+      this.sql.exec('DELETE FROM auto_friends WHERE user_id = ?', userId)
+      return 0
+    }
+    this.sql.exec('INSERT OR IGNORE INTO auto_friends (user_id) VALUES (?)', userId)
+    const now = Date.now()
+    const others = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE id != ?', userId).toArray()
+    for (const { id } of others) for (const [a, b] of [[userId, id], [id, userId]]) {
+      this.sql.exec('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, friend_id) DO UPDATE SET removed = 0', a, b, now)
+    }
+    return others.length
   }
 
   /** 手动加好友（打开别人的好友链接）：两边都加上，删过的也恢复 */

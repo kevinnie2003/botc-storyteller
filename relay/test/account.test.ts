@@ -1153,6 +1153,27 @@ describe('好友', () => {
     expect((await call<{ errors: number; asr: unknown[] }>('/me/owner', { token: owner.token })).body.errors).toBeGreaterThan(0)
     await call('/me/owner/errors/' + encodeURIComponent(mine!.key), { token: owner.token, method: 'DELETE' })
     expect((await call<{ msg: string }[]>('/me/owner/errors', { token: owner.token })).body.some((x) => x.msg === err.msg)).toBe(false)
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+  })
+
+  it('站长自动和所有人是好友：设的时候和已有的人互相加上（删过的也恢复），之后新注册的也加上；撤了不再加新的', async () => {
+    const old = await register(uniq('老玩家'))
+    const owner = await register(uniq('站长'))
+    type F = { id: string }[]
+    const friendsOf = async (token: string) => (await call<F>('/me/friends', { token })).body.map((f) => f.id)
+    await call('/me/friends', { token: old.token, body: { id: owner.user.id } })
+    await call(`/me/friends/${owner.user.id}/remove`, { token: old.token, body: {} })
+    expect(await friendsOf(old.token)).not.toContain(owner.user.id)
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
+    expect(await friendsOf(owner.token)).toContain(old.user.id)
+    expect(await friendsOf(old.token)).toContain(owner.user.id)
+    const fresh = await register(uniq('新玩家'))
+    expect(await friendsOf(fresh.token)).toContain(owner.user.id)
+    expect(await friendsOf(owner.token)).toContain(fresh.user.id)
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+    const later = await register(uniq('更新的玩家'))
+    expect(await friendsOf(later.token)).not.toContain(owner.user.id)
+    expect(await friendsOf(owner.token)).toContain(fresh.user.id)
   })
 
   it('站长后台：只有站长能用；看全站对局、开着的房间，替说书人结束、补 AI 复盘', async () => {
