@@ -148,7 +148,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** 录公聊转文字用谁：和上面的 AI 分开设。GPT 用 OpenAI 的 Key（和上面选 OpenAI 时是同一个） */
+/** 录音（公聊、私聊）转文字用谁：和上面的 AI 分开设。GPT 用 OpenAI 的 Key（和上面选 OpenAI 时是同一个） */
 function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
   useAISettings((s) => s.version)
   const openAI = openAIProvider()
@@ -172,16 +172,16 @@ function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
   const hint = { ...rounded(14), lineHeight: 1.45, color: 'var(--ai-secondary)' }
   return (
     <div style={{ ...aiCard, padding: 16, marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={rounded(17, 900)}>{t('录公聊转文字')}</div>
+      <div style={rounded(17, 900)}>{t('录音转文字')}</div>
       <STChoiceRow<VoiceEngine>
-        options={[['relay', t('联机服务（免费）')], ['gpt', 'OpenAI GPT']]}
+        options={[['relay', t('免费（每天限量）')], ['gpt', 'OpenAI GPT']]}
         value={engine}
         onChange={(v) => { VoiceSettings.setEngine(v); setStatus(null) }}
       />
       {engine === 'relay' ? (
-        <div style={hint}>{t('不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。')}</div>
+        <div style={hint}>{t('不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。')}</div>
       ) : <>
-        <div style={hint}>{t('用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。连不上 OpenAI 时改用免费的转。')}</div>
+        <div style={hint}>{t('公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。开着房间时你关了网页也照样转。')}</div>
         {mainIsOpenAI ? (
           <div style={{ ...rounded(15, 700) }}>{shownKey ? t('用上面填的 OpenAI Key。') : t('在上面填 OpenAI 的 Key。')}</div>
         ) : (
@@ -200,7 +200,7 @@ function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
           {busy ? <Spinner size={18} /> : null}
           <div><STChoice selected={false} disabled={busy || shownKey.trim() === ''} onClick={() => { void check() }}><span style={rounded(16, 700)}>{t('检查 Key')}</span></STChoice></div>
         </div>
-        {!shownKey.trim() ? <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>{t('还没填 OpenAI 的 Key，现在用免费的转。')}</div> : null}
+        {!shownKey.trim() ? <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>{t('还没填 OpenAI 的 Key，现在用的是免费（每天限量）。')}</div> : null}
         {status ? <div role="status" className="ai-select-text" style={{ ...rounded(14, 700), lineHeight: 1.4, wordBreak: 'break-word', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
       </>}
     </div>

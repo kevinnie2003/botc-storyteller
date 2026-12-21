@@ -2,7 +2,8 @@
 // 玩家页游戏结束时（player/PlayerApp 的 EndView）和账号页战绩里点开一局（account/PlayDetail）都用这一个
 // 自己不单独滑动：放在能滑的页面里，和上面的输赢、MVP、我的表现一起往下滑（上面东西多了，单独滑会挤得看不见）
 import { useEffect, useMemo, useState } from 'react'
-import type { FinalInfo } from '../net/protocol'
+import type { FinalInfo, TalkLine } from '../net/protocol'
+import { TranscriptView } from './TranscriptView'
 import type { GameSaveData } from '../game/types'
 import { withTrueRoles } from '../game/rules'
 import { rounded, STChoiceRow } from '../ui/kit'
@@ -20,11 +21,13 @@ const saveButton: React.CSSProperties = {
  * noRecap：没有 AI 复盘时那一页写什么（结算页还在等说书人生成，战绩里的就是没有了）；
  * maker：没有 AI 复盘时放在下面（结算页上玩家用自己的 AI 代替说书人生成，ai/PlayerRecap）
  */
-export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里'), maker }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode }) {
+/** talk：录音转的文字（玩家结算页用房间里发来的，战绩里点开的用存下的 final.talk），有才多一个“录音”分页 */
+export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里'), maker, talk }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode; talk?: TalkLine[] }) {
   // 挂着“是酒鬼”的座位显示酒鬼，不显示手上那张牌（结束游戏时算好的 roles）
   const game = useMemo(() => withTrueRoles(final.game as GameSaveData, final.roles), [final])
   const recap = useMemo(() => normalizeRecap(final.recap ?? null), [final])
-  const [tab, setTab] = useState<'timeline' | 'recap'>('timeline')
+  const [tab, setTab] = useState<'timeline' | 'recap' | 'talk'>('timeline')
+  const lines = talk?.length ? talk : final.talk ?? []
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
   const [blocked, setBlocked] = useState(false)
@@ -69,9 +72,9 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
 
   return (
     <>
-      <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
+      <STChoiceRow<'timeline' | 'recap' | 'talk'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')], ...(lines.length ? [['talk', lines.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : [])]} value={tab} onChange={setTab} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : posterURL ? (
+        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : tab === 'talk' ? <TranscriptView lines={lines} note={t('录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。')} /> : posterURL ? (
           <>
             {final.recapBy ? (
               <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>

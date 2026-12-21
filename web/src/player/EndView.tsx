@@ -23,6 +23,8 @@ export function EndView() {
   const linked = usePlayer((s) => s.accountName)
   const seats = usePlayer((s) => s.room?.seats)
   const mine = usePlayer((s) => s.mvpPick)
+  // 录音转的文字：结束后中转发过来（公聊和玩家录的私聊）
+  const talk = usePlayer((s) => s.talk)
   const [replay, setReplay] = useState(0)
 
   if (!ended) return null
@@ -71,7 +73,7 @@ export function EndView() {
       {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
     </div>
   )
 }

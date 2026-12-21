@@ -1,9 +1,9 @@
-// 玩家录私聊（2026-12-21 用户要的）：说书人在联机面板里开了“允许玩家录私聊”（说书人在 AI 设置里选了用 GPT 转文字才能开），
-// 玩家自己点“录私聊”才录，每 30 秒一段传给中转（net/player.ts 的 uploadTalk），中转暂存，说书人那台手机取走用说书人的 Key 转（online/talkPull.ts），
-// 转好的文字记进这一局，游戏结束后在复盘里看，转完中转就删掉录音。手机上不留录音。
+// 玩家录私聊（2026-12-21 用户要的）：说书人允许了（默认允许）、玩家自己点“录私聊”才录，每 30 秒一段传到房间（net/player.ts 的 uploadTalk），
+// 和说书人录的公聊一样由中转转（有说书人的 GPT Key 用 GPT，没有用免费额度，这时先换成 WAV 再传），转完就删掉录音。手机上不留录音。
+// 转好的文字记进这一局：旁观的人马上看得到，玩家结束后在复盘的“录音”里看。
 // 入夜、游戏结束、说书人关掉、离开座位自动停。页面要开着，锁屏会断（回来自动接上，见 online/micChunks.ts）
 import { create } from 'zustand'
-import { blobToBase64, canRecord, micChunks } from '../online/micChunks'
+import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
 import { setTalking, uploadTalk, usePlayer } from '../net/player'
 import type { RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
@@ -52,14 +52,16 @@ export function stopTalk() {
 async function send(blob: Blob, seconds: number) {
   useTalk.setState((s) => ({ busy: s.busy + 1 }))
   try {
-    const audio = await blobToBase64(blob)
+    // 用免费额度转（说书人没给 GPT Key）：Cloudflare 的 Whisper 只认得 WAV
+    const file = usePlayer.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
+    const audio = await blobToBase64(file)
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await uploadTalk(audio, blob.type, Math.round(seconds))
+      const r = await uploadTalk(audio, file.type, Math.round(seconds))
       if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
-      if (r.status === 0 || r.error === '传得太快了') { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
-      // 说书人关掉了、游戏结束了、不在座位上了：停下来说一声
-      if (r.status === 400 || r.status === 403) {
+      if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
+      // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
+      if (r.status === 400 || r.status === 403 || r.status === 429) {
         stopTalk()
         showAlert({ title: t('私聊录音停了'), message: t(r.error) })
       }

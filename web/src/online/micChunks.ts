@@ -160,3 +160,23 @@ export const base64ToBlob = (b64: string, type: string) => {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
   return new Blob([bytes], { type })
 }
+
+/** 换成 16k 单声道 WAV：Whisper 一定认得 */
+export async function toWav(blob: Blob): Promise<Blob> {
+  const rate = 16_000
+  const decoded = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer())
+  const n = decoded.length
+  const pcm = new Float32Array(n)
+  for (let c = 0; c < decoded.numberOfChannels; c++) {
+    const ch = decoded.getChannelData(c)
+    for (let i = 0; i < n; i++) pcm[i] += ch[i] / decoded.numberOfChannels
+  }
+  const out = new DataView(new ArrayBuffer(44 + n * 2))
+  const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)) }
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true)
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true)
+  str(36, 'data'); out.setUint32(40, n * 2, true)
+  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true)
+  return new Blob([out.buffer], { type: 'audio/wav' })
+}

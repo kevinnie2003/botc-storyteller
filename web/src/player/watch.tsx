@@ -50,7 +50,7 @@ export function WatchScreen() {
             <StatusDot />
           </div>
         </div>
-        {hasTalk ? <button onClick={() => setShowTalk(true)} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>{t('公聊')}</button> : null}
+        {hasTalk ? <button onClick={() => setShowTalk(true)} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>{t('录音')}</button> : null}
         <WatchChatButton onClick={() => setShowChat(true)} />
         {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
         {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
@@ -98,7 +98,7 @@ export function WatchScreen() {
   )
 }
 
-/** 旁观的人看公聊转出来的文字（说书人那边转好就发过来，私聊的不发；2026-12-21 用户要的） */
+/** 旁观的人看录音转出来的文字：公聊和玩家录的私聊，中转转好就发过来（2026-12-21 用户要的） */
 function WatchTalkPage({ onClose }: { onClose: () => void }) {
   const talk = usePlayer((s) => s.talk)
   const scroller = useRef<HTMLDivElement>(null)
@@ -110,12 +110,12 @@ function WatchTalkPage({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('公聊')}</div>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('录音')}</div>
         <CloseButton onClick={onClose} />
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {talk.length ? (
-          <TranscriptView lines={talk} note={t('说书人录下的白天公聊，自动转成文字。分不出是谁说的，可能有错字。')} />
+          <TranscriptView lines={talk} note={t('录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。')} />
         ) : (
           <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转好的文字会出现在这里。')}</div>
         )}

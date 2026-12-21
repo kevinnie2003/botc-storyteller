@@ -2,7 +2,7 @@
 // 只留结算页的时间线（ai/ReviewTimeline）和 AI 复盘长图（ai/RecapPoster）用得到的：
 // 剧本名、各座位的角色和死活、整局记录、AI 复盘。剧本全部角色的能力、提示标记这些不留，画出来和结算页一模一样。
 // 测试在 relay/test/account.test.ts
-import type { FinalInfo } from './protocol'
+import type { FinalInfo, TalkLine } from './protocol'
 
 /** 战绩里记的角色图标：网址，或者剧本里直接嵌着的小图（1 万字以内；再大的不记，战绩列表一次全下载会很慢） */
 export function playIcon(v: unknown): string | undefined {
@@ -37,6 +37,19 @@ function slimLog(v: unknown) {
 
 const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
 
+/** 录音转的文字：只留该有的字段，最多 3000 段 */
+function slimTalk(v: unknown): TalkLine[] {
+  return list(v).slice(-3000).flatMap((x) => {
+    const l = obj(x)
+    if (typeof l.at !== 'number' || typeof l.text !== 'string' || !l.text) return []
+    const p = obj(l.private)
+    return [{
+      at: l.at, phase: String(l.phase ?? '').slice(0, 20), text: l.text.slice(0, 4000),
+      ...(typeof p.seat === 'number' ? { private: { seat: p.seat, name: String(p.name ?? '').slice(0, 40) } } : {}),
+    }]
+  })
+}
+
 export function slimFinal(final: FinalInfo): FinalInfo {
   const g = obj(final.game)
   return {
@@ -47,6 +60,8 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     // 玩家评选 MVP、座位昵称（战绩里点开一局显示谁当选）
     ...(final.mvp ? { mvp: { counts: nums(final.mvp.counts), winners: nums(final.mvp.winners) } } : {}),
     ...(final.names ? { names: list(final.names).map((n) => String(n ?? '').slice(0, 40)) } : {}),
+    // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
+    ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),
     game: {
       playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,
       playersIsAlive: list(g.playersIsAlive),

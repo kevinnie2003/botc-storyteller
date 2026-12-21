@@ -159,15 +159,14 @@ export default {
   '标着“私聊”的是玩家用自己手机录的私聊。': 'Lines marked Private were recorded on a player\'s own phone.',
   '私聊 · {n}号{name}的手机': 'Private · #{n} {name}\'s phone',
   'Key 可以用。': 'The key works.',
-  '联机服务（免费）': 'Online service (free)',
+  "免费（每天限量）": "Free (daily limit)",
   "不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。": 'Transcribed by Cloudflare Whisper, no key needed. The whole site gets 200 minutes a day, and you need an open room or to be signed in.',
-  "用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。连不上 OpenAI 时改用免费的转。": "Uses your own OpenAI Key. It’s more accurate and doesn’t count toward the site’s 200 minutes a day. OpenAI charges about 0.45¢ a minute. If OpenAI can’t be reached, the free option is used instead.",
   '用上面填的 OpenAI Key。': 'Uses the OpenAI key above.',
   '在上面填 OpenAI 的 Key。': 'Enter the OpenAI key above.',
   'OpenAI 的 Key': 'OpenAI key',
   '粘贴 OpenAI 的 Key': 'Paste your OpenAI key',
   '检查 Key': 'Check key',
-  "还没填 OpenAI 的 Key，现在用免费的转。": "No OpenAI Key yet, so the free option is used.",
+  "还没填 OpenAI 的 Key，现在用的是免费（每天限量）。": "No OpenAI key yet, so the free daily allowance is used.",
   '{text}（{seconds} 秒）': '{text} ({seconds}s)',
 
   // 提供商（providers.ts）
@@ -255,4 +254,10 @@ export default {
   '{title}好了': '{title} is ready',
   '查看': 'View',
   '公聊太长，正在先总结（{n}/{total}）…': 'The table talk is long, summarizing it first ({n}/{total})…',
+  "录音转文字": "Recording to text",
+  "说书人录的公聊、玩家录的私聊都用 Cloudflare 的 Whisper 转，不用 Key。全站每天一共能转 200 分钟。不开联机房间时要先登录才能录。": "The Storyteller's table talk and players' private chats are transcribed with Cloudflare's Whisper, no key needed. The whole site can transcribe 200 minutes a day. Without an online room you need to sign in to record.",
+  "说书人录的公聊、玩家录的私聊都用你的 OpenAI Key 转（gpt-transcribe），认得更准，不占全站的额度。按 OpenAI 的价格收费，大约每分钟 0.45 美分。开着联机房间时 Key 交给联机服务暂存在这个房间里，你关了网页也照样转。": "The Storyteller's table talk and players' private chats are transcribed with your OpenAI key (gpt-transcribe): more accurate, and it doesn't use the site's daily allowance. Billed at OpenAI's price, about 0.45 cents a minute. With an online room open, the key is kept by the online service in that room only, so it keeps transcribing even if you close the page.",
+  "录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。": "Recorded table talk and private chats, transcribed automatically in roughly 30-second pieces. Expect some mistakes.",
+  "不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。": "No key needed, the site transcribes for free. Everyone on the site shares 200 minutes a day; when they run out, try again tomorrow. Without a room, sign in first.",
+  "公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。开着房间时你关了网页也照样转。": "Table talk and private chats are transcribed with your own OpenAI key: more accurate, and it doesn't use the site's 200 daily minutes. OpenAI charges by use, about 0.45 cents a minute. With a room open it keeps going even if you close the page.",
 } satisfies Record<string, string>

@@ -1,4 +1,6 @@
 // 白天录公聊、转成文字（2026-12-20 用户要的）：说书人在提名投票面板上点“录公聊”，入夜、结束游戏自动停。
+// 开着房间时（2026-12-21 统一的）：每 30 秒一段传到房间（POST /rooms/<房间号>/talk），和玩家录的私聊一样由中转转（有 GPT Key 用 GPT，
+// 没有用免费额度，这时先换成 WAV），转好的发回来（online/talkSync.ts 记进这一局），旁观的人也马上看得到。下面说的是没开房间时：
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
 // 太安静的段不传（省额度，Whisper 听到安静时还会编话）。认不出浏览器录的格式时换成 16k 的 WAV 再传一次，之后都用 WAV。
 // 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮（分段录音在 micChunks.ts，玩家录私聊也用它）。
@@ -14,8 +16,8 @@ import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
-import { blobToBase64, canRecord, micChunks } from './micChunks'
-import type { TalkGPT } from '../net/protocol'
+import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
+import type { TalkSetup } from '../net/protocol'
 
 export { canRecord }
 
@@ -72,8 +74,8 @@ export async function startRecording(): Promise<void> {
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
   if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
-  if (!usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
-  if (!usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
+  if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
+  if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
   if (!(await mic.start())) {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
     return
@@ -91,26 +93,6 @@ export function stopRecording() {
   setRoomRecording(false)
 }
 
-/** 换成 16k 单声道 WAV：Whisper 一定认得 */
-async function toWav(blob: Blob): Promise<Blob> {
-  const rate = 16_000
-  const decoded = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer())
-  const n = decoded.length
-  const pcm = new Float32Array(n)
-  for (let c = 0; c < decoded.numberOfChannels; c++) {
-    const ch = decoded.getChannelData(c)
-    for (let i = 0; i < n; i++) pcm[i] += ch[i] / decoded.numberOfChannels
-  }
-  const out = new DataView(new ArrayBuffer(44 + n * 2))
-  const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)) }
-  str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
-  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true)
-  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true)
-  str(36, 'data'); out.setUint32(40, n * 2, true)
-  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true)
-  return new Blob([out.buffer], { type: 'audio/wav' })
-}
-
 const wavOnly = () => { try { return localStorage.getItem(WAV_KEY) === '1' } catch { return false } }
 
 /** 给 Whisper 的提示：这局的角色名，认得准一些 */
@@ -124,14 +106,12 @@ function roleNames(): string[] {
   return [...new Set([...s.playableCharacters, ...s.travelers].map((c) => c.name.replace(/[<>\r\n]/g, ' ').trim()).filter(Boolean))]
 }
 
-/** 玩家录的私聊交给中转用说书人的 Key 转（online/talkSync.ts）：Key、语言、角色名、提示 */
-export function talkGPT(): TalkGPT | null {
-  const p = openAI()
-  const key = AISettings.apiKey(p).trim()
-  if (!key) return null
+/** 交给中转的转文字设置（online/talkSync.ts）：选了 GPT 才带 Key；语言、角色名、提示 */
+export function talkSetup(): TalkSetup {
+  const key = VoiceSettings.usesGPT ? AISettings.apiKey(openAI()).trim() : ''
   return {
-    key, languages: [lang === 'en' ? 'en' : 'zh'], keywords: roleNames().slice(0, 100),
-    prompt: lang === 'en' ? '' : '这是一局《血染钟楼》桌游里几个玩家的私聊，在交换身份和信息、商量投票。', // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+    ...(key ? { key } : {}), languages: [lang === 'en' ? 'en' : 'zh'], keywords: roleNames().slice(0, 100),
+    prompt: lang === 'en' ? '' : '这是一局《血染钟楼》桌游的发言，玩家在讨论身份、交换信息、商量提名和投票。', // i18n-ignore 给 GPT 的提示，要和录音同一种语言
   }
 }
 
@@ -215,16 +195,43 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
   }
 }
 
+/** 开着房间：传到房间，中转转好了发回来（talkSync.ts 记进这一局、数“转出几段”） */
+async function toRoom(room: string, token: string, blob: Blob, seconds: number) {
+  const file = useHost.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
+  const body = JSON.stringify({ audio: await blobToBase64(file), type: file.type, seconds: Math.round(seconds) })
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let status = 0, error = ''
+    try {
+      const res = await fetch(`${relayURL()}/rooms/${room}/talk`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(60_000),
+      })
+      if (res.ok) return
+      status = res.status
+      error = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? ''
+    } catch { /* 断网 */ }
+    // 断网、传得太快、还有很多没转完：过一会再传
+    if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
+    // 额度用完、不是说书人、结束了：停下来说一声
+    setRec((s) => ({ failed: s.failed + 1 }))
+    stopRecording()
+    showAlert({ title: t('录音停了'), message: error ? t(error) : t('这一段没转出来') })
+    return
+  }
+  setRec((s) => ({ failed: s.failed + 1 }))
+}
+
 async function upload(blob: Blob, at: number, phase: string, seconds: number) {
   const id = gameID
   setRec((s) => ({ busy: s.busy + 1 }))
   try {
+    const room = hostRoomAuth()
+    if (room) { await toRoom(room.room, room.token, blob, seconds); return }
     const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
       setRec((s) => ({ failed: s.failed + 1 }))
       if (r.code === 'key') {
         stopRecording()
-        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录公聊转文字”里检查，也可以在那里改用联机服务。') })
+        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，也可以在那里改用联机服务。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声

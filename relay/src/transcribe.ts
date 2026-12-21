@@ -70,16 +70,16 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
   }
 }
 
-// ——— 玩家录的私聊：中转用说书人给的 OpenAI Key 转（index.ts 的 runTalk）———
+// ——— 房间里录的（说书人的公聊、玩家的私聊）：中转统一转（index.ts 的 runTalk）———
 
 /** OpenAI 转文字的模型（网页 online/recorder.ts 也用它）。gpt-4o-transcribe 这一代 2027-02-26 下线 */
 export const GPT_MODEL = 'gpt-transcribe'
 
-export type GPTResult = { text: string } | { error: 'badKey' | 'other' }
+export type TalkResult = { text: string } | { error: 'badKey' | 'quota' | 'other' }
 
 /** 一段录音交给 OpenAI 转；Key 不对返回 badKey，别的错（连不上、额度、格式）返回 other，过一会儿再试 */
-export async function gptTranscribe(env: Env, gpt: { key: string; languages: string[]; keywords: string[]; prompt: string }, audio: string, type: string, seconds: number): Promise<GPTResult> {
-  if (env.ASR_FAKE) return gpt.key.startsWith('bad') ? { error: 'badKey' } : { text: `私聊转好了 ${seconds} 秒` }
+export async function gptTranscribe(env: Env, gpt: { key: string; languages: string[]; keywords: string[]; prompt: string }, audio: string, type: string, seconds: number): Promise<TalkResult> {
+  if (env.ASR_FAKE) return gpt.key.startsWith('bad') ? { error: 'badKey' } : { text: `GPT 转好了 ${seconds} 秒` }
   let bin: Uint8Array
   try { bin = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)) } catch { return { error: 'other' } }
   const ext = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : 'webm'
@@ -98,6 +98,27 @@ export async function gptTranscribe(env: Env, gpt: { key: string; languages: str
     return { text: String(out.text ?? '').trim() }
   } catch (e) {
     console.error('talk gpt', String(e))
+    return { error: 'other' }
+  }
+}
+
+/** 说书人没给 GPT Key：用 Cloudflare 的 Whisper 转，占全站每天的免费额度（录音是网页换好的 16k WAV）。额度用完返回 quota */
+export async function whisperTranscribe(env: Env, key: string, setup: { languages: string[]; keywords: string[] }, audio: string, seconds: number): Promise<TalkResult> {
+  const sec = Math.ceil(Math.max(1, Math.min(MAX_SECONDS, seconds)))
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  if (await accounts.asrUse(key, sec, ASR_LIMITS) === null) return { error: 'quota' }
+  const lang = setup.languages[0] === 'en' ? 'en' : 'zh'
+  try {
+    if (env.ASR_FAKE) return { text: `转好了 ${sec} 秒` }
+    if (!env.AI) throw new Error('没有 AI 绑定')
+    const out = await env.AI.run(ASR_MODEL, {
+      audio, language: lang, initial_prompt: promptOf(lang, setup.keywords.join('、').slice(0, 400)),
+      vad_filter: true, condition_on_previous_text: false,
+    }) as { text?: string }
+    return { text: String(out.text ?? '').trim() }
+  } catch (e) {
+    await accounts.asrUse(key, -sec, ASR_LIMITS)
+    console.error('talk whisper', String(e))
     return { error: 'other' }
   }
 }

@@ -134,7 +134,7 @@ export function RecordingNotice() {
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 12, background: 'color-mix(in srgb, #d23a3a 12%, var(--paper))', color: '#d23a3a', flexShrink: 0, ...rounded(14, 800) }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d23a3a', flexShrink: 0 }} />
-      {t('说书人正在录音，公聊会转成文字给复盘用')}
+      {t('说书人正在录音，公聊会转成文字，结束后大家能看')}
     </div>
   )
 }
@@ -153,7 +153,7 @@ export function TalkBar() {
   if (!on) {
     const ask = () => showAlert({
       title: t('录私聊？'),
-      message: t('私聊会录下来转成文字，游戏结束后在复盘里看，AI 复盘也会参考。录音转完就删掉，游戏中只有说书人看得到文字。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
+      message: t('私聊会录下来转成文字：说书人和旁观的人马上看得到，游戏结束后玩家在复盘里看，AI 复盘也会参考。游戏中别的玩家看不到。录音转完就删掉。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
     })
     return (
