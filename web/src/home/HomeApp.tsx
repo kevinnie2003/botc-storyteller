@@ -10,14 +10,14 @@ import { playInGrimoire } from '../game/handoff'
 import { accountAvailable, useAccount } from '../net/account'
 import { linkedScript } from '../net/library'
 import { isDarkNow, useSettings } from '../settings/store'
-import { APP_ICON, HOME, MAKER, RULES } from '../site'
+import { RULES } from '../site'
 import { AlertHost } from '../ui/Alert'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ToastHost } from '../ui/Toasts'
 import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
-import { SiteName } from './NightBanner'
+import { NavLink, SiteTopBar } from './SiteTopBar'
 import { communityPath } from '../net/community'
 import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
@@ -31,20 +31,16 @@ const CommunityTab = lazy(() => import('./CommunityTab').then((m) => ({ default:
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
 const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
-export type Tab = 'home' | 'library' | 'community' | 'me'
+export type { Tab } from './SiteTopBar'
+import type { Tab } from './SiteTopBar'
 /** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */
-const PATHS: Record<Tab, string> = { home: HOME, library: `${HOME}library/`, community: `${HOME}community/`, me: `${HOME}me/` }
+import { PATHS } from './SiteTopBar'
 const TABS: { id: Tab; icon: string; title: string }[] = [
   { id: 'home', icon: 'house', title: t('首页') },
   { id: 'library', icon: 'books.vertical', title: t('剧本##导航') },
   { id: 'community', icon: 'bubble.left.and.bubble.right', title: t('社区') },
   { id: 'me', icon: 'person.crop.circle', title: t('我的') },
 ]
-/** 顶栏中间那一排：有 tab 的在这一页切换，有 href 的是别的页面 */
-const NAV: { tab?: Tab; href?: string; title: string }[] = [
-  { tab: 'home', title: t('首页') }, { tab: 'library', title: t('剧本库') }, { href: MAKER, title: t('剧本工坊') }, { tab: 'community', title: t('社区') },
-]
-
 /** 竖着的 iPad 也用手机的排法：顶栏和两栏的夜空放不下 */
 const mq = window.matchMedia('(max-width: 939px), (max-height: 499px)')
 const useNarrow = () => useSyncExternalStore((cb) => { mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }, () => mq.matches)
@@ -134,7 +130,7 @@ export function HomeApp() {
       position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--mainbg)', color: 'var(--ink)',
       paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)',
     }}>
-      {narrow ? null : <TopBar tab={tab} onGo={go} right={login} />}
+      {narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
       {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={() => { setRecords((n) => n + 1); go('me') }} onLibrary={openLibrary} onCommunity={(id) => (id ? openPost(id) : go('community'))} onMe={() => go('me')} />)}
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
@@ -160,38 +156,6 @@ export function HomeApp() {
       <AlertHost />
       <ToastHost />
       <UpdateBanner />
-    </div>
-  )
-}
-
-/** 导航是真的链接：能在新标签页打开；直接点就在这一页切换 */
-function NavLink({ id, on, onGo, style, children }: { id: Tab; on: boolean; onGo: (t: Tab) => void; style: React.CSSProperties; children: React.ReactNode }) {
-  return (
-    <a
-      href={PATHS[id]} aria-current={on ? 'page' : undefined} draggable={false}
-      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onGo(id) }}
-      style={{ textDecoration: 'none', color: on ? 'var(--ink)' : 'var(--muted)', ...style }}
-    >{children}</a>
-  )
-}
-
-function TopBar({ tab, onGo, right }: { tab: Tab; onGo: (t: Tab) => void; right: React.ReactNode }) {
-  return (
-    <div style={{ flexShrink: 0, borderBottom: '1px solid var(--line)' }}>
-      <div style={{ maxWidth: 1256, margin: '0 auto', height: 64, padding: '0 28px', display: 'flex', alignItems: 'center', gap: 28 }}>
-        <NavLink id="home" on onGo={onGo} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <img src={APP_ICON} alt="" width={34} height={34} draggable={false} style={{ display: 'block', borderRadius: 9 }} />
-          <SiteName size={20} />
-        </NavLink>
-        <nav style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0 }}>
-          {NAV.map((x) => {
-            const on = !!x.tab && tab === x.tab
-            const style: React.CSSProperties = { ...rounded(15, on ? 900 : 700), padding: '9px 13px', borderRadius: 11, background: on ? 'var(--paper)' : 'transparent', whiteSpace: 'nowrap', textDecoration: 'none', color: 'var(--ink)' }
-            return x.tab ? <NavLink key={x.title} id={x.tab} on={on} onGo={onGo} style={style}>{x.title}</NavLink> : <a key={x.title} href={x.href} draggable={false} style={style}>{x.title}</a>
-          })}
-        </nav>
-        {right}
-      </div>
     </div>
   )
 }

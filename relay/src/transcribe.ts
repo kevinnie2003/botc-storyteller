@@ -1,6 +1,6 @@
 // 说书人白天录的公聊转成文字（网页 web/src/online/recorder.ts 每 30 秒传一段）。
 // 用 Cloudflare 自带的 Whisper（wrangler.jsonc 的 ai 绑定），音频转完就扔，不存。
-// 每天有免费额度（大约 214 分钟，UTC 零点重置），全站自己限到 200 分钟，每个说书人一天 120 分钟，用完就停，不会扣钱。
+// 每天有免费额度（大约 214 分钟，UTC 零点重置），全站自己限到 200 分钟（留一点余量），谁用都算，用完就停，不会扣钱；不单独限哪个说书人（2026-12-21 用户定的）。
 // 认人：开着房间的带房间号和说书人口令，没开房间的带登录口令；两样都没有的不给转（免得谁都能来用光额度）
 import type { Env } from './index'
 import { cors } from './index'
@@ -8,7 +8,7 @@ import { viewerOf } from './accountRoutes'
 
 export const ASR_MODEL = '@cf/openai/whisper-large-v3-turbo'
 /** 全站、每个说书人一天最多转几秒 */
-export const ASR_LIMITS = { all: 200 * 60, each: 120 * 60 }
+export const ASR_LIMITS = { all: 200 * 60 }
 /** 一段最长几秒、最大多少字（base64）：30 秒的 16k 单声道 WAV 大约 130 万字 */
 const MAX_SECONDS = 40
 const MAX_AUDIO = 2_000_000

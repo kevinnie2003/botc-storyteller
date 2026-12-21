@@ -171,17 +171,49 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, at INTEGER NOT NULL, ignored INTEGER NOT NULL DEFAULT 0, UNIQUE (from_id, to_id))')
     // 录音转文字用了多少秒（transcribe.ts）：按 UTC 的日子记，全站一行 key 是 '*'，每个说书人（账号或房间）一行。留几天，不备份
     sql.exec('CREATE TABLE IF NOT EXISTS asr_usage (day TEXT NOT NULL, key TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (day, key))')
+    // 网页出错的报告（errors.ts），同样的错只记一行、数次数；不备份，留 7 天、最多 300 种
+    sql.exec('CREATE TABLE IF NOT EXISTS client_errors (key TEXT PRIMARY KEY, page TEXT NOT NULL, msg TEXT NOT NULL, stack TEXT NOT NULL, ua TEXT NOT NULL, ver TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, count INTEGER NOT NULL)')
   }
 
   /**
    * 录音转文字记账：先占上这一段的秒数，超过全站或这个人当天的上限就不给（返回 null）。
    * seconds 是负的就是退回（转失败了）。返回全站今天还剩几秒
    */
-  async asrUse(key: string, seconds: number, limits: { all: number; each: number }, now = Date.now()): Promise<number | null> {
+  /** 最近 7 天每天转了多少秒、几个人（站长后台看） */
+  async asrUsage(): Promise<{ day: string; seconds: number; people: number }[]> {
+    return this.sql.exec<{ day: string; seconds: number; people: number }>(
+      "SELECT day, SUM(CASE WHEN key = '*' THEN seconds ELSE 0 END) AS seconds, SUM(CASE WHEN key != '*' AND seconds > 0 THEN 1 ELSE 0 END) AS people FROM asr_usage GROUP BY day ORDER BY day DESC",
+    ).toArray()
+  }
+
+  /** 记下网页出的一个错：同一版本、同一页、同样的错只记一行 */
+  async addClientError(e: { page: string; msg: string; stack: string; ua: string; ver: string }, now = Date.now()): Promise<void> {
+    const key = `${e.ver}|${e.page}|${e.msg}`.slice(0, 400)
+    this.sql.exec(
+      'INSERT INTO client_errors (key, page, msg, stack, ua, ver, first_at, last_at, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (key) DO UPDATE SET last_at = excluded.last_at, count = count + 1, ua = excluded.ua',
+      key, e.page, e.msg, e.stack, e.ua, e.ver, now, now,
+    )
+    this.sql.exec('DELETE FROM client_errors WHERE last_at < ?', now - 7 * DAY_MS)
+    this.sql.exec('DELETE FROM client_errors WHERE key NOT IN (SELECT key FROM client_errors ORDER BY last_at DESC LIMIT 300)')
+  }
+
+  async clientErrors(): Promise<{ key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }[]> {
+    return this.sql.exec<{ key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }>(
+      'SELECT key, page, msg, stack, ua, ver, first_at AS firstAt, last_at AS lastAt, count FROM client_errors ORDER BY last_at DESC LIMIT 200',
+    ).toArray()
+  }
+
+  /** 站长看过、修好了：删掉一条（key）或者全部 */
+  async clearClientErrors(key?: string): Promise<void> {
+    if (key) this.sql.exec('DELETE FROM client_errors WHERE key = ?', key)
+    else this.sql.exec('DELETE FROM client_errors')
+  }
+
+  async asrUse(key: string, seconds: number, limits: { all: number }, now = Date.now()): Promise<number | null> {
     const day = new Date(now).toISOString().slice(0, 10)
     const used = (k: string) => this.sql.exec<{ s: number }>('SELECT seconds AS s FROM asr_usage WHERE day = ? AND key = ?', day, k).toArray()[0]?.s ?? 0
     const all = used('*')
-    if (seconds > 0 && (all + seconds > limits.all || used(key) + seconds > limits.each)) return null
+    if (seconds > 0 && all + seconds > limits.all) return null
     const add = 'INSERT INTO asr_usage (day, key, seconds) VALUES (?, ?, ?) ON CONFLICT (day, key) DO UPDATE SET seconds = MAX(0, seconds + excluded.seconds)'
     this.sql.exec(add, day, '*', seconds)
     this.sql.exec(add, day, key, seconds)

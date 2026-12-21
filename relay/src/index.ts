@@ -15,6 +15,7 @@ import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
 import { Community, handleCommunity } from './community'
 import { handleLibrary, Library } from './library'
+import { handleErrors } from './errors'
 import { handleTranscribe } from './transcribe'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
@@ -264,6 +265,7 @@ export default {
     if (parts[0] === 'community') return handleCommunity(request, env, parts, () => viewerOf(request, env))
     if (parts[0] === 'library') return handleLibrary(request, env, parts)
     if (parts[0] === 'transcribe' && parts.length === 1) return handleTranscribe(request, env)
+    if (parts[0] === 'errors' && parts.length === 1) return handleErrors(request, env)
     // 管理：修正记错的战绩（admin.ts）
     if (parts[0] === 'admin') return handleAdmin(request, env, parts, url)
 

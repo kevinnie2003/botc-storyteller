@@ -1,6 +1,7 @@
 // 说书人页的界面（main.tsx 先下载好英文字典再加载这里）
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CrashScreen } from './ui/CrashScreen'
 import App from './App'
 import { refreshAccount } from './net/account'
 import { startCloudSync } from './game/cloudSync'
@@ -16,6 +17,6 @@ setupPWA()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CrashScreen><App /></CrashScreen>
   </StrictMode>,
 )

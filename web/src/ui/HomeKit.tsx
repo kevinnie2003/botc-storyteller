@@ -9,17 +9,20 @@ export const safeBottom = 'max(16px, env(safe-area-inset-bottom))'
 
 /** 整页：一列居中，内容多了整页滑 */
 /** wide：大屏（iPad、电脑）放宽，内容分两栏；width：内容最宽多少 */
-export function HomePage({ children, wide = false, width = wide ? 980 : 460 }: { children: React.ReactNode; wide?: boolean; width?: number }) {
-  return (
+/** top：盖在最上面不跟着滑的一条（电脑上剧本工坊放主网站的顶栏） */
+export function HomePage({ children, wide = false, width = wide ? 980 : 460, top }: { children: React.ReactNode; wide?: boolean; width?: number; top?: React.ReactNode }) {
+  const page = (
     <div className="scroll-hidden" style={{
-      position: 'fixed', inset: 0, overflowY: 'auto', background: 'var(--mainbg)', color: 'var(--ink)',
-      paddingTop: wide ? `calc(${safeTop} + 24px)` : safeTop, paddingBottom: safeBottom, paddingLeft: wide ? 32 : 18, paddingRight: wide ? 32 : 18,
+      ...(top ? { flex: 1, minHeight: 0 } : { position: 'fixed', inset: 0 }), overflowY: 'auto', background: 'var(--mainbg)', color: 'var(--ink)',
+      paddingTop: top ? 28 : wide ? `calc(${safeTop} + 24px)` : safeTop, paddingBottom: safeBottom, paddingLeft: wide ? 32 : 18, paddingRight: wide ? 32 : 18,
     }}>
       <div style={{ maxWidth: width, minHeight: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: wide ? 18 : 14 }}>
         {children}
       </div>
     </div>
   )
+  if (!top) return page
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--mainbg)', color: 'var(--ink)' }}>{top}{page}</div>
 }
 
 /** 顶上一行：图标（点了回主网站首页；从主屏幕打开的没有浏览器的返回键）、名字，右边放账号 */

@@ -19,6 +19,7 @@ import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded, STBigButton, STChoice } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
 import { t } from '../i18n'
@@ -266,8 +267,8 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
         >
           {!tag && !only && !query.trim() ? head : null}
           {error && !list ? (
-            <Empty text={error}><STBigButton title={t('再试一次')} onClick={() => { void load() }} style={{ width: 200 }} /></Empty>
-          ) : !list || linking ? <Empty text={t('正在读取…')} /> : !found.length ? (
+            <LoadState error={error} onRetry={() => { void load() }} />
+          ) : !list || linking ? <LoadState /> : !found.length ? (
             <Empty text={tag === 'star' && !query ? t('还没有收藏。打开一份剧本，点底下的星星收藏。') : t('没有找到')} />
           ) : (<>
             {shelf.map((s) => (
@@ -462,8 +463,8 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
               jinxes: data.jinxList, infoOrder: data.infoOrder,
             }} />
           ) : error ? (
-            <Empty text={error}><STBigButton title={t('再试一次')} onClick={() => setTries((n) => n + 1)} style={{ width: 200 }} /></Empty>
-          ) : <Empty text={t('正在读取…')} />}
+            <LoadState error={error} onRetry={() => setTries((n) => n + 1)} />
+          ) : <LoadState />}
           <button onClick={() => setFeedback(true)} style={{ ...rounded(15, 700), color: dim(65), alignSelf: 'center', padding: '10px 16px', textDecoration: 'underline', textUnderlineOffset: 4 }}>{t('反馈这个剧本')}</button>
         </div>
       </div>

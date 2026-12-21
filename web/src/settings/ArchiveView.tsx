@@ -1,5 +1,5 @@
 // 说书记录（以前叫游戏存档）：每一局一张卡片，可以载入继续或复盘
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { makeBackup, restoreBackup } from '../game/backup'
 import { backupFileName, parseBackup, type BackupFile } from '../game/backupFile'
 import { downloadBlob } from '../ai/common'
@@ -10,9 +10,10 @@ import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
-import { ReviewView } from '../ai/ReviewView'
+import { useOpened } from '../ui/useOpened'
 import { archiveDelete, archiveList, type ArchiveEntry } from '../game/persistence'
 import { isEnglish, locale, t } from '../i18n'
+const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
 
 /** 用一圈小圆点画出这一局的座位：实心是活着，空心带叉是死了 */
 export function SeatRing({ alive, size = 76 }: { alive: boolean[]; size?: number }) {
@@ -174,6 +175,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
   const [entries, setEntries] = useState<ArchiveEntry[]>([])
   const [loaded, setLoaded] = useState(false)
   const [reviewing, setReviewing] = useState<ArchiveEntry | null>(null)
+  const reviewUsed = useOpened(reviewing !== null)
 
   const reload = () => {
     void archiveList().then((list) => { setEntries(list); setLoaded(true) }).catch(() => setLoaded(true))
@@ -259,7 +261,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
           </div>
         </div>
       )}
-      <ReviewView open={reviewing !== null} onClose={() => setReviewing(null)} gameID={reviewing?.id ?? ''} />
+      {reviewUsed ? <Suspense fallback={null}><ReviewView open={reviewing !== null} onClose={() => setReviewing(null)} gameID={reviewing?.id ?? ''} /></Suspense> : null}
     </div>
   )
 }

@@ -11,6 +11,7 @@ import { parseScriptJSON } from '../game/parseScript'
 import { playInGrimoire } from '../game/handoff'
 import { SetGroup, SetRow } from '../settings/SettingsKit'
 import { GRIMOIRE } from '../site'
+import { SiteTopBar } from '../home/SiteTopBar'
 import { addDraft, flushDrafts, loadDrafts, openDraft, removeDraft, useMaker } from './store'
 import { scriptToDraft } from './convert'
 import type { Draft } from './draft'
@@ -56,8 +57,9 @@ export function MakerView() {
   }
 
   return (
-    <HomePage wide={wide} width={wide ? 720 : undefined}>
-      <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />
+    <HomePage wide={wide} width={wide ? 720 : undefined} top={wide ? <SiteTopBar current="maker" right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} /> : undefined}>
+      {wide ? <div style={{ ...rounded(26, 900), padding: '0 2px' }}>{t('剧本工坊')}</div>
+        : <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />}
       <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: '0 4px' }}>
         {t('从角色总表里挑角色，也可以自己写原创角色。做好以后能直接开局、存成剧本 JSON、生成剧本图，或者上传到剧本库给大家用。')}
       </div>

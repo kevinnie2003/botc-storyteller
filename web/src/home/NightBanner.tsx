@@ -97,7 +97,7 @@ export function CodeBoxes({ button, onJoin }: { button: string; onJoin: (code: s
           <span key={i} aria-hidden style={{
             ...rounded(25, 900), height: 54, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
             border: `1px solid ${focused && i === Math.min(value.length, CODE_LENGTH - 1) ? '#fff' : 'rgba(255,255,255,.2)'}`, color: value[i] ? '#fff' : 'rgba(255,255,255,.32)',
-          }}>{value[i] ?? (focused || value ? '' : 'ABCD'[i])}</span>
+          }}>{value[i] ?? (focused ? '' : <span style={{ width: 14, height: 3, borderRadius: 2, background: 'rgba(255,255,255,.22)' }} />)}</span>
         ))}
         <input
           ref={ref} aria-label={t('4位房间号')} className="code-boxes-input"

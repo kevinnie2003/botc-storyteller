@@ -1,7 +1,7 @@
 // 剧本库按角色分：一份剧本用的是哪一套角色，从角色名单现算，不用存，上传的也自动分。测试在 librarySets.test.ts。
 // 名单：官方角色、华灯初上、山雨欲来照钟楼百科（山雨欲来加上测试过、后来去掉的几个）；万象星启照剧本大全里的角色大全，加上体验剧本里常见的；
 // 奥德赛照太一的定版（2026-10-30，115 个），加上定版前用过、后来换掉的几个；群星没有完整的名单，是从剧本 JSON 里 edition 写着“群星”的角色认的。名单里是角色的数据，不翻译
-import { officialRole } from './officialRoles'
+import { OFFICIAL_IDS } from './officialIds'
 import { hasTag, type LibraryEntry } from './scriptLibrary'
 
 const names = (s: string) => new Set(s.split(' '))
@@ -12,9 +12,12 @@ const STARS = names('修女 内奸 诗人 海盗 学者 天才 少妇 大亨 女
 const ODYSSEY = names('仲裁者 倒吊人 公证人 半人马 圣骑士 天平师 女武神 女爵 巫女 德鲁伊 忍者 捕虫少年 敲钟人 月光骑士 木乃伊 武僧 死眠少女 殉教少女 治安官 浪人 海女 游侠 游歌者 湖中仙女 灵媒 猎人 猎魔人 猫猫探险队 王牌 画家 真心人 空中飞人 纹章官 维京人 美人鱼 船长 艺伎 见闻家 调音师 谜语人 超感者 近卫 送报童 调香师 通灵师 邪术师 酒娘 乌贼娘 养蜂人 化妆师 双面人 地狱弃子 堂吉诃德 大小姐 捣蛋鬼 殉情者 河童 泰坦 海猫王 狼孩 猫猫合唱团 白骑士 石像鬼 盗血者 稻草人 蘑菇仔 雪怪 黑帮律师 代号X 克隆 双头巨人 双生花 夜叉 巫医 幻 斯芬克斯 帕克 晓 毒尾 毒爆 狐妖 独眼巨人 玩偶 百臂巨人 萨满 达摩 逆蝶 雪女 骚客 麻醉师 麻风侏儒 黑骑士 亚瑟 克拉肯 刻耳柏洛斯 劣魔 回响 塞壬 大巫妖 奇美拉 奸奇 恐虐 恶堕 海之子 海德拉 米诺陶 纳垢 色孽 骷髅王 龙卷 神秘学家 不朽 守望者 鉴定家 皮匠 牛仔') // i18n-ignore
 const CLUSTER = names('阿努比斯 领航员 电梯管理员 守钥人 “辣椒” 盲眼射手 孤影 凤翼 颅相学家 穿越者 鸽多 地平论者 神杖之父 戒律 魅影 悲观主义者 煽动者 深渊 羽信使 水占师 声控灯 重力 战争祭司 圣裁') // i18n-ignore
 
+/** 英文名、官方 id（“Fortune Teller”“fortune_teller”）也认 */
+const isOfficialId = (name: string) => OFFICIAL_IDS.has(name.toLowerCase().replace(/[^a-z]/g, ''))
+
 /** 官方角色（中文名） */
 export const OFFICIAL_ROLES: readonly string[] = [...OFFICIAL]
-export const isOfficialRole = (name: string) => OFFICIAL.has(plain(name)) || !!officialRole(name)
+export const isOfficialRole = (name: string) => OFFICIAL.has(plain(name)) || isOfficialId(name)
 
 /** 用了哪一套角色，按显示顺序。一份剧本只算一套 */
 export const SCRIPT_SETS = ['official', 'lanterns', 'storm', 'stars', 'odyssey', 'cluster', 'partial', 'custom'] as const
@@ -34,7 +37,7 @@ export function scriptSet(roles: string[]): ScriptSet {
     const name = plain(raw)
     if (ODYSSEY.has(name)) odyssey++
     if (CLUSTER.has(name)) cluster++
-    if (OFFICIAL.has(name) || officialRole(name)) continue
+    if (OFFICIAL.has(name) || isOfficialId(name)) continue
     if (LANTERNS.has(name)) lanterns++
     else if (STORM.has(name)) storm++
     else if (STARS.has(name)) stars++
@@ -51,7 +54,7 @@ export function scriptSet(roles: string[]): ScriptSet {
 /** 一个角色是哪一套的（剧本工坊挑角色时分类用）。不在任何名单里的算原创 */
 export function roleSet(raw: string): ScriptSet {
   const name = plain(raw)
-  if (OFFICIAL.has(name) || officialRole(name)) return 'official'
+  if (OFFICIAL.has(name) || isOfficialId(name)) return 'official'
   if (LANTERNS.has(name)) return 'lanterns'
   if (STORM.has(name)) return 'storm'
   if (ODYSSEY.has(name)) return 'odyssey'

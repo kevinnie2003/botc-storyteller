@@ -85,4 +85,5 @@ export default {
   "通知还没开": "Notifications are off",
   "iPhone 要先把三叉戟添加到主屏幕，从主屏幕打开才能收到提醒。": "On iPhone, add Trident to your Home Screen and open it from there to get alerts.",
   "开了以后，说书人叫你、有人私信、好友邀请你进房间时，手机会弹提醒。": "Turn them on to get an alert when the Storyteller needs you, someone messages you, or a friend invites you to a room.",
+  "剧本库读不出来，检查一下网络": "Couldn't load the script library. Check your connection.",
 } satisfies Record<string, string>

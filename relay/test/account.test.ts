@@ -1138,6 +1138,23 @@ describe('好友', () => {
     expect(await send('late-1')).toBe(400)
   })
 
+  it('网页出错的报告：谁都能发，同样的错只记一行、数次数；只有站长看得到、能删', async () => {
+    const owner = await register(uniq('站长'))
+    await call('/admin/community/admins', { token: 'test-admin', body: { id: owner.user.id, role: 'owner' } })
+    const err = { page: '/online/', msg: 'TypeError: x is undefined', stack: 'at f (boot.js:1:2)', ua: 'iPhone', ver: 'v0120' }
+    expect((await call('/errors', { body: err })).status).toBe(200)
+    expect((await call('/errors', { body: err })).status).toBe(200)
+    expect((await call('/errors', { body: { ...err, msg: '' } })).status).toBe(400)
+    expect((await call('/errors', { body: 'not json' })).status).toBe(400)
+    expect((await call('/me/owner/errors', { token: (await register(uniq('玩家'))).token })).status).toBe(403)
+    const list = (await call<{ key: string; msg: string; count: number }[]>('/me/owner/errors', { token: owner.token })).body
+    const mine = list.find((x) => x.msg === err.msg)
+    expect(mine?.count).toBe(2)
+    expect((await call<{ errors: number; asr: unknown[] }>('/me/owner', { token: owner.token })).body.errors).toBeGreaterThan(0)
+    await call('/me/owner/errors/' + encodeURIComponent(mine!.key), { token: owner.token, method: 'DELETE' })
+    expect((await call<{ msg: string }[]>('/me/owner/errors', { token: owner.token })).body.some((x) => x.msg === err.msg)).toBe(false)
+  })
+
   it('站长后台：只有站长能用；看全站对局、开着的房间，替说书人结束、补 AI 复盘', async () => {
     const owner = await register(uniq('站长'))
     const host = await register(uniq('说书人'))
@@ -1392,19 +1409,18 @@ describe('录音转文字', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
   })
 
-  it('每天的额度：全站、每个人各有上限，转失败的退回去', async () => {
+  it('每天的额度：只有全站上限，一个人能用满，转失败的退回去', async () => {
     const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
-    const limits = { all: 100, each: 60 }
+    const limits = { all: 100 }
     const now = Date.UTC(2026, 0, 20, 1)
     await runInDurableObject(stub, async (a) => {
       expect(await a.asrUse('a', 50, limits, now)).toBe(50)
-      expect(await a.asrUse('a', 20, limits, now)).toBeNull()
-      expect(await a.asrUse('b', 40, limits, now)).toBe(10)
-      expect(await a.asrUse('c', 20, limits, now)).toBeNull()
-      expect(await a.asrUse('b', -40, limits, now)).toBe(50)
-      expect(await a.asrUse('c', 20, limits, now)).toBe(30)
+      expect(await a.asrUse('a', 40, limits, now)).toBe(10)
+      expect(await a.asrUse('b', 20, limits, now)).toBeNull()
+      expect(await a.asrUse('a', -40, limits, now)).toBe(50)
+      expect(await a.asrUse('b', 20, limits, now)).toBe(30)
       // 第二天重新算
-      expect(await a.asrUse('a', 60, limits, now + 24 * 3600_000)).toBe(40)
+      expect(await a.asrUse('a', 100, limits, now + 24 * 3600_000)).toBe(0)
     })
   })
 })

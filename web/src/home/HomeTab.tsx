@@ -13,6 +13,7 @@ import { APP_ICON, HOME, MAKER, ONLINE } from '../site'
 import { openRules, startPlayerTutorial, startTutorial } from '../tutorial/ask'
 import { AccentButton } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
+import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
 import { CommunityPreview } from './CommunityPreview'
@@ -144,7 +145,8 @@ function PanelTitle({ title, detail, onClick }: { title: string; detail: string;
 function Scripts({ narrow, onLibrary }: { narrow: boolean; onLibrary: (openId?: string, search?: boolean) => void }) {
   const [shelf, setShelf] = useState(cachedShelf)
   const [failed, setFailed] = useState(false)
-  useEffect(() => { void refreshShelf().then((c) => { setShelf(c); if (!c) setFailed(true) }) }, [])
+  const [tries, setTries] = useState(0)
+  useEffect(() => { void refreshShelf().then((c) => { setShelf(c); setFailed(!c) }) }, [tries])
   const covers = shelfCovers(shelf, 9)
   const label = { recent: t('最近用过'), star: t('收藏'), hot: t('最热'), top: t('官方剧本') }
   const size = narrow ? 100 : 132
@@ -156,7 +158,8 @@ function Scripts({ narrow, onLibrary }: { narrow: boolean; onLibrary: (openId?: 
           <SFIcon name="magnifyingglass" size={17} />{t('搜剧本名、作者、角色')}
         </button>
       )}
-      {failed || (shelf && !covers.length) ? null : (
+      {failed && !shelf ? <LoadState compact error={t('剧本库读不出来，检查一下网络')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} />
+        : shelf && !covers.length ? null : (
         <div className="scroll-hidden" style={{ display: 'flex', gap: narrow ? 12 : 16, overflowX: 'auto', margin: '0 -20px', padding: '0 20px' }}>
           {covers.length ? covers.map(({ entry, label: l }) => (
             <button key={entry.id} onClick={() => onLibrary(entry.id)} style={{ width: size, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 9, textAlign: 'left', color: 'var(--ink)' }}>

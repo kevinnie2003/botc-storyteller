@@ -68,15 +68,17 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
       position: overlay ? 'fixed' : 'absolute', inset: 0, zIndex: overlay ? 60 : undefined, display: 'flex', flexDirection: 'column',
       background: 'var(--mainbg)', color: 'var(--ink)', paddingTop: overlay ? safeTop : undefined,
     }}>
-      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: wide ? '14px 28px' : '10px 14px', borderBottom: '1px solid var(--line)' }}>
+      <div style={{ flexShrink: 0, borderBottom: '1px solid var(--line)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: wide ? '14px 28px' : '10px 14px', maxWidth: wide ? 1256 : undefined, margin: '0 auto', boxSizing: 'border-box' }}>
         <button onClick={chapter && !wide ? () => go('') : close} style={{ ...rounded(15.5, 800), display: 'flex', alignItems: 'center', gap: 3, height: 38, padding: '0 14px 0 9px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>
           <SFIcon name="chevron.left" size={16} weight="bold" />{chapter && !wide ? t('目录') : t('返回')}
         </button>
         <div style={{ ...rounded(17, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
         <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{t('看过 {n}/{all}', { n: list.filter((c) => read.includes(c.id)).length, all: list.length })}</span>
       </div>
+      </div>
       {wide ? (
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', maxWidth: 1180, width: '100%', margin: '0 auto' }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', maxWidth: 1256, width: '100%', margin: '0 auto' }}>
           <div className="scroll-hidden" style={{ width: 300, flexShrink: 0, overflowY: 'auto', padding: '22px 18px 30px 28px' }}>{toc}</div>
           <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '26px 36px 40px' }}>
             {body ?? <Cover onStart={() => go(list[0].id)} />}

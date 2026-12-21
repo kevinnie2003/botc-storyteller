@@ -11,8 +11,8 @@ import { phaseText } from '../game/phase'
 import { resultsOf, rolesOf } from '../game/seatRoles'
 import { teamInk } from '../game/teams'
 import {
-  ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRooms, ownerStats, ownerUsers, removeFeedback,
-  type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
+  clearErrors, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRooms, ownerStats, ownerUsers, removeFeedback,
+  type ClientError, type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
 } from '../net/owner'
 import { scriptLink } from '../net/library'
 import { listTimeText } from '../online/gameTime'
@@ -22,6 +22,7 @@ import { HomeCard } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { Page } from '../ui/Page'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
@@ -30,7 +31,7 @@ const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default:
 const FinalReview = lazy(() => import('../ai/FinalReview').then((m) => ({ default: m.FinalReview })))
 const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
-type Tab = 'rooms' | 'games' | 'stats' | 'feedback'
+type Tab = 'rooms' | 'games' | 'stats' | 'errors' | 'feedback'
 const muted: React.CSSProperties = { ...rounded(13.5, 600), color: 'var(--muted)', lineHeight: 1.5 }
 const pill: React.CSSProperties = { ...rounded(14, 800), height: 34, padding: '0 13px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }
 const dark: React.CSSProperties = { ...pill, background: 'var(--ink)', color: 'var(--paper)' }
@@ -79,11 +80,12 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
         </button>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('站长后台')}</div>
       </div>
-      <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['stats', t('数据')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
+      <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
         {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
         {tab === 'games' ? <Games onOpen={openGame} onPlay={(p) => ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ title: p.playName || t('无名剧本'), final })).catch(fail(t('打不开这一局')))} /> : null}
         {tab === 'stats' ? <Stats /> : null}
+        {tab === 'errors' ? <ErrorList /> : null}
         {tab === 'feedback' ? <FeedbackList /> : null}
       </div>
       {open ? (
@@ -105,7 +107,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
 }
 
 function Loading({ error }: { error: string }) {
-  return <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{error || t('正在读取…')}</div>
+  return <LoadState error={error} />
 }
 
 /** 24 小时内开着房间的说书人 */
@@ -227,6 +229,7 @@ function Stats() {
     <div style={{ ...muted, padding: '0 4px', color: stats.backupUsage?.blocked ? 'var(--warningRed)' : 'var(--muted)' }}>
       {!stats.backup ? t('没有设置备份。') : stats.backupUsage?.blocked ? t('备份停了：{reason}', { reason: stats.backupUsage.blocked }) : t('每天自动备份正常。')}
     </div>
+    <AsrUsage stats={stats} />
     {users ? (<>
       <div style={{ background: 'var(--paper)', borderRadius: 14, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="magnifyingglass" size={16} color="var(--muted)" />
@@ -241,6 +244,70 @@ function Stats() {
         ))}
       </div>
     </>) : <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => ownerUsers().then(setUsers).catch(fail(t('读不到账号列表')))}>{t('看全部账号')}</button>}
+  </>)
+}
+
+/** 录公聊转文字用了多少：免费额度一天约 214 分钟，中转自己限到 asrLimits */
+function AsrUsage({ stats }: { stats: OwnerStats }) {
+  const limit = Math.round((stats.asrLimits?.all ?? 0) / 60)
+  const days = stats.asr ?? []
+  const today = new Date().toISOString().slice(0, 10)
+  const used = (s: number) => Math.ceil(s / 60)
+  return (
+    <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 16px' }}>
+      <span style={rounded(16, 900)}>{t('录公聊转文字')}</span>
+      <span style={muted}>{t('全站一天最多 {n} 分钟，谁用都算，按美国西部时间下午四点（UTC 零点）重新算。', { n: limit })}</span>
+      {days.length ? days.map((d) => {
+        const n = used(d.seconds)
+        return (
+          <div key={d.day} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ ...rounded(13.5, 700), width: 64, flexShrink: 0 }}>{d.day === today ? t('今天') : d.day.slice(5)}</span>
+            <span style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--panel2)', overflow: 'hidden' }}>
+              <span style={{ display: 'block', height: '100%', width: `${Math.min(100, limit ? (n / limit) * 100 : 0)}%`, background: n >= limit ? 'var(--warningRed)' : 'var(--ink)' }} />
+            </span>
+            <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0, minWidth: 110, textAlign: 'right' }}>{t('{n} 分钟 · {p} 人', { n, p: d.people })}</span>
+          </div>
+        )
+      }) : <span style={muted}>{t('最近 7 天没有人用。')}</span>}
+    </HomeCard>
+  )
+}
+
+/** 浏览器写得很长，只留看得懂的：什么设备、什么浏览器 */
+function deviceOf(ua: string): string {
+  const os = /iPhone|iPad/.test(ua) ? (/iPad/.test(ua) ? 'iPad' : 'iPhone') : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : ''
+  const ios = /OS (\d+)_/.exec(ua)?.[1]
+  const app = /MicroMessenger/.test(ua) ? t('微信') : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : ''
+  return [os && ios && os !== 'Mac' ? `${os} ${ios}` : os, app].filter(Boolean).join(' ') || ua.slice(0, 40)
+}
+
+/** 网页出错的报告：同样的错一行，写几次、最近一次，点开看出错的位置；修好了删掉 */
+function ErrorList() {
+  const [list, setList] = useState<ClientError[] | null>(null)
+  const [error, setError] = useState('')
+  const [open, setOpen] = useState('')
+  const load = () => ownerErrors().then((l) => { setList(l); setError('') }, (e: Error) => setError(e.message))
+  useEffect(() => { void load() }, [])
+  if (!list) return <LoadState error={error} onRetry={() => { void load() }} />
+  const remove = (key?: string) => clearErrors(key).then(() => setList(key ? list.filter((x) => x.key !== key) : [])).catch(fail(t('没有删掉')))
+  return (<>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
+      <span style={{ ...muted, flex: 1 }}>{t('网页出错时自动记下，只有哪一页、什么错、什么设备，不带存档和聊天。同样的错只记一行，留 7 天。')}</span>
+      {list.length ? <button style={pill} onClick={() => showAlert({ title: t('全部删掉？'), message: t('删掉以后，再出同样的错会重新记。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('全部删掉'), role: 'destructive', action: () => { void remove() } }] })}>{t('全部删掉')}</button> : null}
+    </div>
+    {!list.length ? <div style={{ ...muted, textAlign: 'center', padding: 30 }}>{t('最近没有出错。')}</div> : list.map((e) => (
+      <HomeCard key={e.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px 14px' }}>
+        <button onClick={() => setOpen(open === e.key ? '' : e.key)} style={{ textAlign: 'left', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="selectable-text" style={{ ...rounded(14.5, 800), wordBreak: 'break-word' }}>{e.msg}</span>
+          <span style={muted}>{[e.page, t('{n} 次', { n: e.count }), dateText(e.lastAt), deviceOf(e.ua), e.ver.slice(0, 7)].filter(Boolean).join(' · ')}</span>
+        </button>
+        {open === e.key ? (<>
+          <pre className="selectable-text" style={{ ...rounded(12, 500), fontFamily: 'ui-monospace, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0, padding: 10, borderRadius: 10, background: 'var(--panel2)', maxHeight: 260, overflowY: 'auto' }}>{e.stack || t('没有出错的位置。')}</pre>
+          <span style={muted}>{t('第一次：{time}', { time: dateText(e.firstAt) })}</span>
+          <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => { void remove(e.key) }}>{t('修好了，删掉')}</button>
+        </>) : null}
+      </HomeCard>
+    ))}
   </>)
 }
 

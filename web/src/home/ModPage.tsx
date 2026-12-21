@@ -8,6 +8,7 @@ import { listTimeText } from '../online/gameTime'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
+import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
@@ -55,7 +56,7 @@ export function ModPage({ onBack, onOpen }: { onBack: () => void; onOpen: (post:
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `0 ${pad}px 28px` }}>
         <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {!view ? <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{error || t('正在读取…')}</div> : (<>
+          {!view ? <LoadState error={error} onRetry={() => { void load() }} /> : (<>
             <div style={{ ...muted, padding: '0 4px' }}>{t('帖子页里每个帖子、每条回复下面也有“管理”，可以删除、封禁、置顶。删除和封禁时写的原因会推送给写的人。')}</div>
             <Heading>{view.reported.length ? t('被举报的 {n} 条', { n: view.reported.length }) : t('被举报的')}</Heading>
             {view.reported.length ? view.reported.map((r) => {

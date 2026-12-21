@@ -3,7 +3,14 @@ import { accountAPI } from './account'
 import type { FinalInfo, HostedGame, RoomInfo, Winner } from './protocol'
 import type { GameSaveData } from '../game/types'
 
-export interface OwnerStats { users: number; newUsers7d: number; activeSessions7d: number; plays: number; backup: boolean; backupUsage: { blocked?: string } | null; hosting: number }
+export interface OwnerStats {
+  users: number; newUsers7d: number; activeSessions7d: number; plays: number; backup: boolean; backupUsage: { blocked?: string } | null; hosting: number
+  /** 录公聊转文字：最近几天每天用了几秒、几个说书人，和每天的上限（秒） */
+  asr?: { day: string; seconds: number; people: number }[]; asrLimits?: { all: number }
+  /** 网页出错的报告有几种 */
+  errors?: number
+}
+export interface ClientError { key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; people: { uid: string; name: string; seat: number }[] }
 export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
@@ -34,4 +41,6 @@ export const ownerRooms = () => accountAPI<OwnerRoom[]>('/me/owner/rooms')
 export const ownerFinal = (uid: string, gameId: string, final: FinalInfo) =>
   accountAPI<{ ok: true; room: string }>(`/me/owner/rooms/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}/final`, { body: final })
 export const ownerFeedback = () => accountAPI<Feedback[]>('/me/owner/feedback')
+export const ownerErrors = () => accountAPI<ClientError[]>('/me/owner/errors')
+export const clearErrors = (key?: string) => accountAPI<{ ok: true }>(`/me/owner/errors${key ? `/${encodeURIComponent(key)}` : ''}`, { method: 'DELETE' })
 export const removeFeedback = (n: number) => accountAPI<{ removed: boolean }>(`/me/owner/feedback/${n}`, { method: 'DELETE' })

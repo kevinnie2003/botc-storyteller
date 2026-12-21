@@ -1,6 +1,7 @@
 // 主网站（index.html）的界面，main.tsx 先下载好英文字典再加载这里
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CrashScreen } from '../ui/CrashScreen'
 import { refreshAccount, useAccount } from '../net/account'
 import { cachePage } from '../offline'
 import { HOME } from '../site'
@@ -24,6 +25,6 @@ useAccount.subscribe(startSync)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HomeApp />
+    <CrashScreen><HomeApp /></CrashScreen>
   </StrictMode>,
 )

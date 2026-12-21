@@ -2,20 +2,12 @@
 import type { ClientMessage, RoomInfo, ServerMessage } from './protocol'
 import { t } from '../i18n'
 import { playIcon } from './playDetail'
+import { relayURL } from './relayURL'
+export { relayURL }
 
 /**
  * 中转服务的地址：构建时用 VITE_RELAY_URL；本机开发时用同一台电脑的 8787 端口（relay 的 npm run dev）
  */
-export function relayURL(): string | null {
-  const env = (import.meta.env.VITE_RELAY_URL as string | undefined)?.replace(/\/$/, '')
-  if (env) return env
-  const host = location.hostname
-  if (host === 'localhost' || host === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.local')) {
-    return `http://${host}:8787`
-  }
-  return null
-}
-
 export class RelayError extends Error {}
 
 const need = () => {

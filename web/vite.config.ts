@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { roundGameIcons } from './scripts/roundPaths.mjs'
 import { resolve } from 'node:path'
 
 /**
@@ -85,7 +86,7 @@ function siteFiles(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   base: BASE,
-  plugins: [woff2Only(), react(), preloadBoot(), buildVersion(), siteFiles()],
+  plugins: [woff2Only(), roundGameIcons(), react(), preloadBoot(), buildVersion(), siteFiles()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   build: {
     rolldownOptions: {

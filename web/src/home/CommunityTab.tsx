@@ -11,6 +11,7 @@ import { showAlert } from '../ui/Alert'
 import { AccentButton } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
@@ -108,8 +109,8 @@ export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; o
             </div>
           ) : null}
           {error ? (
-            <div style={{ ...muted, textAlign: 'center', padding: 20 }}>{error}<br /><button onClick={() => load(filter)} style={{ ...rounded(15, 800), color: 'var(--ink)', padding: 10 }}>{t('再试一次')}</button></div>
-          ) : !list ? <div style={{ ...muted, textAlign: 'center', padding: 30 }}>{t('正在读取…')}</div> : page?.more ? (
+            <LoadState error={error} onRetry={() => load(filter)} />
+          ) : !list ? <LoadState /> : page?.more ? (
             <button disabled={busy} onClick={() => load(filter, list)} style={{ ...rounded(15, 800), color: 'var(--ink)', padding: 14 }}>{busy ? t('正在读取…') : t('再看一些')}</button>
           ) : null}
         </div>
@@ -231,7 +232,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `0 ${pad}px 20px` }}>
         <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {!post ? <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{error || t('正在读取…')}</div> : (<>
+          {!post ? <LoadState error={error} onRetry={() => { void load() }} /> : (<>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18, borderRadius: 20, background: 'var(--paper)' }}>
               <Byline author={post.author} at={post.at} size={32} onName={post.mine ? undefined : befriend(post.author)}>
                 {post.pinned ? <GreyTag icon="pin" text={t('置顶')} /> : null}{post.hidden ? <GreyTag red text={post.mine ? t('已隐藏，仅自己可见') : t('已隐藏')} /> : null}

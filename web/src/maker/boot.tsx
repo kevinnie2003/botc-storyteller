@@ -1,6 +1,7 @@
 // 剧本工坊（maker/index.html）的界面，main.tsx 先下载好英文字典再加载这里
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CrashScreen } from '../ui/CrashScreen'
 import { useSettings, isDarkNow } from '../settings/store'
 import { refreshAccount } from '../net/account'
 import { startCloudSync } from '../game/cloudSync'
@@ -35,6 +36,6 @@ function MakerApp() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MakerApp />
+    <CrashScreen><MakerApp /></CrashScreen>
   </StrictMode>,
 )

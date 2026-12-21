@@ -31,4 +31,7 @@ export default {
   '{n} 人': '{n:player|players}',
   '{n} 局': '{n:game|games}',
   '联机服务未配置，暂时无法使用': 'Online play is not configured',
+  '页面出错了': 'Something went wrong',
+  '存档和房间都还在，刷新一下就好。': 'Your saves and room are safe. Reload to continue.',
+  '回到首页': 'Back to home',
 } satisfies Record<string, string>
