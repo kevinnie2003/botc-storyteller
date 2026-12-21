@@ -7,12 +7,14 @@ const MAX = 5
 const sent = new Set<string>()
 // 浏览器、插件自己的，和我们的代码无关
 const IGNORE = /ResizeObserver loop|^Script error\.?$|Non-Error promise rejection|AbortError|The user aborted|cancelled|取消/i // i18n-ignore 比较浏览器给的文字
+// 断网、网络一时不通：fetch 失败的原话（Safari、Chrome、Firefox），不是程序的错
+const OFFLINE = /^TypeError: (Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?|cancelled|网络连接已中断。?)$/ // i18n-ignore 比较浏览器给的文字
 
 const clean = (s: string, n: number) => s.replace(/https?:\/\/[^\s)]+/g, (u) => u.replace(/[?#].*$/, '')).slice(0, n)
 
 function report(msg: string, stack: string) {
   const base = relayURL()
-  if (!base || import.meta.env.DEV || sent.size >= MAX || !msg || IGNORE.test(msg)) return
+  if (!base || import.meta.env.DEV || sent.size >= MAX || !msg || IGNORE.test(msg) || OFFLINE.test(msg)) return
   const key = msg.slice(0, 200)
   if (sent.has(key)) return
   sent.add(key)
@@ -34,12 +36,22 @@ export function installErrorReport() {
     // 图片、脚本下载失败也会走这里（没有 message）：只报脚本的
     if (!e.message && e.target && e.target !== window) {
       const el = e.target as HTMLScriptElement
-      if (el.tagName === 'SCRIPT') report(`脚本下载失败 ${clean(el.src, 120)}`, '') // i18n-ignore 只给站长看
+      // 别人的脚本（Cloudflare 自己加的统计这类，国内常常下载不了）不报
+      if (el.tagName === 'SCRIPT' && el.src.startsWith(location.origin)) report(`脚本下载失败 ${clean(el.src, 120)}`, '') // i18n-ignore 只给站长看
       return
     }
     const [msg, stack] = e.error ? fromValue(e.error) : [e.message, `${e.filename}:${e.lineno}:${e.colno}`]
     report(msg, stack)
   }, true)
+  // 按需加载的程序文件一时没下载下来（网络抖了一下，2026-12-21 后台里看到的）：刷新一次再试；
+  // 10 秒内又失败就不刷了，照常报错，免得一直刷新
+  window.addEventListener('vite:preloadError', (e) => {
+    const last = Number(sessionStorage.getItem('PreloadReload') ?? 0)
+    if (Date.now() - last < 10_000) return
+    sessionStorage.setItem('PreloadReload', String(Date.now()))
+    e.preventDefault()
+    location.reload()
+  })
   window.addEventListener('unhandledrejection', (e) => { const [msg, stack] = fromValue(e.reason); report(msg, stack) })
 }
 
