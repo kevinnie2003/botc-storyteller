@@ -1,6 +1,6 @@
 // 提名投票面板上的“录公聊”（online/recorder.ts）：没在录是分段控件左边一个麦克风按钮，录着时下面一行红字写录了多久、转了几段，带“停止”
 import { useEffect, useState } from 'react'
-import { canRecord, startRecording, stopRecording, useRecorder } from './recorder'
+import { canRecord, startRecording, stopRecording, usesGPT, useRecorder } from './recorder'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -11,7 +11,7 @@ const RED = '#d23a3a'
 function askStart() {
   showAlert({
     title: t('录公聊转文字？'),
-    message: t('白天的公聊和提名会录下来，转成文字存在这一局里，给 AI 复盘参考。手机上不留录音，转完就删掉。入夜自动停。\n\n录之前请告诉在场的人。开着房间时，玩家手机上会一直写着“说书人正在录音”。录的时候这一页要开着，锁屏会断。'),
+    message: t('白天的公聊和提名会录下来，转成文字存在这一局里，给 AI 复盘参考。手机上不留录音，转完就删掉。入夜自动停。\n\n录之前请告诉在场的人。开着房间时，玩家手机上会一直写着“说书人正在录音”。录的时候这一页要开着，锁屏会断。') + (usesGPT() ? '\n\n' + t('你填了 OpenAI 的 Key，会用 GPT 转文字，按 OpenAI 的价格收费（大约每分钟 0.45 美分）。') : ''),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startRecording() } }],
   })
 }
@@ -45,6 +45,7 @@ export function RecordingBar() {
   }, [on])
   if (!on) return null
   const status = [
+    usesGPT() ? t('GPT 转文字') : '',
     busy ? t('正在转文字') : done ? t('转出 {n} 段', { n: done }) : t('还没有转出文字'),
     left !== null && left < 30 ? t('今天还能转 {n} 分钟', { n: left }) : '',
   ].filter(Boolean).join('，')

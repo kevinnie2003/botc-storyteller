@@ -1,4 +1,4 @@
-// 把 docs/icon/h-site.svg 导出成网站要用的 PNG，全站只有这一个图标（2026-12-20）：
+// 把 docs/icon/h-site.svg 导出成网站要用的 PNG，全站只有这一个图标（2026-12-21 换成投票选的银月钟面金红）：
 //   web/public/icon-192.png、icon-512.png（manifest、页面左上角、通知、分享图）、icon-maskable-512.png（安卓，图案缩小一圈，裁成圆的也不缺边）、
 //   apple-touch-icon.png（180，iPhone 主屏幕）、favicon.png（64），以及 README 用的圆角 docs/images/icon.png
 // 用法：node icons.mjs

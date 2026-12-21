@@ -2,6 +2,8 @@
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
 // 太安静的段不传（省额度，Whisper 听到安静时还会编话）。认不出浏览器录的格式时换成 16k 的 WAV 再传一次，之后都用 WAV。
 // 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮。
+// 说书人在 AI 设置里填了 OpenAI 的 Key 时，改用 GPT（gpt-transcribe，OpenAI 现在推荐的转文字模型）在手机上直接转，不经过中转、不占全站的额度（2026-12-21 用户要的）；
+// 连不上 OpenAI、额度用完这类转不了的，这一段退回中转用 Cloudflare 转。Key 不对就停下来说一声。
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
 import { phaseLabel } from '../game/phase'
@@ -11,6 +13,7 @@ import { accountToken } from '../net/account'
 import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
+import { aiProviders, AISettings } from '../ai/providers'
 
 /** 一段多长 */
 const CHUNK_MS = 30_000
@@ -18,6 +21,12 @@ const CHUNK_MS = 30_000
 const MIN_VOICED = 0.08
 /** 认不出格式、换成 WAV 以后记着，下次直接用 WAV */
 const WAV_KEY = 'RecorderWav'
+/** OpenAI 的转文字模型 */
+const GPT_MODEL = 'gpt-transcribe'
+
+const openAI = () => aiProviders.find((p) => p.id === 'openai')!
+/** 填了 OpenAI 的 Key 就用 GPT 转 */
+export const usesGPT = () => AISettings.apiKey(openAI()) !== ''
 
 interface RecorderState {
   on: boolean
@@ -70,8 +79,8 @@ export async function startRecording(): Promise<void> {
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
   if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
-  if (!relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
-  if (!auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
+  if (!usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
+  if (!usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
   } catch {
@@ -189,11 +198,70 @@ const wavOnly = () => { try { return localStorage.getItem(WAV_KEY) === '1' } cat
 
 /** 给 Whisper 的提示：这局的角色名，认得准一些 */
 function promptWords(): string {
+  return roleNames().join('、').slice(0, 400)
+}
+
+/** 这局的角色名，去掉 GPT 不收的字符 */
+function roleNames(): string[] {
   const s = game()
-  return [...s.playableCharacters, ...s.travelers].map((c) => c.name).filter(Boolean).join('、').slice(0, 400)
+  return [...new Set([...s.playableCharacters, ...s.travelers].map((c) => c.name.replace(/[<>\r\n]/g, ' ').trim()).filter(Boolean))]
 }
 
 type Sent = { text: string; left?: number } | { error: string; code?: string; status: number }
+
+const extOf = (type: string) => type.includes('wav') ? 'wav' : type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm'
+
+/** 用说书人自己的 OpenAI Key 转（不经过中转）。code 'format' 是认不出格式，'key' 是 Key 不对 */
+async function sendGPT(blob: Blob): Promise<Sent> {
+  const p = openAI()
+  const form = new FormData()
+  form.append('file', blob, `talk.${extOf(blob.type)}`)
+  form.append('model', GPT_MODEL)
+  form.append('response_format', 'json')
+  form.append('languages[]', lang === 'en' ? 'en' : 'zh')
+  // 这局的角色名当关键词，认得准一些（不能带尖括号、换行，不然整个请求被拒）
+  for (const w of roleNames()) form.append('keywords[]', w)
+  if (lang !== 'en') form.append('prompt', '这是一局《血染钟楼》桌游的白天公聊，大家在讨论身份、提名和投票。') // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+  try {
+    const res = await fetch(`${AISettings.baseURL(p).replace(/\/+$/, '')}/audio/transcriptions`, {
+      method: 'POST', headers: { Authorization: `Bearer ${AISettings.apiKey(p)}` }, body: form, signal: AbortSignal.timeout(90_000),
+    })
+    const b = await res.json().catch(() => ({})) as { text?: string; error?: { message?: string; code?: string } }
+    if (res.ok) return { text: b.text ?? '' }
+    const message = b.error?.message ?? ''
+    const code = res.status === 401 ? 'key' : res.status === 400 && /format|decode|corrupt|invalid file/i.test(message) ? 'format' : undefined
+    return { error: message, code, status: res.status }
+  } catch {
+    return { error: t('连不上 OpenAI，请检查网络'), status: 0 }
+  }
+}
+
+/** 先用 GPT 转；认不出格式换成 WAV 再来一次；Key 不对原样返回（停下来）；别的转不了的退回中转 */
+async function viaGPT(blob: Blob, seconds: number): Promise<Sent> {
+  let r = await sendGPT(blob)
+  if ('error' in r && r.code === 'format' && blob.type !== 'audio/wav') {
+    const wav = await toWav(blob).catch(() => null)
+    if (wav) r = await sendGPT(wav)
+  }
+  if (!('error' in r) || r.code === 'key' || !auth() || !relayURL()) return r
+  return viaRelay(blob, seconds)
+}
+
+/** 交给中转用 Cloudflare 转 */
+async function viaRelay(blob: Blob, seconds: number): Promise<Sent> {
+  let audio = blob
+  if (wavOnly() && blob.type !== 'audio/wav') audio = await toWav(blob).catch(() => blob)
+  let r = await send(audio, seconds)
+  // 认不出这个格式：换成 WAV 再来一次，成了以后都用 WAV
+  if ('error' in r && r.code === 'ai' && audio.type !== 'audio/wav') {
+    const wav = await toWav(blob).catch(() => null)
+    if (wav) {
+      r = await send(wav, seconds)
+      if (!('error' in r)) { try { localStorage.setItem(WAV_KEY, '1') } catch { /* 存不了就下次再试 */ } }
+    }
+  }
+  return r
+}
 
 async function send(blob: Blob, seconds: number): Promise<Sent> {
   const who = auth()
@@ -219,19 +287,14 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number) {
   const id = gameID
   setRec((s) => ({ busy: s.busy + 1 }))
   try {
-    let audio = blob
-    if (wavOnly() && blob.type !== 'audio/wav') audio = await toWav(blob).catch(() => blob)
-    let r = await send(audio, seconds)
-    // 认不出这个格式：换成 WAV 再来一次，成了以后都用 WAV
-    if ('error' in r && r.code === 'ai' && audio.type !== 'audio/wav') {
-      const wav = await toWav(blob).catch(() => null)
-      if (wav) {
-        r = await send(wav, seconds)
-        if (!('error' in r)) { try { localStorage.setItem(WAV_KEY, '1') } catch { /* 存不了就下次再试 */ } }
-      }
-    }
+    const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
       setRec((s) => ({ failed: s.failed + 1 }))
+      if (r.code === 'key') {
+        stopRecording()
+        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置里检查。没填 OpenAI 的 Key 时用联机服务转文字。') })
+        return
+      }
       // 额度用完、认不出人：录下去也转不了，停下来说一声
       if (r.status === 429 || r.status === 401) {
         stopRecording()
