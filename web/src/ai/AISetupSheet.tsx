@@ -9,7 +9,7 @@ import { setupSystem, setupUser, withHouseRules } from './prompts'
 import { teamCounts } from '../game/builtins'
 import { cardIs } from '../game/rules'
 import { t } from '../i18n'
-import { AIActions, AIButton, aiCard, AIErrorText, AIPanel, AIRole, aiRequestJSON, AIWish, faint, str, strings, teamInk, aiSheetWidth } from './common'
+import { AIActions, AIButton, aiCard, AIErrorText, AIPanel, AIRole, aiRequestJSON, AIWish, str, strings, teamInk, aiSheetWidth } from './common'
 
 interface AIBagPlan {
   bag: Character[]
@@ -146,7 +146,7 @@ function Bag({ bag, standard }: { bag: Character[]; standard: number[] }) {
           )
         })}
       </div>
-      {open ? <div style={{ ...rounded(15), lineHeight: 1.5, borderTop: `2px solid ${faint(15)}`, paddingTop: 10 }}><b style={{ color: teamInk(open.team) }}>{open.name}</b> {open.ability}</div> : null}
+      {open ? <div style={{ ...rounded(15), lineHeight: 1.5, borderTop: '1px solid var(--line)', paddingTop: 10 }}><b style={{ color: teamInk(open.team) }}>{open.name}</b> {open.ability}</div> : null}
     </div>
   )
 }

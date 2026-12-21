@@ -282,7 +282,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
                 <ReviewTimeline game={shown ?? game} names={seatNames(shown ?? game)} />
               ) : recapImage}
             </div>
-            {tab === 'recap' ? <div style={{ flexShrink: 0, borderTop: `2px solid ${dim(15)}`, margin: '-10px -16px 0', padding: '10px 16px 12px' }}>{recapActions}</div> : null}
+            {tab === 'recap' ? <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', margin: '-10px -16px 0', padding: '10px 16px 12px' }}>{recapActions}</div> : null}
           </>
         ) : loaded ? (
           <div style={{ ...rounded(17), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('读取存档失败')}</div>

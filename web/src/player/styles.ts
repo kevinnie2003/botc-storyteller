@@ -18,7 +18,7 @@ export const page: React.CSSProperties = {
 export const bigButton = (filled = true, disabled = false): React.CSSProperties => ({
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
   background: filled ? 'var(--ink)' : 'var(--panel2)', color: filled ? 'var(--paper)' : 'var(--ink)',
-  border: '1px solid var(--line)', opacity: disabled ? 0.35 : 1, flexShrink: 0,
+  opacity: disabled ? 0.35 : 1, flexShrink: 0,
 })
 /** 说书人现在会发的几种（以前的“全员同步”“手机投票”不再显示） */
 export const KINDS: string[] = ['text', 'choose', 'role', 'ask', 'grimoire']
@@ -27,11 +27,11 @@ export const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 export const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据
 /** 座位页顶上那排按钮：图标加字 */
 export const tabButton: React.CSSProperties = {
-  flex: 1, minWidth: 0, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)',
+  flex: 1, minWidth: 0, height: 38, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, ...rounded(14, 800), whiteSpace: 'nowrap', overflow: 'hidden',
 }
 export const headerButton: React.CSSProperties = {
-  width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', color: 'var(--ink)',
+  width: 36, height: 36, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
 }
 export const field: React.CSSProperties = {
