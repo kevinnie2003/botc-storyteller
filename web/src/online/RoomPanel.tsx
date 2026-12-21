@@ -1,5 +1,6 @@
 // 三叉戟联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { isApp } from '../native'
 import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
 import { createPortal } from 'react-dom'
@@ -26,11 +27,11 @@ import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
 import { teamInk } from '../game/teams'
-import { ONLINE } from '../site'
+import { ONLINE, shareURL } from '../site'
 
 /** 玩家打开的网址 */
 export function playerURL(code?: string): string {
-  const url = new URL(ONLINE, location.href)
+  const url = new URL(shareURL(ONLINE))
   if (code) url.searchParams.set('room', code)
   return url.href
 }
@@ -758,9 +759,9 @@ function HostPush() {
     if (next === 'granted') setNote((await syncHostPush()) ? '' : t('没开成，等一下再试'))
   }
   const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
-    : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
+    : state === 'denied' ? (isApp() ? t('通知已关闭，可以在系统设置里为三叉戟打开。') : t('通知已关闭，可以在系统设置里为这个网页打开。'))
     : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
-    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : state === 'unsupported' ? (isApp() ? t('这个版本的 App 还收不了通知。') : t('这个浏览器收不了通知。'))
     : t('切到别的 app 时，玩家私信、回复也会提醒你。')
   return (
     <STSection title={t('通知')}>

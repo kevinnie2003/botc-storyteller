@@ -4,6 +4,7 @@ import { phaseLabel } from '../game/phase'
 import type { GameLogEntry } from '../game/types'
 import { myRoom } from '../net/roomState'
 import { GRIMOIRE, HOME, MAKER, ONLINE } from '../site'
+import { appJustOpened } from '../native'
 
 /** 说书人没带完的那一局：本机最近的存档，没有胜负。town：关掉时还在小镇里（没点“离开城镇”），再打开魔典直接回到那里 */
 export function openGame(): { name: string; town: boolean; /** 中文阶段名，显示时用 phaseText */ phase: string; seats: number } | null {
@@ -24,7 +25,7 @@ export function launchTarget(path: string, search: string): string {
   if (q.has('script')) return `${HOME}library/${search}`
   if (q.has('room')) return ONLINE + search
   if (q.has('friend') || q.has('review')) return `${HOME}me/${search}`
-  if (!q.has('app')) return ''
+  if (!q.has('app') && !appJustOpened()) return ''
   const room = myRoom()
   if (room && !room.ended && !room.old) return ONLINE
   return openGame()?.town ? GRIMOIRE : ''

@@ -1,6 +1,7 @@
 // 小镇：手机是 mobile/MobileTown.tsx，大屏是 town/BigTown.tsx；点开的各种页面两边共用。
 // 打开、存档、离开时做的事在 town/townLife.ts
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { useNav } from '../nav'
 import { setGame, useGame } from '../game/store'
 import { settings } from '../settings/store'
@@ -80,8 +81,8 @@ export function TownScreen() {
         </div>
       )}
 
-      {advisorUsed ? <Suspense fallback={null}><AIAdvisor open={showAIAdvisor} onClose={() => setGame({ showAIAdvisor: false })} /></Suspense> : null}
-      {postDrawUsed ? <Suspense fallback={null}><AIPostDrawSheet open={showAIPostDraw} onClose={() => setGame({ showAIPostDraw: false })} /></Suspense> : null}
+      {AI_ON && advisorUsed ? <Suspense fallback={null}><AIAdvisor open={showAIAdvisor} onClose={() => setGame({ showAIAdvisor: false })} /></Suspense> : null}
+      {AI_ON && postDrawUsed ? <Suspense fallback={null}><AIPostDrawSheet open={showAIPostDraw} onClose={() => setGame({ showAIPostDraw: false })} /></Suspense> : null}
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
       {demo ? <DemoTour /> : null}
       <RoomPanel />

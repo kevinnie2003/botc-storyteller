@@ -12,3 +12,5 @@ html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing:
 html[lang='en'] .player-tab { flex: 1 1 auto !important; padding: 0 5px !important; font-size: 12px !important; gap: 3px !important; }
 html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 .set-group > .set-sep:first-child { display: none; }
+/* 安卓 App 弹着键盘时藏起底部标签栏（native.ts 的 watchAndroidKeyboard），和 Chrome、iOS 一样被键盘盖住 */
+html[data-keyboard='open'] .hide-on-keyboard { display: none !important; }

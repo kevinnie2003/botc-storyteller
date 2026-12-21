@@ -321,6 +321,8 @@ export interface AccountUser {
   email?: string
   /** 绑定了 Google 账号。旧版中转没有，没邮箱的就当是 Google 登录的 */
   google?: boolean
+  /** 绑定了 Apple 账号（iOS App 里通过 Apple 登录） */
+  apple?: boolean
 }
 
 /** 好友（GET /me/friends）。一起玩过一局的自动互相加上，也能打开好友链接加 */
@@ -839,8 +841,11 @@ export interface ScriptJinx {
 
 /** 浏览器给的推送订阅（PushSubscription.toJSON()） */
 export interface PushSub {
+  /** 网页推送的地址；App 是 fcm:<token> */
   endpoint: string
   keys: { p256dh: string; auth: string }
+  /** iOS、安卓 App 的 Firebase Cloud Messaging token（relay/src/push.ts），有它就不走网页推送 */
+  fcm?: string
   /** 这台设备的界面语言，推送的文字照它写（没有就是中文） */
   lang?: 'zh' | 'en'
 }

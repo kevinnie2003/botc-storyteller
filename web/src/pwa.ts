@@ -1,6 +1,7 @@
 // 离线支持：注册魔典的 service worker（public/grimoire/sw.js）
 import { activeWorker } from './offline'
 import { GRIMOIRE } from './site'
+import { isApp } from './native'
 
 // 角色图标存在 Cache Storage 里，设置页的“图标缓存”读写的就是这一份
 export const ICON_CACHE = 'st-icons-v1'
@@ -11,7 +12,7 @@ let started = false
 export function setupPWA() {
   if (started || typeof window === 'undefined') return
   started = true
-  if (!('serviceWorker' in navigator)) return
+  if (isApp() || !('serviceWorker' in navigator)) return
   const register = () => {
     activeWorker(GRIMOIRE).then((reg) => {
       if (import.meta.env.DEV) return

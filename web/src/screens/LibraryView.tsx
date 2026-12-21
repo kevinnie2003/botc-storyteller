@@ -1,6 +1,7 @@
 // 剧本库：魔典首页点开，主网站的“剧本”一栏也是它（embedded），搜剧本名、作者、角色，点一份看全部角色，再用它开一局。登录了能上传，大家都能用。
 // 目录和剧本在中转上（net/library.ts），整理和搜索的规则在 game/scriptLibrary.ts
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { loadGameData, type LoadedScript } from '../game/loadScript'
 import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
@@ -116,7 +117,7 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
   const [sort, setSort] = useState<LibrarySort>('default')
   const [shown, setShown] = useState(PAGE)
   const [openEntry, setOpenEntry] = useState<LibraryEntry | null>(null)
-  const [picking, setPicking] = useState(startPicking)
+  const [picking, setPicking] = useState(startPicking && AI_ON)
   // 链接打开的：目录还没取回来，先不显示列表
   const [linking, setLinking] = useState(openId !== '' || !!upload)
   const [stars, setStars] = useState(favorites)
@@ -150,7 +151,7 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // 选好了，点通知上的“查看”
   useEffect(() => {
-    const on = () => { setOpenEntry(null); setPicking(true) }
+    const on = () => { if (!AI_ON) return; setOpenEntry(null); setPicking(true) }
     window.addEventListener(OPEN_PICK, on)
     return () => window.removeEventListener(OPEN_PICK, on)
   }, [])
@@ -239,9 +240,11 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
           />
           {query ? <button aria-label={t('清空')} onClick={() => change(() => setQuery(''))} style={{ color: dim(60), padding: 8, marginRight: -8 }}><SFIcon name="xmark" size={16} weight="bold" /></button> : null}
         </div>
-          <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '1px solid var(--line)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
-            <SFIcon name="sparkles" size={18} weight="bold" />{t('AI 选')}
-          </button>
+          {AI_ON ? (
+            <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '1px solid var(--line)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
+              <SFIcon name="sparkles" size={18} weight="bold" />{t('AI 选')}
+            </button>
+          ) : null}
         </div>
         <div className="scroll-hidden" style={{ display: 'flex', gap: 2, overflowX: 'auto', flexShrink: 0, padding: `10px ${side}px 4px`, minHeight: 48, boxSizing: 'border-box' }}>
           {list ? <>

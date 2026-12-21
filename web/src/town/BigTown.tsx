@@ -1,6 +1,7 @@
 // 大屏（iPad、电脑）的小镇（2026-12-19 改版）：顶上一条和手机一样的顶栏（退出、剧本和第几天、昼夜、存活、计时，右边是常用的几个按钮），
 // 左边是座位，右边一栏是局势、恶魔伪装、传奇角色、相克提示和这一阶段的面板（配版调整、夜晚顺序、提名投票）
 import { setGame, useGame } from '../game/store'
+import { AI_ON } from '../ai/enabled'
 import { useSettings } from '../settings/store'
 import { useNav } from '../nav'
 import { askGoDay, askGoNight } from './phaseSwitch'
@@ -80,7 +81,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
       <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 230, display: 'flex' }}><TimerView /></div>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-        <BarButton icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
+        {AI_ON ? <BarButton icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} /> : null}
         <BarButton icon="person.2.crop.square.stack" label={t('角色能力')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
         <BarButton icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
         {online

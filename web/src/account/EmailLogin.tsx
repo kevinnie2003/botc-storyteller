@@ -6,7 +6,7 @@ import { alertInputValue, showAlert } from '../ui/Alert'
 import { AccentButton } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
-import { GoogleButton } from './GoogleButton'
+import { GoogleButton, hasThirdPartyLogin } from './GoogleButton'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', boxSizing: 'border-box', height: 48, padding: '0 14px', borderRadius: 14, border: 'none',
@@ -29,11 +29,14 @@ export function LoginOptions() {
       <GoogleButton />
       {email ? (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, ...rounded(13, 700), color: 'var(--muted)' }}>
-            <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />{t('或')}<span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
-          </div>
+          {/* App 里还没装原生登录时上面是空的，不放“或” */}
+          {hasThirdPartyLogin() ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, ...rounded(13, 700), color: 'var(--muted)' }}>
+              <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />{t('或')}<span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+            </div>
+          ) : null}
           <EmailForm />
-          <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('以前用 Google 登录过的，先用 Google 再登录一次，之后用同一个邮箱收验证码，进的就是同一个账号。')}</div>
+          {hasThirdPartyLogin() ? <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('以前用 Google 登录过的，先用 Google 再登录一次，之后用同一个邮箱收验证码，进的就是同一个账号。')}</div> : null}
         </>
       ) : null}
     </div>

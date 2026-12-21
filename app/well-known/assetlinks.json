@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tridentbotc.app",
+      "sha256_cert_fingerprints": ["发布签名的 SHA-256 指纹（Play 管理中心 → 应用完整性 → 应用签名）"]
+    }
+  }
+]

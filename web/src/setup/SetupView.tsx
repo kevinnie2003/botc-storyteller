@@ -2,6 +2,7 @@
 // 一打开是选牌页（PickCards），某一类可以让玩家盲选（BlindPick），牌数够了玩家开抽（DealCards）。
 // 手机和 iPad 是同一种排法，状态在 flowState.ts
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { useOpened } from '../ui/useOpened'
 import { game, setGame, useGame } from '../game/store'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
@@ -35,6 +36,7 @@ function Setup() {
   useEffect(() => {
     if (!openAI.current) return
     setGame({ openAISetupOnAppear: false })
+    if (!AI_ON) return
     const timer = window.setTimeout(() => setAIOpen(true), 600)
     return () => window.clearTimeout(timer)
   }, [])
@@ -46,7 +48,7 @@ function Setup() {
         onClose={() => setGame({ showSetup: false })}
         zIndex={117}
         scroll={false}
-        right={step === 'pick' ? <HeaderButton icon="sparkles" label={t('AI 配版')} onClick={() => setAIOpen(true)} /> : null}
+        right={AI_ON && step === 'pick' ? <HeaderButton icon="sparkles" label={t('AI 配版')} onClick={() => setAIOpen(true)} /> : null}
         bodyStyle={{ paddingBottom: 0, paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
       >
         {/* 换一步时新的一页淡入 */}

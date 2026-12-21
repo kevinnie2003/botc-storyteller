@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../net/account'
 import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMeet, reportPost, sendComment, type PostFilter } from '../net/community'
+import { shareURL } from '../site'
 import { MAX_COMMENT, REPORT_KINDS, type PostAuthor, type PostComment, type PostDetail, type PostSummary } from '../game/community'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { reviewOpen } from '../account/yearReviewOpen'
@@ -206,7 +207,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
     },
   })
   const share = () => {
-    const url = new URL(communityPath(id), location.href).href
+    const url = shareURL(communityPath(id))
     if (navigator.share) { void navigator.share({ url }).catch(() => { /* 取消了 */ }); return }
     navigator.clipboard.writeText(url).then(() => showToast({ id: 'post-link', group: 'post-link', title: t('链接已复制') })).catch(() => showAlert({ title: t('帖子链接'), message: url, buttons: [{ label: t('好') }] }))
   }

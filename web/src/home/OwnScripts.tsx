@@ -1,5 +1,6 @@
 // 剧本一栏最上面：用自己的剧本开局（导入 JSON、拍剧本图让 AI 做），或者去剧本工坊做一份。以前在魔典的首页
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { playInGrimoire } from '../game/handoff'
 import { useAccount } from '../net/account'
 import { askLogin } from '../screens/askLogin'
@@ -29,7 +30,7 @@ export function OwnScripts({ onImage }: { onImage: () => void }) {
   return (
     <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
       <HomeTile icon="doc" title={t('导入剧本')} sub={t('JSON 文件')} onClick={() => { if (file.current) { file.current.value = ''; file.current.click() } }} />
-      <HomeTile icon="photo" title={t('图片生成')} sub={t('拍一张剧本图')} onClick={onImage} />
+      {AI_ON ? <HomeTile icon="photo" title={t('图片生成')} sub={t('拍一张剧本图')} onClick={onImage} /> : null}
       <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => { location.href = MAKER }} />
       <input ref={file} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readJSON(f) }} />
     </div>
@@ -44,7 +45,7 @@ export function ImageScript({ open, onOpen, onClose, onLogin }: { open: boolean;
   useEffect(() => { if (open) setUsed(true) }, [open])
   const toLibrary = (v: { id: string; upload?: Items }) => { onClose(); setLibrary(v) }
   const login = () => { onClose(); setLibrary(null); onLogin() }
-  if (!used) return null
+  if (!used || !AI_ON) return null
   return (
     <Suspense fallback={null}>
       <AIScriptImport

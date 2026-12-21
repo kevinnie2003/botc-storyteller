@@ -1,6 +1,7 @@
 // 配版时小镇卡片下面的按钮。还没发好角色：选一种配版方式；都发好了：最上面是“开始游戏”（开着联机房间时旁边有“发角色到玩家手机”），
 // 下面是这时才用得上的“AI 补完配版”，两种配版缩成一行小的“重新配版”
 import { setGame, useGame } from '../game/store'
+import { AI_ON } from '../ai/enabled'
 import { useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -56,19 +57,21 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
               <button style={pill} onClick={() => useHost.setState({ showPanel: true, openDeal: true })}>{t('发角色到玩家手机')}</button>
             ) : null}
           </div>
-          <div style={row}>
-            <Tile icon="sparkles" title={t('AI 补完配版')} hint={t('安排醉酒、干扰项和恶魔伪装')} onClick={() => setGame({ showAIPostDraw: true })} />
-          </div>
+          {AI_ON ? (
+            <div style={row}>
+              <Tile icon="sparkles" title={t('AI 补完配版')} hint={t('安排醉酒、干扰项和恶魔伪装')} onClick={() => setGame({ showAIPostDraw: true })} />
+            </div>
+          ) : null}
           <div data-tour="setup.buttons" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             <span style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', paddingRight: 2 }}>{t('重新配版')}</span>
             <button style={small} onClick={bySelf}>{t('说书人配版')}</button>
-            <button style={small} onClick={byAI}>{t('AI 配版')}</button>
+            {AI_ON ? <button style={small} onClick={byAI}>{t('AI 配版')}</button> : null}
           </div>
         </>
       ) : (
         <div data-tour="setup.buttons" style={row}>
           <Tile main icon="person.2.crop.square.stack" title={t('说书人配版')} hint={t('自己选，玩家抽牌')} onClick={bySelf} />
-          <Tile icon="sparkles" title={t('AI 配版')} hint={t('AI 按剧本选角色')} onClick={byAI} />
+          {AI_ON ? <Tile icon="sparkles" title={t('AI 配版')} hint={t('AI 按剧本选角色')} onClick={byAI} /> : null}
         </div>
       )}
     </div>

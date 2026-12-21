@@ -3,7 +3,7 @@
 // - UserData：每个用户一个，存他的存档、AI 复盘、战绩
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
-import { sendPush } from './push'
+import { configureFcm, sendPush } from './push'
 import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
@@ -99,10 +99,10 @@ export async function gunzip(buf: ArrayBuffer): Promise<string> {
 }
 
 // pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
-type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null; email?: string | null }
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; apple_sub?: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null; email?: string | null }
 /** 只给本人看（登录、/me 的返回），别人看到的在 friends、profiles 里另外挑字段 */
-const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}), ...(r.email ? { email: r.email } : {}), ...(r.google_sub ? { google: true } : {}) })
-const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar, users.email'
+const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}), ...(r.email ? { email: r.email } : {}), ...(r.google_sub ? { google: true } : {}), ...(r.apple_sub ? { apple: true } : {}) })
+const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.apple_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar, users.email'
 /** 头像是网页里那批默认头像的编号（account/avatars.tsx），这里只看格式 */
 const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
@@ -135,12 +135,16 @@ const YEAR_PUSH_BATCH = 40
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env)
+    configureFcm((env as { FCM_SERVICE_ACCOUNT?: string }).FCM_SERVICE_ACCOUNT)
     const sql = ctx.storage.sql
     sql.exec(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, recovery TEXT NOT NULL, created_at INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL)`)
     const cols = sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map((c) => c.name)
     if (!cols.includes('google_sub')) sql.exec('ALTER TABLE users ADD COLUMN google_sub TEXT')
     sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)')
+    // 通过 Apple 登录（iOS App，apple.ts）：Apple 账号的固定编号
+    if (!cols.includes('apple_sub')) sql.exec('ALTER TABLE users ADD COLUMN apple_sub TEXT')
+    sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_apple_sub ON users(apple_sub)')
     // 隐藏战绩：有人不想看，账号页和结算页就不显示（战绩照样记）
     if (!cols.includes('hide_stats')) sql.exec('ALTER TABLE users ADD COLUMN hide_stats INTEGER')
     // 一局记在了哪些账号上（说书人结算页按局取各座位按现在的规则重算的成就，见 accountRoutes 的 handleEndNotes）。
@@ -257,6 +261,43 @@ export class Accounts extends DurableObject<object> {
       row = { ...row, email }
     }
     return { token: await this.newSession(row), user: toUser(row), newUser }
+  }
+
+  /**
+   * 通过 Apple 登录（apple.ts 已经验证过），和 googleLogin 一样：第一次登录就新建账号。
+   * email 是 Apple 给的真实邮箱（“隐藏邮箱”不算）：和这个邮箱的账号算同一个，规则和 Google 一样。
+   * name：Apple 只在第一次登录时把名字给 App，App 一起传上来，新建账号时用
+   */
+  async appleLogin(sub: string, name = '', email = ''): Promise<AuthResult & { newUser: boolean }> {
+    const find = (where: string, v: string) => this.sql.exec<UserRow>(`SELECT ${USER_COLS} FROM users WHERE ${where} = ?`, v).toArray()[0] as UserRow | undefined
+    let row = find('apple_sub', sub)
+    const owner = email ? find('email', email) : undefined
+    if (!row && owner && !owner.apple_sub) {
+      this.sql.exec('UPDATE users SET apple_sub = ? WHERE id = ?', sub, owner.id)
+      row = { ...owner, apple_sub: sub }
+    }
+    const newUser = !row
+    if (!row) {
+      const id = crypto.randomUUID()
+      row = { id, name: nameFromGoogle(name), name_key: id, google_sub: null, apple_sub: sub, created_at: Date.now() }
+      this.sql.exec("INSERT INTO users (id, name, name_key, pass, recovery, created_at, apple_sub) VALUES (?, ?, ?, '', '', ?, ?)", row.id, row.name, row.name_key, row.created_at, sub)
+    }
+    if (email && !row.email && !owner) {
+      this.sql.exec('UPDATE users SET email = ? WHERE id = ?', email, row.id)
+      row = { ...row, email }
+    }
+    return { token: await this.newSession(row), user: toUser(row), newUser }
+  }
+
+  /** 给已经有的账号绑定 Apple（已经绑定了的不能换） */
+  async bindApple(userId: string, sub: string): Promise<Result<AccountUser>> {
+    const user = this.userById(userId)
+    if ('error' in user) return user
+    const other = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE apple_sub = ?', sub).toArray()[0]
+    if (other && other.id !== userId) return { error: '这个 Apple 账号已经有另一个账号了' }
+    if (user.apple) return other ? user : { error: '已经绑定了另一个 Apple 账号' }
+    this.sql.exec('UPDATE users SET apple_sub = ? WHERE id = ?', sub, userId)
+    return this.userById(userId)
   }
 
   /** 给这个邮箱做一个验证码（accountRoutes 拿去发邮件）。userId：给这个账号绑定邮箱用的；不传是登录用的 */

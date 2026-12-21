@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.tridentbotc.app"],
+        "components": [
+          { "/": "/online/*" }, { "/": "/library/*" }, { "/": "/community/*" }, { "/": "/me/*" },
+          { "/": "/grimoire/*" }, { "/": "/maker/*" }, { "/": "/rules/*" }
+        ]
+      }
+    ]
+  }
+}

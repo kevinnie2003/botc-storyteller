@@ -1,4 +1,6 @@
-// Web Push：给玩家手机推一条通知（RFC 8291 加密 + RFC 8292 VAPID），只用 WebCrypto
+// Web Push：给玩家手机推一条通知（RFC 8291 加密 + RFC 8292 VAPID），只用 WebCrypto。
+// iOS、安卓 App 收的是 Firebase Cloud Messaging（FCM 替我们转给苹果的 APNs；Workers 的 fetch 发不了 APNs 要的 HTTP/2）：
+// 订阅是 { endpoint: 'fcm:<token>', fcm: token }，发的时候用服务账号（secret FCM_SERVICE_ACCOUNT，Firebase 后台下载的 JSON）换访问口令
 import type { PushSub } from '../../web/src/net/protocol'
 
 const enc = new TextEncoder()
@@ -6,7 +8,11 @@ const enc = new TextEncoder()
 /** 只往这几家浏览器的推送服务发，别的地址一律不发 */
 const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com']
 
+/** App 的 FCM 订阅：token 是 Firebase 给这台设备的 */
+const isFcm = (sub: PushSub): sub is PushSub & { fcm: string } => typeof sub.fcm === 'string'
+
 export function pushAllowed(sub: PushSub): boolean {
+  if (isFcm(sub)) return /^[\w:.-]{20,4096}$/.test(sub.fcm) && sub.endpoint === `fcm:${sub.fcm}`
   try {
     const url = new URL(sub.endpoint)
     if (url.protocol !== 'https:' || sub.endpoint.length > 1000) return false
@@ -76,8 +82,72 @@ async function vapid(endpoint: string, publicKey: string, privateJwk: string): P
   return `vapid t=${head}.${claims}.${b64u(sig)}, k=${publicKey}`
 }
 
+/** FCM 服务账号（Firebase 后台“服务账号”下载的 JSON 里要的几项） */
+interface ServiceAccount { project_id: string; client_email: string; private_key: string }
+let fcmAccount: ServiceAccount | null = null
+let fcmToken: { value: string; until: number } | null = null
+
+/** 每个入口（Worker、各个 Durable Object）拿到 env 时调用一次：有 FCM_SERVICE_ACCOUNT 才能给 App 推送 */
+export function configureFcm(json: string | undefined) {
+  if (!json || fcmAccount) return
+  try {
+    const a = JSON.parse(json) as ServiceAccount
+    if (a.project_id && a.client_email && a.private_key) fcmAccount = a
+  } catch { console.error('FCM_SERVICE_ACCOUNT 不是 JSON') }
+}
+
+const pemBytes = (pem: string) => unb64u(pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_'))
+
+/** 用服务账号换 Google 的访问口令（OAuth 2.0 JWT bearer），一小时有效，提前 5 分钟换 */
+async function fcmAccessToken(a: ServiceAccount): Promise<string> {
+  if (fcmToken && fcmToken.until > Date.now()) return fcmToken.value
+  const now = Math.floor(Date.now() / 1000)
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })))
+  const claims = b64u(enc.encode(JSON.stringify({ iss: a.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })))
+  const key = await crypto.subtle.importKey('pkcs8', pemBytes(a.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${head}.${claims}`))
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${head}.${claims}.${b64u(sig)}`,
+  })
+  if (!res.ok) throw new Error(`FCM 口令 ${res.status}`)
+  const r = await res.json() as { access_token: string; expires_in?: number }
+  fcmToken = { value: r.access_token, until: Date.now() + ((r.expires_in ?? 3600) - 300) * 1000 }
+  return r.access_token
+}
+
+/** FCM HTTP v1 要发的内容：系统通知（标题、正文），点开时 App 按 data.url 打开对应的页面 */
+export function fcmMessage(token: string, message: { title: string; body: string; url?: string; tag?: string }) {
+  return {
+    message: {
+      token,
+      notification: { title: message.title, ...(message.body ? { body: message.body } : {}) },
+      data: { ...(message.url ? { url: message.url } : {}), ...(message.tag ? { tag: message.tag } : {}) },
+      android: { priority: 'high', notification: { ...(message.tag ? { tag: message.tag } : {}), sound: 'default' } },
+      apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', ...(message.tag ? { 'thread-id': message.tag } : {}) } } },
+    },
+  }
+}
+
+async function sendFcm(token: string, message: { title: string; body: string; url?: string; tag?: string }): Promise<boolean> {
+  const a = fcmAccount
+  if (!a) return false
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await fcmAccessToken(a)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(fcmMessage(token, message)),
+  })
+  if (res.ok) return false
+  const text = await res.text().catch(() => '')
+  console.log('fcm status', res.status, text.slice(0, 300))
+  // 设备卸载了 App、换了 token：UNREGISTERED（404）。token 本身不对：INVALID_ARGUMENT 里说 registration token
+  return res.status === 404 || /UNREGISTERED/.test(text) || (res.status === 400 && /registration token/i.test(text))
+}
+
 /** 发一条推送。返回 true 表示这个订阅已经失效（该删了） */
 export async function sendPush(sub: PushSub, message: { title: string; body: string; url?: string; tag?: string }, publicKey: string, privateJwk: string): Promise<boolean> {
+  if (isFcm(sub)) return sendFcm(sub.fcm, message)
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(message)))
   const res = await fetch(sub.endpoint, {
     method: 'POST',

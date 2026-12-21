@@ -2,6 +2,7 @@
 // 生成好传给中转（net/player.ts 的 uploadRecap），大家手机上都会显示，说书人那边也存一份；中转只在还没有复盘时收。
 // 生成要一两分钟，进度存在这个文件的 store 里：切到“时间线”再切回来（卡片被拿掉又放回来）还接着显示，不会重新来
 import { useState } from 'react'
+import { ensureAIConsent } from './consent'
 import { create } from 'zustand'
 import type { GameSaveData } from '../game/types'
 import type { FinalInfo } from '../net/protocol'
@@ -26,6 +27,7 @@ const keyOf = (final: FinalInfo) => String((final.game as { gameID?: unknown } |
 
 async function generate(final: FinalInfo) {
   if (useJob.getState().busy) return
+  if (!(await ensureAIConsent()) || useJob.getState().busy) return
   const key = keyOf(final)
   useJob.setState({ key, busy: true, error: '', startedAt: Date.now(), progress: t('正在确认能不能传…') })
   const { signal } = controller = new AbortController()

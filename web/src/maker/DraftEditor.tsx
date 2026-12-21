@@ -1,5 +1,6 @@
 // 一份剧本：上面一排分页（角色、夜晚顺序、规则和相克、剧本图），右上角“更多”里是开局、存成 JSON、上传到剧本库、复制、删除
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { Page } from '../ui/Page'
@@ -153,13 +154,13 @@ function RolesTab({ draft, set, onEdit, onPick }: { draft: Draft; set: (f: Parti
           {draft.logo ? <img src={draft.logo} alt="" style={{ maxWidth: '100%', maxHeight: 90, objectFit: 'contain', alignSelf: 'flex-start' }} /> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <SmallButton onClick={() => { void pickLogo() }}><SFIcon name="photo" size={14} />{draft.logo ? t('换一张') : t('上传')}</SmallButton>
-            <AIDrawButton draftId={draft.id} target="logo" prompt={logoPrompt(draft)} logo done={(logo) => updateDraft(draft.id, (d) => ({ ...d, logo }))} />
+            {AI_ON ? <AIDrawButton draftId={draft.id} target="logo" prompt={logoPrompt(draft)} logo done={(logo) => updateDraft(draft.id, (d) => ({ ...d, logo }))} /> : null}
             {draft.logo ? <SmallButton onClick={() => set({ logo: '' })}>{t('不用')}</SmallButton> : null}
           </div>
         </SetRow>
       </SetGroup>
       <div style={{ ...rounded(13.5, 700), color: 'var(--muted)', padding: '0 4px' }}>{draftLine({ ...draft, author: '' })}</div>
-      {unfilled.length ? <AIFillButton draft={draft} keys={unfilled} label={t('AI 补全 {n} 个原创角色的提示和标记', { n: unfilled.length })} /> : null}
+      {AI_ON && unfilled.length ? <AIFillButton draft={draft} keys={unfilled} label={t('AI 补全 {n} 个原创角色的提示和标记', { n: unfilled.length })} /> : null}
       {shown.map((team) => {
         const roles = draft.roles.filter((r) => r.team === team)
         return (

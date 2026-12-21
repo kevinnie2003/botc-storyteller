@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
 import { t } from '../i18n'
+import { isApp } from '../native'
 
 const MINE = import.meta.env.VITE_BUILD_ID as string | undefined
 const EVERY = 15 * 60_000
@@ -25,7 +26,8 @@ export function UpdateBanner() {
   const [next, setNext] = useState<string | null>(null)
   useEffect(() => {
     // 开发服务器上没有 version.json
-    if (import.meta.env.DEV || !MINE) return
+    // App 里的网页跟着 App 更新，不提示刷新
+    if (import.meta.env.DEV || !MINE || isApp()) return
     let last = 0
     const check = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return

@@ -11,6 +11,8 @@
 //   POST /me/email      {email, lang?}              给这个账号绑定（或换）邮箱：发验证码 {id}
 //   POST /me/email/verify {id, code}                验证码对了就绑定
 //   POST /me/google     {credential}                给用邮箱登录的账号绑定 Google
+//   POST /auth/apple    {credential, name?}         通过 Apple 登录（iOS App），第一次就新建账号；name 是 Apple 第一次给的名字
+//   POST /me/apple      {credential}                给已有的账号绑定 Apple
 //   POST /me/prefs      {hideStats?, privateStats?, avatar?}  隐藏或显示自己的战绩（战绩照样记）、给不给好友看、头像（null 是不用头像）
 //   GET  /me/friends                                好友列表（在哪个房间也在里面）
 //   POST /me/friends    {id}                        加好友（打开别人的好友链接），两边都加上
@@ -36,6 +38,7 @@
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
+import { verifyAppleToken } from './apple'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import type { Accounts } from './accounts'
@@ -136,6 +139,10 @@ async function googleProfile(env: Env, credential: string) {
   try { return await verifyGoogleToken(credential, env.GOOGLE_CLIENT_ID ?? '', env.GOOGLE_TEST_JWKS) } catch { return null /* 取不到公钥 */ }
 }
 
+async function appleProfile(env: Env, credential: string) {
+  try { return await verifyAppleToken(credential, env.APPLE_CLIENT_IDS ?? '', env.APPLE_TEST_JWKS) } catch { return null /* 取不到公钥 */ }
+}
+
 export async function handleAccount(request: Request, env: Env, parts: string[]): Promise<Response> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const method = request.method
@@ -149,6 +156,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
         const profile = await googleProfile(env, String(b.credential ?? ''))
         if (!profile) return json({ error: 'Google 登录没有成功，请再试一次' }, 400)
         return json(await accounts.googleLogin(profile.sub, profile.name, cleanEmail(profile.email)))
+      }
+      case 'apple': {
+        if (!env.APPLE_CLIENT_IDS) return json({ error: '还没有设置通过 Apple 登录' }, 500)
+        const profile = await appleProfile(env, String(b.credential ?? ''))
+        if (!profile) return json({ error: 'Apple 登录没有成功，请再试一次' }, 400)
+        return json(await accounts.appleLogin(profile.sub, String(b.name ?? '').slice(0, 40), cleanEmail(profile.email)))
       }
       case 'email': {
         if (parts[2] === 'verify') return reply(await accounts.emailLogin(...codeOf(b)))
@@ -194,6 +207,11 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const profile = await googleProfile(env, String(b.credential ?? ''))
     return profile ? reply(await accounts.bindGoogle(user.id, profile.sub)) : json({ error: 'Google 登录没有成功，请再试一次' }, 400)
   }
+  if (parts[1] === 'apple' && method === 'POST') {
+    const b = (await body<Record<string, string>>(request)) ?? {}
+    const profile = await appleProfile(env, String(b.credential ?? ''))
+    return profile ? reply(await accounts.bindApple(user.id, profile.sub)) : json({ error: 'Apple 登录没有成功，请再试一次' }, 400)
+  }
   if (parts[1] === 'prefs' && method === 'POST') {
     const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown }>(request)) ?? {}
     const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
@@ -204,7 +222,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const b = (await body<{ sub?: PushSub }>(request)) ?? {}
     const sub = b.sub
     if (!sub || typeof sub !== 'object' || !pushAllowed(sub)) return json({ error: '格式不对' }, 400)
-    await accounts.savePush(user.id, { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
+    await accounts.savePush(user.id, { endpoint: sub.endpoint, keys: { p256dh: String(sub.keys?.p256dh ?? ''), auth: String(sub.keys?.auth ?? '') }, ...(sub.fcm ? { fcm: sub.fcm } : {}), ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
     return json({ ok: true })
   }
   // 说书人换一台设备接着带房间

@@ -5,6 +5,7 @@ import type { PushSub } from './protocol'
 import { t } from '../i18n'
 import { activeWorker } from '../offline'
 import { GRIMOIRE, ONLINE } from '../site'
+import { askNativePush, isApp, nativePushAvailable, nativePushPermission, nativePushToken } from '../native'
 
 export type PushState =
   /** 这个浏览器不支持 */
@@ -21,12 +22,19 @@ export function isIOS(): boolean {
 }
 
 export function isStandalone(): boolean {
-  return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+  // App 里和从主屏幕打开的一样：没有标签页、不用教怎么加到主屏幕
+  return isApp() || matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
-const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+// App 里不用网页推送，用 FCM（native.ts）：装了推送插件才有
+const supported = () => !isApp() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 export function pushState(): PushState {
+  if (isApp()) {
+    if (!nativePushAvailable()) return 'unsupported'
+    const p = nativePushPermission()
+    return p === 'prompt' ? 'default' : p
+  }
   if (!supported()) return isIOS() && !isStandalone() ? 'ios-install' : 'unsupported'
   return Notification.permission === 'granted' ? 'granted' : Notification.permission === 'denied' ? 'denied' : 'default'
 }
@@ -51,6 +59,11 @@ const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) =>
 /** 拿到推送订阅：没有就订一个（服务器换了公钥也重新订）。scope 不填就按这一页是玩家页还是魔典 */
 export async function getSubscription(scope?: string): Promise<PushSub | null> {
   if (pushState() !== 'granted') return null
+  if (isApp()) {
+    // App 一台设备一个 FCM token，说书人、玩家都用它
+    const token = await nativePushToken()
+    return token ? { endpoint: `fcm:${token}`, fcm: token, keys: { p256dh: '', auth: '' } } : null
+  }
   const reg = await registration(scope)
   const key = await publicKey()
   let sub = await reg.pushManager.getSubscription()
@@ -65,6 +78,7 @@ export async function getSubscription(scope?: string): Promise<PushSub | null> {
 /** 玩家页这台设备现在的推送地址（不新订、不问权限），退出登录时让中转从账号上摘掉 */
 export async function playerPushEndpoint(): Promise<string | undefined> {
   try {
+    if (isApp()) return nativePushAvailable() && pushState() === 'granted' ? `fcm:${await nativePushToken()}` : undefined
     if (!supported()) return undefined
     const reg = await navigator.serviceWorker.getRegistration(ONLINE)
     return (await reg?.pushManager.getSubscription())?.endpoint
@@ -73,6 +87,7 @@ export async function playerPushEndpoint(): Promise<string | undefined> {
 
 /** 玩家点“开启通知”：先问权限（必须在点击里直接问），再订阅 */
 export async function askPermission(): Promise<PushState> {
+  if (isApp() && nativePushAvailable()) { await askNativePush().catch(() => {}); return pushState() }
   if (!supported()) return pushState()
   await Notification.requestPermission()
   return pushState()

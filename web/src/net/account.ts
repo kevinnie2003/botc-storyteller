@@ -5,7 +5,7 @@ import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
 import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame } from './protocol'
-import { HOME } from '../site'
+import { HOME, shareURL } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
 const USER_KEY = 'AccountUser'
@@ -91,6 +91,19 @@ export async function googleSignIn(credential: string): Promise<AuthResult & { n
   return r
 }
 
+/** 通过 Apple 登录（iOS App）：和 Google 一样换成我们自己的登录口令。name 是 Apple 第一次登录时给的名字 */
+export async function appleSignIn(credential: string, name?: string): Promise<AuthResult & { newUser?: boolean }> {
+  const r = await accountAPI<AuthResult & { newUser?: boolean }>('/auth/apple', { body: { credential, name } })
+  saveSession(r.token, r.user)
+  return r
+}
+
+/** 已有的账号绑定 Apple，以后在 iPhone 上点“通过 Apple 登录”进的也是它 */
+export async function linkApple(credential: string) {
+  const user = await accountAPI<AccountUser>('/me/apple', { body: { credential } })
+  saveSession(accountToken(), user)
+}
+
 /** 用邮箱登录的账号绑定 Google，以后两种都能登录 */
 export async function linkGoogle(credential: string) {
   const user = await accountAPI<AccountUser>('/me/google', { body: { credential } })
@@ -168,7 +181,7 @@ export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/fri
 /** 好友链接打开时显示是谁 */
 export const lookupUser = (id: string) => accountAPI<{ id: string; name: string }>(`/me/users/${encodeURIComponent(id)}`)
 /** 我的好友链接：别人打开（登录了）就能加我为好友 */
-export const friendLink = (id: string) => new URL(`${HOME}me/?friend=${encodeURIComponent(id)}`, location.href).href
+export const friendLink = (id: string) => shareURL(`${HOME}me/?friend=${encodeURIComponent(id)}`)
 
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })

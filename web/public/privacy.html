@@ -21,13 +21,23 @@
 <main>
   <p class="dim"><a href="#en">English</a></p>
   <h1>隐私政策</h1>
-  <p class="dim">适用于“三叉戟”主网站，以及“三叉戟魔典”“三叉戟联机”“剧本工坊”三个页面。更新于 2026 年 12 月。</p>
+  <p class="dim">适用于“三叉戟”主网站，“三叉戟魔典”“三叉戟联机”“剧本工坊”三个页面，以及 iOS、安卓上的“三叉戟”App。更新于 2026 年 12 月。</p>
 
   <h2>不登录时</h2>
   <p>存档、设置、AI Key 都只存在你的浏览器里，不会上传。开联机房间时，房间里的消息经过我们的中转服务器转发，一天没人用的房间会自动删除。开始一局时，如果用的是剧本库里的剧本，服务器会给这个剧本的开局次数加一，只有总次数，不记是谁开的。</p>
 
+  <h2>AI 功能</h2>
+  <p>AI 说书、AI 配版、AI 复盘、AI 选剧本、图片生成剧本、剧本工坊的 AI 补全和画图，都是用你自己在 AI 设置里填的 Key，从你的设备直接发给你选的服务商（Anthropic、OpenAI，或你填的其他地址），不经过我们的服务器。按功能不同，发出去的可能有：剧本和魔典、这一局的记录、玩家昵称、私信和群聊、录下的公聊文字、你选的图片。第一次用 AI 功能前会先问你同不同意。服务商怎么处理这些内容，以它自己的隐私政策为准。</p>
+  <p>玩家在结算页用自己的 AI 生成复盘时也一样；生成好的复盘会传给房间里的人，记进登录了的人的战绩。</p>
+
+  <h2>录公聊转文字</h2>
+  <p>说书人在白天点了录音，手机每 30 秒把一段录音传给我们的中转服务器，交给 Cloudflare 的语音识别（Workers AI）转成文字，转完就扔，不存录音。转出来的文字存在这一局的存档里。开始录音前会提醒说书人告诉在场的人，录着的时候玩家手机上一直写着“说书人正在录音”。</p>
+
   <h2>用 Google 账号登录时</h2>
   <p>我们只从 Google 拿到三样东西：你的 Google 账号的固定编号（用来认出是你）、你在 Google 上的名字（第一次登录时用作用户名，之后可以改）和邮箱（这样用同一个邮箱收验证码登录，进的是同一个账号）。我们拿不到你的密码。</p>
+
+  <h2>通过 Apple 登录时</h2>
+  <p>只在 iPhone、iPad 的 App 里有。我们只从 Apple 拿到你的 Apple 账号在这个 App 里的固定编号，和你同意给的名字、邮箱。你选了“隐藏邮件地址”的话，我们拿到的是 Apple 的转发地址，不会用它认出你的其他账号。我们拿不到你的密码。</p>
 
   <h2>你的邮箱</h2>
   <p>邮箱只用来认出是你和发登录验证码，不发别的邮件，别人看不到。验证码邮件由 Resend（resend.com）代发，它会经手你的邮箱地址和这封邮件。为了防止有人乱发，发过验证码的记录（邮箱、打乱后的 IP 地址）留一天就删。删除账号时邮箱一起删。</p>
@@ -58,13 +68,23 @@
 
   <section id="en" lang="en">
     <h1>Privacy policy</h1>
-    <p class="dim">Applies to the Trident home page and to Trident Grimoire, Trident Online and Script Maker. Updated December 2026.</p>
+    <p class="dim">Applies to the Trident home page, Trident Grimoire, Trident Online and Script Maker, and the Trident app for iOS and Android. Updated December 2026.</p>
 
     <h2>Without signing in</h2>
     <p>Saves, settings and AI keys are stored only in your browser and are never uploaded. When you open an online room, messages in the room are forwarded through our relay server. Rooms unused for a day are deleted automatically. When you start a game with a script from the library, the server adds one to that script's play count. Only the total is kept, not who played it.</p>
 
+    <h2>AI features</h2>
+    <p>AI Storyteller, AI setup, AI recaps, AI script picking, script-from-image and the Script Maker's AI fill and drawing all use the key you enter in AI settings, and are sent from your device directly to the provider you chose (Anthropic, OpenAI or another address you entered), never through our servers. Depending on the feature, this may include the script and grimoire, this game's log, player nicknames, private and group messages, transcribed table talk and images you pick. You are asked to agree before you first use an AI feature. How the provider handles this content is governed by its own privacy policy.</p>
+    <p>The same applies when a player generates the recap with their own AI on the results page; the finished recap is sent to everyone in the room and saved to the stats of signed-in players.</p>
+
+    <h2>Transcribing table talk</h2>
+    <p>When the Storyteller starts recording during the day, the phone sends a clip to our relay server every 30 seconds, where Cloudflare's speech recognition (Workers AI) turns it into text. The audio is discarded right after and never stored. The text is saved in that game's save. Before recording, the Storyteller is reminded to tell everyone present, and players' phones show "The Storyteller is recording" the whole time.</p>
+
     <h2>Signing in with Google</h2>
     <p>We get only three things from Google: your Google account's permanent ID (to recognize you), your name on Google (used as your username the first time you sign in, and you can change it later) and your email (so that signing in with a code sent to the same email opens the same account). We never get your password.</p>
+
+    <h2>Sign in with Apple</h2>
+    <p>Available only in the iPhone and iPad app. We get only your Apple account's permanent ID for this app, plus the name and email you choose to share. If you choose "Hide My Email", we get Apple's relay address and never use it to match your other accounts. We never get your password.</p>
 
     <h2>Your email</h2>
     <p>We use your email only to recognize you and to send sign-in codes. We send nothing else, and nobody else can see it. Codes are delivered by Resend (resend.com), which handles your email address and that message. To prevent abuse, a record of codes sent (email and a scrambled IP address) is kept for one day. Your email is deleted with your account.</p>

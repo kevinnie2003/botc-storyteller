@@ -2,6 +2,7 @@
 // 玩家页游戏结束时（player/PlayerApp 的 EndView）和账号页战绩里点开一局（account/PlayDetail）都用这一个
 // 自己不单独滑动：放在能滑的页面里，和上面的输赢、MVP、我的表现一起往下滑（上面东西多了，单独滑会挤得看不见）
 import { useEffect, useMemo, useState } from 'react'
+import { AI_ON } from './enabled'
 import type { FinalInfo } from '../net/protocol'
 import type { GameSaveData } from '../game/types'
 import { withTrueRoles } from '../game/rules'
@@ -69,9 +70,10 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
 
   return (
     <>
-      <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} />
+      {/* 没有 AI 的版本：还没有复盘时只有时间线（别人生成了照样能看） */}
+      {AI_ON || recap ? <STChoiceRow<'timeline' | 'recap'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')]]} value={tab} onChange={setTab} /> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : posterURL ? (
+        {tab === 'timeline' || (!AI_ON && !recap) ? <ReviewTimeline game={game} names={final.names} /> : posterURL ? (
           <>
             {final.recapBy ? (
               <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>

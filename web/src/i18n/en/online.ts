@@ -140,6 +140,10 @@ export default {
   '去开启': 'Turn on',
   '锁屏、切到别的 app 时，说书人找你不会提醒，容易错过。': "With the screen locked or in another app, you won't be alerted when the Storyteller needs you.",
   '这个浏览器收不了通知': 'This browser cannot get notifications',
+  '这个版本的 App 还收不了通知。': 'This version of the app cannot get notifications yet.',
+  '请在系统设置里为三叉戟打开通知': 'Please turn on notifications for Trident in system settings',
+  '已关闭。要在系统设置里为三叉戟打开通知，回来后这里会更新。': 'Off. Turn on notifications for Trident in system settings; this updates when you come back.',
+  '通知已关闭，可以在系统设置里为三叉戟打开。': 'Notifications are off. You can turn them on for Trident in system settings.',
   '夜里请一直开着这个页面，不然会错过说书人找你。': "Keep this page open at night, or you'll miss the Storyteller.",
   // 游戏结束
   '邪恶阵营胜利': 'Evil wins',

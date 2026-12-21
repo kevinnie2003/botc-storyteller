@@ -1,6 +1,7 @@
 // 注册各页自己的 service worker：主网站（public/sw.js）、玩家页（public/online/sw.js）、剧本工坊（public/maker/sw.js）缓存程序文件，
 // 第二次打开不用重新下载；玩家页、魔典（public/grimoire/sw.js，离线缓存在 pwa.ts 里注册）的还收推送通知。开发服务器上不注册（net/push.ts 开通知时还是会注册）
 import { GRIMOIRE } from './site'
+import { isApp } from './native'
 
 /**
  * 注册这个目录的 service worker，等它能用了再返回。
@@ -22,7 +23,8 @@ export async function activeWorker(scope: string): Promise<ServiceWorkerRegistra
 
 /** scope：这一页的目录（site.ts 的 HOME、ONLINE、MAKER），sw.js 就在里面 */
 export function cachePage(scope: string) {
-  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
+  // App 里的程序文件本来就在手机上，不用 service worker
+  if (import.meta.env.DEV || isApp() || !('serviceWorker' in navigator)) return
   const register = () => {
     activeWorker(scope).then((reg) => {
       // 第一次打开时页面在 service worker 接管之前就加载完了：把已经用到的文件告诉它，一起存起来

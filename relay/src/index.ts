@@ -7,7 +7,7 @@ import {
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom,
 } from '../../web/src/net/protocol'
-import { pushAllowed, sendPush } from './push'
+import { configureFcm, pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes, viewerOf } from './accountRoutes'
 import { runDaily } from './daily'
@@ -39,6 +39,12 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string
   /** 测试用：Google 公钥换成这里的（JSON 格式的 JWKS），见 vitest.config.ts */
   GOOGLE_TEST_JWKS?: string
+  /** 给 iOS、安卓 App 推送用的 Firebase 服务账号 JSON（secret，push.ts） */
+  FCM_SERVICE_ACCOUNT?: string
+  /** 通过 Apple 登录的接收方：App 的 Bundle ID（和网页的 Services ID），逗号隔开（apple.ts） */
+  APPLE_CLIENT_IDS?: string
+  /** 测试里假装是 Apple 的公钥 */
+  APPLE_TEST_JWKS?: string
   /** 发登录验证码用的 Resend 密钥（secret，见 email.ts）；没设就没有邮箱登录 */
   RESEND_API_KEY?: string
   /** 验证码邮件的发件人 */
@@ -193,6 +199,7 @@ export default {
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
+    configureFcm(env.FCM_SERVICE_ACCOUNT)
     const url = new URL(request.url)
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
     const parts = url.pathname.split('/').filter(Boolean)
@@ -408,7 +415,7 @@ const PUSH_TEXT = {
 } as const
 const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
 /** 存订阅时只留需要的字段 */
-const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
+const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys?.p256dh ?? ''), auth: String(sub.keys?.auth ?? '') }, ...(sub.fcm ? { fcm: sub.fcm } : {}), ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
 
 export class Room extends DurableObject<Env> {
   private data: RoomData | null | undefined
@@ -417,6 +424,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
+    configureFcm(env.FCM_SERVICE_ACCOUNT)
     // 心跳不用叫醒房间
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))
   }

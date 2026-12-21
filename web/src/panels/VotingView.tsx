@@ -1,6 +1,7 @@
 // 白天的提名、投票、处决记录
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
+import { haptic } from '../native'
 import { useMemo, useState } from 'react'
 import { isTravelerSeat } from '../game/traveler'
 import { recordVote } from '../game/voteRecord'
@@ -229,6 +230,7 @@ export function VotingView() {
   }
 
   const submitVote = () => {
+    haptic()
     const s = useGame.getState()
     const to = s.voteDraft.to
     const { logs, deathVotes } = recordVote({

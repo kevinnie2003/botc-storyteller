@@ -1,4 +1,5 @@
 // 夜晚唤醒顺序：正在叫的那行框起来，叫过的变淡打勾，底下“下一个”按顺序往下叫
+import { haptic } from '../native'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
@@ -196,7 +197,7 @@ export function OrderView() {
           {!isTonight ? (
             <button style={bar} onClick={() => set({ firstNightOrder: gameState === 1 })}>{t('回到今晚的顺序')}</button>
           ) : next ? (
-            <button data-tour="order.next" style={bar} onClick={() => wake(next)}>
+            <button data-tour="order.next" style={bar} onClick={() => { haptic(); wake(next) }}>
               <span style={{ flexShrink: 0, ...rounded(15, 700) }}>{woken.size ? t('下一个') : t('第一个')}</span>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowTitle(next)}</span>
             </button>

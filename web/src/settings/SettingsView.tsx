@@ -1,5 +1,6 @@
 // 设置页（2026-12-19 改版）：分组列表，一组一块，开关用拨动开关，几个选项用分段按钮
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -201,7 +202,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             </SetRow>
           </SetGroup>
 
-          <SetGroup title="AI">
+          {AI_ON ? <SetGroup title="AI">
             <SetRow onClick={() => setShowAISettings(true)} chevron title={t('提供商、Key 和模型')} hint={aiHint} />
             <SetRow title={t('本店规矩')} hint={t('写给 AI 说书的本地规则')}>
               <HouseRulesEditor value={s.houseRules} onChange={(v) => set('houseRules', v)} />
@@ -209,7 +210,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             <SetRow title={t('“一批博学者信息”一次给几条')} hint={t('真的、假的各一半。')} right={
               <SetSegments options={[[8, '8'], [14, '14'], [20, '20']]} value={s.savantBatchTotal} onChange={(total) => set('savantBatchTotal', total)} />
             } />
-          </SetGroup>
+          </SetGroup> : null}
 
           {/* 标题中英都写，看不懂当前语言的人也找得到 */}
           {inMe ? null : <SetGroup title="语言 · Language"> {/* i18n-ignore */}

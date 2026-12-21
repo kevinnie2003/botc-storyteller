@@ -1,5 +1,7 @@
 // 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图
 import { TranscriptView } from './TranscriptView'
+import { aiConsented } from './consent'
+import { AI_ON } from './enabled'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
@@ -75,7 +77,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
-  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk'>(summary ? 'summary' : autoGenerate && AI_ON ? 'recap' : 'timeline')
   /** 宽屏：左边是结算还是时间线（右边是 AI 复盘） */
   const [left, setLeft] = useState<'summary' | 'timeline' | 'talk'>(summary ? 'summary' : 'timeline')
   const onRecapRef = useRef(onRecap)
@@ -132,7 +134,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
       if (autoGenerate && g) {
         // 以前生成过就直接发给玩家；没有的话 AI 设置好了就自动生成
         if (r) onRecapRef.current?.(r)
-        else if (AISettings.config.apiKey !== '' && AISettings.config.model !== '') void generate(g)
+        else if (AI_ON && aiConsented() && AISettings.config.apiKey !== '' && AISettings.config.model !== '') void generate(g)
       }
       const saved = r && !source ? await recapPosterLoad(gameID).catch(() => null) : null
       if (cancelled) return
@@ -222,11 +224,17 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     <AIErrorText text={job?.error} />
     {posterURL !== '' ? (
       <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '1px solid var(--line)', flexShrink: 0, opacity: busy ? 0.45 : 1 }} />
-    ) : !busy && !job?.error ? (
+    ) : !busy && !job?.error && (AI_ON || recap) ? (
       <div style={{ ...rounded(16), lineHeight: 1.5, color: 'var(--ai-secondary)' }}>{recap ? t('正在画复盘图…') : t('让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。')}</div>
     ) : null}
   </>
-  const recapActions = (
+  // 没有 AI 的版本（ai/enabled.ts）：只能看、存别人生成好的复盘，不能生成
+  const recapActions = !AI_ON ? (recap && poster ? (
+    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      {phone ? null : <AIButton text={t('分享')} onClick={() => { void sharePoster() }} />}
+      <AIButton filled text={phone ? t('存图分享') : t('保存图片')} onClick={() => { if (phone) void sharePoster(); else savePoster() }} />
+    </div>
+  ) : null) : (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {savedMessage !== '' ? <div role="status" style={{ ...rounded(15, 700), color: 'var(--ai-green)' }}>{savedMessage}</div> : null}
       <AIActions name="recap" job={job} has={recap !== null}>
@@ -238,7 +246,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
       </AIActions>
     </div>
   )
-  const gear = (
+  const gear = !AI_ON ? null : (
     <button
       onClick={() => setShowSettings(true)}
       aria-label={t('AI 设置')}
@@ -272,7 +280,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
         {game ? (
           <>
             <STChoiceRow<'summary' | 'timeline' | 'recap' | 'talk'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : []), ['recap', t('AI 复盘')]]}
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : []), ...(AI_ON || recap ? [['recap', t('AI 复盘')] as ['recap', string]] : [])]}
               value={tab}
               onChange={setTab}
             />
@@ -286,7 +294,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
         ) : loaded ? (
           <div style={{ ...rounded(17), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('读取存档失败')}</div>
         ) : <div style={{ flex: 1 }} />}
-        <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} />
+        {AI_ON ? <AISettingsView open={showSettings} onClose={() => setShowSettings(false)} /> : null}
       </div>
     )
   }
@@ -385,9 +393,11 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
               </div>
             </div>
 
-            <div style={rounded(22, 900)}>{t('AI 复盘')}</div>
-            <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>{recapImage}</div>
-            {recapActions}
+            {AI_ON || recap ? <>
+              <div style={rounded(22, 900)}>{t('AI 复盘')}</div>
+              <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>{recapImage}</div>
+              {recapActions}
+            </> : null}
           </div>
         </div>
       ) : loaded ? (

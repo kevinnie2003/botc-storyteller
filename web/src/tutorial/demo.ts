@@ -1,5 +1,6 @@
 // 新手教程的演示小镇
 import { game, setGame, useGame } from '../game/store'
+import { AI_ON } from '../ai/enabled'
 import { makeLog } from '../game/log'
 import { defaultCharacter, type Character } from '../game/types'
 import { team2Int } from '../game/loadScript'
@@ -241,17 +242,19 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('这是一局使用《暗流涌动》的 8 人演示，从配版、玩家抽卡一直进行到第二夜。'),
       t('演示不会存档，也不会影响之前的对局，可以随时点“退出教程”。'),
       t('标有“照着做”的步骤，请在圈出的位置操作，也可以点“帮我做”跳过。点“上一步”可以回看。'),
-      t('开始新的一局时，在首页点“开始说书”，从剧本库中搜索，或导入自己的剧本 JSON，也可以用“图片生成”让 AI 识别剧本图片。'),
+      AI_ON ? t('开始新的一局时，在首页点“开始说书”，从剧本库中搜索，或导入自己的剧本 JSON，也可以用“图片生成”让 AI 识别剧本图片。') : t('开始新的一局时，在首页点“开始说书”，从剧本库中搜索，或导入自己的剧本 JSON。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.gear', 'gear.players'], title: t('先定人数'), lines: [
       t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
       t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
-      t('玩家卡片下方有两种配版方式：'),
+      AI_ON ? t('玩家卡片下方有两种配版方式：') : t('玩家卡片下方是配版的按钮：'),
       t('说书人配版：由你选择本局使用的角色，再让玩家抽取。'),
-      t('AI 配版：由 AI 按剧本和人数直接配好，需要先填写 AI Key。'),
-      t('角色全部分好后，会多出“AI 补完配版”，由 AI 安排醉酒、干扰项和恶魔伪装。'),
+      ...(AI_ON ? [
+        t('AI 配版：由 AI 按剧本和人数直接配好，需要先填写 AI Key。'),
+        t('角色全部分好后，会多出“AI 补完配版”，由 AI 安排醉酒、干扰项和恶魔伪装。'),
+      ] : []),
       t('请点“说书人配版”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
     { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
@@ -275,7 +278,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
       t('首夜展示给恶魔的三个不在场的善良角色。'),
-      t('点一个格子，在列表中选择角色。使用 AI 补完配版时，AI 会一并选好。'),
+      AI_ON ? t('点一个格子，在列表中选择角色。使用 AI 补完配版时，AI 会一并选好。') : t('点一个格子，在列表中选择角色。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['setup.start'], title: t('开始游戏'), lines: [
       t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。齿轮面板中也有这个按钮。'),
@@ -363,9 +366,9 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     done: () => game().gameState === 2 },
     { targets: ['menu.gear', 'menu.exit'], title: t('存档、复盘和离开'), lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。'),
-      t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      AI_ON ? t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。') : t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘。'),
       t('左上角的返回箭头回到首页，分好角色的对局都会自动存档。多数操作之后，屏幕底部会出现“撤销”。'),
-      t('主要流程到此结束。还可以继续了解计时器、局势和相克、传奇角色、AI 说书和角色能力。'),
+      AI_ON ? t('主要流程到此结束。还可以继续了解计时器、局势和相克、传奇角色、AI 说书和角色能力。') : t('主要流程到此结束。还可以继续了解计时器、局势和相克、传奇角色和角色能力。'),
     ], prepare: () => closePanels(), branch: t('继续了解') },
     { targets: ['timer'], title: t('计时器'), lines: [
       t('上方显示整局时长和当前白天或夜晚的时长。'),
@@ -378,10 +381,10 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['fabled'], title: t('传奇角色'), lines: [
       t('点 ⊕ 选择本局使用的传奇角色，点已选的角色可以查看能力或移除。'),
     ], prepare: () => closePanels(), extra: true },
-    { targets: ['menu.ai'], title: t('AI 说书'), lines: [
+    ...(AI_ON ? [{ targets: ['menu.ai'], title: t('AI 说书'), lines: [
       t('对局中可以随时询问 AI，例如“为占卜师编今晚的信息”“今晚怎么安排”，它会结合魔典和整局记录回答。'),
       t('需要先在设置中填写自己的 AI Key。'),
-    ], prepare: () => closePanels(), extra: true },
+    ], prepare: () => closePanels(), extra: true }] : []),
     { targets: ['menu.infos'], title: t('角色能力'), lines: [
       t('这里可以查看剧本中全部角色的能力，点右上角的 ✕ 关闭。'),
       t('教程到此结束，祝你带局顺利。'),
@@ -542,7 +545,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
     t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。'),
     t('下一局开房间时可以继续使用这个房间，玩家无需重新输入房间号。'),
-    t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+    AI_ON ? t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。') : t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘。'),
     t('左上角的返回箭头回到首页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
   ], prepare: () => closePanels(), branch: t('继续了解') }
 
@@ -606,7 +609,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('开始配版')]: { lines: [
       t('卡片下方有两种配版方式：'),
-      t('说书人配版：由你选择本局使用的角色，再让玩家抽取。AI 配版：由 AI 直接配好，需要先填写 AI Key。角色全部分好后，会多出“AI 补完配版”，安排醉酒、干扰项和恶魔伪装。'),
+      AI_ON ? t('说书人配版：由你选择本局使用的角色，再让玩家抽取。AI 配版：由 AI 直接配好，需要先填写 AI Key。角色全部分好后，会多出“AI 补完配版”，安排醉酒、干扰项和恶魔伪装。') : t('说书人配版：由你选择本局使用的角色，再让玩家抽取。'),
       t('请点“说书人配版”。'),
     ] },
     [t('选角色')]: { lines: [
@@ -627,7 +630,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('恶魔伪装')]: { lines: [
       t('底部“信息”页中有恶魔伪装：首夜展示给恶魔的三个不在场的善良角色。'),
-      t('点一个格子选择角色。使用 AI 补完配版时，AI 会一并选好。'),
+      AI_ON ? t('点一个格子选择角色。使用 AI 补完配版时，AI 会一并选好。') : t('点一个格子选择角色。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
       t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。齿轮面板中也有这个按钮。'),
@@ -691,7 +694,7 @@ function applyPhone(steps: TourStep[]) {
     [t('入夜')]: { lines: [t('一天结束时，点提名投票面板最下方的“入夜”（也可以点上方的月亮）。')] },
     [t('存档、复盘和离开')]: { lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，结果和复盘会发到每名玩家的手机上。'),
-      t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
+      AI_ON ? t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。') : t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘。'),
       t('左上角的返回箭头回到首页。多数操作之后，屏幕下方会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
     ] },
   }

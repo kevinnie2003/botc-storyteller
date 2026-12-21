@@ -1,5 +1,7 @@
 // 主网站的“我的”：账号、战绩和成就的摘要、好友、说书记录、新手教程、设置。点开的战绩、成就、好友、一局盖在上面，左上角返回
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
+import { isApp } from '../native'
 import { DeleteAccount, Profile, StoredNote } from '../account/AccountView'
 import { FriendPage, FriendsSection } from '../account/Friends'
 import { LoginOptions } from '../account/EmailLogin'
@@ -143,7 +145,7 @@ function Settings() {
         />
       </SetRow>
       <NotifyRow />
-      <SetRow title={t('说书设置')} hint={t('魔典座位、带局习惯、AI')} chevron onClick={() => setAll(true)} />
+      <SetRow title={t('说书设置')} hint={AI_ON ? t('魔典座位、带局习惯、AI') : t('魔典座位、带局习惯')} chevron onClick={() => setAll(true)} />
       <SettingsView inMe open={all} onClose={() => setAll(false)} />
       {/* 中英都写，看不懂当前语言的人也找得到 */}
       <SetRow title="语言 · Language" right={ /* i18n-ignore */
@@ -164,7 +166,8 @@ function useNotify() {
     const check = () => setState(pushState())
     document.addEventListener('visibilitychange', check)
     window.addEventListener(NOTIFY_CHANGED, check)
-    return () => { document.removeEventListener('visibilitychange', check); window.removeEventListener(NOTIFY_CHANGED, check) }
+    window.addEventListener('push-state', check)
+    return () => { document.removeEventListener('visibilitychange', check); window.removeEventListener(NOTIFY_CHANGED, check); window.removeEventListener('push-state', check) }
   }, [])
   const saveToAccount = async () => {
     if (!accountToken()) return
@@ -188,10 +191,10 @@ function useNotify() {
       return
     }
     showAlert({
-      title: state === 'denied' ? t('通知被关掉了') : t('这个浏览器收不到通知'),
+      title: state === 'denied' ? t('通知被关掉了') : isApp() ? t('这个版本的 App 还收不了通知') : t('这个浏览器收不到通知'),
       message: state === 'denied'
-        ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。')
-        : t('换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。'),
+        ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : isApp() ? t('到手机的“设置 > 通知”里找到三叉戟，打开通知。') : t('点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。')
+        : isApp() ? t('更新到新版本后就能收了。') : t('换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。'),
       buttons: [{ label: t('好') }],
     })
   }

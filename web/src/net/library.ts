@@ -5,7 +5,7 @@ import { favoriteChanges, favorites, favoritesSynced, recentScripts } from '../g
 import { sortLibrary } from '../game/librarySets'
 import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry } from '../game/scriptLibrary'
 import type { RoleCatalog } from '../game/roleCatalog'
-import { HOME } from '../site'
+import { HOME, shareURL } from '../site'
 
 export const fetchLibrary = () => accountAPI<{ list: LibraryEntry[] }>('/library').then((r) => r.list)
 export const fetchLibraryScript = (id: string) => accountAPI<unknown[]>(`/library/${encodeURIComponent(id)}`)
@@ -21,7 +21,7 @@ export const libraryIcon = (id: string, n: number, at: number) => `${relayURL()}
 /** 剧本的 logo 的网址，没有就是空的 */
 export const libraryLogo = (e: LibraryEntry) => (e.logo === EMBEDDED ? `${relayURL()}/library/${encodeURIComponent(e.id)}/logo?v=${e.at}` : e.logo ?? '')
 /** 分享出去的链接：打开就是这份剧本（主网站的剧本库读 script） */
-export const scriptLink = (id: string) => new URL(`${HOME}library/?script=${encodeURIComponent(id)}`, location.href).href
+export const scriptLink = (id: string) => shareURL(`${HOME}library/?script=${encodeURIComponent(id)}`)
 /** 别人发来的链接里的剧本编号，没有就是空的 */
 export const linkedScript = () => new URLSearchParams(location.search).get('script') ?? ''
 /** 看完、用了以后从网址里去掉，刷新不再打开 */

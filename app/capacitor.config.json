@@ -1,0 +1,16 @@
+{
+  "appId": "com.tridentbotc.app",
+  "appName": "三叉戟",
+  "webDir": "www",
+  "loggingBehavior": "debug",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Trident"
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0, "launchAutoHide": true }
+  }
+}

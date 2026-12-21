@@ -1,4 +1,5 @@
 // 玩家这边的联机：用房间号连上，选座位，收说书人的信息，回复已读和选择
+import { haptic } from '../native'
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
@@ -436,6 +437,7 @@ export function replyMessage(id: string, text: string) {
 
 /** 回复“请你选”：选的座位、角色，附带的一句话；skip 是这次不发动 */
 export function respondMessage(id: string, picks: number[], extra: { roles?: string[]; skip?: boolean; note?: string } = {}) {
+  haptic('MEDIUM')
   sendSure(`m:${id}`, { type: 'respond', id, picks, ...extra })
 }
 

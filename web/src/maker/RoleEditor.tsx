@@ -1,5 +1,6 @@
 // 改一个角色：名字、类型、能力、图标、夜里唤不唤醒和提示、提醒标记
 import { t } from '../i18n'
+import { AI_ON } from '../ai/enabled'
 import { Page } from '../ui/Page'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -40,7 +41,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
         <RoleIcon image={role.image} name={role.name} team={role.team} size={72} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <SmallButton onClick={() => { void pick() }}><SFIcon name="photo" size={15} />{role.image ? t('换图标') : t('上传图标')}</SmallButton>
-          <AIDrawButton draftId={draft.id} target={role.key} prompt={iconPrompt(role)} logo={false} done={(image) => updateDraft(draft.id, (d) => ({ ...d, roles: d.roles.map((r) => (r.key === roleKey ? { ...r, image } : r)) }))} />
+          {AI_ON ? <AIDrawButton draftId={draft.id} target={role.key} prompt={iconPrompt(role)} logo={false} done={(image) => updateDraft(draft.id, (d) => ({ ...d, roles: d.roles.map((r) => (r.key === roleKey ? { ...r, image } : r)) }))} /> : null}
           {role.image ? <SmallButton onClick={() => set({ image: '' })}>{t('不用图标')}</SmallButton> : null}
         </div>
       </div>
@@ -63,7 +64,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
       </div>
       <Field label={t('能力')} value={role.ability} onChange={(ability) => set({ ability })} lines={4} max={1000}
         hint={t('影响配版的写在方括号里，比如“[+1 外来者]”。只在首夜以外发动的写“每个夜晚*”。')} />
-      {role.custom ? <AIFillButton draft={draft} keys={fillable(role) ? [role.key] : []} label={t('AI 照能力写夜晚提示和标记')} /> : null}
+      {AI_ON && role.custom ? <AIFillButton draft={draft} keys={fillable(role) ? [role.key] : []} label={t('AI 照能力写夜晚提示和标记')} /> : null}
 
       <SetGroup title={t('夜晚')}>
         <SetRow title={t('首夜唤醒')} right={<SetSwitch on={role.firstAt !== null} onChange={(v) => set({ firstAt: v ? endOfNight(draft.roles, true) : null })} />}>

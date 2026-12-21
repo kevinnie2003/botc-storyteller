@@ -1,6 +1,7 @@
 // 主网站的首页（2026-12-19 照用户给的示意图做的）：最上面一块夜空，玩家进房间在上、说书人开局在下，各一块，一样显眼；
 // 下面剧本库、社区，电脑上右边一列是战绩和更多工具
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { useFriendRooms } from '../account/friendRooms'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { accountAvailable, useAccount } from '../net/account'
@@ -192,7 +193,7 @@ function Mine({ onMe }: { onMe: () => void }) {
 function Tools({ onImage, onRecords }: { onImage: () => void; onRecords: () => void }) {
   const tools = [
     { go: () => { location.href = MAKER }, icon: 'pencil', title: t('剧本工坊'), sub: t('做剧本、出图') },
-    { go: onImage, icon: 'photo', title: t('图片生成剧本'), sub: t('拍一张剧本图') },
+    ...(AI_ON ? [{ go: onImage, icon: 'photo', title: t('图片生成剧本'), sub: t('拍一张剧本图') }] : []),
     { go: onRecords, icon: 'list.bullet.clipboard', title: t('说书记录'), sub: t('继续、复盘') },
     { go: openRules, icon: 'questionmark.circle', title: t('新手规则'), sub: t('第一次玩看这里') },
     { go: startTutorial, icon: 'play.fill', title: t('说书人教程'), sub: t('学会带一局') },

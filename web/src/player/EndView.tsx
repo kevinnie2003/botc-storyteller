@@ -1,5 +1,6 @@
 // 游戏结束：胜负、玩家评选 MVP、给说书人打分、我的表现和复盘、退出房间（2026-12-21 从 PlayerApp.tsx 拆出来）
 import { useState, Suspense } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { ConfirmButton } from '../online/MvpCard'
 import { inkOf } from '../game/teams'
@@ -71,7 +72,7 @@ export function EndView() {
       {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={AI_ON && seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
     </div>
   )
 }

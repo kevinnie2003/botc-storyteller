@@ -1,6 +1,7 @@
 // 小镇这一页从打开到离开要做的事：读剧本或接着上一局、什么时候存档、离开时收尾。
 // 界面在 screens/TownScreen.tsx
 import { warmIcons } from '../ui/iconData'
+import { AI_ON } from '../ai/enabled'
 import { preloadIcon } from '../ui/iconThumb'
 import { useNav } from '../nav'
 import { initialGameState, setGame, useGame, type GameState } from '../game/store'
@@ -87,7 +88,7 @@ export function runTown(): () => void {
       settings().set('notepadTags', s.predefinedTags)
     }
     // 用 AI 配的版，玩家抽完卡回到小镇时直接接上“AI 补完配版”
-    if (prev.showSetup && !s.showSetup && s.gameState === 0 && s.aiSetupNotes !== '' && everyoneDealt(s)) {
+    if (AI_ON && prev.showSetup && !s.showSetup && s.gameState === 0 && s.aiSetupNotes !== '' && everyoneDealt(s)) {
       later.push(window.setTimeout(() => setGame({ showAIPostDraw: true }), 600))
     }
   })

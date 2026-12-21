@@ -1,6 +1,7 @@
 // 手机版小镇：顶栏、状态条、两列卡片、底部的流程面板和导航栏。
 // 大屏的小镇见 screens/TownScreen.tsx，两边共用卡片、夜晚顺序、投票这些组件
 import { useEffect, useRef, useState } from 'react'
+import { AI_ON } from '../ai/enabled'
 import { setGame, useGame } from '../game/store'
 import { askGoDay, askGoNight } from '../town/phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'
@@ -145,10 +146,10 @@ function TabBar({ onInfo }: { onInfo: () => void }) {
       ? { icon: 'bubble.left.and.bubble.right', label: t('私信'), tour: 'mobile.whispers', onClick: openWhisperList, badge: unread }
       : { icon: 'rectangle.and.pencil.and.ellipsis', label: t('记事本'), tour: 'menu.notepad', onClick: () => setGame({ showNotepad: true }) },
     { icon: 'list.bullet.clipboard', label: t('记录'), tour: 'menu.log', onClick: () => setGame({ showConversation: true }) },
-    { icon: 'sparkles', label: 'AI', tour: 'menu.ai', onClick: () => setGame({ showAIAdvisor: true }) },
+    ...(AI_ON ? [{ icon: 'sparkles', label: 'AI', tour: 'menu.ai', onClick: () => setGame({ showAIAdvisor: true }) }] : []),
   ]
   return (
-    <div style={{
+    <div className="hide-on-keyboard" style={{
       display: 'flex', flexShrink: 0, background: 'var(--paper)', borderTop: '1px solid var(--line)',
       paddingBottom: 'env(safe-area-inset-bottom)', position: 'relative', zIndex: 3,
     }}>

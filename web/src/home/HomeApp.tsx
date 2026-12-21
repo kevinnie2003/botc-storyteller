@@ -162,7 +162,7 @@ export function HomeApp() {
 
 function TabBar({ tab, onGo }: { tab: Tab; onGo: (t: Tab) => void }) {
   return (
-    <nav style={{ flexShrink: 0, display: 'flex', background: 'var(--paper)', borderTop: '1px solid var(--line)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav className="hide-on-keyboard" style={{ flexShrink: 0, display: 'flex', background: 'var(--paper)', borderTop: '1px solid var(--line)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {TABS.map((x) => (
         <NavLink key={x.id} id={x.id} on={tab === x.id} onGo={onGo} style={{ flex: '1 1 0', minWidth: 0, height: 54, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
           <SFIcon name={x.icon} size={23} weight={tab === x.id ? 'bold' : 'regular'} />

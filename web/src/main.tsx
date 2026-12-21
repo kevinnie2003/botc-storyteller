@@ -2,10 +2,13 @@
 import './index.css'
 import { loadDictionary } from './i18n'
 import { installErrorReport } from './errorReport'
+import { installAppShims } from './native'
 import { grimoireTarget } from './home/launch'
 
 // 出错时告诉站长（先装上，后面的程序文件下载不下来也能报）
 installErrorReport()
+// App 里分享、存图、常亮换成原生的（native.ts）
+installAppShims()
 
 const to = grimoireTarget(location.search)
 if (to) location.replace(to)

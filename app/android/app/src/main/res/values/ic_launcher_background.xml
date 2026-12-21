@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 自适应图标的底色，和 docs/icon/h-site.svg 的深色底接近 -->
+    <color name="ic_launcher_background">#14080B</color>
+</resources>

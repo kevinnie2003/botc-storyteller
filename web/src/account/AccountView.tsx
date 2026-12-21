@@ -13,7 +13,7 @@ import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
 import { YearReviewEntry } from './YearReviewEntry'
 import type { Achievement } from './achievements'
 import { EmailForm, LoginOptions, useEmailOn } from './EmailLogin'
-import { GoogleButton } from './GoogleButton'
+import { GoogleButton, NativeLogin } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
 import { LanguagePicker } from './LanguagePicker'
 import { FriendPage, FriendsSection } from './Friends'
@@ -21,6 +21,7 @@ import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
 import { HOME, ONLINE } from '../site'
 import { isStandalone } from '../net/push'
+import { isApp, nativeLogins } from '../native'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '1px solid var(--line)',
@@ -125,7 +126,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
   const [picking, setPicking] = useState(false)
-  const [binding, setBinding] = useState<'email' | 'google' | null>(null)
+  const [binding, setBinding] = useState<'email' | 'google' | 'apple' | null>(null)
   const emailOn = useEmailOn()
   // 旧版中转不说绑没绑 Google：没有邮箱的就是用 Google 登录的
   const google = user.google || !user.email
@@ -147,7 +148,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
         </button>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
           <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
-          <div style={{ ...rounded(13, 700), color: dim(60) }}>{[joined ? t('{date} 加入', { date: joined }) : '', google ? t('Google 账号') : ''].filter(Boolean).join(' · ')}</div>
+          <div style={{ ...rounded(13, 700), color: dim(60) }}>{[joined ? t('{date} 加入', { date: joined }) : '', google ? t('Google 账号') : '', user.apple ? t('Apple 账号') : ''].filter(Boolean).join(' · ')}</div>
           {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
       </div>
@@ -155,7 +156,8 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
         <button style={pill} onClick={() => setPicking(!picking)}>{t('换头像')}</button>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
         {emailOn ? <button style={pill} onClick={() => setBinding(binding === 'email' ? null : 'email')}>{user.email ? t('换邮箱') : t('绑定邮箱')}</button> : null}
-        {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
+        {google || (isApp() && !nativeLogins().includes('google')) ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
+        {user.apple || !nativeLogins().includes('apple') ? null : <button style={pill} onClick={() => setBinding(binding === 'apple' ? null : 'apple')}>{t('绑定 Apple')}</button>}
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
           message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
@@ -175,7 +177,8 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           <EmailForm bind onDone={() => setBinding(null)} />
         </div>
       ) : null}
-      {binding === 'google' ? <GoogleButton bind onDone={() => setBinding(null)} /> : null}
+      {binding === 'google' ? (isApp() ? <NativeLogin bind providers={['google']} onDone={() => setBinding(null)} /> : <GoogleButton bind onDone={() => setBinding(null)} />) : null}
+      {binding === 'apple' ? <NativeLogin bind providers={['apple']} onDone={() => setBinding(null)} /> : null}
       {storyteller ? <SyncRow /> : null}
     </div>
   )

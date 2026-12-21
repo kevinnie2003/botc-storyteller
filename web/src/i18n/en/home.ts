@@ -68,6 +68,7 @@ export default {
   '选剧本开局': 'Pick a script',
   '说书设置': 'Storyteller settings',
   '魔典座位、带局习惯、AI': 'Seat layout, habits, AI',
+  '魔典座位、带局习惯': 'Seat layout, habits',
   '回首页': 'Home page',
   "已开启": "On",
   "未开启": "Off",

@@ -1,5 +1,6 @@
 // 玩家页上的几条提示和计时：开通知、录音中、说书人开了新房间、账号那一行、倒计时（2026-12-21 从 PlayerApp.tsx 拆出来）
 import { useState, useEffect } from 'react'
+import { isApp } from '../native'
 import { t } from '../i18n'
 import { moveToRoom, syncPush, usePlayer } from '../net/player'
 import { type PushState, pushState, askPermission } from '../net/push'
@@ -32,7 +33,7 @@ export function PushPrompt() {
     const next = await askPermission()
     if (next === 'granted' && !(await syncPush())) setError(t('没开成，等一下再试'))
     // 关过的，浏览器多半不让网页再问，只能去系统设置里开
-    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
+    if (next === 'denied') setError((isApp() ? t('请在系统设置里为三叉戟打开通知') : t('浏览器不让网页再问，请在系统设置里为这个网页打开通知')))
     setBusy(false)
     setState(next)
   }
@@ -56,7 +57,7 @@ export function PushPrompt() {
     <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="bell.slash" size={24} weight="bold" />
-        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器收不了通知') : t('通知没开')}</div>
+        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? (isApp() ? t('这个版本的 App 还收不了通知') : t('这个浏览器收不了通知')) : t('通知没开')}</div>
         <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
           <SFIcon name="xmark" size={18} weight="bold" />
         </button>
@@ -95,15 +96,15 @@ export function PushSettings() {
     const next = await askPermission()
     // 入座了就把订阅交给中转；还没入座的话，入座时会交
     if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('没开成，等一下再试'))
-    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
+    if (next === 'denied') setError((isApp() ? t('请在系统设置里为三叉戟打开通知') : t('浏览器不让网页再问，请在系统设置里为这个网页打开通知')))
     setBusy(false)
     setState(next)
     window.dispatchEvent(new Event('push-state'))
   }
   const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
-    : state === 'denied' ? t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。')
+    : state === 'denied' ? (isApp() ? t('已关闭。要在系统设置里为三叉戟打开通知，回来后这里会更新。') : t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。'))
     : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
-    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : state === 'unsupported' ? (isApp() ? t('这个版本的 App 还收不了通知。') : t('这个浏览器收不了通知。'))
     : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会提醒。')
   return (
     <STSection title={t('通知')}>

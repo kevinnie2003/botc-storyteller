@@ -4,6 +4,7 @@
 // 断了就等回到前台自动重新生成一次（之前那次已经没了，只能重来）。
 // 正在生成的能停掉（cancelAIJob）；停掉、没生成出来时，上一次的结果还在。
 import { useEffect } from 'react'
+import { ensureAIConsent } from './consent'
 import { create } from 'zustand'
 import { AIError, aiErrorText } from './client'
 import { showToast } from '../ui/Toasts'
@@ -99,6 +100,8 @@ const untilVisible = () => new Promise<void>((resolve) => {
  */
 export async function runAIJob<T>(name: string, key: string, opts: { title: string; open?: () => void }, work: (io: AIJobIO) => Promise<T>): Promise<T | undefined> {
   if (aiJobBusy(name)) return undefined
+  // 第一次用 AI：先讲清楚发给谁、拿到同意（consent.ts）
+  if (!(await ensureAIConsent()) || aiJobBusy(name)) return undefined
   const controller = new AbortController(), { signal } = controller
   const last = useJobs.getState()[name]
   // 上一次的结果：这次没成、停掉了就还用它（上一次出错的文字不留）
