@@ -17,7 +17,7 @@
 
 ## 目录
 
-- 各功能的细节和用户定过的做法按路径放在 `.claude/rules/` 里（`home`、`player`、`grimoire`、`library`、`maker`、`ai`、`account`、`online`、`ops`），改到对应文件时自动加载；游戏规则上的约定在 `online.md`（改联机、规则、中转时要遵守）。加新功能时把说明写进对应的那个文件，别再堆回这里。
+- 各功能的细节和用户定过的做法按路径放在 `.claude/rules/` 里（`home`、`player`、`grimoire`、`library`、`maker`、`ai`、`account`、`online`、`ops`），用 Read 打开对应文件时会自动加载，用命令行（cat、sed、脚本）读改时不会，所以动手前先用 Read 读对应的那一份；游戏规则上的约定在 `online.md`（改联机、规则、中转时要遵守）。加新功能时把说明写进对应的那个文件，别再堆回这里。
 - `web/`：网页版（Vite + React 19 + TypeScript + zustand）。
   - 四个页面：`index.html` 是主网站（`src/home/`），`grimoire/index.html` 是说书人页，`online/index.html` 是玩家联机页，`maker/index.html` 是剧本工坊。页面之间的网址、分享图底下的网址一律从 `src/site.ts` 拿，不要自己拼 `BASE_URL`。
   - 三个页面的入口 `src/main.tsx`、`src/player/main.tsx`、`src/maker/main.tsx` 只先加载英文字典（英文界面才下载），再 `import('./boot')` 启动；有模块顶层就调用 `t()` 的，所以字典要在别的模块之前就绪。`vite.config.ts` 的 `preloadBoot` 给 boot 用到的文件加 modulepreload，不多一轮等待。玩家页（`player/PlayerApp.tsx`）的账号页、战绩成就、结算复盘、全部角色存图都是用到时才加载，入座几秒后空闲时提前下载结算要用的；往玩家页加大块功能时也这样按需加载，别直接 import 进首屏。
