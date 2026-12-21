@@ -13,7 +13,8 @@ export function SiteName({ size }: { size: number }) {
   return (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
       <span style={{ fontFamily: TITLE, fontWeight: 900, fontSize: size, lineHeight: 1.05, letterSpacing: isEnglish ? 0 : '.08em' }}>{t('三叉戟')}</span>
-      <span style={{ ...rounded(11, 700), lineHeight: 1.1, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('血染钟楼万能工具')}</span>
+      {/* 英文长，手机上右边还有账号，放不下就折成两行，别截断 */}
+      <span style={{ ...rounded(11, 700), lineHeight: 1.1, color: 'var(--muted)', overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{t('血染钟楼万能工具')}</span>
     </span>
   )
 }

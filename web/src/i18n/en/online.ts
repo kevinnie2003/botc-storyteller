@@ -12,7 +12,7 @@ export default {
   '这局还没记进战绩': "This game isn't in your stats yet",
   '现在登录，就能记下这局的角色、输赢和成就': 'Sign in now to record your role, result and achievements',
   '登录账号，可以记下每局的角色和输赢': 'Sign in to record your character and result each game',
-  '{games} · 胜率 {rate}%': '{games} · {rate}% win rate',
+  '{games} · 胜率 {rate}%': '{games} · {rate}% won',
   '还没有战绩': 'No games yet',
   '带过 {n} 局': 'Ran {n:game|games}',
   '还没有带过的局': 'No games run yet',

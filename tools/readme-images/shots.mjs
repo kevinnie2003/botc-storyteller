@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core'
 import { useAppleLikeFonts } from './appleFonts.mjs'
 import WebSocket from 'ws'
 import { readFileSync, existsSync } from 'node:fs'
+import { statsPlays as fakePlays, friends as fakeFriends } from './fake.mjs'
 const B = process.env.WEB || 'http://localhost:5190'
 // README_LANG=en 拍英文版：浏览器语言设成 en-US，localStorage 的 Language 设成 en（界面默认中文，不跟系统），剧本用只写 id 的英文暗流涌动，截图存在 shots-en/
 const EN = process.env.README_LANG === 'en'
@@ -33,6 +34,15 @@ const L = EN ? {
     // 占卜师（2号）每晚收到的信息：第一晚是说书人从手机发的，第二、三晚直接写进记录（“看表现”那张图的时间线里有）
     ft: ['No', 'No', 'Yes'], to: 'To #2: ',
   },
+  // 复盘里的“公聊”：录下来转成的文字，分不出是谁说的
+  talk: [
+    ['第1天', 'OK so I\'m the Washerwoman, I saw a Townsfolk, it\'s either three or seven, three or seven is the Empath.'],
+    ['第1天', 'I\'m the Fortune Teller, I checked three and six, no Demon. So three looks good to me.'],
+    ['第1天', 'Then who do we nominate? I nominate eight, nobody has heard anything from eight all day.'],
+    ['第2天', 'I\'m the Butler, I picked six as my master last night, so I vote with six.'],
+    ['第3天', 'Fortune Teller again, last night six and seven, and I got a yes. Seven is the Undertaker, so it\'s six.'],
+    ['第3天', 'Everyone vote on six, we only need four votes, come on.'],
+  ],
 } : {
   script: '/grimoire/demo-trouble-brewing.json',
   board: ['洗衣妇', '占卜师', '共情者', '投毒者', '管家', '小恶魔', '送葬者', '僧侣'],
@@ -56,46 +66,19 @@ const L = EN ? {
     d3: [[6, '我是送葬者，昨天被处决的是管家'], [1, '我是占卜师，昨晚查了 6号和7号，有恶魔']],
     ft: ['没有', '没有', '有'], to: '发给2号：',
   },
+  talk: [
+    ['第1天', '那我先说吧，我是洗衣妇，我看到的是一个镇民，3号或者7号，其中一个是共情者。'],
+    ['第1天', '我是占卜师，我昨晚查的是3号和6号，没有恶魔，所以3号我觉得是好人。'],
+    ['第1天', '那今天提谁呀？我提8号吧，8号一直没说话。'],
+    ['第2天', '我是管家，我昨晚选的主人是6号，所以我跟着6号投票。'],
+    ['第3天', '占卜师再报一下，昨晚查6号和7号，有恶魔。7号刚才跳了送葬者，那就是6号。'],
+    ['第3天', '大家都投6号吧，四票就够了。'],
+  ],
 }
 // 界面文字按中文写，英文版去网页的英文字典里查（拿到字典之前先原样返回）
 let dict = {}
 const T = (zh) => (EN ? dict[zh] ?? zh : zh)
 
-// “查战绩”用的假战绩：这一局（2号，赢了）是第 50 局，前面 49 局造好。从新到旧排，和中转给的一样。
-// 这局刚好达成：局数升级到老玩家（50 局）、连胜升级到五连胜（前 4 局都赢）、火眼金睛又一次（投票处决了小恶魔）
-function statsPlays(info, me) {
-  const day = 86400000, now = Date.now()
-  const chars = info.chars
-  const others = EN ? ['Bad Moon Rising', 'Sects & Violets'] : ['黯月初升', '梦殒春宵']
-  const names = L.names.filter((_, i) => i !== 1)
-  // 输赢：前 4 局赢，再往前是一局输，其余的连胜不超过 3
-  const old = 'WWWWL' + 'WWLWLWWWLWLLWWLWWWLWLWWLLWWWLWLWWLWLWWWLLWLW'
-  const evilOf = (c) => c.team === 'minion' || c.team === 'demon'
-  const at = (k) => { const d = new Date(now - k * 3 * day); d.setHours(21, 30, 0, 0); return d.getTime() }
-  const base = { roomCode: 'READ', nickname: me.username }
-  const plays = [{
-    ...base, gameId: info.gameID, playName: info.playName, seat: 1, playerCount: chars.length, role: chars[1].name, evil: false, win: true, winner: 'good',
-    endedAt: at(0), detail: true, team: chars[1].team, icon: chars[1].imageURL, alive: true,
-    perf: { nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 34 }, mvp: [],
-    mates: names.slice(0, 4).map((name, i) => ({ id: `m${i}`, name, evil: evilOf(chars[i === 0 ? 0 : i + 1]) })),
-  }]
-  for (let k = 1; k < 50; k++) {
-    const c = chars[(k * 5) % chars.length]
-    const evil = evilOf(c)
-    const win = old[k - 1] === 'W'
-    const death = k % 5 === 1 ? 'night' : k % 5 === 3 ? 'executed' : k % 11 === 6 ? 'day' : undefined
-    plays.push({
-      ...base, gameId: `old-${k}`, playName: k % 5 === 2 ? others[0] : k % 7 === 4 ? others[1] : info.playName, seat: k % 8, playerCount: 7 + (k % 6),
-      role: c.name, evil, win, winner: win === evil ? 'evil' : 'good', endedAt: at(k), detail: k < 12, team: c.team, icon: c.imageURL, alive: !death,
-      perf: { nominations: k % 3, nominated: k % 4 === 0 ? 1 : 0, votes: 2 + (k % 3), votedOut: 1 + (k % 2), votedDemon: k % 7 === 3 ? 1 : 0, days: 3 + (k % 3), nights: 3 + (k % 3), minutes: 50 + ((k * 7) % 40), ...(death ? { death, deathDay: 2 } : {}) },
-      mvp: [2, 9, 15, 23, 31].includes(k) ? [win ? 'win' : 'lose'] : [],
-      // 同桌玩家评选 MVP 是后来才有的：只有最近 19 局有，当选了 4 次
-      ...(k < 20 ? { peerMvp: [3, 7, 12, 16].includes(k), peerVotes: [3, 7, 12, 16].includes(k) ? 3 + (k % 2) : k % 3 } : {}),
-      mates: names.flatMap((name, i) => ((k + i) % 3 !== 0 ? [{ id: `m${i}`, name, evil: (k + i) % 4 === 0 }] : [])),
-    })
-  }
-  return plays
-}
 // 截图前等角色图标都下载好（图标从网上加载，刚开局时还没到，截出来是空的圆）
 // 只看屏幕里的图：剧本列表下面懒加载的图标在屏幕外，不滚过去永远不会加载，也不在截图里
 const unloaded = () => [...document.images].filter((i) => {
@@ -115,34 +98,10 @@ const ctx = async (w, h) => {
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
 }
 const st = await ctx(1180, 820)
-// 开始页的剧本封面：本地中转的剧本库是空的，从线上剧本库取三份官方剧本的目录信息（只读），记成最近用过、收藏
-{
-  const shelf = ['0n1p4e4l3x5o', '6l730a4r6z4j', '2f3d2i6p732r']
-  const list = await fetch(process.env.LIBRARY_URL || 'https://storyteller-relay.storytellerplus.workers.dev/library').then((r) => r.json()).then((j) => j.list).catch(() => [])
-  const entries = list.filter((e) => shelf.includes(e.id))
-  if (entries.length) await st.context().addInitScript(([entries, ids, count]) => {
-    localStorage.setItem('LibraryShelfCache', JSON.stringify({ at: Date.now(), count, entries }))
-    localStorage.setItem('LibraryRecent', JSON.stringify([ids[0]]))
-    localStorage.setItem('LibraryFavorites', JSON.stringify([ids[1], ids[2]]))
-  }, [entries, shelf, list.length])
-  else console.log('  （没取到线上剧本库，开始页的封面是空的）')
-}
+// 魔典页没有自己的首页了（主网站的首页、剧本库在 site.mjs 里拍），?stay 停在空白页，下面用脚本直接开局
 await st.goto(B + '/grimoire/?stay')
 await st.waitForTimeout(1500)
 if (EN) dict = await st.evaluate(async () => ({ ...(await import('/src/i18n/english.ts')).default }))
-// 开始页：说书人页（iPad）和玩家联机页（手机）各一张
-await snap(st, { path: D + 'ipad-start.png' })
-await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1200)
-await snap(st, { path: D + 'phone-start.png' })
-await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
-{
-  const ph = await ctx(390, 844)
-  await ph.goto(B + '/online/'); await ph.waitForTimeout(1500)
-  await snap(ph, { path: D + 'p-start.png' })
-  // ONLY_START=1 只重拍两个首页（改了名字、首页这类只影响首页的改动）
-  if (process.env.ONLY_START) { await browser.close(); process.exit(0) }
-  await ph.context().close()
-}
 // 排一个 8 人板子开局：剧本 JSON、发的牌、恶魔伪装、首夜过后会有的标记
 const setupBoard = (page, game) => page.evaluate(async (L) => {
   const nav = await import('/src/nav.ts')
@@ -169,11 +128,16 @@ const setupBoard = (page, game) => page.evaluate(async (L) => {
   s.set({ playersStates: states })
   return useGame.getState().playersAssignedCharacters.map((c) => c.name + '/' + c.team)
 }, game)
+// 截图里的房间号只用字母：开出带数字的就关掉重开（中转一分钟最多开 10 个）
 const openRoom = (page) => page.evaluate(async () => {
   const h = await import('/src/net/host.ts')
-  await h.openRoom()
-  await new Promise((r) => setTimeout(r, 1500))
-  return h.useHost.getState().code
+  for (let k = 0; k < 8; k++) {
+    await h.openRoom()
+    await new Promise((r) => setTimeout(r, 1500))
+    const code = h.useHost.getState().code
+    if (/^[A-Z]+$/.test(code) || k === 7) return code
+    h.closeRoom(); await new Promise((r) => setTimeout(r, 800))
+  }
 })
 // 暗流涌动：一个正常的 8 人板子，5 镇民、1 外来者、1 爪牙、1 恶魔；首夜过后的标记有洗衣妇的“镇民”“错误”、投毒者的“中毒”、占卜师的“红鲱鱼”
 const tb = { script: L.script, board: L.board, bluffs: L.bluffs, marks: L.marks }
@@ -215,6 +179,8 @@ const join = async (seat) => {
   const p = await ctx(390, 844)
   await p.goto(`${B}/online/?room=${code}`)
   await p.locator(`[data-placeholder="${T('大家都认得的名字')}"]`).fill(names[seat])
+  // 玩家用手机打开房间链接：填好昵称、点自己的座位（别的座位已经有机器人坐着）
+  if (seat === seatA) { await p.waitForTimeout(600); await snap(p, { path: D + 'p-seat.png' }) }
   await p.locator('button', { hasText: new RegExp(`^${seat + 1}`) }).first().click()
   await p.waitForTimeout(800)
   return p
@@ -332,6 +298,21 @@ const goDay = (page) => page.evaluate(async () => {
 })
 await step('go day', async () => { await goDay(st); await st.waitForTimeout(1500) })
 await step('ipad day', async () => { await snap(st, { path: D + 'ipad-day.png' }) })
+// 录公聊转文字：白天提名投票面板上点了麦克风、已经录了一会儿（不真的拿麦克风，直接改录音的状态）
+await step('record', async () => {
+  await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
+  await st.evaluate(async () => {
+    ;(await import('/src/mobile/uiStore.ts')).setMobileUI({ sheetExpanded: true })
+    ;(await import('/src/online/recorder.ts')).useRecorder.setState({ on: true, since: Date.now() - 7 * 60000 - 23000, busy: 0, done: 12, left: null, failed: 0 })
+    ;(await import('/src/ui/Toasts.tsx')).clearToasts()
+  })
+  await st.waitForTimeout(1200); await snap(st, { path: D + 'phone-record.png' })
+  await st.evaluate(async () => {
+    ;(await import('/src/online/recorder.ts')).useRecorder.setState({ on: false, since: 0, done: 0 })
+    ;(await import('/src/mobile/uiStore.ts')).setMobileUI({ sheetExpanded: false })
+  })
+  await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
+})
 // 手机说书：开着房间的这一局（座位下面有昵称、底栏是“私信”），卡片、圆桌、名册三种摆法，底下的流程面板收起来露出整个小镇
 await step('phone layouts', async () => {
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
@@ -391,7 +372,7 @@ await step('player script', async () => {
   await pB.getByRole('button', { name: new RegExp(`${T('关闭')}|${T('完成')}`) }).first().click().catch(() => {})
 })
 await step('play out the game', async () => {
-  await st.evaluate(async (says) => {
+  await st.evaluate(async ([says, talk]) => {
     const a = await import('/src/game/actions.ts'); const { useGame } = await import('/src/game/store.ts')
     const { makeLog } = await import('/src/game/log.ts'); const { team2Int } = await import('/src/game/loadScript.ts')
     const g = () => useGame.getState()
@@ -421,7 +402,10 @@ await step('play out the game', async () => {
     // 投毒者前一晚毒的是别人，占卜师这次拿到真信息；白天处决恶魔，善良获胜（大部分对局都是这样在白天结束）
     for (const [seat, text] of says.d3) say(seat, text)
     nominate(1, 5, [0, 1, 6]); await wait(); a.toggleAlive(5); await wait()
-  }, L.says)
+    // 白天录公聊转出来的文字（每段 30 秒，按时间存）
+    const start = Date.now() - 50 * 60000
+    g().set({ transcript: talk.map(([phase, text], i) => ({ at: start + i * 7 * 60000, phase, text })) })
+  }, [L.says, L.talk])
   await st.waitForTimeout(800)
 })
 await step('end game', async () => {
@@ -444,6 +428,10 @@ await step('end game', async () => {
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
   // 手机上停在最上面：玩家评选 MVP、玩家评价，往下是全场表现
   await st.waitForTimeout(500); await snap(st, { path: D + 'phone-review.png' })
+  // 复盘页的“公聊”分页：白天录下来转成的文字
+  await st.getByRole('button', { name: T('公聊'), exact: true }).first().click(); await st.waitForTimeout(800)
+  await snap(st, { path: D + 'phone-talk.png' })
+  await st.getByRole('button', { name: T('结算'), exact: true }).first().click().catch(() => {})
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 // ——— 看表现：6号 手机上的全场表现（每人一条生命线），玩家页默认展开自己那一行，下面是他每一天做了什么 ———
@@ -462,14 +450,8 @@ await step('stats', async () => {
     return { gameID: g.gameID, playName: g.playName, chars: (g.playersAssignedCharacters ?? []).map((c) => ({ name: c.name, team: c.team, imageURL: c.imageURL })) }
   })
   const me = { id: 'readme-me', username: L.names[1], createdAt: Date.now() - 1000 * 86400 * 200, avatar: 'crystalball' }
-  const plays = statsPlays(info, me)
-  // 好友：一起玩过的人自动加上，其中一个正在别的房间里
-  const day = 86400 * 1000
-  const friends = [
-    { id: 'readme-f1', name: L.names[0], avatar: 'laundry', since: Date.now() - 120 * day, room: { code: 'K7QP', role: 'player', at: Date.now() - 600000 } },
-    { id: 'readme-f2', name: L.names[5], avatar: 'raven', since: Date.now() - 90 * day },
-    { id: 'readme-f3', name: L.names[2], avatar: 'tophat', since: Date.now() - 30 * day },
-  ]
+  const plays = fakePlays(info, me)
+  const friends = fakeFriends()
   await pA.context().route((url) => url.port === '8787' && url.pathname.startsWith('/me'), (route) => {
     const path = new URL(route.request().url()).pathname
     const body = path === '/me' ? me : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : path === '/me/friends' ? friends : null
