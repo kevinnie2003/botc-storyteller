@@ -44,7 +44,7 @@ function FlipCard({ character, faceUp, taken, onLongPress }: {
   )
 }
 
-/** 座位按钮：点一下选中（选中的黑底），长按提前定角色；右边写抽了没有 */
+/** 座位按钮：点一下选中（选中的黑底），长按提前定角色；抽过的右边打勾 */
 function SeatButton({ seat, drawn, current, onTap, onLongPress }: {
   seat: number
   drawn: boolean
@@ -61,9 +61,7 @@ function SeatButton({ seat, drawn, current, onTap, onLongPress }: {
       transition: `background ${FLIP}, color ${FLIP}`,
     }}>
       <span style={{ ...rounded(16, 800), whiteSpace: 'nowrap' }}>{t('{n}号', { n: seat + 1 })}</span>
-      <span style={{ display: 'flex', opacity: drawn ? 1 : 0.45 }}>
-        <SFIcon name={drawn ? 'checkmark' : 'xmark'} size={15} weight="bold" />
-      </span>
+      {drawn ? <span style={{ display: 'flex' }}><SFIcon name="checkmark" size={15} weight="bold" /></span> : null}
     </div>
   )
 }
@@ -124,7 +122,10 @@ export function DealCards() {
   }
 
   const drawnCount = taken.size
-  const allDrawn = drawnCount >= choices.length
+  // 16 人以上只有 15 张牌：抽完了还没抽的座位是旅行者，回小镇再给他们选
+  const toDraw = Math.min(choices.length, deck.length)
+  const allDrawn = drawnCount >= toDraw
+  const spare = allDrawn ? choices.flatMap((c, seat) => (c === -1 ? [t('{n}号', { n: seat + 1 })] : [])).join(t('、')) : ''
   const dealLabel = drawnCount ? t('其余随机发') : t('一键随机发')
   const currentDrawn = current !== -1 && choiceOf(current) !== -1
   // 从选中的座位往后找第一个还没抽的
@@ -135,10 +136,10 @@ export function DealCards() {
   let status: string
   if (allDrawn) {
     main = current === -1 ? { label: t('确认'), run: () => setGame({ showSetup: false }) } : { label: t('盖牌'), run: () => setCurrent(-1) }
-    status = current === -1 ? t('全部抽完，点“确认”返回小镇') : t('全部抽完。看完后点“盖牌”，把设备交还说书人')
+    status = current === -1 ? (spare ? t('牌抽完了。{who} 当旅行者，点“确认”回小镇给他们选角色', { who: spare }) : t('全部抽完，点“确认”返回小镇')) : t('全部抽完。看完后点“盖牌”，把设备交还说书人')
   } else if (current === -1) {
     main = { label: t('{n}号 开始抽', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
-    status = t('已抽 {dealt} / {total}', { dealt: drawnCount, total: choices.length })
+    status = t('已抽 {dealt} / {total}', { dealt: drawnCount, total: toDraw })
   } else if (currentDrawn) {
     main = { label: t('下一位：{n}号', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
     status = t('{n}号 看完后点“下一位”，把设备交给 {m}号', { n: current + 1, m: nextSeat + 1 })

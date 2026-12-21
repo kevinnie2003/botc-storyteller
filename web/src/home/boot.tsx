@@ -5,6 +5,7 @@ import { CrashScreen } from '../ui/CrashScreen'
 import { refreshAccount, useAccount } from '../net/account'
 import { cachePage } from '../offline'
 import { HOME } from '../site'
+import { quietly } from '../errorReport'
 import { t } from '../i18n'
 import { HomeApp } from './HomeApp'
 import './install'
@@ -18,7 +19,7 @@ let syncing = false
 const startSync = () => {
   if (syncing || !useAccount.getState().token) return
   syncing = true
-  window.setTimeout(() => { void import('../game/cloudSync').then((m) => m.startCloudSync()) }, 1500)
+  window.setTimeout(() => { void quietly(() => import('../game/cloudSync')).then((m) => m.startCloudSync(), () => {}) }, 1500)
 }
 startSync()
 useAccount.subscribe(startSync)

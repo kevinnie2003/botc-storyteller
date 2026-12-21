@@ -11,7 +11,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
-import { ringSeats } from './ringLayout'
+import { ringShape, wideRingHeight } from './ringLayout'
 import { PlusButton, ReminderChip, showAbility } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
@@ -215,30 +215,42 @@ export function RingView() {
   // 哪些座位身上有标签（拼成字符串，选择器不返回新数组）
   const tagged = useGame((s) => s.playersStates.map((x) => (x.length ? 1 : 0)).join('')).split('').map((x) => x === '1')
   const ref = useRef<HTMLDivElement>(null)
+  const compact = useCompact()
   const [w, setW] = useState(0)
+  // 大屏：屏幕上给圆桌留了多高（滑动的那一块，减去圆桌上面和下面的东西）
+  const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => setW(el.clientWidth)
+    let scroller = compact ? null : el.parentElement
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const measure = () => {
+      setW(el.clientWidth)
+      if (!scroller) return
+      const above = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      let below = 12
+      for (let n: Element = el; n.parentElement && n !== scroller; n = n.parentElement) {
+        for (let next = n.nextElementSibling; next; next = next.nextElementSibling) below += next.getBoundingClientRect().height + 10
+        if (n.parentElement === scroller) break
+      }
+      setRoom(Math.floor(scroller.clientHeight - above - below))
+    }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
+    if (scroller) {
+      ro.observe(scroller)
+      if (scroller.firstElementChild) ro.observe(scroller.firstElementChild)
+    }
     return () => ro.disconnect()
-  }, [])
-  const compact = useCompact()
+  }, [compact])
   // 大屏座位大一点
   const size = Math.round(tokenSize(count) * (compact ? 1 : 1.2))
   const seatW = size + 34
   // 手机屏幕是竖的，用竖着的长椭圆，圈里多留地方挂标签；大屏是横的，扁一点
-  const h = Math.round(compact ? Math.max(w * 1.6, 520) : Math.max(w * 0.85, 560))
+  const h = Math.round(compact ? Math.max(w * 1.6, 520) : wideRingHeight(count, w, room, size))
   // 座位图标的圆心在椭圆上：上面留号码，下面留名字和昵称
-  const top = size / 2 + 12
-  const bottom = size / 2 + 40
-  const cx = w / 2
-  const cy = (top + h - bottom) / 2
-  const rx = Math.max(w / 2 - seatW / 2 - 2, 80)
-  const ry = Math.max((h - bottom - top) / 2, 120)
-  const positions = ringSeats(count, cx, cy, rx, ry)
+  const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
   const gap = positions.length > 1 ? Math.hypot(positions[1].x - positions[0].x, positions[1].y - positions[0].y) : w
   const inner = Math.min(2 * rx - seatW - 30, 240)

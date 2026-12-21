@@ -34,4 +34,8 @@ export default {
   '页面出错了': 'Something went wrong',
   '存档和房间都还在，刷新一下就好。': 'Your saves and room are safe. Reload to continue.',
   '回到首页': 'Back to home',
+  "正在连接…": "Connecting…",
+  "连接失败，等一会再试": "Still no connection. Try again in a moment.",
+  "没下载下来": "The page didn't finish downloading",
+  "网络不太好。存档和房间都还在，再试一次就好。": "The connection is weak. Your saves and room are safe. Just try again.",
 } satisfies Record<string, string>

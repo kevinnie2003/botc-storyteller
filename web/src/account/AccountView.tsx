@@ -120,6 +120,23 @@ function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, invit
   )
 }
 
+/** 退出所有设备。没送到服务器时别的设备还登录着，要说清楚，让他再试 */
+async function leaveEverywhere() {
+  try { await logoutAll() } catch (e) {
+    // 登录本来就失效了（这台已经退出），不用再试
+    if (!useAccount.getState().user) return
+    showAlert({
+      title: t('没有退出其他设备'),
+      message: t('{reason}。其他设备还登录着，这台也没有退出。', { reason: (e as Error).message.replace(/[。.]$/, '') }),
+      buttons: [
+        { label: t('取消'), role: 'cancel' },
+        { label: t('只退出这台'), action: () => { void logout() } },
+        { label: t('再试一次'), action: () => { void leaveEverywhere() } },
+      ],
+    })
+  }
+}
+
 /** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换头像、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
 export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
@@ -163,7 +180,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
             { label: t('取消'), role: 'cancel' },
             { label: t('退出登录'), role: 'destructive', action: () => { void logout() } },
             // 丢了手机、在别人设备上登录过时用；登录 90 天没用过也会自动失效
-            { label: t('退出所有设备'), role: 'destructive', action: () => { void logoutAll().catch(() => logout()) } },
+            { label: t('退出所有设备'), role: 'destructive', action: () => { void leaveEverywhere() } },
           ],
         })}>{t('退出登录')}</button>
       </div>

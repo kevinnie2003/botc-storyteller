@@ -186,7 +186,7 @@ export default {
   '模型的回复太长被截断了，请重试或换一个模型。': 'The reply was too long and got cut off. Try again or use another model.',
   "AI 的回复读不出来，请重试：{detail}": "Couldn’t read the AI’s reply. Try again: {detail}",
   '网络没有连接，请联网后重试。': 'No network connection. Connect and try again.',
-  "连不上 {provider}（{host}），可能是网络不通，也可能是对方不让网页直接连。": "Can’t reach {provider} ({host}). The network may be down, or the provider may not accept requests from web pages.",
+  "连接 {provider}（{host}）失败，可能是网络不通，也可能是对方不让网页直接连。": "Can’t reach {provider} ({host}). The network may be down, or the provider may not accept requests from web pages.",
   "请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者在接口地址里填中转地址。": "Switch to another provider in AI settings, such as Claude or OpenRouter, or enter a proxy address as the API URL.",
   '（这个模型可能不支持图片输入，请换一个支持图片的模型）': ' (this model may not accept images, try one that does)',
   '连接中断了，请重试。（{error}）': 'The connection dropped. Please try again. ({error})',
@@ -256,4 +256,5 @@ export default {
   "录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。": "Recorded table talk and private chats, transcribed automatically in roughly 30-second pieces. Expect some mistakes.",
   "不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。": "No key needed, the site transcribes for free. Everyone on the site shares 200 minutes a day; when they run out, try again tomorrow. Without a room, sign in first.",
   "公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分（约 3 分钱）。开着房间时你关了网页也照样转。": "Table talk and private chats are transcribed with your own OpenAI key: more accurate, and it doesn't use the site's 200 daily minutes. OpenAI charges by use, about 0.45 cents a minute. With a room open it keeps going even if you close the page.",
+  "第 16 人起是旅行者，不在这 15 张里。抽完牌后，在小镇上给没抽到的 {n} 人选旅行者。": "From the 16th player on, everyone is a Traveller and isn't part of these 15 cards. After the draw, pick Travellers in the town for the {n:player|players} without a card.",
 } satisfies Record<string, string>

@@ -140,7 +140,7 @@ async function sendGPT(blob: Blob): Promise<Sent> {
     const code = res.status === 401 ? 'key' : res.status === 400 && /format|decode|corrupt|invalid file/i.test(message) ? 'format' : undefined
     return { error: message, code, status: res.status }
   } catch {
-    return { error: t('连不上 OpenAI，请检查网络'), status: 0 }
+    return { error: t('连接 OpenAI 失败，请检查网络'), status: 0 }
   }
 }
 
@@ -189,21 +189,23 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
       return { error: b.error ?? '', code: b.code, status: res.status }
     } catch {
       // 断网、超时：过一会再试，三次都不行就算了
-      if (attempt >= 2) return { error: t('连不上服务器，请检查网络'), status: 0 }
+      if (attempt >= 2) return { error: t('连接服务器失败，请检查网络'), status: 0 }
       await new Promise((r) => setTimeout(r, [3000, 10_000][attempt]))
     }
   }
 }
 
 /** 开着房间：传到房间，中转转好了发回来（talkSync.ts 记进这一局、数“转出几段”） */
-async function toRoom(room: string, token: string, blob: Blob, seconds: number) {
+async function toRoom(room: string, token: string, blob: Blob, seconds: number, phase: string, at: number) {
   const file = useHost.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
-  const body = JSON.stringify({ audio: await blobToBase64(file), type: file.type, seconds: Math.round(seconds) })
+  const audio = await blobToBase64(file)
   for (let attempt = 0; attempt < 4; attempt++) {
     let status = 0, error = ''
     try {
       const res = await fetch(`${relayURL()}/rooms/${room}/talk`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(60_000),
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
+        // 开始录的那一刻是第几天：入夜、结束时手上那段是之后才传上去的
+        body: JSON.stringify({ audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at }),
       })
       if (res.ok) return
       status = res.status
@@ -211,8 +213,9 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number) 
     } catch { /* 断网 */ }
     // 断网、传得太快、还有很多没转完：过一会再传
     if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
-    // 额度用完、不是说书人、结束了：停下来说一声
+    // 额度用完、不是说书人、结束了：停下来说一声（已经停了的是手上最后那一段，不用再说）
     setRec((s) => ({ failed: s.failed + 1 }))
+    if (!useRecorder.getState().on) return
     stopRecording()
     showAlert({ title: t('录音停了'), message: error ? t(error) : t('这一段没转出来') })
     return
@@ -225,7 +228,7 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number) {
   setRec((s) => ({ busy: s.busy + 1 }))
   try {
     const room = hostRoomAuth()
-    if (room) { await toRoom(room.room, room.token, blob, seconds); return }
+    if (room) { await toRoom(room.room, room.token, blob, seconds, phase, at); return }
     const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
       setRec((s) => ({ failed: s.failed + 1 }))
@@ -255,7 +258,13 @@ useGame.subscribe((s) => {
   if (useRecorder.getState().on && (s.gameState !== 2 || !!s.gameWinner || s.gameID !== gameID)) stopRecording()
 })
 
+/** 已经按这份房间信息说过“正在录” */
+let told: unknown = null
 // 房间里还写着在录（刷新了页面、上次没来得及告诉房间）：这台没在录就改回来
 useHost.subscribe((s) => {
-  if (s.status === 'online' && s.room?.recording && !useRecorder.getState().on) setRoomRecording(false)
+  if (s.status !== 'online' || !s.room) return
+  const on = useRecorder.getState().on
+  if (s.room.recording && !on) setRoomRecording(false)
+  // 先开始录、后开的房间：告诉房间，玩家手机上要一直写着“说书人正在录音”
+  if (on && !s.room.recording && !s.room.ended && s.room !== told) { told = s.room; setRoomRecording(true) }
 })

@@ -108,6 +108,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
       {plan ? <>
         <Bag bag={plan.bag} standard={standard} />
         {plan.bag.length !== cardsNeeded ? <div style={warning}>{t('AI 给了 {n} 张牌，需要 {need} 张，放进去以后要手动调整。', { n: plan.bag.length, need: cardsNeeded })}</div> : null}
+        {playerCount > 15 ? <div style={{ ...rounded(15, 700), lineHeight: 1.45 }}>{t('第 16 人起是旅行者，不在这 15 张里。抽完牌后，在小镇上给没抽到的 {n} 人选旅行者。', { n: playerCount - 15 })}</div> : null}
         {plan.unknownNames.length > 0 ? <div style={warning}>{t('不在剧本里，已忽略：{names}', { names: plan.unknownNames.join(t('、')) })}</div> : null}
         {plan.reasoning !== '' ? <div className="ai-select-text" style={{ ...rounded(16), lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{plan.reasoning}</div> : null}
         {plan.postDraw.length > 0 ? (

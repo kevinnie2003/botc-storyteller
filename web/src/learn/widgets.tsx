@@ -265,7 +265,7 @@ export function FinalDemo({ roles }: { roles: RoleMap }) {
   const name = (id: string) => roles[id]?.name ?? id
   return (
     <Box title={t('你来决定处决谁')}>
-      <div style={{ ...rounded(14, 600), lineHeight: 1.55 }}>{t('7 人局到了第3天，只剩 3 个人活着。今天处决错了，晚上恶魔再杀一个，邪恶就赢了。下面是整局大家说过的话，盘一盘谁是恶魔，再点他处决。')}</div>
+      <div style={{ ...rounded(14, 600), lineHeight: 1.55 }}>{t('7 人局到了第3天，只剩 3 个人活着。今天处决错了，就只剩 2 个人活着，邪恶当场获胜。下面是整局大家说过的话，盘一盘谁是恶魔，再点他处决。')}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {final().map((x, i) => {
           const truth = roles[x.id], claimed = roles[x.claim]
@@ -299,7 +299,7 @@ export function FinalDemo({ roles }: { roles: RoleMap }) {
       </div>
       {shown ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ ...rounded(15, 900), lineHeight: 1.5 }}>{pick === 3 ? t('处决了恶魔，善良获胜！') : t('处决错了，晚上恶魔再杀一人，邪恶获胜。恶魔是 4 号。')}</div>
+          <div style={{ ...rounded(15, 900), lineHeight: 1.5 }}>{pick === 3 ? t('处决了恶魔，善良获胜！') : t('处决错了，只剩 2 个人活着，邪恶当场获胜。恶魔是 4 号。')}</div>
           <div style={{ ...rounded(13.5, 700), ...muted }}>{t('可以这样盘：')}</div>
           {[
             t('送葬者说 5 号是红唇女郎，所以 5 号说自己是僧侣是在撒谎。7 人局只有 1 个爪牙，已经处决了，剩下的邪恶只有恶魔，而恶魔还活着，所以死了的 1、2、6 号都是好人，他们的话可信。'),

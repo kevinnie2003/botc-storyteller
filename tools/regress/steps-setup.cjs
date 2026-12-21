@@ -30,7 +30,7 @@ module.exports = async ({ page, tap, tour }) => {
   await tap('加传奇角色', { button: true, wait: 900 })
   await tap('佛教徒', { exact: false, button: true, wait: 1200 })
   // 相克和提示：有内容的分类点一遍（没内容的点不了）
-  for (const k of ['圆桌', '处决']) await tap(k, { button: true, exact: false, last: true, wait: 400 })
+  for (const k of ['座位图', '处决']) await tap(k, { button: true, exact: false, last: true, wait: 400 })
   await tap('关闭', { button: true, wait: 900 })
   // 不开房间时，爪牙信息写进记事本举给玩家看
   await tap('写进记事本', { button: true, wait: 1000 })

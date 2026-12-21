@@ -6,6 +6,7 @@ import { lazy, useState, useEffect, Suspense } from 'react'
 import { joinFriendRoom } from './PlayerApp'
 import { PushSettings } from './bars'
 import { usePlayer } from '../net/player'
+import { opened, quietly } from '../errorReport'
 
 // 入座后趁手机闲着先把结算要用的下载好（prefetchEnd），游戏结束时不用等
 export const loadAccount = () => import('../account/AccountView')
@@ -14,24 +15,28 @@ export const loadFinal = () => import('../ai/FinalReview')
 export const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
 export const loadPerf = () => import('../online/PerfCard')
 export const loadSpectator = () => import('./SpectatorStory')
-export const AccountViewLazy = lazy(() => loadAccount().then((m) => ({ default: m.AccountView })))
-export const EndAchievements = lazy(() => loadStats().then((m) => ({ default: m.EndAchievements })))
-export const FinalReview = lazy(() => loadFinal().then((m) => ({ default: m.FinalReview })))
+export const AccountViewLazy = lazy(() => opened(loadAccount).then((m) => ({ default: m.AccountView })))
+export const EndAchievements = lazy(() => opened(loadStats).then((m) => ({ default: m.EndAchievements })))
+export const FinalReview = lazy(() => opened(loadFinal).then((m) => ({ default: m.FinalReview })))
 /** 说书人没生成 AI 复盘时玩家用自己的 AI 生成：点开“AI 复盘”那一页才下载 */
-export const PlayerRecapMaker = lazy(() => import('../ai/PlayerRecap').then((m) => ({ default: m.PlayerRecapMaker })))
-export const PerfFromFinal = lazy(() => loadPerf().then((m) => ({ default: m.PerfFromFinal })))
-export const PerfCard = lazy(() => loadPerf().then((m) => ({ default: m.PerfCard })))
-export const SpectatorOrder = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorOrder })))
-export const SpectatorLog = lazy(() => loadSpectator().then((m) => ({ default: m.SpectatorLog })))
-export const CharacterInfosPage = lazy(() => loadCharacterInfos().then((m) => ({ default: m.CharacterInfosPage })))
-export const SeatNotes = lazy(() => import('./SeatNotes').then((m) => ({ default: m.SeatNotes })))
-export const PlayerTour = lazy(() => import('./PlayerTour').then((m) => ({ default: m.PlayerTour })))
-export const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
-export let prefetched = false
+export const PlayerRecapMaker = lazy(() => opened(() => import('../ai/PlayerRecap')).then((m) => ({ default: m.PlayerRecapMaker })))
+export const PerfFromFinal = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfFromFinal })))
+export const PerfCard = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfCard })))
+export const SpectatorOrder = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorOrder })))
+export const SpectatorLog = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorLog })))
+export const CharacterInfosPage = lazy(() => opened(loadCharacterInfos).then((m) => ({ default: m.CharacterInfosPage })))
+export const SeatNotes = lazy(() => opened(() => import('./SeatNotes')).then((m) => ({ default: m.SeatNotes })))
+export const PlayerTour = lazy(() => opened(() => import('./PlayerTour')).then((m) => ({ default: m.PlayerTour })))
+export const RulesPage = lazy(() => opened(() => import('../learn/RulesPage')).then((m) => ({ default: m.RulesPage })))
+let prefetched = false
 export function prefetchEnd() {
   if (prefetched) return
   prefetched = true
-  const run = () => { void loadFinal().catch(() => {}); void loadStats().catch(() => {}); void loadPerf().catch(() => {}) }
+  // 没下载下来的（网断了一下）不刷新页面，过一分钟再试
+  const run = () => {
+    void Promise.all([quietly(loadFinal), quietly(loadStats), quietly(loadPerf)])
+      .catch(() => { window.setTimeout(() => { prefetched = false; prefetchEnd() }, 60_000) })
+  }
   // 等几秒，别和刚入座时的连接、收件箱抢网速
   setTimeout(() => {
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 8000 })

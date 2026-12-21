@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { roundGameIcons } from './scripts/roundPaths.mjs'
 import { resolve } from 'node:path'
 
@@ -47,6 +47,23 @@ function buildVersion(): Plugin {
   }
 }
 
+/** 停在图标画面太久时显示“没连上 · 再试一次”（src/bootWait.html.js），四个页面都写进 html */
+function bootWait(): Plugin {
+  return {
+    name: 'boot-wait',
+    transformIndexHtml() {
+      const code = readFileSync(resolve(import.meta.dirname, 'src/bootWait.html.js'), 'utf8').replace(/^\s*\/\/.*\n/gm, '')
+      return [
+        { tag: 'style', children: `#boot-logo { flex-direction: column; gap: 14px; font: 700 16px ui-rounded, system-ui, sans-serif; color: #1e191a; }
+:root[data-theme="dark"] #boot-logo { color: #efe8e6; }
+#boot-logo button { font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 22px; background: #1e191a; color: #fff; }
+:root[data-theme="dark"] #boot-logo button { background: #efe8e6; color: #1e191a; }`, injectTo: 'head' },
+        { tag: 'script', children: code, injectTo: 'body-prepend' },
+      ]
+    },
+  }
+}
+
 // 剧本图的网页字体（@fontsource）每段都写了 woff2 和 woff 两种，浏览器都认 woff2，woff 只会白白多打包 7MB
 function woff2Only(): Plugin {
   return {
@@ -87,7 +104,7 @@ function siteFiles(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   base: BASE,
-  plugins: [woff2Only(), roundGameIcons(), react(), preloadBoot(), buildVersion(), siteFiles()],
+  plugins: [woff2Only(), roundGameIcons(), react(), preloadBoot(), bootWait(), buildVersion(), siteFiles()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   build: {
     rolldownOptions: {

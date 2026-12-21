@@ -1,9 +1,9 @@
 // 好友：账号页里的“好友”一节（谁在哪个房间、能直接进去）和点开好友看他的战绩。
-// 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（online/?friend=<账号编号>，见 friendLink.ts）
+// 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（me/?friend=<随机码>，见 friendLink.ts）
 import { useEffect, useState } from 'react'
 import { DoorOpen, EyeOff, UserPlus } from 'lucide-react'
 import type { FriendInfo, FriendRequest, FriendStats } from '../net/protocol'
-import { answerFriendRequest, fetchFriendRequests, fetchFriends, fetchFriendStats, friendLink, inviteFriend, removeFriend, setPrivateStats, useAccount } from '../net/account'
+import { answerFriendRequest, fetchFriendRequests, fetchFriends, fetchFriendStats, friendLink, inviteFriend, refreshAccount, removeFriend, setPrivateStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
@@ -29,8 +29,12 @@ const joinPill: React.CSSProperties = {
 const roomLine = (f: FriendInfo) => (f.room ? (f.room.role === 'host' ? t('在房间 {code} 当说书人', { code: f.room.code }) : t('在房间 {code} 里', { code: f.room.code })) : '')
 
 /** 发好友链接：能分享就分享，不能就复制。只给链接，不带文字：带了文字就成了一段文字，iPhone 的分享面板里微信不收 */
-function shareLink(id: string) {
-  const url = friendLink(id)
+async function shareLink() {
+  // 本机记着的是以前登录时的，没有随机码：先取一次
+  if (!useAccount.getState().user?.friendCode) await refreshAccount()
+  const code = useAccount.getState().user?.friendCode
+  if (!code) { showAlert({ title: t('网络连接失败'), buttons: [{ label: t('好') }] }); return }
+  const url = friendLink(code)
   if (navigator.share) {
     void navigator.share({ url }).catch(() => { /* 取消了 */ })
     return
@@ -156,7 +160,6 @@ function FriendRequests() {
 
 /** 账号页里的好友一节。onOpen：点开一个好友；onJoin：进他在的房间；inviteCode：我现在在的房间（玩家页），不在房间里的好友能邀请进来 */
 export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void; inviteCode?: string }) {
-  const user = useAccount((s) => s.user)!
   const [list, setList] = useState<FriendInfo[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -175,7 +178,7 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
   const FEW = 3
   const shown = all ? sorted : sorted.slice(0, FEW)
   const more = sorted.length - FEW
-  const add = <button style={pill} onClick={() => shareLink(user.id)}><UserPlus size={14} strokeWidth={2.4} />{t('加好友')}</button>
+  const add = <button style={pill} onClick={() => void shareLink()}><UserPlus size={14} strokeWidth={2.4} />{t('加好友')}</button>
   return (
     <Section title={list?.length ? t('好友 {n}', { n: list.length }) : t('好友')} action={add}>
       <FriendRequests />

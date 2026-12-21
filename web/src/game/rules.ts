@@ -67,11 +67,17 @@ export function withTrueRoles(game: GameSaveData, roles?: { name: string; team?:
   return changed ? { ...game, playersAssignedCharacters: seats } : game
 }
 
-/** 挂着“善良”或“邪恶”标记（英文是 Good / Evil） */
-const marked = (states: Reminder[] | undefined, word: '善良' | '邪恶') => { // i18n-ignore
-  const en = new RegExp(`\\b${word === '善良' ? 'good' : 'evil'}\\b`, 'i') // i18n-ignore
-  return (states ?? []).some((r) => r.effect.includes(word) || en.test(r.effect))
-}
+/**
+ * 标记写的是不是“这个人现在是善良（邪恶）的”：整个标记就是这两个字，或者写着变过去了（转为邪恶、加入邪恶、变成善良阵营）。
+ * 只是提到阵营的不算（2026-12-21）：罂粟种植者的“唤醒邪恶”、利维坦的“善良被处决”、混沌的“善良中毒”、半兽人的“当做邪恶”
+ */
+const SIDE = {
+  善良: [/^(?:是|为)?善良(?:阵营|方|的|玩家)?$|(?:转|变|改|加入|融入|归入|投靠|成为)[^，。、（）()]{0,3}善良(?:阵营|方|的|玩家)?(?=$|[，。、（）()\s])/, /^(?:is |are )?good(?: player| team)?$|\b(?:turns?|turned|becomes?|became|now|joins?|joined)(?: to)?(?: the)? good\b/i], // i18n-ignore
+  邪恶: [/^(?:是|为)?邪恶(?:阵营|方|的|玩家)?$|(?:转|变|改|加入|融入|归入|投靠|成为)[^，。、（）()]{0,3}邪恶(?:阵营|方|的|玩家)?(?=$|[，。、（）()\s])/, /^(?:is |are )?evil(?: player| team)?$|\b(?:turns?|turned|becomes?|became|now|joins?|joined)(?: to)?(?: the)? evil\b/i], // i18n-ignore
+} // i18n-ignore 比较的是剧本里的字
+const NOT = /不会|不能|不再|无法|禁止|no more|\bnot\b|can.?t/i // i18n-ignore 同上
+const marked = (states: Reminder[] | undefined, word: keyof typeof SIDE) =>
+  (states ?? []).some((r) => !NOT.test(r.effect) && SIDE[word].some((re) => re.test(r.effect.trim())))
 
 /**
  * 这个座位最后算不算邪恶：
@@ -109,6 +115,9 @@ export interface FirstNightDraft {
 
 /** 疯子那条信息里留给说书人填的伪装：后面是空的，没填就不让发（见 hasBlankLine） */
 export const LUNATIC_BLUFFS = t('不在场的角色：')
+/** 恶魔伪装还没选时写在那一行的，带着它不让发（不然恶魔就知道说书人忘了选） */
+export const NO_BLUFFS = t('（还没选恶魔伪装）')
+export const bluffLine = (bluffs: Character[]) => LUNATIC_BLUFFS + (bluffs.map((c) => c.name).filter(Boolean).join(t('、')) || NO_BLUFFS)
 
 /** 有一行写到冒号就没了（比如疯子的伪装还没填） */
 export const hasBlankLine = (text: string) => text.split('\n').some((l) => /[：:]\s*$/.test(l))
@@ -143,7 +152,7 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
   const poppy = seats.some((i) => cardIs(players[i], '罂粟种植者') && alive[i] !== false)
   const magicians = seats.filter((i) => is(i, '魔术师'))
   const minionsText = sorted([...minions, ...magicians]).map((i) => t('{n}号', { n: i + 1 }) + (marionettes.includes(i) ? t('（提线木偶）') : '')).join(t('、'))
-  const bluffText = LUNATIC_BLUFFS + (bluffs.map((c) => c.name).filter(Boolean).join(t('、')) || t('（还没选恶魔伪装）'))
+  const bluffText = bluffLine(bluffs)
   // 真恶魔得知谁是疯子（这是疯子的能力，罂粟种植者在场也照样得知）
   const lunaticText = lunatics.length ? t('疯子：{seats}', { seats: seatsText(lunatics) }) : ''
   const lines = (...list: string[]) => list.filter(Boolean).join('\n')

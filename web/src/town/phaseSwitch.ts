@@ -1,11 +1,12 @@
 // 入夜、天亮按钮：先弹确认框，免得误点（开着联机房间时玩家手机会跟着弹入夜、天亮的卡片）。
 // 处决台上的人还活着、有人挂着“死亡”标签还活着时，确认框多一个“顺便让他死”的选项（不自动做，说书人自己选）；
 // 天亮时这样点死的，身上的“死亡”标签用完了，一起移除（规矩上天亮宣布死讯后就拿掉，留着下一夜挂到别人身上会问“移到”）。
-// 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）。
+// 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）；今晚还有谁没唤醒也写。
 // 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
 import { goDay, goNight, toggleAlive } from '../game/actions'
 import { game, setGame } from '../game/store'
 import { markedDead, waitingExecution, withoutDeathTags } from '../game/phasePrompts'
+import { notWoken } from '../game/nightOrder'
 import { registerUndo } from '../game/undo'
 import { useNav } from '../nav'
 import { unansweredChoose } from '../net/host'
@@ -41,7 +42,13 @@ export function askGoDay() {
   const seats = markedDead(s.playersStates, s.playersIsAlive)
   const demo = useNav.getState().demo
   const waiting = demo ? [] : unansweredChoose()
-  const waitLine = waiting.length ? t('{who} 还没回应“让他选”。', { who: seatList(waiting) }) : ''
+  // 今晚还没唤醒的：多了只写前几个
+  const rest = demo ? [] : notWoken(s)
+  const names = rest.slice(0, 5).map((r) => (r.playerID >= 0 ? `${t('{n}号', { n: r.playerID + 1 })} ${r.characterName}` : r.characterName)).join(t('、'))
+  const waitLine = [
+    rest.length ? (rest.length > 5 ? t('今晚还没唤醒：{who}，一共 {n} 个。', { who: names, n: rest.length }) : t('今晚还没唤醒：{who}。', { who: names })) : '',
+    waiting.length ? t('{who} 还没回应“让他选”。', { who: seatList(waiting) }) : '',
+  ].filter(Boolean).join('\n')
   if (!seats.length && demo) { goDay(); return }
   if (!seats.length) {
     showAlert({

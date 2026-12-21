@@ -93,7 +93,8 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
       <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>{t('请选 {what}', { what: chooseWhat(m) })}</div>
       {m.text ? <div style={{ ...rounded(16, 600), opacity: 0.75, textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
       {m.oneEach ? <div style={{ ...rounded(16, 600), color: 'color-mix(in srgb, currentColor 75%, transparent)', textAlign: 'center', lineHeight: 1.4 }}>{t('每种类型只能选一个')}</div> : null}
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* 四周留 5 像素：自己座位的虚线框画在格子外面，最左一列、最上一行会被滑动的边裁掉 */}
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, margin: '0 -5px', padding: 5 }}>
         {count && roleCount ? label('players', t('选玩家')) : null}
         {noSeat ? <div style={{ ...rounded(15, 700), textAlign: 'center', lineHeight: 1.4 }}>{t('现在没有能选的座位，可以先退出，和说书人说一声')}</div> : null}
         {count ? (

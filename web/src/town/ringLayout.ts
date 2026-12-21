@@ -30,3 +30,34 @@ export function ringSeats(count: number, cx: number, cy: number, rx: number, ry:
   }
   return seats
 }
+
+/** 一圈座位占的地方：图标直径 size，左右各宽出 17，上面留号码、下面留角色名和昵称 */
+export function ringShape(count: number, w: number, h: number, size: number) {
+  const seatW = size + 34
+  const top = size / 2 + 12
+  const bottom = size / 2 + 40
+  const cx = w / 2
+  const cy = (top + h - bottom) / 2
+  const rx = Math.max(w / 2 - seatW / 2 - 2, 80)
+  const ry = Math.max((h - bottom - top) / 2, 120)
+  return { cx, cy, rx, ry, seats: ringSeats(count, cx, cy, rx, ry) }
+}
+
+/**
+ * 大屏圆桌多高：按宽度算的高度，不超过屏幕上能用的高度（不然底下的座位要往下滑才看得到，中间却空着，2026-12-21）；
+ * 人多、压扁了挨着的座位会叠在一起时，高到不叠为止
+ */
+export function wideRingHeight(count: number, w: number, room: number, size: number): number {
+  const full = Math.round(Math.max(w * 0.85, 560))
+  if (room <= 0 || room >= full) return full
+  const overlap = (h: number) => {
+    const { seats } = ringShape(count, w, h, size)
+    return seats.length > 2 && seats.some((p, i) => {
+      const q = seats[(i + 1) % seats.length]
+      return Math.abs(p.x - q.x) < size + 20 && Math.abs(p.y - q.y) < size + 46
+    })
+  }
+  let h = Math.max(Math.floor(room), 420)
+  while (h < full && overlap(h)) h += 20
+  return Math.min(h, full)
+}

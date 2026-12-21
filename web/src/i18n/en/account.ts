@@ -366,7 +366,7 @@ export default {
   '在房间 {code} 里': 'In room {code}',
   '好友链接已复制': 'Friend link copied',
   '请在浏览器里打开': 'Open in your browser',
-  '微信里不能用 Google 账号登录。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。': "You can't sign in with Google inside WeChat. Tap … at the top right and choose to open in your browser, then sign in to add the friend.",
+  '微信里不能用 Google 账号登录。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。也可以在这一页用邮箱登录。': "You can't sign in with Google inside WeChat. Tap … at the top right and choose to open in your browser, then sign in to add friends. Or sign in with your email on this page.",
   '发给对方，对方打开就能加你。': 'Send it to them. Opening it adds you as a friend.',
   '你的好友链接': 'Your friend link',
   "一起玩完一局、都登录了的人会自动成为好友。也可以点“加好友”把好友链接发给别人。": "People who finish a game together while signed in become friends automatically. You can also tap “Add friend” to send your friend link.",
@@ -528,4 +528,7 @@ export default {
   '想加你为好友': 'Wants to be your friend',
   '忽略': 'Ignore',
   '同意': 'Accept',
+  "没有退出其他设备": "Other devices weren't signed out",
+  "{reason}。其他设备还登录着，这台也没有退出。": "{reason}. Your other devices are still signed in, and so is this one.",
+  "只退出这台": "Sign out here only",
 } satisfies Record<string, string>

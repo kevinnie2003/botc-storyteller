@@ -573,7 +573,7 @@
    },
    {
     "effect": "重获能力",
-    "from": "拾骨人",
+    "from": "集骨者",
     "isGlobal": false,
     "isReversed": false,
     "playerId": -1,
@@ -581,7 +581,7 @@
    },
    {
     "effect": "失去能力",
-    "from": "拾骨人",
+    "from": "集骨者",
     "isGlobal": false,
     "isReversed": false,
     "playerId": -1,
@@ -613,7 +613,7 @@
    },
    {
     "effect": "同伴",
-    "from": "地精",
+    "from": "侏儒",
     "isGlobal": false,
     "isReversed": false,
     "playerId": -1,

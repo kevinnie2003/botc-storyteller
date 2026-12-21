@@ -15,7 +15,7 @@ describe('带参数打开根目录', () => {
     expect(launchTarget('/', '?maker')).toBe('/maker/')
     expect(launchTarget('/', '?script=x1')).toBe('/library/?script=x1')
     expect(launchTarget('/', '?room=ABCD')).toBe('/online/?room=ABCD')
-    expect(launchTarget('/', '?friend=u1')).toBe('/me/?friend=u1')
+    expect(launchTarget('/', '?friend=abc234')).toBe('/me/?friend=abc234')
     expect(launchTarget('/', '?review=')).toBe('/me/?review=')
   })
   it('别的几块不跳', () => {
@@ -59,7 +59,7 @@ describe('直接打开魔典、联机：没有要接着的就回首页', () => {
   it('联机', () => {
     expect(onlineTarget('')).toBe('/')
     expect(onlineTarget('?room=ABCD')).toBe('')
-    expect(onlineTarget('?friend=u1')).toBe('/me/?friend=u1')
+    expect(onlineTarget('?friend=abc234')).toBe('/me/?friend=abc234')
     expect(onlineTarget('?review=2026')).toBe('/me/?review=2026')
     sit(); expect(onlineTarget('')).toBe('')
     noteRoom('ABCD', true); expect(onlineTarget('')).toBe('')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { nextToWake, restsWhenDead, tonight, wakesWhenDying } from './nightOrder'
-import type { GameLogEntry, OrderInfo } from './types'
+import { nextToWake, notWoken, restsWhenDead, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
+import { defaultCharacter, type Character, type GameLogEntry, type OrderInfo, type Reminder } from './types'
 
 const row = (playerID: number, characterName: string): OrderInfo => ({ order: 1, reminder: '', playerID, imageURL: '', characterName, team: 'townsfolk' })
 const log = (type: number, messager = 0, characterName = '', playerNumbers?: number[]) => ({ type, messager, characterName, playerNumbers }) as GameLogEntry
@@ -24,6 +24,9 @@ describe('夜晚顺序“下一个”', () => {
   })
   it('回头点了前面的人，叫过的不再叫', () => {
     expect(nextToWake(rows, -2, new Set(['-2|所有爪牙', '3|投毒者']), never)?.characterName).toBe('洗衣妇')
+  })
+  it('误点死亡又点活的，不算今晚死的', () => {
+    expect([...tonight([log(11), log(6, 5, '', [5]), log(6, 6, '', [6]), log(12, 5, '', [5])]).died]).toEqual([5])
   })
   it('跳过不用叫的', () => {
     expect(nextToWake(rows, 3, new Set(), (r) => r.playerID === 0)?.characterName).toBe('守鸦人')
@@ -53,5 +56,38 @@ describe('今晚刚死的人还叫不叫', () => {
     expect(wakesWhenDying('每个夜晚，你要选择一名玩家：他中毒。', ['保留能力'])).toBe(true)
     expect(wakesWhenDying('If you die at night, you are woken to choose a player: you learn their character.', [])).toBe(true)
     expect(wakesWhenDying('Each night, choose a player: they are poisoned tonight and tomorrow day.', [])).toBe(false)
+  })
+})
+
+describe('天亮前提醒今晚还没唤醒的', () => {
+  const card = (name: string, team: Character['team'], ability: string, first: number, other: number) => ({ ...defaultCharacter, name, team, ability, firstNightOrder: first, otherNightOrder: other }) as Character
+  const poisoner = card('投毒者', 'minion', '每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。', 5, 1)
+  const imp = card('小恶魔', 'demon', '每个夜晚*，你要选择一名玩家：他死亡。', 0, 2)
+  const empath = card('共情者', 'townsfolk', '每个夜晚，你会得知有多少名邻近你的存活玩家属于邪恶阵营。', 9, 3)
+  const mayor = card('镇长', 'townsfolk', '如果只有三名玩家存活且白天没有人被处决，你的阵营获胜。', 0, 0)
+  const state = (seats: Character[], gameState: number, allLogs: GameLogEntry[], extra: { alive?: boolean[]; states?: Reminder[][] } = {}) => ({
+    playersAssignedCharacters: seats, playableCharacters: seats, gameState, allLogs,
+    playersStates: extra.states ?? seats.map(() => []), playersIsAlive: extra.alive ?? seats.map(() => true),
+  })
+  const names = (s: ReturnType<typeof state>) => notWoken(s).map((r) => r.characterName)
+  const seven = [poisoner, imp, empath, mayor, mayor, mayor, mayor]
+
+  it('一个都没点过唤醒的不提醒，白天不提醒', () => {
+    expect(names(state(seven, 3, [log(11)]))).toEqual([])
+    expect(names(state(seven, 2, [log(11), log(2, 1, '投毒者')]))).toEqual([])
+  })
+  it('写出还没唤醒的，夜里不用醒的不算', () => {
+    expect(names(state(seven, 3, [log(11), log(2, 1, '投毒者')]))).toEqual(['小恶魔', '共情者'])
+    expect(names(state(seven, 3, [log(11), log(2, 1, '投毒者'), log(2, 2, '小恶魔'), log(2, 3, '共情者')]))).toEqual([])
+  })
+  it('死了又没有死后能力的不提醒', () => {
+    expect(names(state(seven, 3, [log(11), log(2, 1, '投毒者')], { alive: [true, true, false, true, true, true, true] }))).toEqual(['小恶魔'])
+  })
+  it('七人以下的局没有爪牙信息、恶魔信息', () => {
+    const wake = [log(9), log(2, 1, '投毒者')]
+    expect(names(state(seven, 1, wake)).length).toBe(names(state(seven.slice(0, 6), 1, wake)).length + 2)
+    const table = (n: number) => ({ seats: seven.slice(0, n), states: [], alive: Array(n).fill(true), died: new Set<number>() })
+    expect(skipsTonight(row(-2, '所有爪牙'), table(7))).toBe(false)
+    expect(skipsTonight(row(-2, '所有爪牙'), table(6))).toBe(true)
   })
 })

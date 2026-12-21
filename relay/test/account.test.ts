@@ -139,7 +139,7 @@ describe('邮箱登录', () => {
     await later(email, 61_000)
     expect((await byEmail(email)).user.id).toBe(g.user.id)
     // 好友看不到邮箱
-    await call('/me/friends', { body: { id: g.user.id }, token: other.token })
+    expect((await call('/me/friends', { body: { code: g.user.friendCode }, token: other.token })).status).toBe(200)
     expect(JSON.stringify((await call('/me/friends', { token: other.token })).body)).not.toContain(email)
   })
 
@@ -352,6 +352,15 @@ describe('说书人存档同步', () => {
     expect(plan.push).toEqual(['g2'])
     expect(plan.recapPull).toEqual(['g1'])
     expect(await (await call('/me/recaps/g1', { token: a.token })).body).toEqual({ title: '复盘' })
+  })
+
+  it('没网时删的，联网后补删：云端那份后来又存过就不删', async () => {
+    const a = await register()
+    await call('/me/games/g1', { method: 'PUT', token: a.token, body: { savedAt: 100, data: '{"gameID":"g1"}' } })
+    expect((await call<{ deleted: boolean }>('/me/games/g1?at=50', { method: 'DELETE', token: a.token })).body.deleted).toBe(false)
+    expect((await call('/me/games/g1', { token: a.token })).status).toBe(200)
+    expect((await call<{ deleted: boolean }>('/me/games/g1?at=100', { method: 'DELETE', token: a.token })).body.deleted).toBe(true)
+    expect((await call('/me/games/g1', { token: a.token })).status).toBe(404)
   })
 
   it('删掉的局：别的设备同步时跟着删，复盘也删', async () => {
@@ -1161,7 +1170,7 @@ describe('好友', () => {
     const owner = await register(uniq('站长'))
     type F = { id: string }[]
     const friendsOf = async (token: string) => (await call<F>('/me/friends', { token })).body.map((f) => f.id)
-    await call('/me/friends', { token: old.token, body: { id: owner.user.id } })
+    await call('/me/friends', { token: old.token, body: { code: owner.user.friendCode } })
     await call(`/me/friends/${owner.user.id}/remove`, { token: old.token, body: {} })
     expect(await friendsOf(old.token)).not.toContain(owner.user.id)
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
@@ -1314,6 +1323,14 @@ describe('好友', () => {
     expect(s.body.name).toBe(alice.username)
     expect(s.body.plays).toHaveLength(1)
     expect(s.body.plays[0]).toMatchObject({ gameId: 'friends-1', win: true })
+    // 不带同桌是谁（编号、名字）、房间号，只留“第几个人”好算成就；自己的战绩里照旧有。也不能看好友某一局的复盘
+    expect(s.body.plays[0].mates?.length).toBeGreaterThan(0)
+    expect(s.body.plays[0].roomCode).toBe('')
+    expect(JSON.stringify(s.body)).not.toContain(bob.user.id)
+    expect(JSON.stringify(s.body)).not.toContain(bob.username)
+    expect(JSON.stringify((await call('/me/plays', { token: alice.token })).body)).toContain(bob.user.id)
+    expect((await call('/me/plays/friends-1', { token: alice.token })).status).toBe(200)
+    expect((await call(`/me/friends/${alice.user.id}/plays/friends-1`, { token: bob.token })).status).toBe(404)
     // 不是好友的看不到
     const stranger = await register()
     expect((await call(`/me/friends/${alice.user.id}/plays`, { token: stranger.token })).status).toBe(403)
@@ -1355,12 +1372,20 @@ describe('好友', () => {
     // 删好友：两边都没了；再结束一次也不自动加回来
     expect((await call(`/me/friends/${bob.user.id}/remove`, { method: 'POST', token: alice.token })).status).toBe(200)
     expect((await friends(bob.token)).map((f) => f.id)).toEqual([host.user.id])
-    // 好友链接：手动加回来
-    expect((await call<{ name: string }>(`/me/users/${alice.user.id}`, { token: bob.token })).body.name).toBe(alice.username)
-    expect((await call('/me/friends', { token: bob.token, body: { id: alice.user.id } })).status).toBe(200)
+    // 好友链接（随机码）：手动加回来；拿账号编号加不了，也查不到是谁
+    const link = alice.user.friendCode!
+    expect(link).toMatch(/^[a-z0-9]{12}$/)
+    expect((await call('/me/friends', { token: bob.token, body: { id: alice.user.id } })).status).toBe(400)
+    expect((await call('/me/friends', { token: bob.token, body: { code: alice.user.id } })).status).toBe(400)
+    expect((await call(`/me/users/${alice.user.id}`, { token: bob.token })).status).toBe(404)
+    expect((await call(`/me/friend-code/${alice.user.id}`, { token: bob.token })).status).toBe(404)
+    expect(JSON.stringify(await friends(host.token))).not.toContain(link)
+    expect((await call<{ name: string }>(`/me/friend-code/${link}`, { token: bob.token })).body).toEqual({ name: alice.username })
+    expect((await call<{ self?: boolean }>(`/me/friend-code/${link}`, { token: alice.token })).body.self).toBe(true)
+    expect((await call('/me/friends', { token: bob.token, body: { code: link } })).status).toBe(200)
     expect((await friends(alice.token)).map((f) => f.id).sort()).toEqual([host.user.id, bob.user.id].sort())
-    expect((await call('/me/friends', { token: bob.token, body: { id: bob.user.id } })).status).toBe(400)
-    expect((await call('/me/friends', { token: bob.token, body: { id: 'nope' } })).status).toBe(400)
+    expect((await call('/me/friends', { token: bob.token, body: { code: bob.user.friendCode } })).status).toBe(400)
+    expect((await call('/me/friends', { token: bob.token, body: { code: 'nope' } })).status).toBe(400)
 
     // 关掉房间：都不在房间里了
     h.send({ type: 'close' })

@@ -68,6 +68,10 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
     throw new Error(t('网络连接失败，请稍后再试'))
   }
   if (res.status === 401 && path.startsWith('/me')) {
+    // 别的标签页刚重新登录过：这一页手里是旧口令，换成新的再试一次，别把新的登录清掉（2026-12-21）
+    const now = readSession()
+    if (now.token && now.token !== token) { useAccount.setState(now); return accountAPI<T>(path, init) }
+    if (accountToken() !== token) return accountAPI<T>(path, init)
     clearSession()
     throw new AccountError(t('登录过期了，请重新登录'), 401)
   }
@@ -157,7 +161,7 @@ export async function setAvatar(avatar: string | null) {
 
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')
-export const addFriend = (id: string) => accountAPI<FriendInfo>('/me/friends', { body: { id } })
+export const addFriend = (code: string) => accountAPI<FriendInfo>('/me/friends', { body: { code } })
 /** 好友申请（以前在社区里发的）；同意了两边加上，忽略了不再提醒 */
 export const fetchFriendRequests = () => accountAPI<FriendRequest[]>('/me/friends/requests')
 export const answerFriendRequest = (id: string, accept: boolean) => accountAPI<{ ok: true }>(`/me/friends/requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'ignore'}`, { method: 'POST' })
@@ -165,10 +169,10 @@ export const answerFriendRequest = (id: string, accept: boolean) => accountAPI<{
 export const inviteFriend = (id: string) => accountAPI<{ sent: number }>(`/me/friends/${encodeURIComponent(id)}/invite`, { method: 'POST' })
 export const removeFriend = (id: string) => accountAPI<{ ok: true }>(`/me/friends/${encodeURIComponent(id)}/remove`, { method: 'POST' })
 export const fetchFriendStats = (id: string) => accountAPI<FriendStats>(`/me/friends/${encodeURIComponent(id)}/plays`)
-/** 好友链接打开时显示是谁 */
-export const lookupUser = (id: string) => accountAPI<{ id: string; name: string }>(`/me/users/${encodeURIComponent(id)}`)
-/** 我的好友链接：别人打开（登录了）就能加我为好友 */
-export const friendLink = (id: string) => new URL(`${HOME}me/?friend=${encodeURIComponent(id)}`, location.href).href
+/** 好友链接打开时显示是谁（self：是自己的） */
+export const lookupFriendCode = (code: string) => accountAPI<{ name: string; self?: boolean }>(`/me/friend-code/${encodeURIComponent(code)}`)
+/** 我的好友链接：别人打开（登录了）就能加我为好友。里面是随机码，不是账号编号 */
+export const friendLink = (code: string) => new URL(`${HOME}me/?friend=${encodeURIComponent(code)}`, location.href).href
 
 export async function deleteAccount() {
   await accountAPI('/me/delete', { method: 'POST' })

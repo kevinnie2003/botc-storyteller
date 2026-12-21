@@ -38,7 +38,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const winner: Winner = game.winner === 'evil' ? 'evil' : 'good'
   // 按打开的这一局算真实身份（以前用的是小镇里正开着的那一局，从说书记录打开别的局时对不上）
   const final = useMemo<FinalInfo>(() => ({ winner, results: [], recap: null, game, roles: rolesOf(game) }), [game, winner])
-  const names = useMemo(() => (ended ? (seats ?? []).map((s) => (s.taken ? s.name : '')) : saved?.names ?? []), [ended, seats, saved])
+  const names = useMemo(() => (ended ? ended.names ?? (seats ?? []).map((s, i) => (s.taken ? s.name : saved?.names[i] ?? '')) : saved?.names ?? []), [ended, seats, saved])
   const snapshot = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
   // 中转按登录了的玩家现在的战绩重算的：有的座位换掉结束时的快照
   const playId = ended?.playId ?? saved?.playId ?? game.gameID

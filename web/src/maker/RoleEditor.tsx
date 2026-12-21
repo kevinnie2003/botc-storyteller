@@ -8,7 +8,7 @@ import { teamInk } from '../game/teams'
 import { SetGroup, SetRow, SetSwitch } from '../settings/SettingsKit'
 import { updateDraft } from './store'
 import { useState } from 'react'
-import { endOfNight, MAKER_TEAMS, type Draft, type DraftRole } from './draft'
+import { endOfNight, jinxSides, MAKER_TEAMS, renameInJinxes, type Draft, type DraftRole } from './draft'
 import { Field, joinList, pickImage, RoleIcon, SmallButton, splitList } from './parts'
 import { teamTitle } from './MakerView'
 import { AIDrawButton, AIFillButton } from './AIParts'
@@ -16,19 +16,21 @@ import { fillable, iconPrompt } from './ai'
 
 export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; roleKey: string; zIndex: number; onClose: () => void }) {
   const role = draft.roles.find((r) => r.key === roleKey)
+  // 相克里写的是名字：打开时记下哪几处写的是他，改名时只改这几处。边打字边按名字找的话，删空了就找不回来，打到一半和别人重名还会改错
+  const [sides] = useState(() => jinxSides(draft.jinxes, role ? role.name.trim() || role.lastName || '' : ''))
   if (!role) return null
   const set = (fields: Partial<DraftRole>) => updateDraft(draft.id, (d) => {
     const old = d.roles.find((r) => r.key === roleKey)
-    // 改了名字：相克里写的名字跟着改
-    const renamed = fields.name !== undefined && old && old.name.trim() && fields.name.trim() !== old.name.trim()
-    const jinxes = renamed ? d.jinxes.map((j) => ({ ...j, a: j.a === old.name.trim() ? fields.name!.trim() : j.a, b: j.b === old.name.trim() ? fields.name!.trim() : j.b })) : d.jinxes
-    return { ...d, jinxes, roles: d.roles.map((r) => (r.key === roleKey ? { ...r, ...fields } : r)) }
+    // 改了名字：相克里写的名字跟着改；删空了先留着原来的名字
+    const jinxes = fields.name !== undefined ? renameInJinxes(d.jinxes, sides, fields.name) : d.jinxes
+    const lastName = fields.name === undefined ? {} : { lastName: fields.name.trim() ? undefined : old?.name.trim() || old?.lastName }
+    return { ...d, jinxes, roles: d.roles.map((r) => (r.key === roleKey ? { ...r, ...fields, ...lastName } : r)) }
   })
   const remove = () => showAlert({
     title: t('移除“{name}”？', { name: role.name.trim() || t('这个角色') }),
     buttons: [{ label: t('取消'), role: 'cancel' }, {
       label: t('移除'), role: 'destructive',
-      action: () => { onClose(); updateDraft(draft.id, (d) => ({ ...d, roles: d.roles.filter((r) => r.key !== roleKey), jinxes: d.jinxes.filter((j) => j.a !== role.name.trim() && j.b !== role.name.trim()) })) },
+      action: () => { onClose(); updateDraft(draft.id, (d) => ({ ...d, roles: d.roles.filter((r) => r.key !== roleKey), jinxes: d.jinxes.filter((_, i) => !sides.some((s) => s.index === i)) })) },
     }],
   })
   const ids = draft.roles.filter((r) => r.key !== roleKey).map((r) => r.id)

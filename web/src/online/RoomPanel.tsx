@@ -25,7 +25,7 @@ import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
-import { teamInk } from '../game/teams'
+import { absentNames, teamInk } from '../game/teams'
 import { SITE } from '../site'
 import { useAISettings, VoiceSettings } from '../ai/providers'
 import { allowPrivateTalk } from './talkSync'
@@ -162,7 +162,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                     <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 6, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
                     {status === 'online' ? t('{joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
                   </span>
-                  <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: SITE })}</span>
+                  <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url}，输入房间号', { url: SITE })}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -336,7 +336,7 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
-    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by })
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: w.kind === 'text' && w.text ? w.text : whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by })
   }
   return lines.sort((a, b) => a.at - b.at)
 }
@@ -507,7 +507,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
     [t('座位和角色'), players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter(Boolean)],
     [t('数字'), NUMBER_WORDS],
     [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
-    [t('不在场的角色'), playable.map((c) => c.name).filter((n) => n && !assigned.has(n))],
+    [t('不在场的角色'), absentNames(playable, assigned)],
     [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
   ] as [string, string[]][]).filter(([, g]) => g.length)
   const send = () => { if (text.trim() && sendText(seat, text.trim())) setText('') }
@@ -619,7 +619,7 @@ function PickRole({ seat, current, onPick, onClose }: { seat: number; current?: 
         display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 12, textAlign: 'left', minWidth: 0,
         border: `2.5px solid ${chosen ? 'var(--warningRed)' : mine ? 'var(--ink)' : 'transparent'}`, background: mine || chosen ? 'transparent' : 'var(--paper)', color: chosen ? 'var(--warningRed)' : 'var(--ink)',
       }}>
-        {c.imageURL ? <CachedImage url={c.imageURL} size={30} /> : <span style={{ width: 30, flexShrink: 0 }} />}
+        {c.imageURL ? <CachedImage url={c.imageURL} size={30} disc /> : <span style={{ width: 30, flexShrink: 0 }} />}
         <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
         {mine ? <span style={{ ...rounded(11, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('魔典上')}</span> : null}
       </button>
@@ -706,7 +706,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
               <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{t('{n}号', { n: i + 1 })}</span>
-              {r.imageURL ? <CachedImage url={r.imageURL} size={34} /> : <span style={{ width: 34, flexShrink: 0 }} />}
+              {r.imageURL ? <CachedImage url={r.imageURL} size={34} disc /> : <span style={{ width: 34, flexShrink: 0 }} />}
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, lineHeight: 1.2 }}>
                 <button
                   onClick={() => setChanging(i)}
@@ -963,7 +963,8 @@ function PrivateTalk() {
   const status = [
     talking?.length ? t('正在录：{seats}', { seats: talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
     queue > 0 ? t('还有 {n} 段等着转', { n: queue }) : '',
-    error === 'badKey' ? t('OpenAI 的 Key 不对，改好了接着转') : error === 'quota' ? t('今天的转文字额度用完了，明天再试') : '',
+    error === 'badKey' ? t('OpenAI 的 Key 不对，改好了接着转') : error === 'noMoney' ? t('OpenAI 账户的余额用完了，充值后接着转')
+      : error === 'quota' ? t('今天的转文字额度用完了，明天再试') : error === 'down' && queue > 0 ? t('暂时转不了，过一会儿自动再试') : '',
   ].filter(Boolean).join('，')
   return (
     <STSection title={t('私聊录音')}>

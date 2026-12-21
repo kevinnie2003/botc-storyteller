@@ -1,5 +1,6 @@
 // 夜晚唤醒顺序（纯函数）：说书人的夜晚顺序面板（panels/OrderView）和旁观的人看的（说书人这边排好发过去）都用这一份
-import type { Character, GameLogEntry, OrderInfo } from './types'
+import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
+import { isDeathTag } from './phasePrompts'
 import { demonInfo, minionInfo } from './builtins'
 
 /**
@@ -65,6 +66,8 @@ export function tonight(logs: GameLogEntry[]): { woken: Set<string>; died: Set<n
   for (const l of logs.slice(from)) {
     if (l.type === 2) woken.add(nightRowKey({ playerID: l.messager - 1, characterName: l.characterName }))
     if (l.type === 6 && l.playerNumbers?.[0]) died.add(l.playerNumbers[0] - 1)
+    // 点错了又点活、被救活的，不算今晚死的
+    if (l.type === 12) died.delete(l.messager - 1)
   }
   return { woken, died }
 }
@@ -89,6 +92,39 @@ export function restsWhenDead(ability: string, effects: string[]): boolean {
 export function wakesWhenDying(ability: string, effects: string[]): boolean {
   if (keepsAbility(effects)) return true
   return /你[^，。；：:,]{0,8}?(?:死亡|死去|死于|被杀)|即使.{0,6}死|\byou (?:die|are killed)\b|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 比较的是剧本里的字
+}
+
+/** 算今晚谁不用叫要看的：座位、标记、死活、今晚死了谁 */
+export interface NightTable {
+  seats: Character[]
+  states: Reminder[][]
+  alive: boolean[]
+  died: Set<number>
+}
+
+/** 今晚刚死的、挂上“死亡”标签等天亮再死的 */
+export const isDying = (id: number, { states, alive, died }: NightTable) => id >= 0 && (died.has(id) || (!!alive[id] && (states[id] ?? []).some(isDeathTag)))
+
+/** “下一个”跳过的：七人以下的局没有爪牙信息、恶魔信息；死了又没有死后能力的 */
+export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
+  if (r.playerID === -2 || r.playerID === -3) return table.seats.filter((c) => c.team !== 'traveler').length < 7
+  if (r.playerID < 0) return false
+  const ability = table.seats[r.playerID]?.ability ?? ''
+  const effects = (table.states[r.playerID] ?? []).map((x) => x.effect)
+  if (isDying(r.playerID, table)) return !wakesWhenDying(ability, effects)
+  return !table.alive[r.playerID] && restsWhenDead(ability, effects)
+}
+
+/**
+ * 天亮前还没叫的（2026-12-21，以前整个跳过也不提醒）：今晚该叫、在场、没叫过的。
+ * 今晚一个都没点过唤醒的不算，那样的说书人是自己记着叫的，不用这个面板
+ */
+export function notWoken(s: { playersAssignedCharacters: Character[]; playableCharacters: Character[]; playersStates: Reminder[][]; playersIsAlive: boolean[]; gameState: number; allLogs: GameLogEntry[] }): OrderInfo[] {
+  const { woken, died } = tonight(s.allLogs)
+  if (!woken.size || (s.gameState !== 1 && s.gameState !== 3)) return []
+  const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died }
+  return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1).night
+    .filter((r) => r.playerID > -4 && !woken.has(nightRowKey(r)) && !skipsTonight(r, table))
 }
 
 /** “下一个”是谁：正在叫的那行往后找；没有正在叫的，就从今晚叫过的最后一个往后。叫过的不再叫（回头点了前面的人也一样） */

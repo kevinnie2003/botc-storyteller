@@ -42,20 +42,21 @@ export function aiFillRoles(draft: Draft, keys: string[]): Promise<number | unde
     let filled = 0
     updateDraft(draft.id, (d) => ({
       ...d,
-      roles: d.roles.map((r) => {
+      // 一个一个往后排：前面刚补上的也算进去，不然几个角色的位置一样，之后拖不动
+      roles: d.roles.reduce<DraftRole[]>((now, r, i) => {
         const x = roles.some((o) => o.key === r.key) ? byName.get(r.name.trim()) : undefined
-        if (!x) return r
+        if (!x) return now
         filled++
         const next = { ...r }
-        if (x.firstNight === true && next.firstAt === null) next.firstAt = endOfNight(d.roles, true)
-        if (x.otherNight === true && next.otherAt === null) next.otherAt = endOfNight(d.roles, false)
+        if (x.firstNight === true && next.firstAt === null) next.firstAt = endOfNight(now, true)
+        if (x.otherNight === true && next.otherAt === null) next.otherAt = endOfNight(now, false)
         if (!next.firstNightReminder.trim()) next.firstNightReminder = str(x.firstNightReminder).trim()
         if (!next.otherNightReminder.trim()) next.otherNightReminder = str(x.otherNightReminder).trim()
         if (!next.reminders.length) next.reminders = strings(x.reminders).map((s) => s.trim()).filter(Boolean).slice(0, 8)
         if (!next.remindersGlobal.length) next.remindersGlobal = strings(x.remindersGlobal).map((s) => s.trim()).filter(Boolean).slice(0, 4)
         if (x.setup === true) next.setup = true
-        return next
-      }),
+        return now.map((o, k) => (k === i ? next : o))
+      }, d.roles),
     }))
     if (!filled) throw new AIError('badFormat', t('没有认出要补的角色，请再试一次'))
     return filled
@@ -115,7 +116,7 @@ export function aiDraw(draftId: string, target: string, prompt: string, logo: bo
       })
     } catch (e) {
       if (io.signal.aborted) throw e
-      throw new AIError('network', t('连不上 OpenAI，请检查网络'))
+      throw new AIError('network', t('连接 OpenAI 失败，请检查网络'))
     }
     const raw = await response.text()
     let json: unknown = null

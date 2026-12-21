@@ -77,6 +77,14 @@ export function withNewFabled(characters: Character[], allReminders: Reminder[])
   }
 }
 
+/** 夜晚顺序里的“所有爪牙”“恶魔”两行按现在的界面语言写。读剧本、读存档都要：builtins 里写的是中文 */
+export function translateInfoRows() {
+  minionInfo.characterName = t('所有爪牙')
+  minionInfo.reminder = t('如果有七名或更多玩家，唤醒所有爪牙：展示“他是恶魔”信息标记。指向恶魔。')
+  demonInfo.characterName = t('恶魔')
+  demonInfo.reminder = t('如果有七名或更多玩家，唤醒恶魔：展示“他们是你的爪牙”信息标记。指向所有爪牙。 展示“这些角色不在场”信息标记。展示三个不在场的善良角色。')
+}
+
 /** 善良、邪恶、爪牙、恶魔这几个说书人用的通用角色和标记，英文模式换成英文名字 */
 function translated<T extends Character | Reminder>(x: T): T {
   if ('name' in x) return { ...x, name: t(x.name), ability: t(x.ability) }
@@ -146,10 +154,7 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   let written: [number, number] = [0, 0]
   // 写在角色身上的相克（官方剧本工具的写法 jinxes: [{ id, reason }]），等角色都读完再对名字
   const roleJinxes: { from: string; id: string; reason: string }[] = []
-  minionInfo.characterName = t('所有爪牙')
-  minionInfo.reminder = t('如果有七名或更多玩家，唤醒所有爪牙：展示“他是恶魔”信息标记。指向恶魔。')
-  demonInfo.characterName = t('恶魔')
-  demonInfo.reminder = t('如果有七名或更多玩家，唤醒恶魔：展示“他们是你的爪牙”信息标记。指向所有爪牙。 展示“这些角色不在场”信息标记。展示三个不在场的善良角色。')
+  translateInfoRows()
 
   for (const item of playJSON) {
     const id = item.id

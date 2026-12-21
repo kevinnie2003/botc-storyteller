@@ -78,7 +78,7 @@ export function DraftEditor({ draft, zIndex, onBack, onPlay, onPublish }: {
   const overlays = (
     <>
       {picking !== null ? <RolePicker draft={draft} team={picking} zIndex={zIndex + 10} onClose={() => setPicking(null)} /> : null}
-      {editing ? <RoleEditor draft={draft} roleKey={editing} zIndex={zIndex + 20} onClose={() => setEditing(null)} /> : null}
+      {editing ? <RoleEditor key={editing} draft={draft} roleKey={editing} zIndex={zIndex + 20} onClose={() => setEditing(null)} /> : null}
     </>
   )
   if (wide) {

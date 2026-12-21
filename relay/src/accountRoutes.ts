@@ -13,13 +13,12 @@
 //   POST /me/google     {credential}                给用邮箱登录的账号绑定 Google
 //   POST /me/prefs      {hideStats?, privateStats?, avatar?}  隐藏或显示自己的战绩（战绩照样记）、给不给好友看、头像（null 是不用头像）
 //   GET  /me/friends                                好友列表（在哪个房间也在里面）
-//   POST /me/friends    {id}                        加好友（打开别人的好友链接），两边都加上
+//   POST /me/friends    {code}                      加好友（打开别人的好友链接，里面是随机码，不认账号编号），两边都加上
 //   POST /me/friends/<id>/remove                    删好友，两边都删
-//   GET  /me/friends/<id>/plays                     好友的战绩 {name, plays, hosted}（对方没公开的不给）
-//   GET  /me/friends/<id>/plays/<gameId>            好友战绩里一局的复盘
+//   GET  /me/friends/<id>/plays                     好友的战绩 {name, plays, hosted}（对方没公开的不给；不带同桌是谁、房间号，也不能看某一局的复盘）
 //   POST /me/friends/<id>/invite                    邀请好友进我现在在的房间：推送到他账号上存着的设备 {sent: 推到了几台}
 //   POST /me/push       {sub}                       存下这台设备的推送订阅（玩家页开了通知、登录着时），好友邀请时推给它
-//   GET  /me/users/<id>                             好友链接打开时显示是谁 {name}
+//   GET  /me/friend-code/<code>                     好友链接打开时显示是谁 {name, self?}
 //   POST /me/delete                                 删除账号和全部数据（上传到剧本库的剧本也删）
 //   GET/POST /me/library、DELETE /me/library/<id>    剧本库里我上传的（library.ts）
 //   GET/POST /me/favorites {changes: [[编号, 是否收藏]]}  剧本库里收藏的 {ids}，新的在前
@@ -118,6 +117,16 @@ async function withMateNames(accounts: DurableObjectStub<Accounts>, plays: PlayR
   const people = await accounts.profiles(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
   return plays.map((p) => (p.mates ? { ...p, mates: p.mates.map((m) => ({ ...m, ...people[m.id] })) } : p))
 }
+
+/** 给好友看的战绩：同桌换成“第几个人”，只够算“和几个人玩过”这类成就，看不出是谁；房间号也不带 */
+function hideMates(plays: PlayRecord[]): PlayRecord[] {
+  const nth = new Map<string, string>()
+  const alias = (id: string) => { if (!nth.has(id)) nth.set(id, String(nth.size + 1)); return nth.get(id)! }
+  return plays.map((p) => ({ ...p, roomCode: '', ...(p.mates ? { mates: p.mates.map((m) => ({ id: alias(m.id), name: '', evil: m.evil })) } : {}) }))
+}
+
+const OLD_LINK = '这个好友链接已经不能用了，请对方重新发一个'
+const friendByCode = async (accounts: DurableObjectStub<Accounts>, code: unknown) => (typeof code === 'string' && /^[a-z0-9]{12}$/.test(code) ? await accounts.userByFriendCode(code) : null)
 
 /** 发一封验证码，返回编号（验证时带上） */
 async function startCode(request: Request, env: Env, accounts: DurableObjectStub<Accounts>, b: Record<string, string>, userId?: string): Promise<Response> {
@@ -219,17 +228,16 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     }
     return json({ error: 'not found' }, 404)
   }
-  if (parts[1] === 'users' && parts.length === 3 && method === 'GET') {
-    const id = decodeURIComponent(parts[2])
-    const name = id.length <= 80 ? await accounts.userName(id) : null
-    return name ? json({ id, name }) : json({ error: '找不到这个账号' }, 404)
+  if (parts[1] === 'friend-code' && parts.length === 3 && method === 'GET') {
+    const who = await friendByCode(accounts, decodeURIComponent(parts[2]))
+    return who ? json({ name: who.name, ...(who.id === user.id ? { self: true } : {}) }) : json({ error: OLD_LINK }, 404)
   }
   if (parts[1] === 'friends') {
     if (parts.length === 2 && method === 'GET') return json(await accounts.friends(user.id))
     if (parts.length === 2 && method === 'POST') {
-      const b = (await body<{ id?: unknown }>(request)) ?? {}
-      const id = typeof b.id === 'string' && b.id.length <= 80 ? b.id : ''
-      return reply(id ? await accounts.addFriend(user.id, id) : { error: '格式不对' })
+      const b = (await body<{ code?: unknown }>(request)) ?? {}
+      const who = await friendByCode(accounts, b.code)
+      return reply(who ? await accounts.addFriend(user.id, who.id) : { error: OLD_LINK })
     }
     // 好友申请：以前别人在社区里点我的名字发的（社区删了，没处理的还能同意、忽略）
     if (parts[2] === 'requests') {
@@ -262,18 +270,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       await accounts.removeFriend(user.id, fid)
       return json({ ok: true })
     }
-    if (parts[3] === 'plays' && method === 'GET') {
+    if (parts.length === 4 && parts[3] === 'plays' && method === 'GET') {
       const access = await accounts.friendAccess(user.id, fid)
       if ('error' in access) return json(access, 403)
       const theirs = env.USERDATA.get(env.USERDATA.idFromName(fid))
-      if (parts.length === 5) {
-        const gid = decodeURIComponent(parts[4])
-        const d = gid.length <= 80 ? await theirs.playDetail(gid) : null
-        return d !== null ? new Response(d, { headers }) : json({ error: '这一局没有存复盘' }, 404)
-      }
-      if (parts.length !== 4) return json({ error: 'not found' }, 404)
-      const [plays, hosted] = await Promise.all([withMateNames(accounts, await theirs.plays()), theirs.hosted()])
-      return json({ name: access.name, plays, hosted })
+      const [plays, hosted] = await Promise.all([theirs.plays(), theirs.hosted()])
+      return json({ name: access.name, plays: hideMates(plays), hosted })
     }
     return json({ error: 'not found' }, 404)
   }
@@ -332,7 +334,11 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       if (!b || typeof b.savedAt !== 'number' || typeof b.data !== 'string') return json({ error: '格式不对' }, 400)
       return reply(await data.putGame(id, b.savedAt, b.data))
     }
-    if (method === 'DELETE') { await data.deleteGame(id); return json({ ok: true }) }
+    if (method === 'DELETE') {
+      // at：在那台设备上删的时刻（没网时删的，联网后才补上）。旧版网页不带
+      const at = Number(new URL(request.url).searchParams.get('at'))
+      return json({ ok: true, deleted: await data.deleteGame(id, Number.isFinite(at) && at > 0 ? at : undefined) })
+    }
   }
   if (parts[1] === 'recaps' && validID(id)) {
     if (method === 'GET') {

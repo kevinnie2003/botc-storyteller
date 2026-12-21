@@ -17,6 +17,7 @@ import { VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
 import { phaseLabel, phaseText } from '../game/phase'
 import { openWhisperList, useHost } from '../net/host'
+import { OfflineBar } from '../online/OfflineBar'
 import { t } from '../i18n'
 
 const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 18 }
@@ -133,6 +134,7 @@ export function BigTown({ onExit, safeTop, safeBottom }: { onExit: () => void; s
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: `${safeTop}px 12px ${safeBottom}px` }}>
       <TopBar onExit={onExit} />
+      <OfflineBar />
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 12 }}>
         <div className="scroll-hidden" style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -4,6 +4,8 @@ import { create } from 'zustand'
 import { createStore, del, entries, set } from 'idb-keyval'
 import { fetchRoleCatalog } from '../net/library'
 import type { RoleCatalog } from '../game/roleCatalog'
+import { showAlert } from '../ui/Alert'
+import { t } from '../i18n'
 import { newDraft, type Draft } from './draft'
 
 const db = createStore('storyteller-maker', 'drafts')
@@ -26,17 +28,40 @@ export async function loadDrafts() {
 }
 
 const timers = new Map<string, number>()
-function persist(d: Draft) {
-  window.clearTimeout(timers.get(d.id))
-  timers.set(d.id, window.setTimeout(() => { timers.delete(d.id); void set(d.id, d, db).catch(() => {}) }, 400))
+/** 没存上的（多半是这台设备的存储满了）。提醒过一次就不再弹，存上了以后再出错才重新提醒 */
+const failed = new Set<string>()
+
+async function write(d: Draft): Promise<boolean> {
+  try {
+    await set(d.id, d, db)
+    failed.delete(d.id)
+    return true
+  } catch {
+    const told = failed.size > 0
+    failed.add(d.id)
+    if (!told) {
+      showAlert({
+        title: t('草稿没有存上'),
+        message: t('这台设备的存储可能满了，关掉网页后刚才的改动会丢。请先点“存成剧本 JSON”留一份。'),
+        buttons: [{ label: t('好') }],
+      })
+    }
+    return false
+  }
 }
 
-/** 还没存的马上存好：要离开这一页时调用（去魔典开局、关掉网页） */
-export async function flushDrafts() {
-  const ids = [...timers.keys()]
+function persist(d: Draft) {
+  window.clearTimeout(timers.get(d.id))
+  timers.set(d.id, window.setTimeout(() => { timers.delete(d.id); void write(d) }, 400))
+}
+
+/** 还没存的马上存好：要离开这一页时调用（去魔典开局、关掉网页）。有没存上的返回 false */
+export async function flushDrafts(): Promise<boolean> {
+  const ids = [...new Set([...timers.keys(), ...failed])]
   for (const id of ids) window.clearTimeout(timers.get(id))
   timers.clear()
-  await Promise.all(useMaker.getState().drafts.filter((d) => ids.includes(d.id)).map((d) => set(d.id, d, db).catch(() => {})))
+  const saved = await Promise.all(useMaker.getState().drafts.filter((d) => ids.includes(d.id)).map(write))
+  return saved.every(Boolean)
 }
 
 /** 新建一份，返回编号 */
@@ -62,6 +87,7 @@ export function updateDraft(id: string, change: (d: Draft) => Draft) {
 export function removeDraft(id: string) {
   window.clearTimeout(timers.get(id))
   timers.delete(id)
+  failed.delete(id)
   useMaker.setState((s) => ({ drafts: s.drafts.filter((d) => d.id !== id) }))
   void del(id, db).catch(() => {})
 }

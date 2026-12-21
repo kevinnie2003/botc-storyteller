@@ -70,4 +70,5 @@ export default {
   "游戏已经结束了": "The game is already over",
   "这段录音是空的或太大，没收到": "This recording was empty or too large and was not received.",
   "传得太快了": "Uploading too fast",
+  "这个好友链接已经不能用了，请对方重新发一个": "This friend link no longer works. Ask them for a new one.",
 } satisfies Record<string, string>

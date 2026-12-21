@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
-  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup
+  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
@@ -158,6 +158,12 @@ const MAX_TALK_AUDIO = 1_800_000
 const TALK_GAP_MS = 8_000
 /** 发给旁观的人的公聊文字最多存几段 */
 const MAX_TALK_LINES = 3000
+/** 一段没转成（太忙、连不上）隔几秒再试：试完这几次还不行就放弃、告诉说书人；认不出格式的只再试一次 */
+const TALK_RETRY_S = [10, 30, 60, 120, 300, 300, 300, 300]
+/** 第几次没转成时告诉说书人“暂时转不了，录音先存着” */
+const TALK_TELL_AT = 3
+/** 结束游戏以后这么久还收录音：手上最后那段是结束以后才传上来的 */
+const TALK_LATE_MS = 5 * 60_000
 /** 转好了、说书人还没收下的私聊最多留几段 */
 const MAX_TALK_DONE = 600
 
@@ -290,7 +296,7 @@ export default {
       // 录音（说书人录的公聊 online/recorder.ts 带说书人口令，玩家录的私聊 player/talkRecorder.ts 带座位口令）：POST 一段，中转统一转
       if (parts[2] === 'talk' && request.method === 'POST') {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-        const body = await request.json().catch(() => ({})) as { audio?: unknown; type?: unknown; seconds?: unknown }
+        const body = await request.json().catch(() => ({})) as { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown }
         const res = await stub.putTalk(token, body)
         return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '你没有坐在这个房间里' ? 403 : res === '传得太快了' || res.startsWith('还有很多') || res.startsWith('今天的转文字额度') ? 429 : 400)
       }
@@ -385,6 +391,8 @@ interface RoomData {
   rating?: Record<string, boolean>
   /** 说书人公布了赞踩，不能再改 */
   ratingClosed?: boolean
+  /** 公布那一刻的赞踩数：之后有人离座、被移出也不变（2026-12-21 以前按还坐着的人现数，走一个少一个） */
+  ratingResult?: { up: number; down: number }
   /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 1 小时，2026-12-18 用户要的） */
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
@@ -427,6 +435,10 @@ interface RoomData {
   talkKey?: boolean
   /** 正在录私聊的座位（只给说书人看） */
   talking?: number[]
+  /** 有录音没转成，到这个时刻再试（闹钟叫醒） */
+  talkRetryAt?: number
+  /** 结束后收录音收到什么时候 */
+  talkUntil?: number
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
@@ -491,7 +503,7 @@ export class Room extends DurableObject<Env> {
     const d = this.data
     if (d.ended && !d.revealAt && !(d.mvp?.result && d.ratingClosed)) d.revealAt = Date.now() + REVEAL_MS
     await this.ctx.storage.put('room', this.data)
-    await this.ctx.storage.setAlarm(Math.min(this.data.updatedAt + EXPIRE_MS, this.data.revealAt ?? Infinity))
+    await this.ctx.storage.setAlarm(Math.min(this.data.updatedAt + EXPIRE_MS, this.data.revealAt ?? Infinity, this.data.talkRetryAt ?? Infinity))
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -657,6 +669,7 @@ export class Room extends DurableObject<Env> {
       data.endSeats = { key, seats: this.withLeavers(data) }
       delete data.leavers
       data.revealAt = Date.now() + REVEAL_MS
+      data.talkUntil = Date.now() + TALK_LATE_MS
     }
     const results = Array.from({ length: data.endSeats.seats.length }, (_, i) => !!final.results?.[i])
     // 同一次结束说书人又传了一次但没带 AI 复盘：玩家代替生成的那份留着（说书人自己生成了就用说书人的）
@@ -860,7 +873,8 @@ export class Room extends DurableObject<Env> {
     const data = await this.load()
     if (data && Date.now() - data.updatedAt < EXPIRE_MS) {
       if (data.revealAt && Date.now() >= data.revealAt) await this.autoReveal(data)
-      // 重新定闹钟：下一次自动公布，或者房间过期
+      if (data.talkRetryAt && Date.now() >= data.talkRetryAt) { delete data.talkRetryAt; this.kickTalk() }
+      // 重新定闹钟：下一次自动公布、再试没转成的录音，或者房间过期
       await this.save(false)
       return
     }
@@ -903,7 +917,6 @@ export class Room extends DurableObject<Env> {
       if (w.role === 'spectator') watching.add(w.id)
     }
     const achievements = data.achievements ?? {}
-    const rated = this.ratings(data)
     return {
       code: data.code,
       ...(data.icons ? { icons: data.icons } : {}),
@@ -915,7 +928,8 @@ export class Room extends DurableObject<Env> {
       ended: data.ended ? {
         ...data.ended, mvp: this.mvpInfo(data),
         achievements: data.seats.map((s) => mergeNotes(peopleOf(s).map((p) => achievements[p.token!]))),
-        rating: { up: rated.filter((x) => x).length, down: rated.filter((x) => !x).length },
+        rating: data.ratingResult ?? this.countRatings(data),
+        ...(data.endSeats ? { names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) : '')) } : {}),
         ...(data.ratingClosed ? { ratingClosed: true } : {}),
       } : null,
       timer: data.timer ?? null,
@@ -946,22 +960,66 @@ export class Room extends DurableObject<Env> {
     return (token) => !set || set.has(token)
   }
 
-  /** 打了这局、还坐着的人给说书人的赞（true）、踩（false） */
-  private ratings(data: RoomData): boolean[] {
-    const played = this.playedEnd(data)
-    return data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && data.rating?.[s.token] !== undefined ? [data.rating[s.token]] : []))
+  /**
+   * 能投 MVP、能给说书人评的人的口令：结束时坐着的。评过、投过以后自己离座的照样算（2026-12-21，以前走一个少一个），
+   * 被说书人移出的不算（dropVotes 把他的票删掉）。以前的房间没有结束名单，按还坐着的人
+   */
+  private voters(data: RoomData): string[] {
+    return (data.endSeats?.seats ?? data.seats).flatMap(peopleOf).flatMap((s) => (s.token ? [s.token] : []))
   }
 
+  private dropVotes(data: RoomData, s: SeatData | undefined) {
+    for (const p of peopleOf(s)) {
+      if (!p.token) continue
+      if (data.rating) delete data.rating[p.token]
+      if (data.mvp && !data.mvp.result) delete data.mvp.votes[p.token]
+    }
+  }
+
+  /** 给说书人的赞（true）、踩（false） */
+  private ratings(data: RoomData): boolean[] {
+    return this.voters(data).flatMap((t) => (data.rating?.[t] !== undefined ? [data.rating[t]] : []))
+  }
+
+  private countRatings(data: RoomData): { up: number; down: number } {
+    const rated = this.ratings(data)
+    return { up: rated.filter((x) => x).length, down: rated.filter((x) => !x).length }
+  }
+
+  /** 公布赞踩，数字就定下来了 */
+  private closeRating(data: RoomData) {
+    if (data.ratingClosed) return
+    data.ratingClosed = true
+    data.ratingResult = this.countRatings(data)
+  }
+
+  /** 还坐着的人都给说书人评过了（都走了的话，有人评过就算） */
+  private allRated(data: RoomData): boolean {
+    return this.ratings(data).length > 0 && this.seatedPlayers(data).every((s) => data.rating?.[s.token!] !== undefined)
+  }
+  private allVoted(data: RoomData): boolean {
+    return this.mvpVotes(data).length > 0 && this.seatedPlayers(data).every((s) => data.mvp?.votes[s.token!] !== undefined)
+  }
+
+  /** 有人离座、被移出之后：剩下的人要是都评完了、投完了就公布（2026-12-21，以前没投的人走了会一直停在“都投完了”，要等说书人点） */
+  private async settleAfterLeave(data: RoomData) {
+    if (!data.ended) return
+    if (this.allRated(data)) this.closeRating(data)
+    if (!data.mvp?.result && this.allVoted(data)) await this.revealMvp(data)
+  }
+
+  /** 投给了哪些座位 */
   private mvpVotes(data: RoomData): number[] {
     const votes = data.mvp?.votes ?? {}
-    const played = this.playedEnd(data)
-    return data.seats.flatMap(peopleOf).flatMap((s) => (s.token && played(s.token) && votes[s.token] !== undefined ? [votes[s.token]] : []))
+    return this.voters(data).flatMap((t) => (votes[t] !== undefined ? [votes[t]] : []))
   }
 
   private mvpInfo(data: RoomData): MvpInfo {
     const result = data.mvp?.result
     const played = this.playedEnd(data)
-    const total = this.seatedPlayers(data).length
+    // 还坐着的人，加上投完走了的
+    const seated = new Set(this.seatedPlayers(data).map((s) => s.token!))
+    const total = seated.size + this.voters(data).filter((t) => !seated.has(t) && data.mvp?.votes[t] !== undefined).length
     if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: result.winners }
     return { voted: this.mvpVotes(data).length, total }
   }
@@ -973,7 +1031,7 @@ export class Room extends DurableObject<Env> {
   private async autoReveal(data: RoomData) {
     delete data.revealAt
     if (!data.ended) return
-    data.ratingClosed = true
+    this.closeRating(data)
     if (data.mvp?.result) { await this.save(false); this.broadcastRoom(data) }
     else await this.revealMvp(data, false)
   }
@@ -988,10 +1046,7 @@ export class Room extends DurableObject<Env> {
     data.mvpDetail = true
     await this.save(active)
     this.broadcastRoom(data)
-    const raw = await this.ctx.storage.get<string>('final')
-    if (raw && data.ended) {
-      try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
-    }
+    await this.recordAgain(data)
   }
 
   /** 以前公布的评选结果没存进战绩里的复盘：房间还在的话补记一次（同桌登录了的人的战绩里点开这局就能看到谁当选、各几票） */
@@ -999,9 +1054,7 @@ export class Room extends DurableObject<Env> {
     if (!data.ended || !data.mvp?.result || data.mvpDetail) return
     data.mvpDetail = true
     await this.save(false)
-    const raw = await this.ctx.storage.get<string>('final')
-    if (!raw) return
-    try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
+    await this.recordAgain(data)
   }
 
   private broadcastRoom(data: RoomData, except?: WebSocket) {
@@ -1095,7 +1148,7 @@ export class Room extends DurableObject<Env> {
 
   // ——— 录音转文字（说书人录的公聊、玩家录的私聊，都传到这里统一转）———
   // 说书人关了网页也照样转（2026-12-21 用户要的）。存储：talkIndex 等着转的编号，talk:<id> 录音，talkText 这一局转好的全部文字，
-  // talkDone 说书人那台手机还没收下的，talkSetup 说书人给的 Key 和提示（不发给任何人），talkBadKey Key 不对、停着等换 Key，talkQuota 免费额度用完的那天（UTC）
+  // talkDone 说书人那台手机还没收下的，talkSetup 说书人给的 Key 和提示（不发给任何人），talkBadKey Key 不对或余额用完、停着等换 Key，talkWait 没转成的试了几次、什么时候再试，talkQuota 免费额度用完的那天（UTC）
 
   private async talkIndex(): Promise<string[]> {
     return (await this.ctx.storage.get<string[]>('talkIndex')) ?? []
@@ -1112,7 +1165,8 @@ export class Room extends DurableObject<Env> {
     this.send(ws, { type: 'talkQueue', n: (await this.talkIndex()).length })
     const done = (await this.ctx.storage.get<TalkDone[]>('talkDone')) ?? []
     if (done.length) this.send(ws, { type: 'talkDone', lines: done })
-    if (await this.ctx.storage.get('talkBadKey')) this.send(ws, { type: 'talkError', code: 'badKey' })
+    const stuck = await this.ctx.storage.get<true | 'noMoney'>('talkBadKey')
+    if (stuck) this.send(ws, { type: 'talkError', code: stuck === 'noMoney' ? 'noMoney' : 'badKey' })
   }
 
   /** 看得到转好的文字的人：旁观的人一直看得到（私聊也是），玩家结束后看得到 */
@@ -1131,8 +1185,11 @@ export class Room extends DurableObject<Env> {
     return (await this.ctx.storage.get<string>('talkQuota')) === new Date().toISOString().slice(0, 10)
   }
 
-  /** 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回 ok */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown }): Promise<string> {
+  /**
+   * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回 ok。
+   * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
+   */
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown }): Promise<string> {
     const data = await this.load()
     if (!data) return '没有这个房间'
     const host = !!token && token === data.hostToken
@@ -1145,7 +1202,7 @@ export class Room extends DurableObject<Env> {
     }
     if (!host && seat < 0) return '你没有坐在这个房间里'
     if (!host && !data.privateTalk) return '说书人没有开私聊录音'
-    if (data.ended) return '游戏已经结束了'
+    if (data.ended && Date.now() > (data.talkUntil ?? 0)) return '游戏已经结束了'
     if (!data.talkKey && await this.quotaGone()) return '今天的转文字额度用完了，明天再试'
     const audio = typeof body.audio === 'string' ? body.audio : ''
     if (!audio || audio.length > MAX_TALK_AUDIO) return '这段录音是空的或太大，没收到'
@@ -1156,8 +1213,9 @@ export class Room extends DurableObject<Env> {
     this.talkAt.set(token, now)
     const seconds = Math.max(1, Math.min(120, Number(body.seconds) || 30))
     const id = crypto.randomUUID().slice(0, 8)
+    const ago = Math.max(seconds * 1000, Math.min(15 * 60_000, Number(body.ago) || 0))
     const chunk: TalkChunk = {
-      id, seat, name: name.slice(0, 40), at: now - seconds * 1000, phase: data.phase, seconds,
+      id, seat, name: name.slice(0, 40), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
       type: typeof body.type === 'string' ? body.type.slice(0, 60) : 'audio/webm', audio,
     }
     await this.ctx.storage.put(`talk:${id}`, chunk)
@@ -1168,54 +1226,82 @@ export class Room extends DurableObject<Env> {
   }
 
   private talkRunning: Promise<void> | null = null
+  /** 正在转的时候又来了新的：转完再看一遍，免得正好卡在收尾时漏掉 */
+  private talkAgain = false
 
   /** 开始转等着的录音（已经在转就不重复开） */
   private kickTalk() {
-    if (this.talkRunning) return
-    this.talkRunning = this.runTalk().catch((e) => console.error('runTalk', String(e))).finally(() => { this.talkRunning = null })
+    if (this.talkRunning) { this.talkAgain = true; return }
+    this.talkRunning = this.runTalk().catch((e) => console.error('runTalk', String(e))).finally(() => {
+      this.talkRunning = null
+      if (this.talkAgain) { this.talkAgain = false; this.kickTalk() }
+    })
     this.ctx.waitUntil(this.talkRunning)
   }
 
   /** 告诉说书人转不了 */
-  private talkError(code: 'badKey' | 'quota') {
+  private talkError(code: TalkErrorCode) {
     for (const ws of this.sockets()) if (this.who(ws).role === 'host') this.send(ws, { type: 'talkError', code })
   }
 
   /**
    * 一段一段转：有说书人的 Key 用 GPT，没有用免费额度（Whisper）。转好的存进 talkText、talkDone，发给说书人、旁观的人（结束后还有玩家）。
-   * Key 不对停下等换；免费额度用完扔掉剩下的；别的错一段最多试 3 次
+   * Key 不对、余额用完停下等换；免费额度用完扔掉剩下的；别的错这一段先放着、隔一会儿自己再试（TALK_RETRY_S），后面的接着转，不堵着
    */
   private async runTalk() {
+    let added = false
     for (;;) {
-      const id = (await this.talkIndex())[0]
-      if (!id) return
+      const wait = (await this.ctx.storage.get<Record<string, { tries: number; at: number }>>('talkWait')) ?? {}
+      const id = (await this.talkIndex()).find((x) => (wait[x]?.at ?? 0) <= Date.now())
+      if (!id) break
       const setup = (await this.ctx.storage.get<TalkSetup>('talkSetup')) ?? { languages: ['zh'], keywords: [], prompt: '' }
       if (setup.key && await this.ctx.storage.get('talkBadKey')) return
       const chunk = await this.ctx.storage.get<TalkChunk>(`talk:${id}`)
       if (!chunk) { await this.dropChunk(id); continue }
       const out = setup.key
         ? await gptTranscribe(this.env, { ...setup, key: setup.key }, chunk.audio, chunk.type, chunk.seconds)
-        : await whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.seconds)
+        : await whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
       // 转的时候新的一局了（录音被清掉了），结果不要
       if (!(await this.talkIndex()).includes(id)) continue
       if ('text' in out) {
         const text = cleanTranscript(out.text).slice(0, 4000)
+        if (text) added = true
         if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name } } : {}) })
         await this.dropChunk(id)
-      } else if (out.error === 'badKey') {
-        await this.ctx.storage.put('talkBadKey', true)
-        this.talkError('badKey')
+      } else if (out.error === 'badKey' || out.error === 'noMoney') {
+        await this.ctx.storage.put('talkBadKey', out.error === 'badKey' ? true : 'noMoney')
+        this.talkError(out.error)
         return
       } else if (out.error === 'quota') {
         await this.ctx.storage.put('talkQuota', new Date().toISOString().slice(0, 10))
         this.talkError('quota')
         await this.dropChunk(id)
       } else {
-        const tries = (chunk.tries ?? 0) + 1
-        if (tries >= 3) await this.dropChunk(id)
-        else { await this.ctx.storage.put(`talk:${id}`, { ...chunk, tries }); return }
+        const tries = (wait[id]?.tries ?? 0) + 1
+        if (tries > (out.error === 'format' ? 1 : TALK_RETRY_S.length)) {
+          await this.dropChunk(id)
+          this.talkError('lost')
+        } else {
+          await this.ctx.storage.put('talkWait', { ...wait, [id]: { tries, at: Date.now() + TALK_RETRY_S[tries - 1] * 1000 } })
+          if (tries === TALK_TELL_AT) this.talkError('down')
+        }
       }
     }
+    const data = await this.load()
+    if (!data) return
+    // 还有放着没转成的：定好闹钟再试
+    const wait = (await this.ctx.storage.get<Record<string, { tries: number; at: number }>>('talkWait')) ?? {}
+    const next = Math.min(...(await this.talkIndex()).map((x) => wait[x]?.at ?? Infinity))
+    if (Number.isFinite(next)) { data.talkRetryAt = next; await this.save(false) }
+    // 结束以后才转好的：战绩里存的复盘也补上
+    if (added && data.ended) await this.recordAgain(data)
+  }
+
+  /** 按存下的复盘把战绩再记一遍（公布了 MVP、结束后才转好的录音） */
+  private async recordAgain(data: RoomData) {
+    const raw = await this.ctx.storage.get<string>('final')
+    if (!raw || !data.ended) return
+    try { await this.recordPlays(data, JSON.parse(raw) as FinalInfo, data.ended.results) } catch { /* 复盘坏了就不记 */ }
   }
 
   /** 转好一段：存起来，发给说书人（等他收下）、旁观的人、结束后的玩家 */
@@ -1236,6 +1322,8 @@ export class Room extends DurableObject<Env> {
   private async setTalk(data: RoomData, raw: unknown) {
     const setup = cleanSetup(raw)
     if (!setup) return
+    // 换了 Key、换了用谁转：放着等的马上再试
+    if ((await this.ctx.storage.get<TalkSetup>('talkSetup'))?.key !== setup.key) await this.ctx.storage.delete('talkWait')
     await this.ctx.storage.put('talkSetup', setup)
     await this.ctx.storage.delete(['talkBadKey', 'talkGPT'])
     if (!!setup.key !== !!data.talkKey) {
@@ -1251,6 +1339,8 @@ export class Room extends DurableObject<Env> {
   private async dropChunk(id: string) {
     await this.ctx.storage.delete(`talk:${id}`)
     await this.ctx.storage.put('talkIndex', (await this.talkIndex()).filter((x) => x !== id))
+    const wait = await this.ctx.storage.get<Record<string, unknown>>('talkWait')
+    if (wait?.[id]) { const { [id]: _, ...rest } = wait; await this.ctx.storage.put('talkWait', rest) }
     await this.pushTalkQueue()
   }
 
@@ -1258,7 +1348,7 @@ export class Room extends DurableObject<Env> {
   private async clearTalk() {
     const index = await this.talkIndex()
     if (index.length) await this.ctx.storage.delete(index.map((id) => `talk:${id}`))
-    await this.ctx.storage.delete(['talkIndex', 'talkText', 'talkDone'])
+    await this.ctx.storage.delete(['talkIndex', 'talkText', 'talkDone', 'talkWait'])
   }
 
   /** 旁观聊天室变了：发给说书人和旁观的人 */
@@ -1401,6 +1491,7 @@ export class Room extends DurableObject<Env> {
     this.noteLeaver(data, seat, me)
     this.removePerson(data, seat, token)
     if (data.seats[seat].token === null) this.dropAsks(data, seat)
+    await this.settleAfterLeave(data)
     await this.presence(me?.userId, data.code, null)
     await this.save(false)
   }
@@ -1488,6 +1579,7 @@ export class Room extends DurableObject<Env> {
     delete data.achievements
     delete data.rating
     delete data.ratingClosed
+    delete data.ratingResult
     delete data.revealAt
     delete data.nextRoom
     data.groups = []
@@ -1836,8 +1928,7 @@ export class Room extends DurableObject<Env> {
         data.mvp = { votes }
         this.send(ws, { type: 'mvpPick', seat: pick })
         // 打了这局、还坐着的人都投了就公布
-        const total = this.seatedPlayers(data).length
-        if (total > 0 && this.mvpVotes(data).length >= total) { await this.revealMvp(data); return }
+        if (this.allVoted(data)) { await this.revealMvp(data); return }
         await this.save()
         this.broadcastRoom(data)
         return
@@ -1851,7 +1942,7 @@ export class Room extends DurableObject<Env> {
 
       case 'ratingReveal': {
         if (who.role !== 'host' || !data.ended || data.ratingClosed) return
-        data.ratingClosed = true
+        this.closeRating(data)
         await this.save()
         this.broadcastRoom(data)
         return
@@ -1868,8 +1959,7 @@ export class Room extends DurableObject<Env> {
         rating[token] = !!msg.up
         data.rating = rating
         // 打了这局、还坐着的人都评了就自动公布（和 MVP 一样；评了不能改，结果不会再变）
-        const seated = this.seatedPlayers(data)
-        if (seated.length > 0 && seated.every((s) => rating[s.token!] !== undefined)) data.ratingClosed = true
+        if (this.allRated(data)) this.closeRating(data)
         await this.save()
         this.send(ws, { type: 'ratePick', up: rating[token] })
         this.broadcastRoom(data)
@@ -2100,8 +2190,9 @@ export class Room extends DurableObject<Env> {
         this.noteLeaver(data, who.seat, me)
         this.removePerson(data, who.seat, me?.token ?? null)
         if (data.seats[who.seat]?.token === null) { this.dropAsks(data, who.seat); this.dropTalking(data, who.seat) }
-        await this.save()
         ws.serializeAttachment({ role: 'guest' } satisfies Who)
+        await this.settleAfterLeave(data)
+        await this.save()
         this.broadcastRoom(data)
         this.pushGroupAsks(data)
         return
@@ -2273,9 +2364,11 @@ export class Room extends DurableObject<Env> {
         if (!(seat >= 0 && seat < data.seats.length)) return
         this.unseat(seat)
         for (const p of peopleOf(data.seats[seat])) await this.presence(p.userId, data.code, null)
+        this.dropVotes(data, data.seats[seat])
         data.seats[seat] = { token: null, name: '' }
         this.dropAsks(data, seat)
         this.dropTalking(data, seat)
+        await this.settleAfterLeave(data)
         await this.save()
         this.broadcastRoom(data)
         this.pushGroupAsks(data)

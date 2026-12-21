@@ -30,6 +30,16 @@ describe('被处决', () => {
     expect(kinds.get(first.id)).toBe('被处决')
     expect(kinds.get(second.id)).toBe('被处决')
   })
+  it('流放的票不和处决的票比：流放没过、票数更高，3 票被处决的照样算；流放了也不影响后面的处决', () => {
+    const exile = (from: number, to: number) => ({ ...log(4, from, [from, to]), exile: true }) as GameLogEntry
+    const a = log(6, 3, [3])
+    const failed = deathKinds([log(9), log(10), exile(1, 7), log(5, 1, [1, 2, 4, 5], ['a', 'b', 'c', 'd']), log(4, 1, [1, 3]), log(5, 1, [1, 2, 4], ['a', 'b', 'c']), a])
+    expect(failed.get(a.id)).toBe('被处决')
+    const b = log(6, 3, [3]), out = log(6, 7, [7])
+    const passed = deathKinds([log(9), log(10), log(4, 1, [1, 3]), log(5, 1, [1, 2, 4], ['a', 'b', 'c']), exile(1, 7), log(5, 1, [1, 2, 4, 5], ['a', 'b', 'c', 'd']), out, b])
+    expect(passed.get(out.id)).toBe('被流放')
+    expect(passed.get(b.id)).toBe('被处决')
+  })
   it('executionOf：平票的都算得票最多，0 票不算', () => {
     const today = [{ nominee: 3, votes: 4 }, { nominee: 5, votes: 4 }, { nominee: 6, votes: 0 }]
     expect(executionOf(today, 0, 5)?.nominee).toBe(5)

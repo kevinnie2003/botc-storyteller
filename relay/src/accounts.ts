@@ -99,10 +99,15 @@ export async function gunzip(buf: ArrayBuffer): Promise<string> {
 }
 
 // pass、recovery 两列是以前用户名加密码登录时留下的（表结构改不了），现在都是空的；name_key 现在存用户 id
-type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null; email?: string | null }
+type UserRow = { id: string; name: string; name_key: string; google_sub: string | null; created_at: number; hide_stats?: number | null; private_stats?: number | null; avatar?: string | null; email?: string | null; friend_code?: string | null }
 /** 只给本人看（登录、/me 的返回），别人看到的在 friends、profiles 里另外挑字段 */
-const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}), ...(r.email ? { email: r.email } : {}), ...(r.google_sub ? { google: true } : {}) })
-const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar, users.email'
+const toUser = (r: UserRow): AccountUser => ({ id: r.id, username: r.name, createdAt: r.created_at, ...(r.hide_stats ? { hideStats: true } : {}), ...(r.private_stats ? { privateStats: true } : {}), ...(r.avatar ? { avatar: r.avatar } : {}), ...(r.email ? { email: r.email } : {}), ...(r.google_sub ? { google: true } : {}), ...(r.friend_code ? { friendCode: r.friend_code } : {}) })
+const USER_COLS = 'users.id, users.name, users.name_key, users.google_sub, users.created_at, users.hide_stats, users.private_stats, users.avatar, users.email, users.friend_code'
+/** 好友链接里的随机码：和账号编号无关（同桌、好友的编号会出现在战绩里，拿编号就能加的话，不用对方给链接也能加，2026-12-21） */
+function newFriendCode(): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789'
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => chars[b % chars.length]).join('')
+}
 /** 头像是网页里那批默认头像的编号（account/avatars.tsx），这里只看格式 */
 const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
 
@@ -160,6 +165,10 @@ export class Accounts extends DurableObject<object> {
     // 邮箱：用邮箱登录的、绑定了邮箱的才有
     if (!cols.includes('email')) sql.exec('ALTER TABLE users ADD COLUMN email TEXT')
     sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email)')
+    // 好友链接的随机码：以前的账号一次补齐
+    if (!cols.includes('friend_code')) sql.exec('ALTER TABLE users ADD COLUMN friend_code TEXT')
+    sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_friend_code ON users(friend_code)')
+    for (const { id } of sql.exec<{ id: string }>('SELECT id FROM users WHERE friend_code IS NULL').toArray()) sql.exec('UPDATE users SET friend_code = ? WHERE id = ?', newFriendCode(), id)
     // 发出去的验证码（只存哈希）：id 是只给发起的那台设备的编号，没有它猜不了也废不掉别人的验证码。
     // user_id 是给哪个账号绑定邮箱，登录用的是空的。留一天用来数发了几封，不备份
     sql.exec("CREATE TABLE IF NOT EXISTS email_codes (id TEXT PRIMARY KEY, email TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, ip TEXT NOT NULL DEFAULT '')")
@@ -248,8 +257,8 @@ export class Accounts extends DurableObject<object> {
     const newUser = !row
     if (!row) {
       const id = crypto.randomUUID()
-      row = { id, name: nameFromGoogle(googleName), name_key: id, google_sub: sub, created_at: Date.now() }
-      this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub) VALUES (?, ?, ?, \'\', \'\', ?, ?)', row.id, row.name, row.name_key, row.created_at, sub)
+      row = { id, name: nameFromGoogle(googleName), name_key: id, google_sub: sub, created_at: Date.now(), friend_code: newFriendCode() }
+      this.sql.exec('INSERT INTO users (id, name, name_key, pass, recovery, created_at, google_sub, friend_code) VALUES (?, ?, ?, \'\', \'\', ?, ?, ?)', row.id, row.name, row.name_key, row.created_at, sub, row.friend_code)
       this.addAutoFriends(id)
     }
     // 自己换过邮箱的、这个邮箱已经是别的账号的不动
@@ -305,8 +314,8 @@ export class Accounts extends DurableObject<object> {
     const newUser = !row
     if (!row) {
       const uid = crypto.randomUUID()
-      row = { id: uid, name: '玩家', name_key: uid, google_sub: null, created_at: Date.now(), email: r.email }
-      this.sql.exec("INSERT INTO users (id, name, name_key, pass, recovery, created_at, email) VALUES (?, ?, ?, '', '', ?, ?)", row.id, row.name, row.name_key, row.created_at, r.email)
+      row = { id: uid, name: '玩家', name_key: uid, google_sub: null, created_at: Date.now(), email: r.email, friend_code: newFriendCode() }
+      this.sql.exec("INSERT INTO users (id, name, name_key, pass, recovery, created_at, email, friend_code) VALUES (?, ?, ?, '', '', ?, ?, ?)", row.id, row.name, row.name_key, row.created_at, r.email, row.friend_code)
       this.addAutoFriends(uid)
     }
     return { token: await this.newSession(row), user: toUser(row), newUser }
@@ -483,7 +492,12 @@ export class Accounts extends DurableObject<object> {
     return others.length
   }
 
-  /** 手动加好友（打开别人的好友链接）：两边都加上，删过的也恢复 */
+  /** 好友链接里的随机码是谁的 */
+  async userByFriendCode(code: string): Promise<{ id: string; name: string } | null> {
+    return this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users WHERE friend_code = ?', code).toArray()[0] ?? null
+  }
+
+  /** 手动加好友（打开别人的好友链接、同意申请）：两边都加上，删过的也恢复 */
   async addFriend(userId: string, friendId: string): Promise<Result<FriendInfo>> {
     if (userId === friendId) return { error: '不能加自己为好友' }
     const row = this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?', friendId).toArray()[0]
@@ -538,7 +552,6 @@ export class Accounts extends DurableObject<object> {
     return { name: r.name }
   }
 
-  /** 好友链接打开时显示是谁 */
   async userName(id: string): Promise<string | null> {
     return this.sql.exec<{ name: string }>('SELECT name FROM users WHERE id = ?', id).toArray()[0]?.name ?? null
   }
@@ -795,13 +808,15 @@ export class UserData extends DurableObject<object> {
     return { savedAt: row.saved_at, data: await gunzip(row.data) }
   }
 
-  /** 删一局：内容删掉，留下删除时间，别的设备同步时跟着删 */
-  async deleteGame(id: string): Promise<void> {
+  /** 删一局：内容删掉，留下删除时间，别的设备同步时跟着删。at 以后别的设备又存过的不删，返回 false */
+  async deleteGame(id: string, at?: number): Promise<boolean> {
+    if (at !== undefined && this.sql.exec('SELECT id FROM games WHERE id = ? AND deleted_at IS NULL AND saved_at > ?', id, at).toArray().length) return false
     this.keepVersion(id) // 删错了也能找回
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, 0, ?, NULL)', id, Date.now())
     this.sql.exec('DELETE FROM recaps WHERE id = ?', id)
     this.sql.exec('DELETE FROM game_summaries WHERE id = ?', id)
     this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
+    return true
   }
 
   /** 说书人战绩里不计入（或者恢复计入）这一局 */

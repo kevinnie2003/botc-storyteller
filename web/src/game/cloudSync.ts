@@ -7,6 +7,7 @@ import { AccountError, accountAPI, accountToken, useAccount } from '../net/accou
 import { syncEach } from '../net/accountSync'
 import { t } from '../i18n'
 import type { SyncPlan } from '../net/protocol'
+import { addPendingDelete, dropPendingDelete, pendingDeletes } from './pendingDeletes'
 import { archiveDB, archiveDeleteLocal, loadLastGame, noteSaved, onArchiveEvent, recapDB, reloadIfStale, saveLastGame, type ArchiveRecord } from './persistence'
 
 interface SyncState {
@@ -46,10 +47,33 @@ function skippedText(list: { id: string; reason: string }[], name: (id: string) 
   return t('{names}没传上去：{reason}。其他的都同步好了', { names: names.slice(0, 3).map((x) => t('“{name}”', { name: x })).join(t('、')) + (names.length > 3 ? '…' : ''), reason: list[0].reason })
 }
 
+const userID = () => useAccount.getState().user?.id ?? ''
+
+/** 告诉云端这一局删掉了；at 是在这台设备上删的时刻，别的设备在那以后又接着玩过的不删。没送到就留在名单里，下次同步前再补 */
+async function deleteInCloud(user: string, id: string, at: number) {
+  try {
+    await accountAPI(`/me/games/${encodeURIComponent(id)}?at=${at}`, { method: 'DELETE' })
+  } catch (e) {
+    // 中转明确不收的不再试；没网、登录过期、服务器一时出错留着
+    if (!(e instanceof AccountError) || e.status === 401 || e.status === 429 || e.status >= 500) throw e
+  }
+  dropPendingDelete(user, id)
+}
+
+/** 这次同步开始以后在这台设备上删掉的：同步计划是删之前定的，别又下载回来 */
+const deletedNow = new Set<string>()
+
 async function run() {
   useSync.setState({ syncing: true, error: '' })
+  deletedNow.clear()
   try {
     const games = (await entries<string, ArchiveRecord>(archiveDB)).filter(([, r]) => r?.data)
+    const user = userID()
+    for (const [id, at] of Object.entries(pendingDeletes(user))) {
+      // 删了又从备份导入、接着玩过：当没删
+      if ((games.find(([x]) => x === id)?.[1].savedAt ?? 0) > at) dropPendingDelete(user, id)
+      else await deleteInCloud(user, id, at)
+    }
     const recapIDs = (await entries<string, unknown>(recapDB)).map(([id]) => id).filter((id) => !id.endsWith('.png'))
     const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt, ended: !!r.data.winner })), recaps: recapIDs } })
     const byID = new Map(games)
@@ -73,8 +97,10 @@ async function run() {
       }
     })
     await each(plan.pull, async (id) => {
+      if (deletedNow.has(id)) return
       const g = await accountAPI<{ savedAt: number; data: string }>(`/me/games/${encodeURIComponent(id)}`)
       const data = JSON.parse(g.data) as ArchiveRecord['data']
+      if (deletedNow.has(id)) return
       await set(id, { data, savedAt: g.savedAt } satisfies ArchiveRecord, archiveDB)
       // 换成了别的设备上更新的版本：“继续上一局”也换掉；正开着这一局的页面手里的是旧的，重新加载
       if (loadLastGame()?.gameID === id) saveLastGame(data)
@@ -114,8 +140,11 @@ export function startCloudSync() {
   onArchiveEvent((e) => {
     if (!accountToken()) return
     if (e.kind === 'deleted') {
-      // 删掉的局马上告诉云端，别的设备同步时跟着删
-      void accountAPI(`/me/games/${encodeURIComponent(e.id)}`, { method: 'DELETE' }).catch(() => scheduleSync())
+      // 删掉的局马上告诉云端，别的设备同步时跟着删；没送到的记着，同步前先补删
+      const user = userID(), at = Date.now()
+      deletedNow.add(e.id)
+      addPendingDelete(user, e.id, at)
+      void deleteInCloud(user, e.id, at).catch(() => scheduleSync())
     } else if (e.kind === 'recap') {
       // 复盘重新生成了：直接覆盖云端的
       void get(e.id, recapDB).then((recap) => recap !== undefined && accountAPI(`/me/recaps/${encodeURIComponent(e.id)}`, { method: 'PUT', raw: JSON.stringify(recap) })).catch(() => {})

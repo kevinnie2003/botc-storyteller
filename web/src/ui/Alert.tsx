@@ -7,6 +7,9 @@ import { useCompact } from './compact'
 import { PlainTextArea } from './PlainTextArea'
 import { t } from '../i18n'
 
+/** “5号”不从中间断行（数字和“号”之间放一个看不见、不许断行的字符） */
+const keepSeat = (text: string) => text.replace(/(\d)号/g, '$1\u2060号') // i18n-ignore
+
 export interface AlertButton {
   label: string
   role?: 'cancel' | 'destructive'
@@ -94,7 +97,7 @@ export function AlertHost() {
         ...(compact ? { padding: 18, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', overflowWrap: 'anywhere' } : null),
       }}>
         <div style={rounded(21, 900)}>{current.title}</div>
-        {current.message ? <div style={{ ...rounded(16), lineHeight: 1.4, opacity: 0.75, whiteSpace: 'pre-wrap' }}>{current.message}</div> : null}
+        {current.message ? <div style={{ ...rounded(16), lineHeight: 1.4, opacity: 0.75, whiteSpace: 'pre-wrap' }}>{keepSeat(current.message)}</div> : null}
         {current.content ?? null}
         {current.input ? (
           // 不用 <input>：iPhone 的 Safari 会在上面弹“自动填充联系人”

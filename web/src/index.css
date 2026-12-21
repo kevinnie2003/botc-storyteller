@@ -17,3 +17,7 @@ html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
 .rec-dot { animation: rec-pulse 1.4s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none } }
+
+/* 图标直接放在页面底色上时（夜晚顺序、发角色页），深色下垫一个浅色圆底，图标缩小一点放进去 */
+:root[data-theme="dark"] .icon-disc { background: var(--disc); }
+:root[data-theme="dark"] .icon-disc > img { transform: scale(.84); }

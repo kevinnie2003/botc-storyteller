@@ -6,7 +6,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ActionBar } from './ActionBar'
-import { askBlindPick, bagCount, setSetupStep, useSetupFlow } from './flowState'
+import { askBlindPick, bagCount, cardsNeeded, cardsShort, setSetupStep, useSetupFlow } from './flowState'
 import { barButton } from './styles'
 import { t } from '../i18n'
 
@@ -16,7 +16,7 @@ export function PickBar() {
   const count = useSetupFlow(bagCount)
   const [open, setOpen] = useState(false)
   // 没选够、选多了时按钮直接写差几张（点了会说明为什么还不能开抽）
-  const off = playerCount - count
+  const off = cardsShort(count, playerCount)
   const dealLabel = off > 0 ? t('还差 {n} 张', { n: off }) : off < 0 ? t('多了 {n} 张', { n: -off }) : t('玩家开抽')
   const dealStyle: React.CSSProperties = { ...barButton(true), ...(off ? { background: 'color-mix(in srgb, var(--accent) 45%, var(--mainbg))' } : {}) }
 
@@ -44,7 +44,7 @@ export function PickBar() {
   ) : null
 
   return (
-    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: playerCount })} accessory={toggle} panel={list}>
+    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={toggle} panel={list}>
       <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
       <button style={dealStyle} onClick={() => setSetupStep('deal')}>{dealLabel}</button>
     </ActionBar>

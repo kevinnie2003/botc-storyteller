@@ -3,8 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdInk } from '../game/teams'
-import { nextToWake, nightOrder, nightRowKey, restsWhenDead, tonight, wakesWhenDying } from '../game/nightOrder'
-import { isDeathTag } from '../game/phasePrompts'
+import { isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
 import { wake } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -64,7 +63,7 @@ function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] 
         boxShadow: awake ? 'inset 4px 0 0 var(--accent)' : undefined,
       }}
     >
-      <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} /></span>
+      <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></span>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: faded ? soft : 'var(--ink)' }}>
         <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
           {rowTitle(info)}{isAlive && !dying ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${dying ? t('今晚死亡') : t('已死亡')}`}</span>}
@@ -124,19 +123,10 @@ export function OrderView() {
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
   // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
   const isTonight = firstNight === (gameState === 1)
-  // 七人以下的局没有爪牙信息、恶魔信息
-  const small = seats.filter((c) => c.team !== 'traveler').length < 7
+  const table: NightTable = { seats, states, alive, died }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
-  const dying = (id: number) => isTonight && id >= 0 && (died.has(id) || (aliveOf(id) && (states[id] ?? []).some(isDeathTag)))
-  const skip = (r: OrderInfo) => {
-    if (r.playerID === -2 || r.playerID === -3) return small
-    if (r.playerID < 0) return false
-    const ability = seats[r.playerID]?.ability ?? ''
-    const effects = (states[r.playerID] ?? []).map((x) => x.effect)
-    if (dying(r.playerID)) return !wakesWhenDying(ability, effects)
-    return !aliveOf(r.playerID) && restsWhenDead(ability, effects)
-  }
-  const next = isTonight ? nextToWake(rows, awakeID, woken, skip) : undefined
+  const dying = (id: number) => isTonight && isDying(id, table)
+  const next = isTonight ? nextToWake(rows, awakeID, woken, (r) => skipsTonight(r, table)) : undefined
 
   // 正在叫的那行滚到列表上面。不用 scrollIntoView，它会带着外层一起滚
   const list = useRef<HTMLDivElement>(null)

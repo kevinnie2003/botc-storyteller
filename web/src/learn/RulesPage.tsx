@@ -74,7 +74,7 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
           <SFIcon name="chevron.left" size={16} weight="bold" />{chapter && !wide ? t('目录') : t('返回')}
         </button>
         <div style={{ ...rounded(17, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
-        <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{t('看过 {n}/{all}', { n: list.filter((c) => read.includes(c.id)).length, all: list.length })}</span>
+        <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{/* 只数那九章，小测验和名词解释不算 */}{t('看过 {n}/{all}', { n: list.filter((c) => c.numbered && read.includes(c.id)).length, all: list.filter((c) => c.numbered).length })}</span>
       </div>
       </div>
       {wide ? (

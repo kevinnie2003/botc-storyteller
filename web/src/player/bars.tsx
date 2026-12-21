@@ -5,6 +5,7 @@ import { moveToRoom, syncPush, usePlayer } from '../net/player'
 import { type PushState, pushState, askPermission } from '../net/push'
 import { rounded, STSection, STChoice, mono } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { clockText } from '../ui/clockText'
 import { useAccount, accountAvailable } from '../net/account'
 import { AccountView } from './lazyParts'
 import { startTalk, stopTalk, talkAllowed, useTalk } from './talkRecorder'
@@ -233,11 +234,6 @@ export function AccountLine({ when }: { when: 'seat' | 'end' }) {
     </div>
   )
 }
-export const clock = (seconds: number) => {
-  const secs = Math.max(0, Math.floor(seconds))
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${two(Math.floor(secs / 3600))}:${two(Math.floor((secs % 3600) / 60))}:${two(secs % 60)}`
-}
 /** 说书人开着倒计时（走着，或者停在中途、到点了）时剩几秒；没开倒计时、还没开始走的是 null */
 export function useCountdown(): { left: number; total: number; running: boolean } | null {
   const timer = usePlayer((s) => s.room?.timer)
@@ -300,9 +296,9 @@ export function TimerBar() {
   )
   return (
     <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 14, background: 'var(--panel2)', flexShrink: 0 }}>
-      {cell(t('本局'), clock((server - timer.gameStart) / 1000))}
-      {cell(timer.night ? t('夜晚') : t('白天'), clock((server - timer.phaseStart) / 1000))}
-      {cell(countdown ? t('倒计时') : t('计时器'), clock(shown), timeUp && now % 2000 < 1000)}
+      {cell(t('本局'), clockText((server - timer.gameStart) / 1000))}
+      {cell(timer.night ? t('夜晚') : t('白天'), clockText((server - timer.phaseStart) / 1000))}
+      {cell(countdown ? t('倒计时') : t('计时器'), clockText(shown), timeUp && now % 2000 < 1000)}
     </div>
   )
 }

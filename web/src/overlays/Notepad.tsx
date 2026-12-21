@@ -8,6 +8,7 @@ import { useCompact } from '../ui/compact'
 // 不用 <textarea>：iPhone 的 Safari 会在上面弹“自动填充联系人”。可编辑的 div 自己跟着字数长高
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { registerUndo } from '../game/undo'
+import { absentNames } from '../game/teams'
 import { Page } from '../ui/Page'
 import { t } from '../i18n'
 
@@ -36,7 +37,7 @@ function useWordGroups(): string[][] {
   // 座位号后面紧跟他的角色（1号 投毒者 2号 小恶魔……），写的时候看得出谁是谁（2026-12-12 用户要的）
   const seats = players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name])
   const inPlay = new Set(players.map((p) => p.name))
-  const absent = playable.map((c) => c.name).filter((n) => !inPlay.has(n))
+  const absent = absentNames(playable, inPlay)
   return [seats, NUMBER_WORDS, bluffs.map((c) => c.name), absent, saved]
     .map((g) => g.filter((w) => w !== ''))
     .filter((g) => g.length > 0)

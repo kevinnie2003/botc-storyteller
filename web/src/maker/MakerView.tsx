@@ -7,6 +7,7 @@ import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { HomeHeader, HomePage } from '../ui/HomeKit'
 import { AccountChip } from '../account/AccountCard'
+import { useAccount } from '../net/account'
 import { parseScriptJSON } from '../game/parseScript'
 import { playInGrimoire } from '../game/handoff'
 import { SetGroup, SetRow } from '../settings/SettingsKit'
@@ -40,6 +41,24 @@ export function MakerView() {
   // 点了“上传到剧本库”：盖一层剧本库，关掉回到正在改的这一份
   const [upload, setUpload] = useState<Item[] | null>(null)
 
+  // 没登录时先登录，登录好了接着上传；关掉账号页没登录就算了
+  const user = useAccount((s) => s.user)
+  const waiting = useRef<Item[] | null>(null)
+  const publish = (items: Item[]) => {
+    if (user) { setUpload(items); return }
+    showAlert({
+      title: t('上传要先登录'),
+      message: t('登录后接着上传这一份。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('登录'), action: () => { waiting.current = items; setShowAccount(true) } }],
+    })
+  }
+  useEffect(() => {
+    if (!user || !waiting.current) return
+    setShowAccount(false)
+    setUpload(waiting.current)
+    waiting.current = null
+  }, [user])
+
   const importFile = async (file: File) => {
     const fail = (message: string) => showAlert({ title: t('读不了这个剧本'), message, buttons: [{ label: t('好') }] })
     let text: string
@@ -51,7 +70,8 @@ export function MakerView() {
 
   // 开局在魔典那一页：草稿先存好，再带着剧本过去
   const play = (items: Item[]) => {
-    void flushDrafts().then(() => playInGrimoire(items)).catch(() => showAlert({
+    // 草稿没存上（已经弹了提醒）就先留在这一页，不然改动就丢了
+    void flushDrafts().then((saved) => (saved ? playInGrimoire(items) : undefined)).catch(() => showAlert({
       title: t('打不开魔典'), message: t('这台设备存不下这份剧本。可以先存成剧本 JSON，再到三叉戟魔典里导入。'), buttons: [{ label: t('好') }],
     }))
   }
@@ -87,9 +107,9 @@ export function MakerView() {
         <SFIcon name="rectangle.and.pencil.and.ellipsis" size={17} />{t('打开三叉戟魔典')}
       </button>
 
-      {open && !upload ? <DraftEditor draft={open} zIndex={Z} onBack={() => setOpenId(null)} onPlay={play} onPublish={setUpload} /> : null}
+      {open && !upload ? <DraftEditor draft={open} zIndex={Z} onBack={() => setOpenId(null)} onPlay={play} onPublish={publish} /> : null}
       {upload ? <Suspense fallback={null}><LibraryView open upload={upload} onClose={() => setUpload(null)} onUse={play} onLogin={() => setShowAccount(true)} /></Suspense> : null}
-      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
+      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => { waiting.current = null; setShowAccount(false) }} storyteller /></Suspense> : null}
     </HomePage>
   )
 }

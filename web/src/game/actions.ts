@@ -11,6 +11,7 @@ import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, randomDeal, restor
 import { registerUndo } from './undo'
 import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
+import { cancelAIJob, clearAIJob } from '../ai/jobs'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { offerSourceTags } from '../overlays/SourceTags'
@@ -161,7 +162,7 @@ export function removeLastPlayer() {
   setGame(next)
   registerUndo(t('已删除 {n}号', { n: s.playersAssignedCharacters.length }), () => {
     setGame((st) => restoreLastSeat(st, removed))
-  })
+  }, true)
 }
 
 export function addPlayer() {
@@ -176,18 +177,21 @@ export function addPlayer() {
     if (st.playersAssignedCharacters.length !== added || st.playersAssignedCharacters.at(-1)?.name !== '') return
     const { next: back } = dropLastSeat(st)
     setGame({ ...back, allLogs: joinLog ? st.allLogs.filter((l) => l.id !== joinLog.id) : st.allLogs })
-  })
+  }, true)
 }
 
 export function randomAssign() {
   const s = game()
   if (s.playerCount < 5) return
   const { seats, bluffs } = randomDeal(s.playableCharacters, s.playerCount)
-  setGame({ playersAssignedCharacters: seats, notPresentedGoodCharacters: bluffs })
+  // 标记是上一套角色的，跟着清掉；AI 没应用的方案也不能再套上来
+  setGame({ playersAssignedCharacters: seats, notPresentedGoodCharacters: bluffs, playersStates: s.playersStates.map(() => []), globalStates: [] })
+  cancelAIJob('postDraw')
+  clearAIJob('postDraw')
   // 已经配好的版会被换掉，点错了能撤销（中间加减过人就不退了）
   registerUndo(t('已随机分配角色'), () => {
     if (game().playersAssignedCharacters !== seats) return
-    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters })
+    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters, playersStates: s.playersStates, globalStates: s.globalStates })
   })
 }
 

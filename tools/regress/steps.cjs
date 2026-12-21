@@ -17,7 +17,8 @@ module.exports = async ({ page, tap, tour, plus, board }) => {
   await tag(8, '错误')
   for (let k = 0; k < 6; k++) await tap(tour('order.next'), { wait: 400 })
   await tap(tour('menu.sun'), { wait: 900 })
-  await tap('天亮', { button: true, last: true, wait: 1200 })
+  // 7号管家还没唤醒，确认框会提醒
+  await tap('仍然天亮', { button: true, last: true, wait: 1200 })
 
   // ——— 第一天：提名投票 ———
   // 投票面板在屏幕下半，座位号按钮只点下半屏的

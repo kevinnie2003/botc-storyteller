@@ -193,6 +193,8 @@ export interface EndedInfo {
   rating?: { up: number; down: number }
   /** 说书人公布了赞踩：玩家不能再改，也看得到数量 */
   ratingClosed?: boolean
+  /** 结束那一刻每个座位的昵称（空着是 ''）：之后有人离座、换人，结算页和存档照样写这一局的人。2026-12-21 以前的中转没有 */
+  names?: string[]
   /** AI 复盘是玩家代替说书人生成的（说书人没设 AI）：哪个座位、昵称。说书人那边看到就取来存进这一局 */
   recapBy?: RecapBy
 }
@@ -321,6 +323,8 @@ export interface AccountUser {
   avatar?: string
   /** 绑定的邮箱（只给本人看） */
   email?: string
+  /** 我的好友链接里的随机码（只给本人看） */
+  friendCode?: string
   /** 绑定了 Google 账号。旧版中转没有，没邮箱的就当是 Google 登录的 */
   google?: boolean
 }
@@ -341,7 +345,7 @@ export interface FriendInfo {
 /** 别人发给我的好友申请（GET /me/friends/requests）。id 是这个申请的编号，不是账号编号 */
 export interface FriendRequest { id: string; name: string; avatar?: string; at: number }
 
-/** 好友的战绩（GET /me/friends/<id>/plays） */
+/** 好友的战绩（GET /me/friends/<id>/plays）。同桌的编号换成了“第几个人”，没有名字和房间号 */
 export interface FriendStats { name: string; plays: PlayRecord[]; hosted: HostedGame[] }
 
 /** 登录后拿到的：token 放在请求头 Authorization: Bearer 里 */
@@ -858,7 +862,7 @@ export interface TalkLine {
 /**
  * 一段录音（POST /rooms/<房间号>/talk）：说书人录的公聊（seat 是 -1）或者玩家录的私聊。中转暂存着，
  * 有说书人给的 GPT Key 用 GPT 转，没有用 Cloudflare 的免费额度转，转完就删。
- * audio 是 base64；at、phase 是中转收到时按它的时钟和说书人那边的阶段记的
+ * audio 是 base64；at、phase 是开始录的那一刻（网页告诉中转离现在多久、是第几天，at 按中转的时钟算）
  */
 export interface TalkChunk {
   id: string
@@ -870,8 +874,6 @@ export interface TalkChunk {
   seconds: number
   type: string
   audio: string
-  /** 转失败了几次（3 次就扔掉） */
-  tries?: number
 }
 
 /** 中转转好的一段，等说书人那台手机收下（talkAck）再删 */
@@ -1019,8 +1021,13 @@ export type ServerMessage =
   /** 玩家录的私聊还有几段等着说书人取走去转 */
   | { type: 'talkQueue'; n: number }
   | { type: 'talkDone'; lines: TalkDone[] }
-  /** 转不了：badKey 说书人给的 GPT Key 不对（换了 Key 再发 talkSetup 就接着转），quota 今天全站的免费额度用完了 */
-  | { type: 'talkError'; code: 'badKey' | 'quota' }
+  | { type: 'talkError'; code: TalkErrorCode }
+
+/**
+ * 录音转不了：badKey 说书人给的 GPT Key 不对、noMoney OpenAI 的余额用完了（录音存着，换了 Key 再发 talkSetup 就接着转），
+ * quota 今天全站的免费额度用完了，down 暂时转不了（录音存着，自己会再试），lost 有一段一直转不出来，放弃了
+ */
+export type TalkErrorCode = 'badKey' | 'noMoney' | 'quota' | 'down' | 'lost'
 
 /** 房间号用的字符：去掉了 0 O 1 I L 这些容易看错的 */
 export const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'

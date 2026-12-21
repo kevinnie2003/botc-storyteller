@@ -24,4 +24,9 @@ describe('一键随机发', () => {
     expect(out[0]).toBe(0)
     expect([...out].sort()).toEqual([0, 1, 2])
   })
+  it('人比牌多，多出来的座位空着，不会拿到不存在的牌', () => {
+    const out = dealRest(Array(17).fill(-1), 15, none, same)
+    expect(out.filter((c) => c === -1)).toHaveLength(2)
+    expect(out.filter((c) => c >= 0).sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, i) => i))
+  })
 })

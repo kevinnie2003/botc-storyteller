@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { adoptGame, phaseChanged, resetTimer, restoreTimer, stopTimersAtEnd, timerClock, timerElapsedNow, timerState, timesFromSave, toggleTimer } from './timer'
 
+const saved = (gameID: string) => ({ gameID, gameState: 0, startedAt: 0, endedAt: 0, gameWinner: '', allLogs: [] as { type: number; timestamp: number }[] })
+
 describe('游戏结束后停止计时', () => {
   beforeEach(() => {
     Object.assign(timerState, { gameID: 'g1', gameStartTime: 0, dayTimeStart: 0, nightTimeStart: 0, timerTimeStart: 0, previousTimerElapsed: 0, timerStopped: true, endedAt: 0 })
@@ -32,13 +34,13 @@ describe('游戏结束后停止计时', () => {
   it('读回没有 endedAt 的旧计时：不沿用上一局的结束时刻', () => {
     timerState.endedAt = 1234
     try { localStorage.setItem('TimerState', JSON.stringify({ gameID: 'g2', gameStartTime: 0 })) } catch { return }
-    expect(restoreTimer('g2')).toBe(true)
+    expect(restoreTimer(saved('g2'))).toBe(true)
     expect(timerState.endedAt).toBe(0)
   })
 
   it('以前打开旧存档存下的坏计时（开始比结束还晚）不读回来', () => {
     try { localStorage.setItem('TimerState', JSON.stringify({ gameID: 'g3', gameStartTime: 9000, endedAt: 5000 })) } catch { return }
-    expect(restoreTimer('g3')).toBe(false)
+    expect(restoreTimer(saved('g3'))).toBe(false)
   })
 })
 
@@ -112,5 +114,27 @@ describe('计时器的操作', () => {
     timerState.gameStartTime = 123
     adoptGame({ gameID: 'g', gameState: 2, startedAt: 0, endedAt: 0, gameWinner: '', allLogs: [] }, 0)
     expect(timerState.gameStartTime).toBe(123)
+  })
+})
+
+describe('换到别的设备带过再换回来', () => {
+  const now = 1_800_000_000_000
+  const local = { gameID: 'g5', phaseState: 2, gameStartTime: now - 3600_000, dayTimeStart: now - 1800_000, nightTimeStart: now - 2400_000 }
+  const game = (gameState: number, ...logs: [number, number][]) => ({ ...saved('g5'), gameState, startedAt: now - 3600_000, allLogs: logs.map(([type, ago]) => ({ type, timestamp: now - ago })) })
+  const store = () => { try { localStorage.setItem('TimerState', JSON.stringify(local)); return true } catch { return false } }
+
+  it('存档还在本机离开时的那个阶段：接着本机的计时', () => {
+    if (!store()) return
+    expect(restoreTimer(game(2, [9, 3600_000], [10, 1800_100]))).toBe(true)
+  })
+
+  it('存档里已经换过白天黑夜：本机的是旧的，按存档重算', () => {
+    if (!store()) return
+    expect(restoreTimer(game(3, [9, 3600_000], [10, 1800_100], [11, 600_000]))).toBe(false)
+    // 又到了白天，阶段一样但已经是第二天
+    expect(restoreTimer(game(2, [10, 1800_100], [11, 900_000], [10, 300_000]))).toBe(false)
+    timerState.gameID = ''
+    adoptGame(game(2, [10, 1800_100], [11, 900_000], [10, 300_000]), 0, now)
+    expect(timerState.dayTimeStart).toBe(now - 300_000)
   })
 })

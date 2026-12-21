@@ -88,7 +88,7 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
       throw new AIError('network', t('网络没有连接，请联网后重试。'))
     }
     throw new AIError('network',
-      t('连不上 {provider}（{host}），可能是网络不通，也可能是对方不让网页直接连。', { host: url.host, provider: cfg.provider.name }) +
+      t('连接 {provider}（{host}）失败，可能是网络不通，也可能是对方不让网页直接连。', { host: url.host, provider: cfg.provider.name }) +
       t('请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者在接口地址里填中转地址。'))
   }
 }

@@ -46,7 +46,8 @@ export function FitText({ text, fontSize, minScale, style }: {
         one = Math.max(minScale, (avail / need) * 0.97)
         for (let i = 0; i < 4 && one > minScale; i++) {
           const w = widthAt(one)
-          if (w <= avail) break
+          // 两个数都取了整，差不到一像素也会出省略号（英文界面的 Investigator），所以要小一像素才算放下
+          if (w < avail) break
           one = Math.max(minScale, one * (avail / w) * 0.98)
         }
       }

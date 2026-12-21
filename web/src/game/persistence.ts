@@ -6,7 +6,7 @@ import { useGame, type GameState } from './store'
 import { uuid } from './uuid'
 import { dayState, noDraft } from './voting'
 import { defaultInfoOrder, setInfoOrder } from './nightOrder'
-import { withNewFabled } from './loadScript'
+import { translateInfoRows, withNewFabled } from './loadScript'
 import { isStale, recordSave, type SavedBy } from './savedBy'
 
 export const archiveDB = createStore('storytellerplus', 'archive')
@@ -65,6 +65,7 @@ export function applySaveData(d: GameSaveData) {
   const voted = d.gameState === 2 && dayState(d.allLogs, d.aliveCount, d.playersAssignedCharacters.length).votes.length > 0
   const infoOrder = d.infoOrder ?? defaultInfoOrder(d.playableCharacters)
   setInfoOrder(infoOrder)
+  translateInfoRows()
   const { characters, allReminders } = withNewFabled(d.characters, d.allReminders)
   useGame.getState().set({
     playName: d.playName,

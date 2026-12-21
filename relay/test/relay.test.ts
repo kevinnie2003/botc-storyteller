@@ -300,7 +300,7 @@ describe('MVP 评选', () => {
     expect(host.room()?.ended?.mvp?.counts).toEqual([0, 2, 2, 0])
   })
 
-  it('说书人不能投，可以提前公布；没人投就没有 MVP；换了人的座位那票不算', async () => {
+  it('说书人不能投，可以提前公布；没人投就没有 MVP；投完自己离座的照样算，被移出的不算', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     await endGame(code, hostToken, 3)
     await host.waitFor('room', (m) => !!m.room.ended)
@@ -308,7 +308,11 @@ describe('MVP 评选', () => {
     players[0].send({ type: 'mvpVote', seat: 0 })
     players[1].send({ type: 'mvpVote', seat: 0 })
     await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 2)
-    players[1].send({ type: 'leave' })
+    const left = host.log.length
+    players[0].send({ type: 'leave' })
+    await host.waitFor('room', (m) => !m.room.seats[0].taken, left)
+    expect(host.room()?.ended?.mvp).toEqual({ voted: 2, total: 3 })
+    host.send({ type: 'kick', seat: 1 })
     await host.waitFor('room', (m) => m.room.ended?.mvp?.total === 2)
     expect(host.room()?.ended?.mvp?.voted).toBe(1)
     // 玩家不能公布
@@ -515,6 +519,37 @@ describe('赞踩自动公布', () => {
     players[2].send({ type: 'rateHost', up: true })
     const done = await players[0].waitFor('room', (m) => !!m.room.ended?.ratingClosed)
     expect(done.room.ended?.rating).toEqual({ up: 2, down: 1 })
+  })
+
+  it('公布以后有人离座，赞踩数和结束时的昵称不变', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    for (const p of players) p.send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => !!m.room.ended?.ratingClosed)
+    const since = host.log.length
+    players[0].send({ type: 'leave' })
+    host.send({ type: 'kick', seat: 1 })
+    const r = await host.waitFor('room', (m) => !m.room.seats[0].taken && !m.room.seats[1].taken, since)
+    expect(r.room.ended?.rating).toEqual({ up: 3, down: 0 })
+    expect(r.room.ended?.names).toEqual(['玩家1', '玩家2', '玩家3'])
+  })
+
+  it('剩下没评、没投的人走了：其他人都评完投完了就自动公布', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    for (const p of players.slice(0, 2)) { p.send({ type: 'rateHost', up: true }); p.send({ type: 'mvpVote', seat: 1 }) }
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 2 && m.room.ended?.mvp?.voted === 2)
+    expect(host.room()?.ended?.ratingClosed).toBeUndefined()
+    // 评过的先走一个，他的赞和票照样算
+    players[0].send({ type: 'leave' })
+    await host.waitFor('room', (m) => !m.room.seats[0].taken)
+    expect(host.room()?.ended?.ratingClosed).toBeUndefined()
+    players[2].send({ type: 'leave' })
+    const done = await host.waitFor('room', (m) => !!m.room.ended?.ratingClosed && !!m.room.ended?.mvp?.winners)
+    expect(done.room.ended?.rating).toEqual({ up: 2, down: 0 })
+    expect(done.room.ended?.mvp).toMatchObject({ counts: [0, 2, 0], winners: [1] })
   })
 })
 
@@ -1158,8 +1193,12 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     // 结束了：玩家收到全部
     await endGame(code, hostToken, 2)
     expect((await players[1].waitFor('talk', (m) => m.lines.length > 0)).lines[0].text).toBe('转好了 30 秒')
-    // 结束了不再收录音
-    expect((await talk(code, hostToken, 'POST', { audio })).status).toBe(400)
+    // 结束前录的、这几分钟才传完的照收（按结束前的阶段记），补给大家；再晚就不收了
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (o) => (o as unknown as { talkAt: Map<string, number> }).talkAt.clear())
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 8, phase: '第1天' })).status).toBe(200)
+    expect((await players[1].waitFor('talk', (m) => m.lines.some((l) => l.text === '转好了 8 秒'))).lines.some((l) => l.phase === '第1天')).toBe(true)
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (o) => { (o as unknown as { data: { talkUntil?: number } }).data.talkUntil = 1 })
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav' })).status).toBe(400)
   })
 
   it('私聊要说书人允许；给了 Key 用 GPT 转；说书人关了网页也照样转，收下才删；旁观的人看得到私聊', async () => {
@@ -1225,5 +1264,73 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect((await host.waitFor('talkDone')).lines[0].text).toBe('GPT 转好了 10 秒')
     host.send({ type: 'talkSetup', setup: setup() })
     expect((await host.waitFor('room', (m) => !!m.room.talkWav)).room.talkWav).toBe(true)
+  })
+
+  it('余额用完：和 Key 不对一样停着、说清楚原因，录音不丢', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    host.send({ type: 'talkSetup', setup: setup('broke-key-0120') })
+    await host.waitFor('room', (m) => !m.room.talkWav)
+    expect((await talk(code, hostToken, 'POST', { audio, seconds: 10 })).status).toBe(200)
+    await host.waitFor('talkError', (m) => m.code === 'noMoney')
+    const host2 = await connect(code)
+    host2.send({ type: 'hello', hostToken })
+    expect((await host2.waitFor('talkError')).code).toBe('noMoney')
+    host2.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
+    expect((await host2.waitFor('talkDone')).lines[0].text).toBe('GPT 转好了 10 秒')
+  })
+
+  it('临时出错：这一段先放着，不堵后面的，到点自己再试；阶段按开始录的那一刻', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    host.send({ type: 'phase', phase: '第1天', night: false })
+    host.send({ type: 'talkSetup', setup: setup('down-key-0120') })
+    await host.waitFor('room', (m) => !m.room.talkWav && m.room.phase === '第1天')
+    host.send({ type: 'phase', phase: '第2夜', night: true })
+    await host.waitFor('room', (m) => m.room.phase === '第2夜')
+    const before = Date.now()
+    expect((await talk(code, hostToken, 'POST', { audio, seconds: 20, phase: '第1天', ago: 40_000 })).status).toBe(200)
+    const stub = env.ROOM.get(env.ROOM.idFromName(code))
+    await runInDurableObject(stub, async (_r, state) => {
+      for (let i = 0; i < 50 && !(await state.storage.get('talkWait')); i++) await new Promise((r) => setTimeout(r, 20))
+      const wait = Object.values((await state.storage.get<Record<string, { tries: number; at: number }>>('talkWait')) ?? {})
+      expect(wait).toHaveLength(1)
+      expect(wait[0].tries).toBe(1)
+      expect((await state.storage.get<string[]>('talkIndex'))).toHaveLength(1)
+      // 闹钟定在再试的那一刻，不是房间过期
+      for (let i = 0; i < 50 && ((await state.storage.getAlarm()) ?? Infinity) > Date.now() + 60_000; i++) await new Promise((r) => setTimeout(r, 20))
+      expect(await state.storage.getAlarm()).toBeLessThan(Date.now() + 15_000)
+    })
+    // 换成能用的 Key：放着的马上再试
+    host.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
+    const line = (await host.waitFor('talkDone')).lines[0]
+    expect(line).toMatchObject({ text: 'GPT 转好了 20 秒', phase: '第1天' })
+    expect(line.at).toBeLessThan(before - 30_000)
+  })
+
+  it('用 GPT 时录的、改成免费的以后认不出格式：再试一次还不行就放弃并告诉说书人，不堵着后面的', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    host.send({ type: 'talkSetup', setup: setup('bad-key-0120') })
+    await host.waitFor('room', (m) => !m.room.talkWav)
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/webm', seconds: 10 })).status).toBe(200)
+    await host.waitFor('talkError', (m) => m.code === 'badKey')
+    host.send({ type: 'talkSetup', setup: setup() })
+    await host.waitFor('room', (m) => !!m.room.talkWav)
+    const stub = env.ROOM.get(env.ROOM.idFromName(code))
+    await runInDurableObject(stub, async (r, state) => {
+      const room = r as unknown as { talkAt: Map<string, number>; data: { talkRetryAt?: number } }
+      for (let i = 0; i < 50 && !(await state.storage.get('talkWait')); i++) await new Promise((x) => setTimeout(x, 20))
+      room.talkAt.clear()
+    })
+    // 后面的照样转
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 12 })).status).toBe(200)
+    expect((await host.waitFor('talkDone')).lines[0].text).toBe('转好了 12 秒')
+    // 到点了再试一次，还不行就放弃
+    await runInDurableObject(stub, async (r, state) => {
+      const wait = (await state.storage.get<Record<string, { tries: number; at: number }>>('talkWait'))!
+      await state.storage.put('talkWait', Object.fromEntries(Object.entries(wait).map(([k, v]) => [k, { ...v, at: 0 }])))
+      ;(r as unknown as { data: { talkRetryAt?: number } }).data.talkRetryAt = 1
+      await (r as unknown as { alarm(): Promise<void> }).alarm()
+    })
+    await host.waitFor('talkError', (m) => m.code === 'lost')
+    await host.waitFor('talkQueue', (m) => m.n === 0)
   })
 })

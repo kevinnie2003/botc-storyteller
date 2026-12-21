@@ -30,6 +30,23 @@ function fromValue(v: unknown): [string, string] {
   return [typeof v === 'string' ? v : (() => { try { return JSON.stringify(v) } catch { return String(v) } })(), '']
 }
 
+// 正在后台提前下载几个、用户自己点开在等的有几个
+let quiet = 0
+let opening = 0
+/** 后台提前下载：失败了不刷新页面，等用到时再下载 */
+export async function quietly<T>(load: () => Promise<T>): Promise<T> {
+  quiet++
+  try { return await load() } finally { quiet-- }
+}
+/** 用户点开、马上要用的（和后台下载同时失败时照样刷新） */
+export async function opened<T>(load: () => Promise<T>): Promise<T> {
+  opening++
+  try { return await load() } finally { opening-- }
+}
+
+/** 程序文件没下载下来的报错（Chrome、Safari、Firefox 的原话，和 Vite 自己的） */
+export const isDownloadError = (err: unknown) => /dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(err instanceof Error ? err.message : String(err))
+
 /** 各页入口一开始就装上（main.tsx），连后面的程序文件下载不下来也能报 */
 export function installErrorReport() {
   window.addEventListener('error', (e) => {
@@ -44,8 +61,9 @@ export function installErrorReport() {
     report(msg, stack)
   }, true)
   // 按需加载的程序文件一时没下载下来（网络抖了一下，2026-12-21 后台里看到的）：刷新一次再试；
-  // 10 秒内又失败就不刷了，照常报错，免得一直刷新
+  // 10 秒内又失败就不刷了，照常报错，免得一直刷新。后台提前下载的（quietly）失败了不刷，玩家可能正在打字
   window.addEventListener('vite:preloadError', (e) => {
+    if (quiet > 0 && !opening) return
     const last = Number(sessionStorage.getItem('PreloadReload') ?? 0)
     if (Date.now() - last < 10_000) return
     sessionStorage.setItem('PreloadReload', String(Date.now()))

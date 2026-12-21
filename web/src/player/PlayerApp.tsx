@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { isPlayerDemo, PLAYER_DEMO_CODE } from '../net/playerDemo'
-import { changeSeat, claimSeat, joinRoom, leaveRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom } from '../net/player'
+import { changeSeat, claimSeat, joinRoom, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
 import { YearReviewHost } from '../account/yearReviewOpen'
 import { preloadIcon } from '../ui/iconThumb'
 import { autoClearNotes, autoLock, useNotesEpoch } from './roleLock'
@@ -61,12 +61,15 @@ export function joinFriendRoom(code: string) {
     showAlert({
       title: t('进房间 {code}？', { code }),
       message: t('会离开现在的房间。'),
-      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('进房间'), action: () => joinRoom(code) }],
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('进房间'), action: () => moveToRoom(code) }],
     })
     return
   }
   joinRoom(code)
 }
+
+/** 打开链接时正在看上次的房间还在不在：不在就直接进链接里的房间，不弹“房间不存在”、不回首页 */
+let linkWaiting = false
 
 export function PlayerApp() {
   const code = usePlayer((s) => s.code)
@@ -91,11 +94,18 @@ export function PlayerApp() {
     }
     const saved = savedPlayerRoom()
     if (fromURL.length === CODE_LENGTH && saved && saved !== fromURL) {
+      const wasWatching = savedWatching()
+      linkWaiting = true
       joinRoom(saved)
-      showAlert({
-        title: t('进房间 {code}？', { code: fromURL }),
-        message: savedWatching() ? t('会离开现在的房间。') : t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
-        buttons: [{ label: t('留在 {code}', { code: saved }), role: 'cancel' }, { label: t('进房间'), action: () => joinRoom(fromURL) }],
+      // 先回到上次的房间再问：确认时要把那边的座位空出来。那个房间已经没了就不用问，直接进
+      whenBack((how) => {
+        linkWaiting = false
+        if (how === 'gone') { joinRoom(fromURL); return }
+        showAlert({
+          title: t('进房间 {code}？', { code: fromURL }),
+          message: wasWatching ? t('会离开现在的房间。') : t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
+          buttons: [{ label: t('留在 {code}', { code: saved }), role: 'cancel' }, { label: t('进房间'), action: () => moveToRoom(fromURL) }],
+        })
       })
     } else {
       const target = fromURL.length === CODE_LENGTH ? fromURL : saved
@@ -122,6 +132,7 @@ export function PlayerApp() {
 function BackHome() {
   const error = usePlayer((s) => s.error)
   useEffect(() => {
+    if (linkWaiting) return
     const go = () => location.replace(HOME)
     if (error) { showAlert({ title: error, buttons: [{ label: t('回首页'), action: go }] }); return }
     // 退出时那条“离开”还在路上；换到说书人开的新房间时也会空一下（moveToRoom）
@@ -372,7 +383,7 @@ function SeatedScreen() {
               buttons: [{ label: t('取消'), role: 'cancel' }, {
                 label: t('换座位'), action: () => {
                   if (changeSeat()) setShowAccount(false)
-                  else showAlert({ title: t('没连上'), message: t('连上房间后再换座位。'), buttons: [{ label: t('好') }] })
+                  else showAlert({ title: t('连接失败'), message: t('连上房间后再换座位。'), buttons: [{ label: t('好') }] })
                 },
               }],
             })}>

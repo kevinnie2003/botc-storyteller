@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { draftToScript, scriptToDraft } from './convert'
-import { blankRole, endOfNight, moveInNight, newDraft, nightSteps, type DraftRole } from './draft'
+import { blankRole, endOfNight, jinxSides, moveInNight, newDraft, nightSteps, renameInJinxes, type DraftRole } from './draft'
 import { loadGameData } from '../game/loadScript'
 
 const role = (name: string, team: DraftRole['team'], extra: Partial<DraftRole> = {}): DraftRole => ({ ...blankRole(team, []), key: name, id: `id_${name}`, name, ability: `${name}的能力`, custom: false, ...extra })
@@ -63,5 +63,24 @@ describe('剧本工坊：草稿和剧本 JSON', () => {
     expect(nightSteps(toEnd, true).map((s) => (s.kind === 'role' ? s.role.name : s.kind))).toEqual(['minion', '投毒者', 'demon', '洗衣妇', '哲学家'])
     expect(endOfNight(d.roles, true)).toBeGreaterThan(2.5)
     expect(endOfNight(d.roles, false)).toBeGreaterThan(0.6)
+  })
+
+  it('_meta.bootlegger 里的私货规则读得进来，和 status 重复的只留一条', () => {
+    const d = scriptToDraft([
+      { id: '_meta', name: '有私货的剧本', status: [{ name: '夜半', skill: '第一条私货' }], bootlegger: ['第一条私货', ' 第二条私货 ', ''] },
+      { id: 'x1', name: '洗衣妇', team: 'townsfolk', ability: '能力' },
+    ], newDraft())
+    expect(d.rules).toEqual([{ name: '夜半', text: '第一条私货' }, { name: '私货商人', text: '第二条私货' }])
+  })
+
+  it('角色改名，相克跟着改；名字删空时先不动，打上新的再换', () => {
+    const jinxes = [{ a: '投毒者', b: '小恶魔', text: '一条' }, { a: '洗衣妇', b: '投毒者', text: '两条' }, { a: '洗衣妇', b: '小恶魔', text: '三条' }]
+    const sides = jinxSides(jinxes, '投毒者')
+    expect(sides).toEqual([{ index: 0, side: 'a' }, { index: 1, side: 'b' }])
+    const blank = renameInJinxes(jinxes, sides, ' ')
+    expect(blank).toEqual(jinxes)
+    const after = renameInJinxes(blank, sides, '下毒的人')
+    expect(after.map((j) => [j.a, j.b])).toEqual([['下毒的人', '小恶魔'], ['洗衣妇', '下毒的人'], ['洗衣妇', '小恶魔']])
+    expect(jinxSides(jinxes, '')).toEqual([])
   })
 })

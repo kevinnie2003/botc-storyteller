@@ -123,10 +123,20 @@ async function file(req, url) {
 }
 
 /** 角色图标：存过就直接用；没存过上网取，取到了存一份（图床多半没开 CORS，存的是 opaque 的也能显示） */
+/** 不让读内容的网站（opaque）看不出下载成功没有，可能存下了坏的：每次打开后第一次用到时在后台再取一次 */
+const refreshed = new Set()
+
 async function icon(event, req) {
   const cache = await caches.open(ICON_CACHE)
   const cached = await cache.match(req.url, MATCH)
-  if (cached) return cached
+  if (cached) {
+    if (cached.type === 'opaque' && !refreshed.has(req.url)) {
+      refreshed.add(req.url)
+      event.waitUntil(fetch(req).then((res) => (res.ok || res.type === 'opaque' ? cache.put(req.url, res) : undefined)).catch(() => {}))
+    }
+    return cached
+  }
+  refreshed.add(req.url)
   const res = await fetch(req)
   if (res.ok || res.type === 'opaque') {
     event.waitUntil(cache.put(req.url, res.clone()).then(() => trimIcons(cache)).catch(() => {}))

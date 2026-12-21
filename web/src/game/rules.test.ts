@@ -69,6 +69,14 @@ describe('isEvil：结束游戏时算不算邪恶', () => {
     expect(isEvil(洗衣妇, [stMark('邪恶')])).toBe(true)
     expect(isEvil(替罪羊, [stMark('邪恶')])).toBe(true)
   })
+  it('写着变过去了的也算：转为邪恶、加入邪恶、Turns Evil', () => {
+    for (const m of ['转为邪恶', '变成邪恶', '变为邪恶', '转变为邪恶阵营', '加入邪恶', '极恶（加入邪恶）', '邪恶阵营', 'Evil', 'Turns Evil', 'Is evil']) expect(isEvil(洗衣妇, [stMark(m)]), m).toBe(true)
+    for (const m of ['转为善良', 'Good', 'Becomes good']) expect(isEvil(投毒者, [stMark(m)]), m).toBe(false)
+  })
+  it('只是提到阵营的标记不改阵营', () => {
+    for (const m of ['唤醒邪恶', '禁止邪恶', '邪恶醉酒', '当做邪恶', '提名邪恶方', '邻近无邪恶', '不会变成邪恶', 'Evil Wakes', 'No More Evil', 'Nominate Evil', 'Evil Twin']) expect(isEvil(洗衣妇, [stMark(m)]), m).toBe(false)
+    for (const m of ['善良被处决', '善良中毒', 'Good Player Executed']) expect(isEvil(小恶魔, [stMark(m)]), m).toBe(true)
+  })
   it('拿着好人牌、挂“是提线木偶”的提线木偶算邪恶', () => {
     expect(isEvil(厨师, [mark('提线木偶', '是提线木偶')])).toBe(true)
   })

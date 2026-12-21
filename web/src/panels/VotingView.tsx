@@ -105,11 +105,11 @@ export function useDayState(): DayState {
 }
 export const useBlockText = () => blockText(useDayState())
 
-/** 点到第几票时会怎样：还差几票过半、能不能上处决台 */
+/** 点到第几票时会怎样：还差几票、能不能上处决台（够活人的一半就行，不用过半） */
 function verdict(n: number, need: number, exile: boolean, d: DayState): string {
-  if (n < need) return t('还差 {n} 票过半', { n: need - n })
-  if (exile) return t('过半了，流放')
-  if (n > d.top) return t('过半了，上处决台')
+  if (n < need) return t('还差 {n} 票', { n: need - n })
+  if (exile) return t('票数够了，流放')
+  if (n > d.top) return t('票数够了，上处决台')
   if (n < d.top) return t('没超过前面的 {n} 票', { n: d.top })
   return d.block >= 0 ? t('和 {who} 平票，都不处决', { who: seatName(d.votes[d.block].to) }) : t('还是平票，都不处决')
 }
@@ -252,8 +252,10 @@ export function VotingView() {
   })
 
   // 白天结束：和夜里底部的“唤醒完毕，天亮”对应。左上角的月亮照样能用
+  // 处决过人了：一天一般只处决一次，下一步多半是入夜，换成它是黑的
+  const executed = day.executed >= 0
   const nightButton = ended ? null : (
-    <button data-tour="vote.night" style={{ ...barButton(), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }} onClick={askGoNight}>
+    <button data-tour="vote.night" style={{ ...barButton(executed), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }} onClick={askGoNight}>
       <SFIcon name="moon" size={18} />{t('入夜')}
     </button>
   )
@@ -275,7 +277,7 @@ export function VotingView() {
                   <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
                     <div style={rounded(17, 900)}>{voteTitle(v.from, v.to, v.exile)}</div>
                     <div style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>
-                      {v.votes >= v.need ? t('{n} 票，过半', { n: v.votes }) : t('{n} 票，{m} 票过半', { n: v.votes, m: v.need })}
+                      {v.votes >= v.need ? t('{n} 票，票数够了', { n: v.votes }) : t('{n} 票，要 {m} 票', { n: v.votes, m: v.need })}
                     </div>
                   </div>
                   <button
@@ -309,7 +311,7 @@ export function VotingView() {
           })}
         </Scroll>
         <Footer>
-          <button style={barButton(true)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>
+          <button style={barButton(!executed || ended)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>
           {nightButton}
         </Footer>
       </>

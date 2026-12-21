@@ -7,6 +7,7 @@ import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk,
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
+import { loadOutbox, saveOutbox } from './outboxStore'
 import { accountAPI, accountToken, useAccount } from './account'
 import { isPlayerDemo, PLAYER_DEMO_CODE, startPlayerDemo } from './playerDemo'
 
@@ -227,6 +228,7 @@ function onMessage(msg: ServerMessage) {
       return
     case 'watchChat':
       for (const [key, m] of outbox) if (m.type === 'watchSay' && msg.messages.some((x) => x.id === m.id)) outbox.delete(key)
+      keepOutbox()
       set({ watchChat: msg.messages })
       return
     case 'talk': {
@@ -267,6 +269,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'bad-token') {
         seatToken = ''
         writeSaved(null)
+        clearOutbox()
         set({ seat: -1, inbox: [], sent: [], error })
       } else if (msg.code === 'no-room' || msg.code === 'closed') {
         leaveRoom()
@@ -288,7 +291,10 @@ export function joinRoom(code: string) {
   leftWatch = ''
   finalVersion = 0
   forgetIcons()
-  clearOutbox()
+  // 刷新前还没确认送到的，回到同一个座位就接着发
+  outbox.clear()
+  if (!isPlayerDemo()) for (const [key, m] of loadOutbox(code, seatToken || watchToken)) outbox.set(key, m)
+  syncSending()
   set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
   socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
@@ -433,15 +439,15 @@ export function setTalking(on: boolean): boolean {
 
 /**
  * 传一段私聊录音给中转，等说书人取走去转（player/talkRecorder.ts）。
- * 成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
+ * phase、at 是开始录的那一刻（入夜、结束时手上那段算白天的）。成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
  */
-export async function uploadTalk(audio: string, type: string, seconds: number): Promise<{ error: string; status: number }> {
+export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number): Promise<{ error: string; status: number }> {
   const code = usePlayer.getState().code
   if (!code || !seatToken || isPlayerDemo()) return { error: '你没有坐在这个房间里', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
   try {
     const res = await fetch(`${relayURL()}/rooms/${code}/talk`, {
       method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audio, type, seconds }), signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ audio, type, seconds, phase, ago: Date.now() - at }), signal: AbortSignal.timeout(60_000),
     })
     if (res.ok) return { error: '', status: 200 }
     const body = await res.json().catch(() => null) as { error?: string } | null
@@ -473,15 +479,17 @@ export function respondMessage(id: string, picks: number[], extra: { roles?: str
 
 /**
  * 还没确认送到的私信、群聊、确认、回复、选人。网不好时连接可能是假的，发出去就丢了：
- * 先记着，中转回的 inbox / groups 里有了才删；重新连上入座后再发一次（中转按 id 去重，回复、选人重发也一样）。
+ * 先记着（标签页里也存一份，刷新了接着发，outboxStore.ts），中转回的 inbox / groups 里有了才删；重新连上入座后再发一次（中转按 id 去重，回复、选人重发也一样）。
  * 同一条信息的确认、回复、选人用同一个键，后发的替换先发的
  */
 const outbox = new Map<string, ClientMessage>()
 function syncSending() {
   set({ sending: [...outbox.values()].flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text }] : [])) })
 }
+const keepOutbox = () => { if (!isPlayerDemo()) saveOutbox(usePlayer.getState().code, seatToken || watchToken, outbox) }
 function sendSure(key: string, msg: ClientMessage): boolean {
   outbox.set(key, msg)
+  keepOutbox()
   if (msg.type === 'whisper') syncSending()
   const ok = !!socket?.send(msg)
   if (ok) socket?.expectReply?.()
@@ -489,6 +497,7 @@ function sendSure(key: string, msg: ClientMessage): boolean {
 }
 function clearOutbox() {
   outbox.clear()
+  keepOutbox()
   syncSending()
 }
 function confirmInbox(messages: RoomMessage[], sent: Whisper[]) {
@@ -503,6 +512,7 @@ function confirmInbox(messages: RoomMessage[], sent: Whisper[]) {
       if (!x || x.cancelled || (m.type === 'respond' ? x.picks !== undefined : !!x.readAt)) outbox.delete(key)
     }
   }
+  keepOutbox()
   syncSending()
 }
 function confirmGroups(groups: GroupInfo[]) {
@@ -511,6 +521,7 @@ function confirmGroups(groups: GroupInfo[]) {
     const g = groups.find((x) => x.id === m.group)
     if (!g || g.messages.some((x) => x.id === m.id)) outbox.delete(key)
   }
+  keepOutbox()
 }
 
 /** 离开房间：让出座位、断开 */
@@ -529,10 +540,28 @@ export function changeSeat() {
   return true
 }
 
-/** 去说书人开的新房间：空出这里的座位，再进那个房间 */
+/**
+ * 等连上上次的房间：in 回到座位（旁观）了，gone 那个房间、座位已经没了，slow 等了几秒还没连上
+ */
+export function whenBack(cb: (how: 'in' | 'gone' | 'slow') => void, wait = 4000) {
+  const { code } = usePlayer.getState()
+  const how = (s: ReturnType<typeof usePlayer.getState>) => (s.code !== code || (!seatToken && !watchToken) ? 'gone' : s.status === 'online' && (s.seat >= 0 || s.watching) ? 'in' : null)
+  const now = how(usePlayer.getState())
+  if (now) { cb(now); return }
+  // 离开房间那一步还没做完就会通知到这里，等它做完再说
+  const done = (x: 'in' | 'gone' | 'slow') => { stop(); window.clearTimeout(timer); window.setTimeout(() => cb(x), 50) }
+  const stop = usePlayer.subscribe((s) => { const x = how(s); if (x) done(x) })
+  const timer = window.setTimeout(() => done('slow'), wait)
+}
+
+/** 去别的房间（说书人开的新房间、好友在的房间、别人发的链接）：空出这里的座位，再进那个房间。正断线就等它连回来，不然座位空不出来 */
 export function moveToRoom(code: string) {
-  leaveRoom(true)
-  window.setTimeout(() => joinRoom(code), 200)
+  const go = () => {
+    leaveRoom(true)
+    window.setTimeout(() => joinRoom(code), 200)
+  }
+  if (!usePlayer.getState().code) { joinRoom(code); return }
+  whenBack(go)
 }
 
 export function leaveRoom(freeSeat = false) {

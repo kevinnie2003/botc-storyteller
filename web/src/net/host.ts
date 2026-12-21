@@ -18,7 +18,7 @@ import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/type
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, TalkDone, TalkSetup, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -64,7 +64,7 @@ interface HostState {
   /** 中转转好、还没记进这一局的（online/talkSync.ts 记进去再告诉中转收下了） */
   talkInbox: TalkDone[]
   /** 中转转不了：badKey 说书人给的 GPT Key 不对（停着等换），quota 今天的免费额度用完了 */
-  talkError: '' | 'badKey' | 'quota'
+  talkError: '' | TalkErrorCode
 }
 
 const SAVE_KEY = 'RoomHost'
@@ -112,7 +112,7 @@ function writeSaved(v: Saved | null) {
 }
 
 /** 连中转的 RoomSocket，或者新手教程里本机模拟的 DemoSocket */
-let socket: Pick<RoomSocket, 'send' | 'stop'> | null = null
+let socket: Pick<RoomSocket, 'send' | 'stop'> & { expectReply?: RoomSocket['expectReply'] } | null = null
 
 /** 说书人登录了账号就告诉房间：一局结束时和登录了的玩家互相加好友，好友列表里能看到他开着这个房间、直接进来 */
 let sentHostToken = ''
@@ -248,8 +248,12 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
     })],
   }))
   // 顶上的通知条，不挡说书人夜里的操作，可以晚点回：自己收起后还是未读，在私信列表里找得到
+  const { showPanel, chatSeat } = useHost.getState()
+  const looking = showPanel && document.visibilityState === 'visible'
   for (const w of fresh) {
     if (w.readAt) continue
+    // 正开着和他的私信窗口：直接算看过，不弹（以前会盖住窗口的标题和“完成”）
+    if (looking && chatSeat === w.seat) { markWhispersRead([w.id]); continue }
     // 同一个人连发的合并成一条：显示最新一句，标题写几条；点“回复”或 × 时这几条一起标成已读
     showToast({
       id: `whisper-${w.id}`,
@@ -425,7 +429,10 @@ function onMessage(msg: ServerMessage) {
     case 'host': {
       sendHostAccount()
       const whispers = msg.whispers ?? []
+      settlePending(msg.messages)
+      // 刚打开页面：说书人不在的时候玩家选了人、回了话，补记进记录（记过的不重复记，2026-12-21）
       if (primed) logResponses(useHost.getState().messages, msg.messages)
+      else if (!tookOver) logResponses(loggedResponses(game().allLogs, msg.messages, responseText), msg.messages)
       // 私信：说书人掉线时发来的，重新连上也要弹出来、记进记录（记过的不重复记）
       if (tookOver) {
         tookOver = false
@@ -558,8 +565,10 @@ function keepEndSummary(room: RoomInfo | null) {
   const mvp = ended.mvp?.winners ? { counts: ended.mvp.counts ?? [], winners: ended.mvp.winners } : s.endSummary?.mvp
   const achievements = ended.achievements?.some((l) => l !== null) ? ended.achievements : s.endSummary?.achievements
   const rating = ended.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : s.endSummary?.rating
+  // 昵称按结束那一刻的；以前的中转没有就看现在坐着谁，离座空出来的不盖掉已经存下的
+  const names = ended.names ?? room.seats.map((x, i) => (x.taken ? x.name : s.endSummary?.names[i] ?? ''))
   const summary: EndSummary = {
-    names: room.seats.map((x) => (x.taken ? x.name : '')), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
+    names, ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
     ...(ended.playId ? { playId: ended.playId } : {}),
   }
   if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return
@@ -599,11 +608,13 @@ function connect(code: string, hostToken: string, demo = false) {
   groupsPrimed = false
   asksPrimed = false
   lastLive = ''
+  pending = []
   set({ code, error: '', dealt: readDealt(code) })
   const push = watchGame()
   const onStatus = (status: SocketStatus) => {
     set({ status })
     if (status === 'online') {
+      connection += 1
       window.setTimeout(push, 50)
       lastLive = ''
       scheduleLive(true)
@@ -773,6 +784,9 @@ function movedAway(title: string) {
 
 /** 离开小镇：断开，但房间留着（一天内回来还能接着用） */
 export function stopHost() {
+  // 刚发出去、还没等到回音就离开了小镇：多半送到了，记上
+  for (const p of pending) if (p.connection === connection && p.gameID === game().gameID) p.confirm()
+  pending = []
   socket?.stop()
   socket = null
   unsubGame?.()
@@ -832,7 +846,7 @@ export function setPrivateTalk(on: boolean): boolean {
 
 /** 把转文字设置交给中转（有 Key 用 GPT，没有用免费额度） */
 export function sendTalkSetup(setup: TalkSetup): boolean {
-  if (setup.key) useHost.setState((s) => (s.talkError === 'badKey' ? { talkError: '' } : {}))
+  if (setup.key) useHost.setState((s) => (s.talkError === 'badKey' || s.talkError === 'noMoney' ? { talkError: '' } : {}))
   return !!socket?.send({ type: 'talkSetup', setup })
 }
 
@@ -904,41 +918,81 @@ const FINAL_TIMEOUT_MS = 30_000
 
 export const hostOnline = () => useHost.getState().status === 'online'
 
-/** 某个座位玩家的昵称：开着联机房间、这个座位有人才有，否则是空字符串 */
+/** 某个座位玩家的昵称：开着联机房间、这个座位有人才有，否则是空字符串。断线重连的时候照样显示 */
 export const useSeatNickname = (seat: number) =>
-  useHost((s) => (s.status === 'online' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
+  useHost((s) => (s.status !== 'off' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
+
+/** 房间开着、但现在断线了，正在重连（刚打开页面、第一次连的时候不算） */
+export const useHostOffline = () => useHost((s) => !!s.room && (s.status === 'offline' || s.status === 'connecting'))
 
 type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'rolePicks' | 'skipped' | 'phase'>
 
-/** 发给一个或几个人（算一步） */
-function sendStep(targets: Outgoing | Outgoing[]): boolean {
-  const step = uuid()
-  const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((x) => ({ ...x, step }))
-  return userSend({ type: 'send', messages: list })
+/**
+ * 发出去了、还没等到中转回音的：网络假死时页面以为连着，发出去其实丢了（最长要 35 秒才发现）。
+ * 中转收到后会把带这条的消息列表发回来，那时才写进记录；断线重连以后列表里没有的就是没送到，弹通知条让说书人重发
+ */
+interface Pending { ids: string[]; seats: number[]; connection: number; gameID: string; confirm: () => void; resend: () => void }
+let pending: Pending[] = []
+/** 第几次连上（重连一次加一） */
+let connection = 0
+
+function settlePending(messages: RoomMessage[]) {
+  if (!pending.length) return
+  const have = new Set(messages.map((m) => m.id))
+  const list = pending
+  pending = []
+  const lost: Pending[] = []
+  for (const p of list) {
+    if (p.gameID !== game().gameID) continue
+    if (p.ids.some((id) => have.has(id))) p.confirm()
+    else if (p.connection < connection) lost.push(p)
+    else pending.push(p)
+  }
+  if (!lost.length) return
+  const seats = [...new Set(lost.flatMap((p) => p.seats))].sort((a, b) => a - b)
+  showToast({
+    id: `send-lost-${Date.now()}`,
+    title: t('刚才发给 {who} 的没有送到', { who: seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
+    message: t('发的时候网络断了。'),
+    replyLabel: t('重发'),
+    onReply: () => lost.forEach((p) => p.resend()),
+  })
 }
+
+/** 发给一个或几个人（算一步）。送到了（中转回音里有）才调用 confirm 写记录；resend 是没送到时再发一次。tag 写在这一步的编号前面 */
+function sendStep(targets: Outgoing | Outgoing[], confirm: () => void, resend: () => void, tag = ''): boolean {
+  const step = `${tag}${uuid()}`
+  const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((x) => ({ ...x, step }))
+  const p: Pending = { ids: list.map((x) => x.id), seats: list.map((x) => x.seat), connection, gameID: game().gameID, confirm, resend }
+  // 先记着再发：演示房间一发就回
+  pending.push(p)
+  if (!userSend({ type: 'send', messages: list })) { pending = pending.filter((x) => x !== p); return false }
+  socket?.expectReply?.()
+  return true
+}
+
+/** 首夜的爪牙信息、恶魔信息：这一步的编号带上是哪一种，夜晚顺序那一行认得出发过没有、谁读了 */
+export type InfoKind = 'minion' | 'demon'
+export const infoMessages = (messages: RoomMessage[], kind: InfoKind, phase: string) =>
+  messages.filter((m) => !m.cancelled && m.phase === phase && !!m.step?.startsWith(`${kind}-`))
 
 /** 一步里给几个人各发一句（比如首夜给每个爪牙发“恶魔是几号”） */
-export function sendTexts(items: { seat: number; text: string }[]): boolean {
+export function sendTexts(items: { seat: number; text: string }[], info?: InfoKind): boolean {
   if (!items.length) return false
-  const ok = sendStep(items.map(({ seat, text }) => ({ id: uuid(), seat, kind: 'text' as const, text })))
-  if (ok) items.forEach(({ seat, text }) => logSent(seat, text, 'text'))
-  return ok
+  const logs = items.map(({ seat, text }) => sentLog(seat, text, 'text'))
+  return sendStep(items.map(({ seat, text }) => ({ id: uuid(), seat, kind: 'text' as const, text })), () => addLogs(logs), () => sendTexts(items, info), info ? `${info}-` : '')
 }
 
-/** 记下发给了谁、发的是什么（结算页时间线列出每个人收到的信息，认 sentTo / sentKind，不认翻译过的文字） */
-function logSent(seat: number, text: string, kind: SentKind) {
-  setGame((s) => ({
-    allLogs: [...s.allLogs, makeLog({
-      message: t('发给{n}号：{text}', { n: seat + 1, text }), messager: 21, type: 3, characterName: t('说书人'),
-      playerCharacters: [t('说书人')], playerTeams: [5], sentTo: seat + 1, sentKind: kind,
-    })],
-  }))
-}
+/** 记下发给了谁、发的是什么（结算页时间线列出每个人收到的信息，认 sentTo / sentKind，不认翻译过的文字）。时刻是点发送的时候 */
+const sentLog = (seat: number, text: string, kind: SentKind): GameLogEntry => makeLog({
+  message: t('发给{n}号：{text}', { n: seat + 1, text }), messager: 21, type: 3, characterName: t('说书人'),
+  playerCharacters: [t('说书人')], playerTeams: [5], sentTo: seat + 1, sentKind: kind,
+})
+const addLogs = (logs: GameLogEntry[]) => setGame((s) => ({ allLogs: [...s.allLogs, ...logs] }))
 
 export function sendText(seat: number, text: string): boolean {
-  const ok = sendStep({ id: uuid(), seat, kind: 'text', text })
-  if (ok) logSent(seat, text, 'text')
-  return ok
+  const log = sentLog(seat, text, 'text')
+  return sendStep({ id: uuid(), seat, kind: 'text', text }, () => addLogs([log]), () => sendText(seat, text))
 }
 
 /** 让他在手机上选：几个人、几个角色（从剧本里选），能不能选自己、死人，能不能不发动、附带一句话 */
@@ -978,16 +1032,14 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
   const { messages, room } = useHost.getState()
   const old = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === (room?.phase ?? ''))
   if (old.length) userSend({ type: 'cancel', ids: old.map((m) => m.id) })
-  const ok = sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out })
-  if (ok) logSent(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }), 'choose')
-  return ok
+  const log = sentLog(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }), 'choose')
+  return sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out }, () => addLogs([log]), () => sendChoose(seat, settings, prompt))
 }
 
 /** 给间谍、寡妇看魔典：发的是此刻魔典的数据。只能看一次：玩家看完、发了新的一份或者天亮，中转都会收回 */
 export function sendGrimoire(seat: number): boolean {
-  const ok = sendStep({ id: uuid(), seat, kind: 'grimoire', text: '', grimoire: grimoireSnapshot(game()) })
-  if (ok) logSent(seat, t('魔典'), 'grimoire')
-  return ok
+  const log = sentLog(seat, t('魔典'), 'grimoire')
+  return sendStep({ id: uuid(), seat, kind: 'grimoire', text: '', grimoire: grimoireSnapshot(game()) }, () => addLogs([log]), () => sendGrimoire(seat))
 }
 
 export const roleInfo = (c: Character): RoleInfo => ({ name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team })
@@ -998,28 +1050,22 @@ export const roleInfo = (c: Character): RoleInfo => ({ name: c.name, ability: c.
  */
 export function sendRoles(roles: { seat: number; role: RoleInfo; actual: string }[]): boolean {
   if (!roles.length) return false
-  const step = uuid()
-  const ok = userSend({ type: 'send', messages: roles.map(({ seat, role }) => ({ id: uuid(), seat, kind: 'role', text: '', role, step })) })
-  if (ok) {
+  // 一次发给好几个人只记一条，免得整局记录里一长串
+  const one = roles[0]
+  const log = roles.length === 1
+    ? sentLog(one.seat, one.role.name === one.actual ? t('角色：{name}', { name: one.role.name }) : t('角色：{name}（真实是{actual}）', { name: one.role.name, actual: one.actual }), 'role')
+    : makeLog({
+      message: t('把角色发到了 {n} 名玩家的手机', { n: roles.length }) + roles.filter((r) => r.role.name !== r.actual).map((r) => t('，{n}号看到的是{name}（真实是{actual}）', { n: r.seat + 1, name: r.role.name, actual: r.actual })).join(''),
+      messager: 21, type: 3, characterName: t('说书人'), playerCharacters: [t('说书人')], playerTeams: [5],
+    })
+  return sendStep(roles.map(({ seat, role }) => ({ id: uuid(), seat, kind: 'role' as const, text: '', role })), () => {
     const { code, dealt } = useHost.getState()
     const next = { ...dealt }
     for (const r of roles) next[r.seat] = r.actual
     writeDealt(code, next)
     set({ dealt: next })
-    // 一次发给好几个人只记一条，免得整局记录里一长串
-    if (roles.length === 1) {
-      const r = roles[0]
-      logSent(r.seat, r.role.name === r.actual ? t('角色：{name}', { name: r.role.name }) : t('角色：{name}（真实是{actual}）', { name: r.role.name, actual: r.actual }), 'role')
-    } else {
-      setGame((s) => ({
-        allLogs: [...s.allLogs, makeLog({
-          message: t('把角色发到了 {n} 名玩家的手机', { n: roles.length }) + roles.filter((r) => r.role.name !== r.actual).map((r) => t('，{n}号看到的是{name}（真实是{actual}）', { n: r.seat + 1, name: r.role.name, actual: r.actual })).join(''),
-          messager: 21, type: 3, characterName: t('说书人'), playerCharacters: [t('说书人')], playerTeams: [5],
-        })],
-      }))
-    }
-  }
-  return ok
+    addLogs([log])
+  }, () => sendRoles(roles))
 }
 
 /** 某个座位最近发过的角色（手机上显示的那个） */
@@ -1047,12 +1093,12 @@ export function messageStatus(m: RoomMessage): string {
 
 /**
  * 某个座位最近一条说书人发的。给了 phase（比如“第2夜”）就只看这个阶段发的：
- * 新的一晚不显示上一晚的“已读”“选了谁”，免得和今晚的行动搞混
+ * 新的一晚不显示上一晚的“已读”“选了谁”，免得和今晚的行动搞混。发角色那条不算：刚发完角色就入夜，每行都写着“已读”，像是信息发过了
  */
 export function lastMessageFor(messages: RoomMessage[], seat: number, phase?: string): RoomMessage | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
-    if (phase !== undefined && m.phase !== phase) continue
+    if (phase !== undefined && (m.phase !== phase || m.kind === 'role')) continue
     if (m.seat === seat && !m.cancelled) return m
   }
   return undefined

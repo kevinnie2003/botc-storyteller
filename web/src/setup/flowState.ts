@@ -1,9 +1,10 @@
 // 配版的状态（zustand）：现在在哪一页、桌上有哪些牌、选了哪些、谁抽了哪张。
 // 新手教程读它看到哪一步了，也能直接换页、塞一套抽卡堆
 import { create } from 'zustand'
-import type { Character } from '../game/types'
+import { defaultCharacter, type Character } from '../game/types'
 import { game, setGame } from '../game/store'
 import { teamCounts } from '../game/builtins'
+import { cancelAIJob, clearAIJob } from '../ai/jobs'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
@@ -54,6 +55,11 @@ export const defaultTeamCounts = (playerCount: number) => {
   return [demons, minions, outsiders, townsfolk]
 }
 
+/** 抽卡堆要几张：每人一张，最多 15 张，再多的人是旅行者，抽完回小镇再给他们选 */
+export const cardsNeeded = (playerCount: number) => Math.min(playerCount, 15)
+/** 抽卡堆还差几张，负的是多了几张。16 人以上想每人发一张也行 */
+export const cardsShort = (count: number, playerCount: number) => (count === playerCount ? 0 : cardsNeeded(playerCount) - count)
+
 /** 抽卡堆里现在几张牌 */
 export const bagCount = (f: Pick<SetupFlow, 'picked' | 'extrasPicked'>) =>
   f.picked.filter(Boolean).length + f.extrasPicked.filter(Boolean).length
@@ -86,19 +92,50 @@ export function startSetupFlow() {
   })
 }
 
-/** 换到某一页。抽卡堆的牌数要等于人数才能开抽，不然没有牌可抽 */
+/** 上一版配好以后留下的：座位标记、全局标记、恶魔伪装 */
+const leftovers = () => {
+  const s = game()
+  return s.playersStates.some((x) => x.length > 0) || s.globalStates.length > 0 || s.notPresentedGoodCharacters.some((c) => c.name)
+}
+const clearLeftovers = () => {
+  const s = game()
+  setGame({ playersStates: s.playersStates.map(() => []), globalStates: [], notPresentedGoodCharacters: [defaultCharacter, defaultCharacter, defaultCharacter] })
+}
+
+/**
+ * 换到某一页。抽卡堆的牌数对了才能开抽，不然有人没有牌可抽。
+ * 重新配版时角色全换了，上一版的标记（“是酒鬼”这类）和恶魔伪装还挂着：开抽前问要不要清空（2026-12-21 用户定的），第一次配版没有这些，不问
+ */
 export function setSetupStep(step: SetupStep, blindTeam = 0) {
   if (step === flow().step) return
   if (step === 'deal') {
     const count = bagCount(flow())
     const players = game().playerCount
-    if (count !== players) {
+    if (cardsShort(count, players) !== 0) {
       showAlert({
         title: t('牌数不对，还不能开抽'),
-        message: t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。点牌选中或取消，让牌数和人数一样再开抽。', { count, players }),
+        message: players > 15
+          ? t('抽卡堆现在有 {count} 张牌，要 15 张。第 16 人起是旅行者，不抽牌，抽完后在小镇上给他们选角色。', { count })
+          : t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。点牌选中或取消，让牌数和人数一样再开抽。', { count, players }),
         buttons: [{ label: t('好'), role: 'cancel' }],
       })
       return
+    }
+    if (game().gameID !== 'demo') {
+      // 上一版的“AI 补完配版”没应用的方案，不能再套到新抽的角色上
+      cancelAIJob('postDraw')
+      clearAIJob('postDraw')
+      if (leftovers()) {
+        showAlert({
+          title: t('清空上次的标记和恶魔伪装？'),
+          message: t('重新抽牌后角色都换了，上次的多半用不上。'),
+          buttons: [
+            { label: t('保留'), action: () => setFlow({ step }) },
+            { label: t('清空'), action: () => { clearLeftovers(); setFlow({ step }) } },
+          ],
+        })
+        return
+      }
     }
   }
   setFlow({ step, blindTeam: step === 'blind' ? blindTeam : flow().blindTeam })

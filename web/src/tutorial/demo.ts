@@ -288,7 +288,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().allLogs.some((l) => l.type === 2) },
     { targets: ['menu.notepad'], title: t('给玩家看信息：打开记事本'), lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙，并给他三个不在场的角色作为伪装。这类信息可以用记事本拼好，举给玩家看。'),
-      t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
+      t('夜晚顺序中“所有爪牙”“恶魔”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
       t('请点顶栏右边的“记事本”。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().showNotepad },
     { targets: ['notepad.panel'], title: t('给玩家看信息：拼一句话'), lines: [], prepare: () => {
@@ -329,7 +329,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['rightPanel'], title: t('投票'), lines: [
       t('从提示的座位开始，依次点举手的玩家，再点一次可以取消。死亡玩家投票会用掉他的死人票。'),
       t('需要记说书人投票或额外加减票时，点“加减票”展开。'),
-      t('底部显示还差几票过半、能否上处决台。点“记下 n 票”记录这次提名。'),
+      t('底部显示还差几票、能否上处决台。点“记下 n 票”记录这次提名。'),
     ], prepare: () => {
       goDay(); closePanels()
       // 上一步点了“帮我做”：替他提名好，直接从投票开始
@@ -497,8 +497,8 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const night: TourStep[] = [
     { targets: ['rightPanel', 'draft.sheet'], title: t('首夜：爪牙和恶魔信息'), lines: [
       t('开着房间时，夜晚顺序的每一行下方会多出几个按钮。'),
-      t('首夜的“爪牙信息”“恶魔信息”已按场上情况写好：谁是恶魔、谁是爪牙，以及三个伪装角色。'),
-      t('请在“爪牙信息”下方点“发到手机…”，确认内容后点“发送”，内容可以修改。恶魔信息的发送方式相同。'),
+      t('首夜的“所有爪牙”“恶魔”两行已按场上情况写好：谁是恶魔、谁是爪牙，以及三个伪装角色。'),
+      t('请在“所有爪牙”下方点“发到手机…”，确认内容后点“发送”，内容可以修改。“恶魔”那一行的发送方式相同。'),
     ], prepare: () => { ensureRolesSent(); ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => host().messages.some((m) => m.kind === 'text' && game().playersAssignedCharacters[m.seat]?.team === 'minion'), skipLabel: t('下一步'), autoMini: 'draft.sheet' },
     { targets: ['rightPanel', 'choose.sheet'], title: t('让他选'), lines: () => [
@@ -640,7 +640,7 @@ function applyPhone(steps: TourStep[]) {
     ], after: expandSheet },
     [t('给玩家看信息：打开记事本')]: { lines: [
       t('首夜先唤醒爪牙，告诉他们谁是恶魔；再唤醒恶魔，告诉他谁是爪牙和三个伪装角色。这类信息可以用记事本拼好，举给玩家看。'),
-      t('夜晚顺序中“爪牙信息”“恶魔信息”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
+      t('夜晚顺序中“所有爪牙”“恶魔”两行下方有“写进记事本”，点击后记事本中会按场上情况写好。'),
       t('请点底部的“记事本”。'),
     ] },
     [t('选一个标记')]: { phoneCard: 'middle' },
@@ -660,7 +660,7 @@ function applyPhone(steps: TourStep[]) {
     ], after: expandSheet },
     [t('投票')]: { lines: [
       t('从提示的座位开始，依次点举手的玩家，再点一次可以取消。需要额外加减票时点“加减票”。'),
-      t('底部显示还差几票过半、能否上处决台。点“记下 n 票”记录这次提名。'),
+      t('底部显示还差几票、能否上处决台。点“记下 n 票”记录这次提名。'),
     ], after: expandSheet },
     [t('处决')]: { lines: [
       t('“处决”页最上方显示现在处决台上是谁，下面是今天的提名和票数。收起面板时，标题栏上也会显示。'),

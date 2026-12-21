@@ -4,6 +4,7 @@ import type { Character, Reminder } from './types'
 /**
  * 全局标签照列；传奇角色的标签（playerId -2）只列已经加上的传奇角色的；
  * 角色的标签（playerId -1）场上谁拿着这个角色就给谁来一份（playerId 换成他的座位），没人拿着就不列；
+ * 剧本自己写的传奇角色，标签读进来也是 -1，加上了这个传奇角色就照传奇角色的列；
  * 自定义时指定了座位的（playerId >= 0）列它自己，同一个角色在别的座位上也各来一份
  */
 export function tagChoices(reminders: readonly Reminder[], seats: readonly Character[], fabled: readonly Character[]): Reminder[] {
@@ -12,7 +13,10 @@ export function tagChoices(reminders: readonly Reminder[], seats: readonly Chara
   return reminders.flatMap((r) => {
     if (r.isGlobal) return [r]
     if (r.playerId === -2) return added.has(r.from) ? [r] : []
-    if (r.playerId === -1) return holders(r.from).map((seat) => ({ ...r, playerId: seat }))
+    if (r.playerId === -1) {
+      const held = holders(r.from)
+      return held.length || !added.has(r.from) ? held.map((seat) => ({ ...r, playerId: seat })) : [{ ...r, playerId: -2 }]
+    }
     if (r.playerId >= 0) return [r, ...holders(r.from, r.playerId).map((seat) => ({ ...r, playerId: seat }))]
     return []
   })

@@ -9,6 +9,8 @@ import { SetupButtons } from '../town/SetupButtons'
 import { PlayersView } from '../town/PlayersView'
 import { TimerView } from '../town/TimerView'
 import { UndoToast } from '../town/UndoToast'
+import { useUndo } from '../game/undo'
+import { OfflineBar } from '../online/OfflineBar'
 import { OrderView } from '../panels/OrderView'
 import { useBlockText, VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
@@ -175,6 +177,7 @@ function TabBar({ onInfo }: { onInfo: () => void }) {
 
 export function MobileTown({ onExit }: { onExit: () => void }) {
   const gameState = useGame((s) => s.gameState)
+  const overMenu = useUndo((s) => s.overMenu)
   const playName = useGame((s) => s.playName)
   const aliveCount = useGame((s) => s.aliveCount)
   const playerCount = useGame((s) => s.playerCount)
@@ -229,6 +232,8 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
         <div data-tour="timer" style={{ flex: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}><TimerView /></div>
       </div>
 
+      <OfflineBar style={{ margin: '0 12px 8px' }} />
+
       {/* 卡片 */}
       <div
         className="scroll-hidden"
@@ -240,7 +245,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
         </div>
       </div>
 
-      <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: 11 /* 盖在齿轮面板（10）上面，加减人后能直接点撤销 */ }}>
+      <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: overMenu ? 11 : 9 /* 齿轮面板是 10：在面板里加减人后盖在它上面，能直接点撤销；别的撤销条不挡面板 */ }}>
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto' }}><UndoToast /></div>
         </div>

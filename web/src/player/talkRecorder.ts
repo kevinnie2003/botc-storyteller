@@ -23,10 +23,10 @@ export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, 
 /** 现在能不能录私聊：说书人开了、白天、游戏没结束、这个浏览器能录 */
 export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
 
-const mic = micChunks<null>({
+const mic = micChunks<string>({
   chunkMs: 30_000, minVoiced: 0.08, bitrate: 24_000,
-  meta: () => null,
-  onChunk: (blob, _at, seconds) => { void send(blob, seconds) },
+  meta: () => usePlayer.getState().room?.phase ?? '',
+  onChunk: (blob, at, seconds, phase) => { void send(blob, seconds, phase, at) },
   onLost: () => stopTalk(),
 })
 
@@ -49,19 +49,20 @@ export function stopTalk() {
   setTalking(false)
 }
 
-async function send(blob: Blob, seconds: number) {
+async function send(blob: Blob, seconds: number, phase: string, at: number) {
   useTalk.setState((s) => ({ busy: s.busy + 1 }))
   try {
     // 用免费额度转（说书人没给 GPT Key）：Cloudflare 的 Whisper 只认得 WAV
     const file = usePlayer.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
     const audio = await blobToBase64(file)
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await uploadTalk(audio, file.type, Math.round(seconds))
+      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at)
       if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
       if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
       // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
-      if (r.status === 400 || r.status === 403 || r.status === 429) {
+      // （已经停了的是手上最后那一段，不用再说）
+      if ((r.status === 400 || r.status === 403 || r.status === 429) && useTalk.getState().on) {
         stopTalk()
         showAlert({ title: t('私聊录音停了'), message: t(r.error) })
       }

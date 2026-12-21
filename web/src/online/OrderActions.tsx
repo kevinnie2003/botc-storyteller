@@ -1,9 +1,12 @@
 // 夜晚顺序每一行下面的联机按钮：发信息、让他选（人和角色都不选就是让他打字回答），间谍和寡妇还能发魔典；首夜的爪牙信息和恶魔信息预先写好、改完再发
 import { useEffect, useState } from 'react'
-import { game, useGame } from '../game/store'
-import type { OrderInfo } from '../game/types'
+import { game, setGame, useGame } from '../game/store'
+import type { Character, OrderInfo } from '../game/types'
+import { makeLog } from '../game/log'
+import { defaultCharacter } from '../game/types'
+import { teamInk } from '../game/teams'
 import { team2Int } from '../game/loadScript'
-import { firstNightInfo, hasBlankLine, seatIs } from '../game/rules'
+import { bluffLine, firstNightInfo, hasBlankLine, NO_BLUFFS, seatIs } from '../game/rules'
 import { wakeIfTonight } from '../game/actions'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -11,7 +14,7 @@ import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions } from '../net/host'
+import { infoMessages, lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions, type InfoKind } from '../net/host'
 import { ANY_COUNT, CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessMarks } from '../net/choose'
 import { guessChoose } from '../net/guessChoose'
 import { addSeatReminder, staleSeats, takeSeatReminder } from '../overlays/TagPicker'
@@ -45,6 +48,7 @@ function rememberChoose(seat: number, name: string, opts: ChooseOptions, guess: 
 }
 
 interface Draft {
+  kind: InfoKind
   title: string
   notes: string[]
   items: { seat: number; text: string }[]
@@ -103,28 +107,37 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   const firstNight = useGame((s) => s.firstNightOrder)
   const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation()
-  if (!online) return info.playerID === -2 || info.playerID === -3 ? <NotepadInfo kind={info.playerID === -2 ? 'minion' : 'demon'} stop={stop} /> : null
+  // 没开房间（断线重连时房间还在，按钮留着、变灰）
+  if (!room) return info.playerID === -2 || info.playerID === -3 ? <NotepadInfo kind={info.playerID === -2 ? 'minion' : 'demon'} stop={stop} /> : null
 
   // 首夜：爪牙信息、恶魔信息
   if (info.playerID === -2 || info.playerID === -3) {
     // 谁收什么信息的规则在 game/rules.ts
-    const { items, notes, poppy } = firstNightInfo(info.playerID === -2 ? 'minion' : 'demon', { players, states, alive, bluffs })
-    const ready = items.length > 0 && items.every((x) => room?.seats[x.seat]?.taken)
-    const open = () => setDraft({ title: info.playerID === -2 ? t('发给爪牙：恶魔是谁') : t('发给恶魔：爪牙和伪装'), notes, items })
+    const kind: InfoKind = info.playerID === -2 ? 'minion' : 'demon'
+    const { items, notes, poppy } = firstNightInfo(kind, { players, states, alive, bluffs })
+    const seated = items.length > 0 && items.every((x) => room.seats[x.seat]?.taken)
+    const ready = online && seated
+    // 发过了：每个人读了没有
+    const sent = infoMessages(messages, kind, room.phase)
+    const latest = new Map(sent.map((m) => [m.seat, m]))
+    const status = [...latest].sort(([a], [b]) => a - b).map(([seat, m]) => `${t('{n}号', { n: seat + 1 })} ${messageStatus(m)}`).join(t('，'))
+    const open = () => setDraft({ kind, title: info.playerID === -2 ? t('发给爪牙：恶魔是谁') : t('发给恶魔：爪牙和伪装'), notes, items })
     return (
       <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
-        <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>{t('发到手机…')}</button>
-        {!ready ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : poppy && info.playerID === -2 ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
-        {draft ? <DraftSheet draft={draft} onClose={() => setDraft(null)} /> : null}
+        <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>{sent.length ? t('再发一次…') : t('发到手机…')}</button>
+        {status ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
+        {!seated ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : poppy && info.playerID === -2 ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
+        {draft ? <DraftSheet draft={draft} info={info} onClose={() => setDraft(null)} /> : null}
       </div>
     )
   }
 
   if (info.playerID < 0) return null
   const seat = info.playerID
-  const taken = !!room?.seats[seat]?.taken
+  const taken = !!room.seats[seat]?.taken
+  const can = taken && online
   // 只看这一晚（这个阶段）发的，新的一晚从头开始
-  const last = lastMessageFor(messages, seat, room?.phase ?? '')
+  const last = lastMessageFor(messages, seat, room.phase)
   const status = !taken ? t('没入座')
     : !last ? ''
     : messageStatus(last)
@@ -135,10 +148,10 @@ export function OrderActions({ info }: { info: OrderInfo }) {
 
   return (
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
-      <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={openChat}>{t('发信息')}</button>
-      <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={choose}>{t('让他选')}</button>
+      <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={openChat}>{t('发信息')}</button>
+      <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={choose}>{t('让他选')}</button>
       {isGrimoireViewer(info.characterName, players[seat]?.ability, info.reminder) ? (
-        <button style={{ ...chip, opacity: taken ? 1 : 0.35 }} disabled={!taken} onClick={() => confirmGrimoire(seat, info.characterName)}>{t('发魔典')}</button>
+        <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={() => confirmGrimoire(seat, info.characterName)}>{t('发魔典')}</button>
       ) : null}
       {status ?<span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
       {last?.kind === 'choose' && last.picks?.length ? <MarkButtons seat={seat} info={info} picks={last.picks} /> : null}
@@ -420,18 +433,62 @@ function confirmGrimoire(seat: number, characterName: string) {
   })
 }
 
+/** 还没选恶魔伪装就要发恶魔信息：在这一页点着选，不用关掉去魔典里选（2026-12-21） */
+function BluffPicker({ bluffs, onChange }: { bluffs: Character[]; onChange: (next: Character[]) => void }) {
+  const players = useGame((s) => s.playersAssignedCharacters)
+  const playable = useGame((s) => s.playableCharacters)
+  const inPlay = new Set(players.map((c) => c.name))
+  const list = playable.filter((c) => (c.team === 'townsfolk' || c.team === 'outsider') && c.name && !inPlay.has(c.name))
+  const chosen = bluffs.map((c) => c.name)
+  if (!list.length) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', borderRadius: 14, background: 'var(--panel2)', flexShrink: 0 }}>
+      <span style={rounded(15, 800)}>{t('选恶魔伪装（{n}/3）', { n: chosen.length })}</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {list.map((c) => {
+          const on = chosen.includes(c.name)
+          const full = !on && chosen.length >= 3
+          return (
+            <button
+              key={c.name} disabled={full} aria-pressed={on}
+              onClick={() => onChange(on ? bluffs.filter((x) => x.name !== c.name) : [...bluffs, c])}
+              style={{ ...rounded(15, 800), padding: '7px 11px', borderRadius: 10, background: on ? 'var(--ink)' : 'var(--paper)', color: on ? 'var(--paper)' : teamInk(c.team), opacity: full ? 0.35 : 1 }}
+            >{c.name}</button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** 预先写好的信息：每个人一条，说书人可以改，改完再发 */
-function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+function DraftSheet({ draft, info, onClose }: { draft: Draft; info: OrderInfo; onClose: () => void }) {
   const compact = useCompact()
   const [texts, setTexts] = useState(() => draft.items.map((x) => x.text))
   const players = useGame((s) => s.playersAssignedCharacters)
   const states = useGame((s) => s.playersStates)
   // 有一行写到冒号就没了（比如疯子的伪装还没填），填好或者整条清空才能发
   const blank = texts.map((x) => !!x.trim() && hasBlankLine(x.trim()))
-  const ready = texts.some((x) => x.trim()) && !blank.some(Boolean)
+  const noBluffs = texts.some((x) => x.includes(NO_BLUFFS))
+  const ready = texts.some((x) => x.trim()) && !blank.some(Boolean) && !noBluffs
+  const bluffs = useGame((s) => s.notPresentedGoodCharacters).filter((c) => c.name)
+  // 打开时还没选伪装的，选的那一栏一直留着（选错了能改）
+  const [picking] = useState(draft.kind === 'demon' && noBluffs)
+  const pickBluffs = (next: Character[]) => {
+    const before = bluffLine(bluffs), after = bluffLine(next)
+    setGame({ notPresentedGoodCharacters: [0, 1, 2].map((i) => next[i] ?? defaultCharacter) })
+    setTexts((v) => v.map((x) => x.split('\n').map((l) => (l === before ? after : l)).join('\n')))
+  }
   const send = () => {
     const items = draft.items.map((x, i) => ({ seat: x.seat, text: texts[i].trim() })).filter((x) => x.text)
-    if (sendTexts(items)) onClose()
+    if (picking && bluffs.length) {
+      setGame((s) => ({
+        allLogs: [...s.allLogs, ...bluffs.map((c) => makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [c.name], playerTeams: [team2Int(c.team)] }))], // i18n-ignore 记录的字段是数据
+      }))
+    }
+    // 发了就算唤醒了这一行，和“让他选”一样；记录里“被唤醒”排在“发给几号”前面
+    wakeIfTonight(info)
+    if (sendTexts(items, draft.kind)) onClose()
   }
   return (
     <Sheet open onClose={onClose} width="min(calc(100vw - 48px), 600px)" height="min(calc(100vh - 48px), 720px)">
@@ -445,6 +502,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           {draft.notes.map((n) => (
             <div key={n} style={{ ...rounded(15, 700), lineHeight: 1.4, color: 'var(--warningRed)' }}>{n}</div>
           ))}
+          {picking ? <BluffPicker bluffs={bluffs} onChange={pickBluffs} /> : null}
           <div style={{ ...rounded(14, 600), opacity: 0.65 }}>{t('已按场上情况写好，可以修改。清空的那条不发。')}</div>
           {draft.items.map((x, i) => (
             <div key={x.seat} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -460,6 +518,7 @@ function DraftSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />
+              {texts[i].includes(NO_BLUFFS) ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('选好恶魔伪装后才能发送')}</div> : null}
               {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('有一行没填完，填好或整条清空后才能发送')}</div> : null}
             </div>
           ))}

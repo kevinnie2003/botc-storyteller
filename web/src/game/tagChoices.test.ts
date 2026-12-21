@@ -29,4 +29,10 @@ describe('选标签页列哪些标签', () => {
     const list = tagChoices([makeReminder('僧侣', '保护', 0), makeReminder('投毒者', '中毒', 2), makeReminder('洗衣妇', '镇民', 0)], seats, [])
     expect(list.map((r) => `${r.effect}${r.playerId}`)).toEqual(['保护1', '中毒0', '中毒2', '镇民3'])
   })
+
+  it('剧本自己写的传奇角色：标记读进来编号是 -1，加上了这个角色才列', () => {
+    const own = [makeReminder('自制传奇', '祝福', 5)]
+    expect(tagChoices(own, seats, [])).toEqual([])
+    expect(tagChoices(own, seats, [role('自制传奇')]).map((r) => [r.effect, r.playerId])).toEqual([['祝福', -2]])
+  })
 })

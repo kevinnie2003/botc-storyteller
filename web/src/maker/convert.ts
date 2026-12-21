@@ -1,6 +1,7 @@
 // 草稿和剧本 JSON 互相转换。写出来的 JSON 照 botc-script-sheet 的约定（docs/script-json.md）：
 // 首夜“所有爪牙”2000、“恶魔”3000，前后的角色 1010、2010、3010 这样往后排，其他夜晚 100、200……；
 // 相克写两遍（角色身上的 jinxes 和单独一项 team 是 a jinxed 的），特殊规则写在 _meta.status。测试在 convert.test.ts
+import { t } from '../i18n'
 import { firstNightZones, infoOrderOf, otherNightSpots, type CatalogRole } from '../game/roleCatalog'
 import { MAKER_TEAMS, nightSteps, uniqueId, type Draft, type DraftJinx, type DraftRole, type MakerTeam } from './draft'
 
@@ -9,7 +10,7 @@ const isObj = (v: unknown): v is Item => !!v && typeof v === 'object' && !Array.
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const num = (v: unknown) => { const n = typeof v === 'string' && v.trim() ? Number(v) : typeof v === 'number' ? v : 0; return Number.isFinite(n) ? n : 0 }
 const strings = (v: unknown) => (Array.isArray(v) ? v : []).map(str).filter(Boolean)
-const teamOf = (v: unknown): MakerTeam | null => { const t = str(v).toLowerCase().replace('traveller', 'traveler'); return (MAKER_TEAMS as readonly string[]).includes(t) ? t as MakerTeam : null }
+const teamOf = (v: unknown): MakerTeam | null => { const team = str(v).toLowerCase().replace('traveller', 'traveler'); return (MAKER_TEAMS as readonly string[]).includes(team) ? team as MakerTeam : null }
 const imageOf = (v: unknown) => (Array.isArray(v) ? v : [v]).map(str).find(Boolean) ?? ''
 
 /** 草稿写成剧本 JSON */
@@ -78,6 +79,8 @@ export function scriptToDraft(items: unknown[], base: Draft): Draft {
   })
   const rules = [...(Array.isArray(meta.status) ? meta.status : []), ...(Array.isArray(meta.state) ? meta.state : [])].filter(isObj)
     .map((r) => ({ name: str(r.name ?? r.stateName), text: str(r.skill ?? r.stateDescription ?? r.stateDesc) })).filter((r) => r.text)
+  // 私货规则：官方剧本工具写在 _meta.bootlegger 里，是一串原文（和 game/loadScript.ts 的 scriptRules 一样读）
+  for (const text of strings(meta.bootlegger)) if (text.trim() && !rules.some((r) => r.text === text.trim())) rules.push({ name: t('私货商人'), text: text.trim() })
   const jinxes: DraftJinx[] = []
   const has = (a: string, b: string) => jinxes.some((j) => (j.a === a && j.b === b) || (j.a === b && j.b === a))
   for (const x of items) {

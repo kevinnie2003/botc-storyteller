@@ -28,11 +28,24 @@ export interface DraftRole {
   custom: boolean
   /** 剧本里写着的英文名（englishName），剧本图上写在角色名旁边 */
   englishName?: string
+  /** 名字删空时，删之前的名字：再起名时好找回写着他的相克 */
+  lastName?: string
 }
 
 export interface DraftRule { name: string; text: string }
 /** 相克：两个角色的名字和规则 */
 export interface DraftJinx { a: string; b: string; text: string }
+
+/** 相克里写着这个名字的是哪几条、哪一边 */
+export type JinxSides = { index: number; side: 'a' | 'b' }[]
+export const jinxSides = (jinxes: DraftJinx[], name: string): JinxSides =>
+  (name ? jinxes.flatMap((j, index) => (['a', 'b'] as const).flatMap((side) => (j[side] === name ? [{ index, side }] : []))) : [])
+
+/** 这几处换成新名字。名字正好删空时不动，等打上新的再换 */
+export function renameInJinxes(jinxes: DraftJinx[], sides: JinxSides, name: string): DraftJinx[] {
+  if (!name.trim() || !sides.length) return jinxes
+  return jinxes.map((j, index) => sides.reduce((x, s) => (s.index === index ? { ...x, [s.side]: name.trim() } : x), j))
+}
 
 export interface Draft {
   id: string

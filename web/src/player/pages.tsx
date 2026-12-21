@@ -229,10 +229,12 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
   ]
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>
-      <div role="dialog" aria-label={t('使用说明')} className="scroll-hidden" style={{
-        width: 380, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 22,
-        border: '1px solid var(--line)', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, animation: 'st-pop .25s ease-out',
+      {/* 小屏手机一屏放不下：中间这段自己滑，底下的按钮一直看得到（2026-12-21） */}
+      <div role="dialog" aria-label={t('使用说明')} style={{
+        width: 380, maxWidth: '100%', maxHeight: '100%', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 22, overflow: 'hidden',
+        border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', animation: 'st-pop .25s ease-out',
       }}>
+        <div className="scroll-hidden" style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', padding: '18px 16px 12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={rounded(22, 900)}>{t('怎么用')}</div>
         {rows.map(([icon, title, text]) => (
           <div key={title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -245,8 +247,11 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
             </div>
           </div>
         ))}
-        <button onClick={onRules} style={{ ...bigButton(false), padding: '12px 0', marginTop: 4 }}>{t('第一次玩血染钟楼？看新手规则')}</button>
-        <button onClick={onClose} style={{ ...bigButton(true), padding: '12px 0' }}>{t('知道了')}</button>
+        </div>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button onClick={onRules} style={{ ...bigButton(false), padding: '12px 0' }}>{t('第一次玩血染钟楼？看新手规则')}</button>
+          <button onClick={onClose} style={{ ...bigButton(true), padding: '12px 0' }}>{t('知道了')}</button>
+        </div>
       </div>
     </div>
   )

@@ -27,4 +27,10 @@ export const isPlayerTeam = (team: string) => ['townsfolk', 'outsider', 'minion'
 export const teamShortName = (team: string) =>
   ({ townsfolk: t('民'), outsider: t('外'), minion: t('爪'), demon: t('恶'), traveler: t('旅') } as Record<string, string>)[team] ?? ''
 
+/** 词块里“不在场的角色”：没人拿着的角色名，旅行者、传奇角色排最后（以前乞丐、枪手排在最前面） */
+export function absentNames(all: { name: string; team: string }[], inPlay: Set<string>): string[] {
+  const last = (c: { team: string }) => (c.team === 'traveler' || !isPlayerTeam(c.team) ? 1 : 0)
+  return all.filter((c) => c.name && !inPlay.has(c.name)).sort((a, b) => last(a) - last(b)).map((c) => c.name)
+}
+
 export const isEvilTeam = (team: string) => team === 'minion' || team === 'demon'

@@ -71,15 +71,19 @@ export function HomeApp() {
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
   const show = (next: Tab) => { setTab(next); setSeen((l) => (l.includes(next) ? l : [...l, next])) }
+  /** 开着新手规则时点了别的栏：规则页跟着关上 */
+  const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
-    if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.pushState(null, '', PATHS[next]) }
+    if (rules) { history.pushState(null, '', PATHS[next]); leaveRules() }
+    else if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.pushState(null, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
     show(next)
   }
   /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
   const openLibrary = (openId = '', search = false, picking = false, starting = false) => {
     if (openId || search || picking || starting) setLibrary((l) => ({ openId, picking, search, starting, key: l.key + 1 }))
-    if (tab !== 'library') history.pushState(null, '', PATHS.library)
+    if (tab !== 'library' || rules) history.pushState(null, '', PATHS.library)
+    if (rules) leaveRules()
     show('library')
   }
   useEffect(() => {

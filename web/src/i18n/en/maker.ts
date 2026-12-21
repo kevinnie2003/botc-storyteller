@@ -146,7 +146,11 @@ const en: Record<string, string> = {
   '复制失败，请再试一次': 'Could not copy. Please try again',
   '正在画……': 'Drawing…',
   '正在缩小…': 'Shrinking…',
-  '连不上 OpenAI，请检查网络': 'Cannot reach OpenAI. Check your connection',
+  '连接 OpenAI 失败，请检查网络': 'Cannot reach OpenAI. Check your connection',
   '图片读不出来': 'The image could not be read',
+  "上传要先登录": "Sign in to upload",
+  "登录后接着上传这一份。": "After you sign in, this script goes on uploading.",
+  "草稿没有存上": "Your draft wasn't saved",
+  "这台设备的存储可能满了，关掉网页后刚才的改动会丢。请先点“存成剧本 JSON”留一份。": "This device may be out of storage. Your latest changes will be lost when you close the page. Tap \"Save as script JSON\" to keep a copy first.",
 }
 export default en

@@ -37,7 +37,7 @@ export function voteText(e: GameLogEntry): string {
 
 /**
  * 哪些死亡记录是被处决、被流放（按记录 id）：白天死的人如果是当天（上一次处决之后）得票最多的被提名者，就是被处决；
- * 被提名的是旅行者就是被流放。白天因为别的原因死的（比如被女巫诅咒后发起提名）、夜里死的都不算
+ * 被提名的是旅行者就是被流放（流放的票不和处决的票比，流放了也不影响后面的处决，和 voting.ts、战绩一样）。白天因为别的原因死的（比如被女巫诅咒后发起提名）、夜里死的都不算
  */
 export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
   const kinds = new Map<string, DeathKind>()
@@ -52,9 +52,10 @@ export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
       case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: isExile(e) }); break
       case 5: { const last = today.at(-1); if (last) last.votes = voteCount(e); break }
       case 6: {
-        const hit = isDay ? executionOf(today, from, e.messager) : undefined
-        if (!hit) break
-        kinds.set(e.id, hit.traveler ? '被流放' : '被处决') // i18n-ignore 数据值
+        if (!isDay) break
+        if (today.some((x) => x.traveler && x.nominee === e.messager && x.votes > 0)) { kinds.set(e.id, '被流放'); break } // i18n-ignore 数据值
+        if (!executionOf(today.map((x) => (x.traveler ? { ...x, votes: 0 } : x)), from, e.messager)) break
+        kinds.set(e.id, '被处决') // i18n-ignore 数据值
         from = today.length
         break
       }

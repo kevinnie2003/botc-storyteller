@@ -29,13 +29,29 @@ function saveTimer() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(timerState)) } catch { /* 存不了就算了 */ }
 }
 
-/** 这一局之前存过计时：读回来，返回 true；没存过返回 false */
-export function restoreTimer(gameID: string): boolean {
+type SavedGame = Parameters<typeof timesFromSave>[0] & { gameID: string }
+
+/**
+ * 本机存的计时是不是旧的：中途换到别的设备带过，再换回来时，存档里已经换过白天黑夜，本机还停在离开时的那个阶段。
+ * 阶段对不上，或者存档里最后一次入夜、天亮比本机记的晚（差几秒是写记录和换计时的先后），就不能接着用
+ */
+function outdated(saved: Partial<typeof timerState>, s: SavedGame): boolean {
+  if (s.gameState < 1 || s.gameWinner) return false
+  if (saved.phaseState !== s.gameState) return true
+  const start = (s.gameState === 2 ? saved.dayTimeStart : saved.nightTimeStart) ?? 0
+  const last = s.allLogs.reduce((m, l) => (l.type === 9 || l.type === 10 || l.type === 11 ? Math.max(m, l.timestamp || 0) : m), 0)
+  return last > start + 5000
+}
+
+/** 这一局之前存过计时：读回来，返回 true；没存过、存的是旧的返回 false */
+export function restoreTimer(game: SavedGame): boolean {
+  const { gameID } = game
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<typeof timerState> | null
     if (!saved || saved.gameID !== gameID || !gameID) return false
     // 以前打开结束了的旧存档时，开始时间记成了打开的那一刻、比结束还晚（时长全是 0）：不要这份，按存档里的时间重算
     if (saved.endedAt && (saved.gameStartTime ?? 0) > saved.endedAt) return false
+    if (outdated(saved, game)) return false
     Object.assign(timerState, { endedAt: 0 }, saved)
     return true
   } catch { return false }
@@ -117,9 +133,9 @@ export function phaseChanged(gameState: number, at = Date.now()): boolean {
  * 打开一局（或者页面刷新后接着这一局）：同一局什么都不做；本机存过这一局的计时就读回来；
  * 都没有就按存档里开始、结束的时刻算。读进来的已经结束了的局，计时停在结束那一刻
  */
-export function adoptGame(s: Parameters<typeof timesFromSave>[0] & { gameID: string }, countdown: number, now = Date.now()) {
+export function adoptGame(s: SavedGame, countdown: number, now = Date.now()) {
   if (timerState.gameID === s.gameID) return
-  if (!restoreTimer(s.gameID)) {
+  if (!restoreTimer(s)) {
     const { gameStart, phaseStart } = timesFromSave(s, now)
     Object.assign(timerState, {
       gameID: s.gameID, endedAt: 0, phaseState: s.gameState, timerStopped: true, previousTimerElapsed: 0,
