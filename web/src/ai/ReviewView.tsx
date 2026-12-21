@@ -273,7 +273,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
         {game ? (
           <>
             <STChoiceRow<'summary' | 'timeline' | 'recap' | 'talk'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : []), ['recap', t('AI 复盘')]]}
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : []), ['recap', t('AI 复盘')]]}
               value={tab}
               onChange={setTab}
             />
@@ -314,7 +314,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
           <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {summary || game.transcript?.length ? (
             <STChoiceRow<'summary' | 'timeline' | 'talk'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', t('公聊')] as ['talk', string]] : [])]}
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : [])]}
               value={left}
               onChange={setLeft}
             />

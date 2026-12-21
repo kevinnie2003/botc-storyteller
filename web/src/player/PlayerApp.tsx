@@ -22,7 +22,7 @@ import { WatchScreen } from './watch'
 import { ParkedBar } from './choose'
 import { PendingMessage, RoleHold } from './messages'
 import { FirstHint, IntroSheet, NotesPage, OPEN_PLAYER_RULES, PlayersPage, ScriptPage, WhisperPage } from './pages'
-import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TimerBar, useCountdown } from './bars'
+import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar, TimerBar, useCountdown } from './bars'
 import { ExitRoomButton, EndView } from './EndView'
 
 /** 屏幕保持常亮：入座以后一直开着，切回来时再要一次 */
@@ -341,6 +341,7 @@ function SeatedScreen() {
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {!ended ? <RecordingNotice /> : null}
+      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <TalkBar /> : null}
       {!pending ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}

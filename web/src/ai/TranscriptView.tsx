@@ -1,4 +1,4 @@
-// 复盘页的“公聊”：白天录下来转成的文字（game/transcript.ts），按天分开，每段写几点几分
+// 复盘页的“公聊”（有玩家录的私聊时叫“录音”）：录下来转成的文字（game/transcript.ts），按天分开，每段写几点几分；私聊的标着是几号的手机录的
 import type { TranscriptLine } from '../game/transcript'
 import { phaseText } from '../game/phase'
 import { rounded } from '../ui/kit'
@@ -7,7 +7,8 @@ import { t } from '../i18n'
 
 const time = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
-export function TranscriptView({ lines }: { lines: TranscriptLine[] }) {
+/** note：顶上的说明（旁观页用自己的，不提 AI 复盘） */
+export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?: string }) {
   const days: { phase: string; lines: TranscriptLine[] }[] = []
   for (const l of lines) {
     const last = days[days.length - 1]
@@ -17,7 +18,8 @@ export function TranscriptView({ lines }: { lines: TranscriptLine[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
-        {t('白天录下的公聊，机器自动转成文字，分不出是谁说的，会有错字。AI 复盘会拿来参考。')}
+        {note ?? t('白天录下的公聊，机器自动转成文字，分不出是谁说的，会有错字。AI 复盘会拿来参考。')}
+        {lines.some((l) => l.private) ? ' ' + t('标着“私聊”的是玩家用自己手机录的私聊。') : ''}
       </div>
       {days.map((d, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -25,9 +27,12 @@ export function TranscriptView({ lines }: { lines: TranscriptLine[] }) {
             <SFIcon name="sun.max.fill" size={17} weight="black" />{phaseText(d.phase)}
           </div>
           {d.lines.map((l) => (
-            <div key={l.at} className="selectable-text" style={{ display: 'flex', gap: 10, padding: '8px 12px', borderRadius: 12, background: 'var(--paper)' }}>
+            <div key={`${l.at}-${l.private?.seat ?? ''}`} className="selectable-text" style={{ display: 'flex', gap: 10, padding: '8px 12px', borderRadius: 12, background: l.private ? 'color-mix(in srgb, #7a5cc0 10%, var(--paper))' : 'var(--paper)' }}>
               <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', flexShrink: 0, paddingTop: 2 }}>{time(l.at)}</span>
-              <span style={{ ...rounded(15, 500), lineHeight: 1.5, minWidth: 0 }}>{l.text}</span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                {l.private ? <span style={{ ...rounded(12, 800), color: '#7a5cc0' }}>{t('私聊 · {n}号{name}的手机', { n: l.private.seat + 1, name: l.private.name })}</span> : null}
+                <span style={{ ...rounded(15, 500), lineHeight: 1.5 }}>{l.text}</span>
+              </span>
             </div>
           ))}
         </div>

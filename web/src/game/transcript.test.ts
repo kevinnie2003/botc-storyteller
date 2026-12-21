@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, cleanTranscript, transcriptChunks, transcriptForAI } from './transcript'
+import { addLine, cleanTranscript, similarity, transcriptChunks, transcriptForAI } from './transcript'
 
 describe('公聊转写整理', () => {
   it('扔掉 Whisper 编出来的视频结尾话', () => {
@@ -30,5 +30,21 @@ describe('公聊转写整理', () => {
     for (const p of parts) { expect(p.length).toBeLessThanOrEqual(5000); expect(p.startsWith('—— 第')).toBe(true) }
     expect(parts.join('\n').split('\n').filter((l) => l.startsWith('[')).length).toBe(2000)
     expect(transcriptChunks(lines, Infinity)).toEqual([transcriptForAI(lines)])
+  })
+  it('私聊两个人都在录：别的座位一分钟内录到的同一段话只留字多的', () => {
+    const at = new Date(2026, 0, 20, 20, 1).getTime()
+    const a = { at, phase: '第1天', text: '我是厨师，第一晚得到了1', private: { seat: 3, name: '小明' } }
+    const b = { at: at + 5000, phase: '第1天', text: '我是厨师，第一晚得到了1，你呢', private: { seat: 5, name: '小红' } }
+    expect(similarity(a.text, b.text)).toBeGreaterThan(0.5)
+    expect(similarity('我是厨师', '今天投谁')).toBe(0)
+    let lines = addLine([], a)
+    lines = addLine(lines, b)
+    expect(lines.map((l) => l.text)).toEqual([b.text])
+    // 字少的后到，不放
+    expect(addLine(lines, { ...a, at: at + 9000 })).toEqual(lines)
+    // 同一个座位、隔了一分钟以上、公聊的，都照常放
+    expect(addLine(lines, { ...a, private: { seat: 5, name: '小红' } })).toHaveLength(2)
+    expect(addLine(lines, { ...a, at: at + 120_000 })).toHaveLength(2)
+    expect(addLine(lines, { at, phase: '第1天', text: a.text })).toHaveLength(2)
   })
 })

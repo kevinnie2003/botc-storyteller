@@ -1,0 +1,81 @@
+// 玩家录私聊（2026-12-21 用户要的）：说书人在联机面板里开了“允许玩家录私聊”（说书人在 AI 设置里选了用 GPT 转文字才能开），
+// 玩家自己点“录私聊”才录，每 30 秒一段传给中转（net/player.ts 的 uploadTalk），中转暂存，说书人那台手机取走用说书人的 Key 转（online/talkPull.ts），
+// 转好的文字记进这一局，游戏结束后在复盘里看，转完中转就删掉录音。手机上不留录音。
+// 入夜、游戏结束、说书人关掉、离开座位自动停。页面要开着，锁屏会断（回来自动接上，见 online/micChunks.ts）
+import { create } from 'zustand'
+import { blobToBase64, canRecord, micChunks } from '../online/micChunks'
+import { setTalking, uploadTalk, usePlayer } from '../net/player'
+import type { RoomInfo } from '../net/protocol'
+import { showAlert } from '../ui/Alert'
+import { t } from '../i18n'
+
+interface TalkState {
+  on: boolean
+  since: number
+  /** 传上去了几段 */
+  sent: number
+  /** 正在传的段数 */
+  busy: number
+}
+
+export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, busy: 0 }))
+
+/** 现在能不能录私聊：说书人开了、白天、游戏没结束、这个浏览器能录 */
+export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
+
+const mic = micChunks<null>({
+  chunkMs: 30_000, minVoiced: 0.08, bitrate: 24_000,
+  meta: () => null,
+  onChunk: (blob, _at, seconds) => { void send(blob, seconds) },
+  onLost: () => stopTalk(),
+})
+
+export async function startTalk() {
+  if (useTalk.getState().on) return
+  const s = usePlayer.getState()
+  if (s.seat < 0 || !talkAllowed(s.room)) return
+  if (!(await mic.start())) {
+    showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
+    return
+  }
+  useTalk.setState({ on: true, since: Date.now(), sent: 0 })
+  setTalking(true)
+}
+
+export function stopTalk() {
+  if (!useTalk.getState().on) return
+  useTalk.setState({ on: false })
+  mic.stop()
+  setTalking(false)
+}
+
+async function send(blob: Blob, seconds: number) {
+  useTalk.setState((s) => ({ busy: s.busy + 1 }))
+  try {
+    const audio = await blobToBase64(blob)
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const r = await uploadTalk(audio, blob.type, Math.round(seconds))
+      if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
+      // 断网、传得太快（刚停下时最后一小段）：过一会再传
+      if (r.status === 0 || r.error === '传得太快了') { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
+      // 说书人关掉了、游戏结束了、不在座位上了：停下来说一声
+      if (r.status === 400 || r.status === 403) {
+        stopTalk()
+        showAlert({ title: t('私聊录音停了'), message: t(r.error) })
+      }
+      return
+    }
+  } finally {
+    useTalk.setState((s) => ({ busy: Math.max(0, s.busy - 1) }))
+  }
+}
+
+// 入夜、游戏结束、说书人关掉、离开座位：自动停。重新连上时告诉中转这台没在录（刷新了页面、上次没来得及说）
+let lastStatus = ''
+usePlayer.subscribe((s) => {
+  if (useTalk.getState().on && (s.seat < 0 || !talkAllowed(s.room))) stopTalk()
+  if (s.status !== lastStatus) {
+    lastStatus = s.status
+    if (s.status === 'online' && s.seat >= 0 && s.room?.privateTalk && !useTalk.getState().on) setTalking(false)
+  }
+})

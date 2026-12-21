@@ -1,5 +1,5 @@
-// 白天公聊的录音转出来的文字（online/recorder.ts 录、中转 transcribe.ts 转）。
-// 单独存在这一局的存档里（transcript），不进 allLogs：战绩、时间线、旁观都不受影响，复盘时交给 AI 当参考。
+// 白天公聊的录音转出来的文字（online/recorder.ts 录、中转 transcribe.ts 或 GPT 转），还有玩家用自己手机录的私聊（player/talkRecorder.ts 录、online/talkSync.ts 转）。
+// 单独存在这一局的存档里（transcript），不进 allLogs：战绩、时间线都不受影响，复盘时交给 AI 当参考。公聊的发给旁观的人看，私聊的游戏中谁都看不到（说书人除外）。
 
 export interface TranscriptLine {
   /** 这一段开始录的时刻（毫秒） */
@@ -7,6 +7,8 @@ export interface TranscriptLine {
   /** 第几天（phaseLabel 给的中文阶段名，比如“第2天”，是数据不翻译） */
   phase: string
   text: string
+  /** 玩家录的私聊：哪个座位（从 0 开始）的手机录的、他的昵称。没有就是说书人录的公聊 */
+  private?: { seat: number; name: string }
 }
 
 /**
@@ -34,8 +36,33 @@ export function cleanTranscript(raw: string): string {
   return kept.join(' ').replace(/(.{2,12}?)\1{3,}/g, '$1').trim()
 }
 
-/** 新转好的一段放进去，按时间排好（几段同时在传，回来的先后不一定） */
+/** 两段文字有多像（0 到 1）：按相邻两个字算，标点和空格不算 */
+export function similarity(a: string, b: string): number {
+  const grams = (x: string) => {
+    const c = x.replace(/[\s,，。.！!？?；;、…~～]+/g, '')
+    const m = new Map<string, number>()
+    for (let i = 0; i < c.length - 1; i++) { const g = c.slice(i, i + 2); m.set(g, (m.get(g) ?? 0) + 1) }
+    return m
+  }
+  const ga = grams(a), gb = grams(b)
+  let both = 0, total = 0
+  for (const [g, n] of ga) { both += Math.min(n, gb.get(g) ?? 0); total += n }
+  for (const n of gb.values()) total += n
+  return total ? (2 * both) / total : 0
+}
+
+/**
+ * 新转好的一段放进去，按时间排好（几段同时在传，回来的先后不一定）。
+ * 私聊两个人都开着录，同一段话会转两次：别的座位录的、时间差不到一分钟、文字很像的，只留字多的那段
+ */
 export function addLine(lines: TranscriptLine[], line: TranscriptLine): TranscriptLine[] {
+  if (line.private) {
+    const twin = lines.find((l) => l.private && l.private.seat !== line.private!.seat && Math.abs(l.at - line.at) < 60_000 && similarity(l.text, line.text) >= 0.5)
+    if (twin) {
+      if (twin.text.length >= line.text.length) return lines
+      lines = lines.filter((l) => l !== twin)
+    }
+  }
   const next = [...lines, line]
   next.sort((a, b) => a.at - b.at)
   return next
@@ -56,7 +83,8 @@ export function transcriptChunks(lines: TranscriptLine[] | undefined, size: numb
   let cur: string[] = [], len = 0, phase = ''
   for (const l of lines) {
     const d = new Date(l.at)
-    const line = `[${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}] ${l.text}`
+    const who = l.private ? `（私聊，${l.private.seat + 1}号${l.private.name}的手机录的）` : '' // i18n-ignore 给 AI 的提示词
+    const line = `[${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}]${who} ${l.text}`
     const head = l.phase !== phase || !cur.length ? `—— ${l.phase} ——` : ''
     const add = (head ? head.length + 1 : 0) + line.length + 1
     if (cur.length && len + add > size) {

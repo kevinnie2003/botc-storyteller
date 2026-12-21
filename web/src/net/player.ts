@@ -3,7 +3,7 @@ import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
-import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, WatchMessage, Whisper, WhisperKind } from './protocol'
+import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
@@ -47,6 +47,8 @@ interface PlayerState {
   live: GrimoireInfo | null
   /** 说书人那边的夜晚顺序和记录（和魔典一起，说书人允许时才有） */
   story: LiveStory | null
+  /** 公聊转出来的文字（旁观的人看，说书人那边转好就发过来） */
+  talk: TalkLine[]
   /** 我给说书人点的赞（true）、踩（false），没点是 null */
   ratePick: boolean | null
   error: string
@@ -99,7 +101,7 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, error: '', sending: [] }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '', sending: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 /** 真的房间连中转；新手教程的演示房间（playerDemo.ts）在本机模拟，有一样的 send / stop */
@@ -193,7 +195,7 @@ function onMessage(msg: ServerMessage) {
       writeWatch(null)
       writeSaved({ code: usePlayer.getState().code, seatToken })
       writeLastSeat('', -1)
-      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, watching: false, watchId: '', watchChat: [], live: null, story: null })
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
       sendVisible()
       void syncPush()
       sendAccount()
@@ -227,6 +229,11 @@ function onMessage(msg: ServerMessage) {
       for (const [key, m] of outbox) if (m.type === 'watchSay' && msg.messages.some((x) => x.id === m.id)) outbox.delete(key)
       set({ watchChat: msg.messages })
       return
+    case 'talk': {
+      const have = msg.reset ? [] : usePlayer.getState().talk
+      set({ talk: [...have, ...msg.lines] })
+      return
+    }
     case 'live':
       set({ live: fillIcons(msg.grimoire, icons), story: msg.grimoire ? fillIcons(msg.story ?? null, icons) : null })
       return
@@ -241,7 +248,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.reason === 'unwatch') {
         watchToken = ''
         writeWatch(null)
-        set({ watching: false, watchId: '', watchChat: [], live: null, story: null, error: t('说书人请你离开了旁观') })
+        set({ watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: t('说书人请你离开了旁观') })
         return
       }
       seatToken = ''
@@ -282,7 +289,7 @@ export function joinRoom(code: string) {
   finalVersion = 0
   forgetIcons()
   clearOutbox()
-  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, error: '' })
+  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
   socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
     () => (seatToken ? { type: 'hello', seatToken } : watchToken ? { type: 'hello', watchToken } : { type: 'hello' }),
@@ -315,7 +322,7 @@ export function stopWatching() {
   leftWatch = watchToken
   watchToken = ''
   writeWatch(null)
-  set({ watching: false, watchId: '', watchChat: [], live: null, story: null })
+  set({ watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
 }
 
 /** 在旁观聊天室发言 */
@@ -419,6 +426,31 @@ export function clearGroupAsk(): boolean {
   return !!socket?.send({ type: 'groupAsk', ask: null })
 }
 
+/** 开始、停止录私聊（说书人那边看得到谁在录） */
+export function setTalking(on: boolean): boolean {
+  return !!socket?.send({ type: 'talking', on })
+}
+
+/**
+ * 传一段私聊录音给中转，等说书人取走去转（player/talkRecorder.ts）。
+ * 成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
+ */
+export async function uploadTalk(audio: string, type: string, seconds: number): Promise<{ error: string; status: number }> {
+  const code = usePlayer.getState().code
+  if (!code || !seatToken || isPlayerDemo()) return { error: '你没有坐在这个房间里', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
+  try {
+    const res = await fetch(`${relayURL()}/rooms/${code}/talk`, {
+      method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio, type, seconds }), signal: AbortSignal.timeout(60_000),
+    })
+    if (res.ok) return { error: '', status: 200 }
+    const body = await res.json().catch(() => null) as { error?: string } | null
+    return { error: body?.error || '没传上去', status: res.status } // i18n-ignore
+  } catch {
+    return { error: '网络连接失败', status: 0 } // i18n-ignore
+  }
+}
+
 export function voteMvp(seat: number): boolean {
   return !!socket?.send({ type: 'mvpVote', seat })
 }
@@ -512,5 +544,5 @@ export function leaveRoom(freeSeat = false) {
   writeWatch(null)
   writeLastSeat('', -1)
   clearOutbox()
-  set({ code: '', error: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null })
+  set({ code: '', error: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
 }

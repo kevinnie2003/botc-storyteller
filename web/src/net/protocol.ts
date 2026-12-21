@@ -804,6 +804,10 @@ export interface RoomInfo {
   shareSeats?: boolean
   /** 说书人正在录公聊转文字（白天），玩家手机上一直写着 */
   recording?: boolean
+  /** 说书人允许玩家用自己的手机录私聊（说书人在 AI 设置里选了用 GPT 转文字才能开；中转用说书人给的 Key 转，说书人关了网页也照样转） */
+  privateTalk?: boolean
+  /** 正在录私聊的座位（从 0 开始，只发给说书人） */
+  talking?: number[]
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
 }
@@ -835,6 +839,49 @@ export interface ScriptJinx {
   description: string
   imageURL: string
   type: number
+}
+
+/** 转出来的一段公聊文字（发给旁观的人看；私聊的不发） */
+export interface TalkLine {
+  at: number
+  /** 第几天（中文阶段名，是数据不翻译） */
+  phase: string
+  text: string
+}
+
+/**
+ * 玩家录的一段私聊（POST /rooms/<房间号>/talk），中转暂存着、用说书人给的 GPT Key 转成文字，转完就删。
+ * audio 是 base64；at、phase 是中转收到时按它的时钟和说书人那边的阶段记的
+ */
+export interface TalkChunk {
+  id: string
+  seat: number
+  name: string
+  at: number
+  phase: string
+  seconds: number
+  type: string
+  audio: string
+  /** 转失败了几次（3 次就扔掉） */
+  tries?: number
+}
+
+/** 中转转好的一段私聊，等说书人那台手机收下（talkAck）再删 */
+export interface TalkDone {
+  id: string
+  seat: number
+  name: string
+  at: number
+  phase: string
+  text: string
+}
+
+/** 说书人交给中转转私聊用的 GPT 设置：Key 只存在这个房间里，不发给任何人，关掉私聊录音、房间过期时删掉 */
+export interface TalkGPT {
+  key: string
+  languages: string[]
+  keywords: string[]
+  prompt: string
 }
 
 /** 浏览器给的推送订阅（PushSubscription.toJSON()） */
@@ -886,6 +933,8 @@ export type ClientMessage =
   | { type: 'watchSay'; id: string; text: string }
   /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
   | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[] } | null }
+  /** 玩家开始、停止录私聊（说书人那边看得到谁在录） */
+  | { type: 'talking'; on: boolean }
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
@@ -913,6 +962,11 @@ export type ClientMessage =
   | { type: 'shareSeats'; on: boolean }
   /** 开始、停止录公聊转文字 */
   | { type: 'recording'; on: boolean }
+  /** 允许、不允许玩家录私聊（关掉时还在录的玩家手机自己停） */
+  | { type: 'privateTalk'; on: boolean; gpt?: TalkGPT }
+  | { type: 'talkAck'; ids: string[] }
+  /** 转好的公聊文字发给旁观的人：reset 是整份重来（连上房间时），不然接在后面 */
+  | { type: 'talkLines'; lines: TalkLine[]; reset?: true }
   /**
    * logsFrom：story.logs 从第几条开始，前面的用中转已经有的（不写就是整份，以前的网页）；more：后面还有，收齐了再给旁观的人看。
    * 记录整份发会超过一条消息的上限（net/live.ts）
@@ -952,8 +1006,15 @@ export type ServerMessage =
   | { type: 'watchChat'; messages: WatchMessage[] }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
+  /** 公聊转出来的文字（旁观的人收到）：reset 是整份重来，不然接在后面 */
+  | { type: 'talk'; lines: TalkLine[]; reset?: true }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
+  /** 玩家录的私聊还有几段等着说书人取走去转 */
+  | { type: 'talkQueue'; n: number }
+  | { type: 'talkDone'; lines: TalkDone[] }
+  /** 说书人给的 GPT Key 不对，私聊录音转不了（换了 Key 再发 privateTalk 就接着转） */
+  | { type: 'talkError'; code: 'badKey' }
 
 /** 房间号用的字符：去掉了 0 O 1 I L 这些容易看错的 */
 export const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'

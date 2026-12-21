@@ -7,6 +7,8 @@ import { rounded, STSection, STChoice, mono } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { useAccount, accountAvailable } from '../net/account'
 import { AccountView } from './lazyParts'
+import { startTalk, stopTalk, talkAllowed, useTalk } from './talkRecorder'
+import { showAlert } from '../ui/Alert'
 
 /** 开通知：说书人找你时，就算切到别的 app 也会弹提醒 */
 export function PushPrompt() {
@@ -136,6 +138,43 @@ export function RecordingNotice() {
     </div>
   )
 }
+/** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，写录了多久，带“停止” */
+export function TalkBar() {
+  const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
+  const { on, since, sent, busy } = useTalk()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!on) return
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [on])
+  if (!on && !allowed) return null
+  const RED = '#d23a3a'
+  if (!on) {
+    const ask = () => showAlert({
+      title: t('录私聊？'),
+      message: t('私聊会录下来，交给说书人那边转成文字，游戏结束后在复盘里看，AI 复盘也会参考。录音转完就删掉，游戏中谁都看不到转出来的文字（说书人除外）。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
+    })
+    return (
+      <button onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
+        <SFIcon name="mic" size={15} />{t('录私聊')}
+      </button>
+    )
+  }
+  const s = Math.max(0, Math.floor((now - since) / 1000))
+  return (
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 12px', borderRadius: 12, background: `color-mix(in srgb, ${RED} 12%, var(--paper))`, flexShrink: 0 }}>
+      <span className="rec-dot" style={{ width: 9, height: 9, borderRadius: '50%', background: RED, flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+        <div style={{ ...rounded(14, 800), color: RED }}>{t('正在录私聊')} {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</div>
+        <div style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{busy ? t('正在上传') : t('已传 {n} 段', { n: sent })}</div>
+      </div>
+      <button onClick={stopTalk} style={{ ...rounded(14, 800), height: 32, padding: '0 14px', borderRadius: 16, background: 'var(--panel2)', color: RED }}>{t('停止')}</button>
+    </div>
+  )
+}
+
 export function NextRoomBar() {
   const next = usePlayer((s) => s.room?.nextRoom)
   if (!next) return null

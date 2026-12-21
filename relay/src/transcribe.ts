@@ -69,3 +69,35 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
     return json({ error: '这一段没转出来', code: 'ai' }, 502)
   }
 }
+
+// ——— 玩家录的私聊：中转用说书人给的 OpenAI Key 转（index.ts 的 runTalk）———
+
+/** OpenAI 转文字的模型（网页 online/recorder.ts 也用它）。gpt-4o-transcribe 这一代 2027-02-26 下线 */
+export const GPT_MODEL = 'gpt-transcribe'
+
+export type GPTResult = { text: string } | { error: 'badKey' | 'other' }
+
+/** 一段录音交给 OpenAI 转；Key 不对返回 badKey，别的错（连不上、额度、格式）返回 other，过一会儿再试 */
+export async function gptTranscribe(env: Env, gpt: { key: string; languages: string[]; keywords: string[]; prompt: string }, audio: string, type: string, seconds: number): Promise<GPTResult> {
+  if (env.ASR_FAKE) return gpt.key.startsWith('bad') ? { error: 'badKey' } : { text: `私聊转好了 ${seconds} 秒` }
+  let bin: Uint8Array
+  try { bin = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)) } catch { return { error: 'other' } }
+  const ext = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : 'webm'
+  const form = new FormData()
+  form.append('file', new Blob([bin], { type }), `talk.${ext}`)
+  form.append('model', GPT_MODEL)
+  form.append('response_format', 'json')
+  for (const l of gpt.languages) form.append('languages[]', l)
+  for (const k of gpt.keywords) form.append('keywords[]', k)
+  if (gpt.prompt) form.append('prompt', gpt.prompt)
+  try {
+    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${gpt.key}` }, body: form })
+    if (res.status === 401 || res.status === 403) return { error: 'badKey' }
+    if (!res.ok) { console.error('talk gpt', res.status, (await res.text()).slice(0, 300)); return { error: 'other' } }
+    const out = await res.json() as { text?: unknown }
+    return { text: String(out.text ?? '').trim() }
+  } catch (e) {
+    console.error('talk gpt', String(e))
+    return { error: 'other' }
+  }
+}

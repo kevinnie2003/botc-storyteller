@@ -12,3 +12,8 @@ html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing:
 html[lang='en'] .player-tab { flex: 1 1 auto !important; padding: 0 5px !important; font-size: 12px !important; gap: 3px !important; }
 html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 .set-group > .set-sep:first-child { display: none; }
+
+/* 录公聊时的红点（说书人录公聊 online/RecordButton.tsx、玩家录私聊 player/bars.tsx） */
+@keyframes rec-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
+.rec-dot { animation: rec-pulse 1.4s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none } }

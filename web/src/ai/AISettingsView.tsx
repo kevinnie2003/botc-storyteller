@@ -5,8 +5,8 @@ import './ai.css'
 import { Sheet } from '../ui/Sheet'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
-import { STChoice, STPageHeader, rounded } from '../ui/kit'
-import { AISettings, aiProviders, useAISettings, type AIConfig, type AIProvider } from './providers'
+import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
+import { AISettings, aiProviders, openAIProvider, useAISettings, VoiceSettings, type AIConfig, type AIProvider, type VoiceEngine } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
 import { AIButton, aiCard, faint, Spinner } from './common'
 import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
@@ -135,6 +135,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </div>
+        <VoiceCard mainIsOpenAI={provider.id === 'openai'} />
       </div>
       <div style={{ flexShrink: 0, borderTop: `2px solid ${faint(15)}`, padding: compact ? '10px 16px 12px' : '12px 28px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {status ? <div role="status" className="ai-select-text" style={{ ...rounded(15, 700), lineHeight: 1.4, wordBreak: 'break-word', maxHeight: 110, overflowY: 'auto', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
@@ -143,6 +144,65 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
           {busy ? <Spinner size={22} /> : null}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** 录公聊转文字用谁：和上面的 AI 分开设。GPT 用 OpenAI 的 Key（和上面选 OpenAI 时是同一个） */
+function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
+  useAISettings((s) => s.version)
+  const openAI = openAIProvider()
+  const engine = VoiceSettings.engine
+  const [key, setKey] = useState(() => AISettings.apiKey(openAI))
+  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  // 上面选的就是 OpenAI 时，Key 在上面填，这里跟着
+  const shownKey = mainIsOpenAI ? AISettings.apiKey(openAI) : key
+  const check = async () => {
+    setBusy(true)
+    setStatus(null)
+    try {
+      await aiListModels({ provider: openAI, baseURL: AISettings.baseURL(openAI), apiKey: shownKey.trim(), model: '' })
+      setStatus({ text: t('Key 可以用。'), ok: true })
+    } catch (e) {
+      setStatus({ text: aiErrorText(e), ok: false })
+    }
+    setBusy(false)
+  }
+  const hint = { ...rounded(14), lineHeight: 1.45, color: 'var(--ai-secondary)' }
+  return (
+    <div style={{ ...aiCard, padding: 16, marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={rounded(17, 900)}>{t('录公聊转文字')}</div>
+      <STChoiceRow<VoiceEngine>
+        options={[['relay', t('联机服务（免费）')], ['gpt', 'OpenAI GPT']]}
+        value={engine}
+        onChange={(v) => { VoiceSettings.setEngine(v); setStatus(null) }}
+      />
+      {engine === 'relay' ? (
+        <div style={hint}>{t('用 Cloudflare 的 Whisper 转，不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。')}</div>
+      ) : <>
+        <div style={hint}>{t('用你自己的 OpenAI Key，手机直接发给 OpenAI 转（gpt-transcribe），认得更准，不占全站的额度。按 OpenAI 的价格收费，大约每分钟 0.45 美分。连不上 OpenAI 时这一段改用联机服务转。')}</div>
+        {mainIsOpenAI ? (
+          <div style={{ ...rounded(15, 700) }}>{shownKey ? t('用上面填的 OpenAI Key。') : t('在上面填 OpenAI 的 Key。')}</div>
+        ) : (
+          <input
+            style={field} type="password" aria-label={t('OpenAI 的 Key')} placeholder={t('粘贴 OpenAI 的 Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+            value={key} onChange={(e) => { setKey(e.target.value); setStatus(null); AISettings.setAPIKey(e.target.value, openAI) }}
+          />
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {!mainIsOpenAI && openAI.keyURL ? (
+            <a href={openAI.keyURL} target="_blank" rel="noreferrer" style={{ ...rounded(15, 700), color: 'var(--ai-blue)', padding: '3px 0' }}>
+              {t('去 {site} 创建 Key', { site: new URL(openAI.keyURL).hostname })}
+            </a>
+          ) : null}
+          <div style={{ flex: 1 }} />
+          {busy ? <Spinner size={18} /> : null}
+          <div><STChoice selected={false} disabled={busy || shownKey.trim() === ''} onClick={() => { void check() }}><span style={rounded(16, 700)}>{t('检查 Key')}</span></STChoice></div>
+        </div>
+        {!shownKey.trim() ? <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>{t('还没填 OpenAI 的 Key，现在照旧用联机服务转。')}</div> : null}
+        {status ? <div role="status" className="ai-select-text" style={{ ...rounded(14, 700), lineHeight: 1.4, wordBreak: 'break-word', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
+      </>}
     </div>
   )
 }

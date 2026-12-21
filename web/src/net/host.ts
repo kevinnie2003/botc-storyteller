@@ -18,7 +18,7 @@ import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/type
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, TalkDone, TalkGPT, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -59,13 +59,19 @@ interface HostState {
   watchChat: WatchMessage[]
   /** 联机面板里开着旁观聊天室 */
   openWatch: boolean
+  /** 玩家录的私聊还有几段等着中转转 */
+  talkQueue: number
+  /** 中转转好、还没记进这一局的私聊（online/talkSync.ts 记进去再告诉中转收下了） */
+  talkInbox: TalkDone[]
+  /** 中转说说书人给的 GPT Key 不对，私聊录音停着 */
+  talkBadKey: boolean
 }
 
 const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false,
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkInbox: [], talkBadKey: false,
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -402,6 +408,15 @@ function onMessage(msg: ServerMessage) {
     case 'groupAsks':
       announceAsks(msg.asks)
       set({ groupAsks: msg.asks })
+      return
+    case 'talkQueue':
+      set({ talkQueue: msg.n })
+      return
+    case 'talkDone':
+      useHost.setState((s) => ({ talkInbox: [...s.talkInbox.filter((l) => !msg.lines.some((m) => m.id === l.id)), ...msg.lines] }))
+      return
+    case 'talkError':
+      set({ talkBadKey: true })
       return
     case 'watchChat':
       announceWatch(msg.messages)
@@ -764,7 +779,7 @@ export function stopHost() {
   unsubGame = null
   window.clearTimeout(liveTimer)
   liveTimer = 0
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', watchChat: [], openWatch: false, chatSeat: -1, chatList: false })
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', watchChat: [], openWatch: false, chatSeat: -1, chatList: false, talkQueue: 0, talkInbox: [], talkBadKey: false })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */
@@ -808,6 +823,22 @@ export function setShareSeats(on: boolean) {
 /** 开始、停止录公聊：房间里记着，玩家手机上一直写着“说书人正在录音”（online/recorder.ts） */
 export function setRoomRecording(on: boolean): boolean {
   return userSend({ type: 'recording', on })
+}
+
+/** 允许、不允许玩家录私聊（只有选了用 GPT 转文字才能开，带上 Key 交给中转转，online/talkSync.ts 的 allowPrivateTalk） */
+export function setPrivateTalk(on: boolean, gpt?: TalkGPT): boolean {
+  if (on && gpt) useHost.setState({ talkBadKey: false })
+  return userSend({ type: 'privateTalk', on, ...(on && gpt ? { gpt } : {}) })
+}
+
+/** 转好的私聊记进这一局了，中转可以删了 */
+export function ackTalk(ids: string[]): boolean {
+  return !!socket?.send({ type: 'talkAck', ids })
+}
+
+/** 公聊转出来的文字发给旁观的人（reset 是整份重来）。没连上就算了，连上时会整份再发一次 */
+export function sendTalkLines(lines: ClientMessage & { type: 'talkLines' }): boolean {
+  return !!socket?.send(lines)
 }
 
 /** 录音转文字认人用：开着这一局的房间就是房间号和说书人口令 */

@@ -4,7 +4,3 @@
   to { transform: scale(1.45); opacity: 0 }
 }
 
-/* 录公聊时的红点（online/RecordButton.tsx） */
-@keyframes rec-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
-.rec-dot { animation: rec-pulse 1.4s ease-in-out infinite }
-@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none } }

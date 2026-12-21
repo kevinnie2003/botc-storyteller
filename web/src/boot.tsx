@@ -7,6 +7,8 @@ import { refreshAccount } from './net/account'
 import { startCloudSync } from './game/cloudSync'
 import { setupPWA } from './pwa'
 import { t } from './i18n'
+// 玩家录的私聊取来转、公聊文字发给旁观的人（开着房间时才动）
+import './online/talkSync'
 
 document.title = t('三叉戟魔典·血染钟楼')
 

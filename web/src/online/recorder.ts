@@ -1,8 +1,8 @@
 // 白天录公聊、转成文字（2026-12-20 用户要的）：说书人在提名投票面板上点“录公聊”，入夜、结束游戏自动停。
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
 // 太安静的段不传（省额度，Whisper 听到安静时还会编话）。认不出浏览器录的格式时换成 16k 的 WAV 再传一次，之后都用 WAV。
-// 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮。
-// 说书人在 AI 设置里填了 OpenAI 的 Key 时，改用 GPT（gpt-transcribe，OpenAI 现在推荐的转文字模型）在手机上直接转，不经过中转、不占全站的额度（2026-12-21 用户要的）；
+// 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮（分段录音在 micChunks.ts，玩家录私聊也用它）。
+// 说书人在 AI 设置的“录公聊转文字”里选了 GPT、填了 OpenAI 的 Key 时，改用 GPT（gpt-transcribe，OpenAI 现在推荐的转文字模型）在手机上直接转，不经过中转、不占全站的额度（2026-12-21 用户要的）；
 // 连不上 OpenAI、额度用完这类转不了的，这一段退回中转用 Cloudflare 转。Key 不对就停下来说一声。
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
@@ -13,7 +13,11 @@ import { accountToken } from '../net/account'
 import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
-import { aiProviders, AISettings } from '../ai/providers'
+import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
+import { blobToBase64, canRecord, micChunks } from './micChunks'
+import type { TalkGPT } from '../net/protocol'
+
+export { canRecord }
 
 /** 一段多长 */
 const CHUNK_MS = 30_000
@@ -24,9 +28,9 @@ const WAV_KEY = 'RecorderWav'
 /** OpenAI 的转文字模型 */
 const GPT_MODEL = 'gpt-transcribe'
 
-const openAI = () => aiProviders.find((p) => p.id === 'openai')!
-/** 填了 OpenAI 的 Key 就用 GPT 转 */
-export const usesGPT = () => AISettings.apiKey(openAI()) !== ''
+const openAI = openAIProvider
+/** 选了 GPT、填了 OpenAI 的 Key 就用 GPT 转 */
+export const usesGPT = () => VoiceSettings.usesGPT
 
 interface RecorderState {
   on: boolean
@@ -45,25 +49,14 @@ interface RecorderState {
 export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0 }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
 
-/** 这个浏览器能不能录 */
-export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
-
-let stream: MediaStream | null = null
-let recorder: MediaRecorder | null = null
-let rotateTimer = 0
-let meterTimer = 0
-let audioCtx: AudioContext | null = null
-let wake: WakeLockSentinel | null = null
 let gameID = ''
-/** 这一段的开始时刻、阶段名、有声音的格数和总格数 */
-let chunk = { at: 0, phase: '', voiced: 0, ticks: 0 }
 
-function mimeType(): string {
-  for (const m of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']) {
-    if (MediaRecorder.isTypeSupported?.(m)) return m
-  }
-  return ''
-}
+const mic = micChunks<string>({
+  chunkMs: CHUNK_MS, minVoiced: MIN_VOICED, bitrate: 32_000,
+  meta: () => phaseLabel(game().gameState, game().allLogs),
+  onChunk: (blob, at, seconds, phase) => { void upload(blob, at, phase, seconds) },
+  onLost: () => stopRecording(),
+})
 
 /** 认谁：开着房间用房间号和说书人口令，没开用登录口令 */
 function auth(): { room?: string; token: string } | null {
@@ -81,98 +74,22 @@ export async function startRecording(): Promise<void> {
   if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
   if (!usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机服务还没有设置好') }); return }
   if (!usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
-  } catch {
+  if (!(await mic.start())) {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
     return
   }
   gameID = s.gameID
   setRec({ on: true, since: Date.now(), done: 0, failed: 0 })
   setRoomRecording(true)
-  startMeter()
-  startChunk()
-  void keepAwake()
 }
 
 /** 停止：手上这一段照样传完 */
 export function stopRecording() {
   if (!useRecorder.getState().on) return
   setRec({ on: false })
-  window.clearTimeout(rotateTimer)
-  window.clearInterval(meterTimer)
-  const last = recorder
-  recorder = null
-  if (last && last.state !== 'inactive') last.stop()
-  stream?.getTracks().forEach((tr) => tr.stop())
-  stream = null
-  void audioCtx?.close().catch(() => {})
-  audioCtx = null
-  void wake?.release().catch(() => {})
-  wake = null
+  mic.stop()
   setRoomRecording(false)
 }
-
-function startChunk() {
-  if (!stream) return
-  const type = mimeType()
-  let rec: MediaRecorder
-  try { rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32_000 }) } catch { stopRecording(); return }
-  const parts: Blob[] = []
-  const info = { at: Date.now(), phase: phaseLabel(game().gameState, game().allLogs), voiced: 0, ticks: 0 }
-  chunk = info
-  rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
-  rec.onstop = () => {
-    const seconds = (Date.now() - info.at) / 1000
-    const blob = new Blob(parts, { type: rec.mimeType || type })
-    if (seconds < 2 || !blob.size || (info.ticks > 0 && info.voiced / info.ticks < MIN_VOICED)) return
-    void upload(blob, info.at, info.phase, seconds)
-  }
-  rec.start()
-  recorder = rec
-  // 到 30 秒先开下一段再停这一段，中间不漏
-  rotateTimer = window.setTimeout(() => {
-    if (!useRecorder.getState().on || recorder !== rec) return
-    startChunk()
-    if (rec.state !== 'inactive') rec.stop()
-  }, CHUNK_MS)
-}
-
-/** 听着音量：一段里大部分时间都很安静就不传。安静的程度按最近的底噪算（各家手机麦克风、房间都不一样） */
-function startMeter() {
-  if (!stream) return
-  try {
-    audioCtx = new AudioContext()
-    const src = audioCtx.createMediaStreamSource(stream)
-    const an = audioCtx.createAnalyser()
-    an.fftSize = 1024
-    src.connect(an)
-    const buf = new Float32Array(an.fftSize)
-    let floor = 0.01
-    meterTimer = window.setInterval(() => {
-      an.getFloatTimeDomainData(buf)
-      let sum = 0
-      for (const v of buf) sum += v * v
-      const rms = Math.sqrt(sum / buf.length)
-      // 底噪：比它小就降下来，平时慢慢往上浮（大约两分钟翻一倍），跟得上换了地方、开了空调
-      floor = Math.max(0.002, rms < floor ? rms : floor * 1.001)
-      chunk.ticks++
-      if (rms > Math.max(0.01, floor * 3)) chunk.voiced++
-    }, 200)
-  } catch { /* 量不了音量就每段都传 */ }
-}
-
-async function keepAwake() {
-  if (!('wakeLock' in navigator)) return
-  try { wake = await navigator.wakeLock.request('screen') } catch { /* 不支持或者没允许 */ }
-}
-
-const toBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
-  const r = new FileReader()
-  r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''))
-  r.onerror = () => reject(r.error)
-  r.readAsDataURL(blob)
-})
 
 /** 换成 16k 单声道 WAV：Whisper 一定认得 */
 async function toWav(blob: Blob): Promise<Blob> {
@@ -207,7 +124,18 @@ function roleNames(): string[] {
   return [...new Set([...s.playableCharacters, ...s.travelers].map((c) => c.name.replace(/[<>\r\n]/g, ' ').trim()).filter(Boolean))]
 }
 
-type Sent = { text: string; left?: number } | { error: string; code?: string; status: number }
+/** 玩家录的私聊交给中转用说书人的 Key 转（online/talkSync.ts）：Key、语言、角色名、提示 */
+export function talkGPT(): TalkGPT | null {
+  const p = openAI()
+  const key = AISettings.apiKey(p).trim()
+  if (!key) return null
+  return {
+    key, languages: [lang === 'en' ? 'en' : 'zh'], keywords: roleNames().slice(0, 100),
+    prompt: lang === 'en' ? '' : '这是一局《血染钟楼》桌游里几个玩家的私聊，在交换身份和信息、商量投票。', // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+  }
+}
+
+export type Sent = { text: string; left?: number } | { error: string; code?: string; status: number }
 
 const extOf = (type: string) => type.includes('wav') ? 'wav' : type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm'
 
@@ -236,13 +164,17 @@ async function sendGPT(blob: Blob): Promise<Sent> {
   }
 }
 
-/** 先用 GPT 转；认不出格式换成 WAV 再来一次；Key 不对原样返回（停下来）；别的转不了的退回中转 */
+/** 用 GPT 转一段；认不出格式换成 WAV 再来一次 */
+async function gptTranscribe(blob: Blob): Promise<Sent> {
+  const r = await sendGPT(blob)
+  if (!('error' in r) || r.code !== 'format' || blob.type === 'audio/wav') return r
+  const wav = await toWav(blob).catch(() => null)
+  return wav ? sendGPT(wav) : r
+}
+
+/** 先用 GPT 转；Key 不对原样返回（停下来）；别的转不了的退回中转 */
 async function viaGPT(blob: Blob, seconds: number): Promise<Sent> {
-  let r = await sendGPT(blob)
-  if ('error' in r && r.code === 'format' && blob.type !== 'audio/wav') {
-    const wav = await toWav(blob).catch(() => null)
-    if (wav) r = await sendGPT(wav)
-  }
+  const r = await gptTranscribe(blob)
   if (!('error' in r) || r.code === 'key' || !auth() || !relayURL()) return r
   return viaRelay(blob, seconds)
 }
@@ -266,7 +198,7 @@ async function viaRelay(blob: Blob, seconds: number): Promise<Sent> {
 async function send(blob: Blob, seconds: number): Promise<Sent> {
   const who = auth()
   if (!who) return { error: t('录音转文字要先开联机房间，或者登录账号。'), status: 401 }
-  const body = JSON.stringify({ room: who.room, audio: await toBase64(blob), seconds, lang: lang === 'en' ? 'en' : 'zh', prompt: promptWords() })
+  const body = JSON.stringify({ room: who.room, audio: await blobToBase64(blob), seconds, lang: lang === 'en' ? 'en' : 'zh', prompt: promptWords() })
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(`${relayURL()}/transcribe`, {
@@ -292,7 +224,7 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number) {
       setRec((s) => ({ failed: s.failed + 1 }))
       if (r.code === 'key') {
         stopRecording()
-        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置里检查。没填 OpenAI 的 Key 时用联机服务转文字。') })
+        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录公聊转文字”里检查，也可以在那里改用联机服务。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声
@@ -320,25 +252,3 @@ useGame.subscribe((s) => {
 useHost.subscribe((s) => {
   if (s.status === 'online' && s.room?.recording && !useRecorder.getState().on) setRoomRecording(false)
 })
-
-// 锁屏、切到别的 app 回来：麦克风被系统收回了就重新拿，接着录；屏幕常亮也要重新要
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !useRecorder.getState().on) return
-    void keepAwake()
-    if (stream && stream.getAudioTracks().some((tr) => tr.readyState === 'live')) return
-    void (async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
-      } catch { stopRecording(); return }
-      window.clearTimeout(rotateTimer)
-      const old = recorder
-      recorder = null
-      if (old && old.state !== 'inactive') old.stop()
-      window.clearInterval(meterTimer)
-      void audioCtx?.close().catch(() => {})
-      startMeter()
-      startChunk()
-    })()
-  })
-}

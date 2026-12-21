@@ -92,4 +92,9 @@ export default {
   "今天的转文字额度用完了，明天再试": "Today's transcription allowance is used up. Try again tomorrow",
   "这一段太长了": "This clip is too long",
   "这一段没转出来": "This clip could not be transcribed",
+  "说书人没有开私聊录音": "The Storyteller has not turned on private-chat recording",
+  "游戏已经结束了": "The game is already over",
+  "录音不对": "The recording is invalid",
+  "传得太快了": "Uploading too fast",
+  "说书人那边还没转完，先等一会儿": "The Storyteller has not finished transcribing yet. Wait a moment",
 } satisfies Record<string, string>

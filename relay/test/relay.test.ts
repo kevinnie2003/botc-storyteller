@@ -1126,3 +1126,96 @@ describe('录公聊', () => {
     expect(m.room.recording).toBeUndefined()
   })
 })
+
+describe('私聊录音和旁观看公聊', () => {
+  const talk = (code: string, token: string, method = 'POST', body?: unknown, id = '') => exports.default.fetch(`${BASE}/rooms/${code}/talk${id ? `/${id}` : ''}`, {
+    method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+
+  const gpt = (key = 'sk-test-0120-key') => ({ key, languages: ['zh'], keywords: ['厨师'], prompt: '' })
+
+  it('说书人开了才能传；中转自己转、说书人关了网页也照样转，收下才删；入夜、关掉不再写谁在录', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    const tok = (await players[1].waitFor('seated')).seatToken
+    const tok3 = (await players[2].waitFor('seated')).seatToken
+    const audio = btoa('0120'.repeat(50))
+    // 说书人没开：传不上来；开的时候没带 Key 不算
+    expect((await talk(code, tok, 'POST', { audio, type: 'audio/webm', seconds: 30 })).status).toBe(400)
+    host.send({ type: 'privateTalk', on: true })
+    host.send({ type: 'privateTalk', on: true, gpt: gpt() })
+    expect((await players[0].waitFor('room', (m) => !!m.room.privateTalk)).room.privateTalk).toBe(true)
+    players[1].send({ type: 'talking', on: true })
+    expect((await host.waitFor('room', (m) => !!m.room.talking?.length)).room.talking).toEqual([1])
+    await players[0].settle()
+    // 谁在录只给说书人看；Key 谁都收不到
+    expect(players[0].room()?.talking).toBeUndefined()
+    expect(JSON.stringify(players[0].log)).not.toContain('sk-test')
+    // 没坐在房间里的、口令不对的传不上来
+    expect((await talk(code, 'nobody', 'POST', { audio })).status).toBe(403)
+    expect((await talk(code, tok, 'POST', { audio, type: 'audio/webm', seconds: 30 })).status).toBe(200)
+    const done = await host.waitFor('talkDone')
+    expect(done.lines).toMatchObject([{ seat: 1, name: '玩家2', text: '私聊转好了 30 秒' }])
+    await host.waitFor('talkQueue', (m) => m.n === 0)
+    // 马上再传一段：太快
+    expect((await talk(code, tok, 'POST', { audio })).status).toBe(429)
+    // 以前的取录音接口没有了
+    expect(await (await talk(code, hostToken, 'GET')).text()).not.toContain('audio')
+    // 说书人关了网页：照样转，再连上时把没收下的一起给他
+    host.close()
+    expect((await talk(code, tok3, 'POST', { audio, seconds: 20 })).status).toBe(200)
+    await new Promise((r) => setTimeout(r, 200))
+    const host2 = await connect(code)
+    host2.send({ type: 'hello', hostToken })
+    const again = await host2.waitFor('talkDone')
+    expect(again.lines.map((l) => [l.seat, l.text])).toEqual([[1, '私聊转好了 30 秒'], [2, '私聊转好了 20 秒']])
+    // 收下了就不再给
+    host2.send({ type: 'talkAck', ids: again.lines.map((l) => l.id) })
+    await host2.settle()
+    const host3 = await connect(code)
+    host3.send({ type: 'hello', hostToken })
+    await host3.waitFor('host')
+    await host3.settle()
+    expect(host3.log.some((m) => m.type === 'talkDone')).toBe(false)
+    // 入夜：不再写谁在录
+    host3.send({ type: 'phase', phase: '第1夜', night: true })
+    await host3.waitFor('room', (m) => m.room.night && !m.room.talking)
+    // 说书人关掉：传不上来
+    host3.send({ type: 'privateTalk', on: false })
+    await players[1].waitFor('room', (m) => !m.room.privateTalk)
+    expect((await talk(code, tok3, 'POST', { audio })).status).toBe(400)
+  })
+
+  it('Key 不对：停下告诉说书人，换了 Key 接着转', async () => {
+    const { code, host, players } = await openRoom(2)
+    const tok = (await players[0].waitFor('seated')).seatToken
+    host.send({ type: 'privateTalk', on: true, gpt: gpt('bad-key-0120') })
+    await players[0].waitFor('room', (m) => !!m.room.privateTalk)
+    expect((await talk(code, tok, 'POST', { audio: btoa('0120'), seconds: 10 })).status).toBe(200)
+    await host.waitFor('talkError', (m) => m.code === 'badKey')
+    expect((await host.waitFor('talkQueue')).n).toBe(1)
+    host.send({ type: 'privateTalk', on: true, gpt: gpt() })
+    expect((await host.waitFor('talkDone')).lines[0].text).toBe('私聊转好了 10 秒')
+  })
+
+  it('公聊文字发给旁观的人（玩家收不到），后来的旁观也拿到全部', async () => {
+    const { code, host, players } = await openRoom(2)
+    const s = await connect(code)
+    s.send({ type: 'hello' })
+    s.send({ type: 'watch', name: '路人' })
+    await s.waitFor('watching')
+    host.send({ type: 'talkLines', lines: [{ at: 1, phase: '第1天', text: '我是厨师，我得到 0' }], reset: true })
+    expect((await s.waitFor('talk', (m) => m.lines.length === 1)).reset).toBe(true)
+    host.send({ type: 'talkLines', lines: [{ at: 2, phase: '第1天', text: '我提名 3 号' }, { at: 3, phase: '第1天', text: '' }] })
+    const next = await s.waitFor('talk', (m) => m.lines[0]?.text === '我提名 3 号')
+    expect(next.lines).toHaveLength(1)
+    expect(next.reset).toBeUndefined()
+    await players[0].settle()
+    expect(players[0].log.some((m) => m.type === 'talk')).toBe(false)
+    const s2 = await connect(code)
+    s2.send({ type: 'hello' })
+    s2.send({ type: 'watch', name: '后来的' })
+    const all = await s2.waitFor('talk')
+    expect(all.reset).toBe(true)
+    expect(all.lines.map((l) => l.text)).toEqual(['我是厨师，我得到 0', '我提名 3 号'])
+  })
+})

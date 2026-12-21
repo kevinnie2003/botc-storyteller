@@ -5,6 +5,8 @@
 //   ai.model.<id>        这个提供商选的模型 ID，空就用默认模型列表的第一个
 //   ai.baseURL.<id>      这个提供商的接口地址，空就用默认地址
 //   ai.apiKey.<id>       这个提供商的 API Key（只存在这个浏览器里，请求直接从浏览器发给提供商）
+//   ai.voice.engine      录公聊转文字用谁：relay（联机服务，Cloudflare，免费）或 gpt（OpenAI，用 ai.apiKey.openai）；
+//                        没选过时填了 OpenAI 的 Key 就是 gpt（2026-12-21 先上线的是这样，免得改了以后突然不用 GPT 了）
 //   ai.lastBadReply      最近一次解析失败的模型原文，方便排查（对应 iPad 的 ai-last-bad-reply.txt）
 // 值都是原样的字符串，不是 JSON。
 import { create } from 'zustand'
@@ -120,6 +122,24 @@ export const useAISettings = create<AISettingsState>((set) => ({
 }))
 
 const bump = () => useAISettings.setState((s) => ({ version: s.version + 1 }))
+
+/** 录公聊转文字用谁（和上面写复盘、配版的 AI 分开设，2026-12-21 用户要的） */
+export type VoiceEngine = 'relay' | 'gpt'
+export const openAIProvider = () => aiProviders.find((p) => p.id === 'openai')!
+export const VoiceSettings = {
+  get engine(): VoiceEngine {
+    const v = readKey('ai.voice.engine')
+    return v === 'gpt' || v === 'relay' ? v : readKey('ai.apiKey.openai') !== '' ? 'gpt' : 'relay'
+  },
+  setEngine(v: VoiceEngine) {
+    writeKey('ai.voice.engine', v)
+    bump()
+  },
+  /** 选了 GPT 而且填了 OpenAI 的 Key */
+  get usesGPT(): boolean {
+    return this.engine === 'gpt' && readKey('ai.apiKey.openai') !== ''
+  },
+}
 
 /** 全站共用的一份 AI 设置 */
 export const AISettings = {

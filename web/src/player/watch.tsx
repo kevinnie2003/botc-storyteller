@@ -21,6 +21,7 @@ import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { CloseButton } from './groups'
 import { showAlert } from '../ui/Alert'
+import { TranscriptView } from '../ai/TranscriptView'
 
 // ——— 旁观 ———
 export function WatchScreen() {
@@ -32,6 +33,8 @@ export function WatchScreen() {
   const [showPlayers, setShowPlayers] = useState(false)
   const [showScript, setShowScript] = useState(false)
   const [showChat, setShowChat] = useState(false)
+  const [showTalk, setShowTalk] = useState(false)
+  const hasTalk = usePlayer((s) => s.talk.length > 0 || !!s.room?.recording)
   // 说书人允许后：魔典、夜晚顺序、记录（和说书人看到的一样）
   const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
   const scroller = useRef<HTMLDivElement>(null)
@@ -47,6 +50,7 @@ export function WatchScreen() {
             <StatusDot />
           </div>
         </div>
+        {hasTalk ? <button onClick={() => setShowTalk(true)} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>{t('公聊')}</button> : null}
         <WatchChatButton onClick={() => setShowChat(true)} />
         {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
         {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
@@ -89,6 +93,33 @@ export function WatchScreen() {
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
       {showChat ? <WatchChatPage onClose={() => setShowChat(false)} /> : null}
+      {showTalk ? <WatchTalkPage onClose={() => setShowTalk(false)} /> : null}
+    </div>
+  )
+}
+
+/** 旁观的人看公聊转出来的文字（说书人那边转好就发过来，私聊的不发；2026-12-21 用户要的） */
+function WatchTalkPage({ onClose }: { onClose: () => void }) {
+  const talk = usePlayer((s) => s.talk)
+  const scroller = useRef<HTMLDivElement>(null)
+  // 新的一段来了滑到最下面
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [talk.length])
+  return (
+    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('公聊')}</div>
+        <CloseButton onClick={onClose} />
+      </div>
+      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        {talk.length ? (
+          <TranscriptView lines={talk} note={t('说书人录下的白天公聊，机器自动转成文字，大约半分钟一段，分不出是谁说的，会有错字。')} />
+        ) : (
+          <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转好的文字会出现在这里。')}</div>
+        )}
+      </div>
     </div>
   )
 }

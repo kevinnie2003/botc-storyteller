@@ -27,6 +27,8 @@ import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
 import { teamInk } from '../game/teams'
 import { SITE } from '../site'
+import { useAISettings, VoiceSettings } from '../ai/providers'
+import { allowPrivateTalk } from './talkSync'
 
 
 export function RoomPanel() {
@@ -242,6 +244,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
             </STSection>
 
             <ShareSeats />
+
+            <PrivateTalk />
 
             <Spectators />
 
@@ -942,6 +946,37 @@ function ShareSeats() {
           <STChoice selected={on} onClick={() => setShareSeats(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!on} onClick={() => setShareSeats(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
         </div>
+      </STRow>
+    </STSection>
+  )
+}
+
+/**
+ * 玩家录私聊（2026-12-21 用户要的）：玩家自己手机录，中转用说书人交给它的 OpenAI Key 转，这一页关着也照样转（online/talkSync.ts）。
+ * 要先在 AI 设置的“录公聊转文字”里选 GPT、填好 Key：联机服务每天的免费额度不够转私聊
+ */
+function PrivateTalk() {
+  useAISettings((s) => s.version)
+  const on = useHost((s) => !!s.room?.privateTalk)
+  const talking = useHost((s) => s.room?.talking)
+  const queue = useHost((s) => s.talkQueue)
+  const badKey = useHost((s) => s.talkBadKey)
+  const gpt = VoiceSettings.usesGPT
+  const status = [
+    talking?.length ? t('正在录：{seats}', { seats: talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
+    queue > 0 ? t('还有 {n} 段等着转', { n: queue }) : '',
+    on && badKey ? t('OpenAI 的 Key 不对，改好了接着转') : '',
+  ].filter(Boolean).join('，')
+  return (
+    <STSection title={t('私聊录音')}>
+      <STRow title={t('允许玩家录私聊')} hint={gpt
+        ? t('玩家在自己手机上点“录私聊”才录，联机服务用你的 OpenAI Key 转成文字（Key 只存在这个房间里、不给任何人，关掉后删掉），费用算在你的 Key 上（大约每分钟 0.45 美分）。你关了这一页也照样转，下次打开记进这一局。游戏中只有你看得到，结束后在复盘的“录音”里看，AI 复盘也会参考。')
+        : t('要先在 AI 设置的“录公聊转文字”里选 OpenAI GPT、填好 Key：私聊录音用你的 Key 转，联机服务的免费额度不够。')}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <STChoice selected={on} disabled={!gpt && !on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
+          <STChoice selected={!on} onClick={() => allowPrivateTalk(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
+        </div>
+        {status ? <div style={{ ...rounded(14, 700), color: '#d23a3a', marginTop: 6 }}>{status}</div> : null}
       </STRow>
     </STSection>
   )
