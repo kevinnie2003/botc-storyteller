@@ -699,6 +699,7 @@ export interface HostedGame {
   id: string
   /** 说书人设了不计入说书人战绩（比如别人发来查问题的存档） */
   hidden?: boolean
+  /** 结束了的是结束的时刻（存档的 endedAt），没结束的是保存时间 */
   savedAt: number
   playName: string
   players: number

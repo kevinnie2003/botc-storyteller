@@ -804,7 +804,7 @@ export class UserData extends DurableObject<object> {
     return this.sql.exec<{ json: string }>(
       'SELECT s.json AS json FROM game_summaries s JOIN games g ON g.id = s.id WHERE g.deleted_at IS NULL ORDER BY g.saved_at DESC',
     ).toArray().map((r) => JSON.parse(r.json) as HostedGame | null).filter((x): x is HostedGame => !!x)
-      .map((g) => (hidden.has(g.id) ? { ...g, hidden: true } : g))
+      .map((g) => (hidden.has(g.id) ? { ...g, hidden: true } : g)).sort((x, y) => y.savedAt - x.savedAt)
   }
 
   async putRecap(id: string, data: string): Promise<Result<{ ok: true }>> {

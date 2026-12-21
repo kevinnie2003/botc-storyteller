@@ -50,7 +50,7 @@ const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的�
 
 export const PERF_VERSION = 16
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 5
+export const HOSTED_VERSION = 6
 
 /** 挂上的标记是不是“善良”“邪恶”（英文 Good / Evil） */
 export const alignment = (text: unknown): 'good' | 'evil' | null => {
@@ -568,8 +568,10 @@ export function hostedSummary(id: string, savedAt: number, game: unknown): Hoste
   if (!seats) return null
   const logs = logsOf(g)
   const winner = g.winner === 'good' || g.winner === 'evil' ? g.winner : undefined
+  // 结束了的按结束的时刻记（管理接口补进账号的局保存时间是补的那天，2026-12-21）
+  const endedAt = typeof g.endedAt === 'number' && g.endedAt > 0 && g.endedAt <= savedAt ? g.endedAt : savedAt
   return {
-    id, savedAt, playName: typeof g.playName === 'string' ? g.playName.slice(0, 60) : '', players: seats,
+    id, savedAt: winner ? endedAt : savedAt, playName: typeof g.playName === 'string' ? g.playName.slice(0, 60) : '', players: seats,
     ...(winner ? { winner } : {}), ...dayNight(logs), ...(gameMinutes(g) ? { minutes: gameMinutes(g) } : {}),
     ...(aliveAtEnd(g) !== undefined ? { aliveEnd: aliveAtEnd(g) } : {}),
     ...rating(g), ...(Array.isArray(g.selectedFabledCharacters) && g.selectedFabledCharacters.some(isFiasco) ? { fiasco: true } : {}),

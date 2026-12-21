@@ -38,7 +38,7 @@ function FlipCard({ character, faceUp, taken, onLongPress }: {
     <div {...press} style={{ touchAction: 'pan-y' }}>
       <div style={{ position: 'relative', width: 200, height: 300 }}>
         <div style={side(true)}><CardFront character={character} cardColor={cardColorOf(character.team)} /></div>
-        <div style={side(false)}><CardBack cardColor="var(--ink)" stamp={taken ? t('已抽') : undefined} /></div>
+        <div style={side(false)}><CardBack cardColor="var(--ink)" stamp={taken && !faceUp ? t('已抽') : undefined} /></div>
       </div>
     </div>
   )

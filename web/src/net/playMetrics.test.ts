@@ -600,6 +600,9 @@ describe('说书人带的局', () => {
     expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, bloodiest: 1, v: HOSTED_VERSION })
     expect(hostedSummary('g4', 5, { ...game, playersIsAlive: [false, true, false, true, false, false, true, false] })?.aliveEnd).toBe(3)
     expect(hostedSummary('g2', 5, { ...game, winner: '' })?.winner).toBeUndefined()
+    // 结束了的按结束的时刻记，没结束的照旧用保存时间
+    expect(hostedSummary('g7', 9000, { ...game, endedAt: 120 })?.savedAt).toBe(120)
+    expect(hostedSummary('g7', 9000, { ...game, winner: '', endedAt: 120 })?.savedAt).toBe(9000)
     expect(hostedSummary('g3', 5, { playersAssignedCharacters: [] })).toBeNull()
     // 血流成河：死人最多的一晚死了几个（天亮后第一次提名前点死的算昨晚，之后白天死的不算）
     const blood = [log(8), log(9), log(10), log(11), log(6, 1, [1]), log(6, 2, [2]), log(6, 3, [3]), log(10), log(6, 4, [4]), log(4, 5, [5, 7]), vote(5, [5]), log(6, 8, [8])]
