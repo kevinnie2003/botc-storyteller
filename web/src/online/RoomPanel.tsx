@@ -26,14 +26,8 @@ import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
 import { t } from '../i18n'
 import { teamInk } from '../game/teams'
-import { ONLINE } from '../site'
+import { SITE } from '../site'
 
-/** 玩家打开的网址 */
-export function playerURL(code?: string): string {
-  const url = new URL(ONLINE, location.href)
-  if (code) url.searchParams.set('room', code)
-  return url.href
-}
 
 export function RoomPanel() {
   const open = useHost((s) => s.showPanel)
@@ -76,7 +70,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const openGroup = useHost((s) => s.openGroup)
   const openWatch = useHost((s) => s.openWatch)
   const changed = new Set(changedRoleSeats(dealt, players, room))
-  const [copied, setCopied] = useState<'code' | 'link' | null>(null)
+  const [copied, setCopied] = useState(false)
   // 登录了账号的说书人能邀请好友进这个房间（推送到好友手机上）
   const signedIn = useAccount((s) => !!s.token)
   const [inviting, setInviting] = useState(false)
@@ -89,11 +83,12 @@ function RoomContent({ onClose }: { onClose: () => void }) {
     return () => { alive = false }
   }, [code])
 
-  const copy = (what: 'code' | 'link') => {
+  // 只给房间号，不给链接：从链接点进来打开的是微信或 Safari，不是主屏幕的三叉戟（iPhone 上两边存储不通，收不到通知）
+  const copy = () => {
     if (!code) return
-    void navigator.clipboard?.writeText(what === 'code' ? code : playerURL(code)).then(() => {
-      setCopied(what)
-      window.setTimeout(() => setCopied(null), 1500)
+    void navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
     }).catch(() => {})
   }
 
@@ -165,15 +160,12 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                     <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 6, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
                     {status === 'online' ? t('已连接 · {joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
                   </span>
-                  <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: playerURL() })}</span>
+                  <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: SITE })}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <STChoice selected={false} onClick={() => copy('code')}>
-                  <span style={rounded(16, 800)}>{copied === 'code' ? t('已复制') : t('复制房间号')}</span>
-                </STChoice>
-                <STChoice selected={false} onClick={() => copy('link')}>
-                  <span style={rounded(16, 800)}>{copied === 'link' ? t('已复制') : t('复制带房间号的链接')}</span>
+                <STChoice selected={false} onClick={copy}>
+                  <span style={rounded(16, 800)}>{copied ? t('已复制') : t('复制房间号')}</span>
                 </STChoice>
                 {signedIn ? (
                   <STChoice selected={inviting} onClick={() => setInviting(!inviting)}>

@@ -188,7 +188,7 @@ export default {
   '请打开右上角的齿轮面板，点“开联机房间”。': 'Open the gear panel at the top right and tap "Open online room".',
   '请点“开房间”。': 'Tap "Open room".',
   '演示房间只在本机模拟，不会联网，演示玩家会自动入座和回复。': 'The demo room is simulated on this device and does not go online. Demo players take their seats and reply on their own.',
-  '玩家用手机打开联机网址，输入房间号，选择自己的座位并填写昵称。也可以点“复制带房间号的链接”发到群里，玩家点开后无需输入房间号。': 'Players open the online page on their phones, enter the room code, choose their seat and enter a nickname. You can also tap "Copy link with room code" and share it, so players skip the code.',
+  '玩家用手机打开三叉戟，输入房间号，选择自己的座位并填写昵称。': 'Players open Trident on their phones, enter the room code, choose their seat and enter a nickname.',
   '下方每一行是一个座位，上面是昵称，下面是角色。绿点表示这名玩家的手机在线。': 'Each row below is a seat, with the nickname above and the character below. A green dot means the player\'s phone is connected.',
   '“私信”打开与这名玩家的私信，上方是本局的往来记录，下方输入的内容会直接发到他的手机。“发角色”只发给他一人。玩家坐错座位时，点昵称将他移出座位，请他重新选择。全员入座后，房间号会收成一行，点一下即可展开。': '"Message" opens your messages with this player: this game\'s exchange is at the top, and what you type below goes straight to their phone. "Deal character" deals to this player only. If someone takes the wrong seat, tap the nickname to remove them so they can choose again. Once everyone is seated, the room code folds into one line; tap it to expand.',
   '分好角色后，把角色发到每名玩家的手机上，玩家长按即可查看自己的角色。': 'With characters assigned, deal them to each player\'s phone. Players long-press to see their own character.',

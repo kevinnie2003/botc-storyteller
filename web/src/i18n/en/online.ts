@@ -242,7 +242,6 @@ export default {
   '玩家打开 {url} ，输入房间号': 'Players open {url} and enter the room code',
   '已复制': 'Copied',
   '复制房间号': 'Copy room code',
-  '复制带房间号的链接': 'Copy link with room code',
   '座位': 'Seats',
   '还没有座位': 'No seats yet',
   '空座位': 'Empty seat',

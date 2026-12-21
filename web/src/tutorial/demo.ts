@@ -483,7 +483,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       t('演示房间只在本机模拟，不会联网，演示玩家会自动入座和回复。'),
     ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
-      t('玩家用手机打开联机网址，输入房间号，选择自己的座位并填写昵称。也可以点“复制带房间号的链接”发到群里，玩家点开后无需输入房间号。'),
+      t('玩家用手机打开三叉戟，输入房间号，选择自己的座位并填写昵称。'),
       t('下方每一行是一个座位，上面是昵称，下面是角色。绿点表示这名玩家的手机在线。'),
       t('“私信”打开与这名玩家的私信，上方是本局的往来记录，下方输入的内容会直接发到他的手机。“发角色”只发给他一人。玩家坐错座位时，点昵称将他移出座位，请他重新选择。全员入座后，房间号会收成一行，点一下即可展开。'),
     ], prepare: () => { openRoomPanel(); ensureSeated() }, cardCorner: compact ? undefined : 'bottomTrailing' },
