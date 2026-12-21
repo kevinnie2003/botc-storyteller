@@ -51,25 +51,55 @@ export function CardFront({ character, cardColor, dim = 1, selected }: { charact
   )
 }
 
-/** 四角的小星星，(x, y) 是中心，r 是半径 */
+/** 星芒，(x, y) 是中心，r 是半径 */
 const sparkle = (x: number, y: number, r: number) =>
   `M${x} ${y - r} Q${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y} Q${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r} Q${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y} Q${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z`
-const STARS: [number, number, number][] = [[46, 62, 9], [128, 78, 6], [140, 186, 8], [38, 170, 5], [100, 214, 5], [64, 112, 4]]
+const STARS: [number, number, number, number][] = [[34, 36, 6, 0.9], [58, 22, 3, 0.6], [150, 26, 3, 0.5], [28, 82, 3.5, 0.55], [150, 100, 2.6, 0.5], [84, 70, 2.4, 0.45]]
+/** 房子上亮着的窗：x, y, 亮度 */
+const WINDOWS: [number, number, number][] = [[20, 156, 0.9], [30, 162, 0.5], [100, 152, 0.9], [112, 152, 0.5], [104, 164, 0.55], [134, 162, 0.9], [144, 162, 0.5]]
+/** 水里的倒影：整片小镇（越往下越短越淡）、钟楼、月亮各几道 */
+const RIPPLES = [124, 100, 112, 76, 92, 56, 66, 34, 42, 22].map((w, i) => ({ x: 86, y: 186 + i * 7, w, o: 0.4 - i * 0.03, sw: 3 }))
+  .concat([0, 1, 2, 3, 4, 5].map((i) => ({ x: 70, y: 189 + i * 7, w: 14 - (i % 2) * 4, o: 0.85 - i * 0.1, sw: 3.5 })))
+  .concat([[208, 26], [215, 18], [222, 22], [229, 12]].map(([y, w], i) => ({ x: 110, y, w, o: 0.8 - i * 0.15, sw: 3 })))
 
-/** 卡背：阵营色的细框里一弯月亮和几颗星（2026-12-19 自己画的，不再用问号图） */
-export function CardBack({ cardColor, dim = 1 }: { cardColor: string; dim?: number }) {
+/** 卡背：河边的小镇和钟楼，满月，水里有倒影（2026-12-21 用户从二十几种里挑的，以前是一弯月亮和几颗星，再以前是问号图）。挖空的地方（窗、钟面）用牌的底色 */
+export function CardBack({ cardColor, dim = 1, stamp }: { cardColor: string; dim?: number; stamp?: string }) {
   const ink = inkOf(cardColor)
+  const hole = `color-mix(in srgb, ${ink} 20%, var(--paper))`
   return (
     <CardFrame color={cardColor} dim={dim}>
       <svg viewBox="0 0 172 272" style={{ position: 'absolute', inset: 14, width: 172, height: 272, color: ink }} fill="currentColor">
         <rect x="1.5" y="1.5" width="169" height="269" rx="12" fill="none" stroke="currentColor" strokeWidth="2" opacity=".45" />
         <rect x="9" y="9" width="154" height="254" rx="7" fill="none" stroke="currentColor" strokeWidth="1" opacity=".3" />
-        {/* 月亮：大圆减去偏右上的圆 */}
-        <path d="M86 92a44 44 0 1 0 38 66a36 36 0 1 1 -38 -66z" transform="translate(-6 0)" />
-        {STARS.map(([x, y, r]) => <path key={`${x}-${y}`} d={sparkle(x, y, r)} opacity={r > 6 ? 0.9 : 0.6} />)}
-        <circle cx="70" cy="248" r="2.4" opacity=".5" /><circle cx="86" cy="248" r="2.4" opacity=".5" /><circle cx="102" cy="248" r="2.4" opacity=".5" />
+        {/* 满月和光晕 */}
+        <circle cx="110" cy="60" r="42" opacity=".07" /><circle cx="110" cy="60" r="33" opacity=".1" /><circle cx="110" cy="60" r="24" />
+        {STARS.map(([x, y, r, o]) => <path key={`${x}-${y}`} d={sparkle(x, y, r)} opacity={o} />)}
+        {/* 远处的屋顶淡一层 */}
+        <path d="M10 176 V136 l10 -8 l10 8 v-6 l12 -10 l12 10 V176 Z M96 176 V128 l12 -10 l12 10 v4 l10 -8 l12 8 l10 -4 V176Z" opacity=".35" />
+        {/* 钟楼：尖顶、小旗、钟面（指针快到午夜）、拱窗 */}
+        <path d="M70 52 L83 90 H57 Z" /><rect x="69" y="42" width="2" height="12" /><path d="M70 40 l5 3 l-5 3 z" />
+        <rect x="56" y="88" width="28" height="6" rx="1" /><rect x="58" y="94" width="24" height="82" />
+        <circle cx="70" cy="114" r="9" fill={hole} /><circle cx="70" cy="114" r="9" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".5" />
+        <path d="M70 114 V107.5 M70 114 L74.5 116.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        <path d="M65 150 v-8 a5 5 0 0 1 10 0 v8 z" fill={hole} opacity=".85" />
+        {/* 近处的房子和烟囱 */}
+        <path d="M10 176 V150 L26 136 L42 150 V176 Z M92 176 V146 L108 132 L124 146 V176 Z M124 176 V156 L140 142 L156 156 V176Z" /><rect x="114" y="134" width="5" height="10" />
+        {WINDOWS.map(([x, y, o]) => <rect key={`${x}-${y}`} x={x} y={y} width="5" height="7" rx="1" fill={hole} opacity={o} />)}
+        {/* 河岸和倒影 */}
+        <path d="M12 177 H160" stroke="currentColor" strokeWidth="2" />
+        {RIPPLES.map((r) => <line key={`${r.x}-${r.y}`} x1={r.x - r.w / 2} y1={r.y} x2={r.x + r.w / 2} y2={r.y} stroke="currentColor" strokeWidth={r.sw} strokeLinecap="round" opacity={r.o.toFixed(2)} />)}
       </svg>
+      {stamp ? <TakenStamp text={stamp} /> : null}
     </CardFrame>
+  )
+}
+
+/** 抽走了的牌：整张盖一层底色淡到三成左右，斜着盖一个章（2026-12-21 用户选的，以前只淡到 0.7，看不出来） */
+function TakenStamp({ text }: { text: string }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--mainbg) 72%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ ...rounded(30, 900), color: 'var(--ink)', border: '4px solid var(--ink)', borderRadius: 14, padding: '6px 16px', transform: 'rotate(-12deg)' }}>{text}</div>
+    </div>
   )
 }
 

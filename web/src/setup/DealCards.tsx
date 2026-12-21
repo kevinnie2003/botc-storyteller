@@ -20,7 +20,7 @@ import { t } from '../i18n'
 
 const FLIP = '.3s ease-in-out'
 
-/** 一张能翻面的牌：faceUp 时转过来露出角色，taken（被抽走、没翻开）时变淡 */
+/** 一张能翻面的牌：faceUp 时转过来露出角色，taken（被抽走、没翻开）时盖一个“已抽”章 */
 function FlipCard({ character, faceUp, taken, onLongPress }: {
   character: Character
   faceUp: boolean
@@ -28,7 +28,6 @@ function FlipCard({ character, faceUp, taken, onLongPress }: {
   onLongPress: () => void
 }) {
   const press = usePress({ onLongPress, longPressSeconds: 0.3 })
-  const dim = taken && !faceUp ? 0.7 : 1
   const side = (front: boolean): React.CSSProperties => ({
     position: 'absolute', inset: 0, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
     opacity: front === faceUp ? 1 : 0,
@@ -38,8 +37,8 @@ function FlipCard({ character, faceUp, taken, onLongPress }: {
   return (
     <div {...press} style={{ touchAction: 'pan-y' }}>
       <div style={{ position: 'relative', width: 200, height: 300 }}>
-        <div style={side(true)}><CardFront character={character} cardColor={cardColorOf(character.team)} dim={dim} /></div>
-        <div style={side(false)}><CardBack cardColor="var(--ink)" dim={dim} /></div>
+        <div style={side(true)}><CardFront character={character} cardColor={cardColorOf(character.team)} /></div>
+        <div style={side(false)}><CardBack cardColor="var(--ink)" stamp={taken ? t('已抽') : undefined} /></div>
       </div>
     </div>
   )

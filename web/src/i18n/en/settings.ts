@@ -145,4 +145,5 @@ export default {
   "定好张数，把设备递给玩家点背面的牌，选完还给你": 'Set the number, then hand the phone to a player to tap face-down cards',
   '选好了': 'Done',
   '定好张数，让玩家点背面的牌': 'Set the number, then let a player tap face-down cards',
+  "已抽": "Taken",
 } satisfies Record<string, string>
