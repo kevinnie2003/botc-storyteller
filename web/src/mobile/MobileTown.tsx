@@ -204,7 +204,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
           <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || t('说书人')}</div>
           <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{phase}</div>
         </div>
-        <IconButton icon="gearshape" label={t('齿轮面板')} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
+        <IconButton icon="gearshape" label={t('更多')} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
       </div>
 
       {/* 状态条：昼夜切换、存活、计时 */}

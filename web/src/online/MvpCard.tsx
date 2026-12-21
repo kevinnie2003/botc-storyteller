@@ -45,7 +45,7 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
       </div>
       {revealed ? <Result mvp={mvp} seats={seats} me={me} /> : (
         <>
-          {onPick ? null : <div style={{ ...rounded(13), color: dim(60), lineHeight: 1.45 }}>{t('玩家在手机上投票，都投完，或者结束 1 小时后自动揭晓，也可以提前公布。')}</div>}
+          {onPick ? null : <div style={{ ...rounded(13), color: dim(60), lineHeight: 1.45 }}>{t('玩家在手机上投票，都投完，或者结束 1 小时后自动公布，也可以提前公布。')}</div>}
           {voting ? (
             <>
               <div style={{ ...rounded(14, 700), color: dim(65), marginTop: -4 }}>{t('选一名玩家，确认后不能再改，可以投自己')}</div>
@@ -57,7 +57,7 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
               </ConfirmButton>
             </>
           ) : null}
-          {onPick && mine !== null ? <div style={{ ...rounded(16, 800) }}>{t('你投给了 {seat}，都投完、说书人公布，或者结束 1 小时后揭晓', { seat: seatName(mine, seats[mine]) })}</div> : null}
+          {onPick && mine !== null ? <div style={{ ...rounded(16, 800) }}>{t('你投给了 {seat}，都投完、说书人公布，或者结束 1 小时后公布', { seat: seatName(mine, seats[mine]) })}</div> : null}
           {onReveal ? (
             <div style={{ display: 'flex' }}>
               <STChoice selected onClick={onReveal}><span style={rounded(16, 800)}>{t('公布结果')}</span></STChoice>

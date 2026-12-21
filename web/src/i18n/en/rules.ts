@@ -1,8 +1,8 @@
 // 读剧本（game/loadScript.ts）和首夜爪牙、恶魔信息（game/rules.ts）
 export default {
-  'ID: {id} 角色名称缺失': 'ID: {id} has no character name',
-  'ID: {id} 角色能力缺失': 'ID: {id} has no ability',
-  'ID: {id} 角色阵营缺失': 'ID: {id} has no team',
+  "角色 {id} 没写名字（name）": "Character {id} has no name",
+  "角色 {id} 没写能力（ability）": "Character {id} has no ability",
+  "角色 {id} 没写阵营（team）": "Character {id} has no team",
   '所有爪牙': 'Minions',
   '如果有七名或更多玩家，唤醒所有爪牙：展示“他是恶魔”信息标记。指向恶魔。': 'If there are 7 or more players, wake all Minions: show the THIS IS THE DEMON token. Point to the Demon.',
   '如果有七名或更多玩家，唤醒恶魔：展示“他们是你的爪牙”信息标记。指向所有爪牙。 展示“这些角色不在场”信息标记。展示三个不在场的善良角色。': 'If there are 7 or more players, wake the Demon: show the THESE ARE YOUR MINIONS token. Point to all Minions. Show the THESE CHARACTERS ARE NOT IN PLAY token. Show 3 not-in-play good character tokens.',
@@ -22,11 +22,11 @@ export default {
   '，恶魔不会看到他': ', and the Demon will not see them',
   '，恶魔不会看到他们': ', and the Demon will not see them',
   '，恶魔会看到他是提线木偶': ', and the Demon will see they are the Marionette',
-  '提线木偶（{seats}）以为自己是好人，不会收到爪牙信息': 'The Marionette ({seats}) thinks they are good and does not get Minion info',
+  "提线木偶（{seats}）以为自己是善良的，不会收到爪牙信息": 'The Marionette ({seats}) thinks they are good and does not get Minion info',
   '疯子（{seats}）不算恶魔，爪牙只会得知真恶魔。': 'The Lunatic ({seats}) is not the Demon. Minions only learn the real Demon.',
-  '疯子（{seats}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。': 'The Lunatic ({seats}) thinks they are the Demon and gets this info too. Fill in their bluffs (usually different from the real Demon\'s). The real Demon learns who the Lunatic is.',
+  "疯子（{seats}）以为自己是恶魔，也收一条恶魔信息，请填上给他的不在场角色，一般和真恶魔的不一样。真恶魔会得知谁是疯子。": 'The Lunatic ({seats}) thinks they are the Demon and gets this info too. Fill in their bluffs (usually different from the real Demon\'s). The real Demon learns who the Lunatic is.',
   '炼金术士（{seats}）是善良的，没算进爪牙': 'The Alchemist ({seats}) is good and is not counted as a Minion',
   '{seats}挂着“善良”，没算进爪牙': '{seats} is marked Good and is not counted as a Minion',
   '罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。': 'The Poppy Grower is in play: the Demon does not learn the Minions, only the bluffs.',
-  '魔术师（{seats}）已经混进去了，按座位号排，看不出谁是魔术师。': 'The Magician ({seats}) is mixed in, sorted by seat, so nobody can tell who the Magician is.',
+  "名单里已经加上魔术师（{seats}），按座位号排，看不出谁是魔术师。": 'The Magician ({seats}) is already in the list, sorted by seat, so nobody can tell who the Magician is.',
 } satisfies Record<string, string>

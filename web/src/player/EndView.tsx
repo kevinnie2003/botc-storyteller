@@ -70,8 +70,8 @@ export function EndView() {
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
       {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
-        <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
+        <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
     </div>
   )
 }
@@ -122,9 +122,9 @@ function RateHost() {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
-      <div style={rounded(18, 900)}>{t('给说书人打个分')}</div>
-      {closed ? (done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div> : null)
-        : done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你给说书人点了赞，匿名的') : t('你给说书人点了踩，匿名的')}</div>
+      <div style={rounded(18, 900)}>{t('给说书人点赞或点踩')}</div>
+      {closed ? (done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你匿名给说书人点了赞') : t('你匿名给说书人点了踩')}</div> : null)
+        : done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你匿名给说书人点了赞') : t('你匿名给说书人点了踩')}</div>
         : <div style={{ ...rounded(14, 700), opacity: 0.65, marginTop: -4 }}>{t('匿名的，确认后不能再改')}</div>}
       <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
       {!closed && !done ? (

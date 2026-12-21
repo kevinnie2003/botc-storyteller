@@ -267,7 +267,7 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
             <div style={{ ...rounded(13, 700), opacity: 0.6, minHeight: '1.3em' }}>{rules.length ? rules.join(' · ') : t('没有别的限制')}</div>
           </div>
           <div style={{ ...rounded(13, 600), opacity: 0.55, margin: '0 2px' }}>
-            {remembered ? t('沿用上次发给他的设置。选好的人会显示在夜晚顺序这一行，并记进整局记录') : t('已按能力选好，可以改。选好的人会显示在夜晚顺序这一行，并记进整局记录')}
+            {remembered ? t('沿用上次发给他的设置') : t('已按能力选好，可以修改')}
           </div>
 
           {heading(t('他要选'))}
@@ -338,7 +338,7 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
             )}
           </div>
 
-          {heading(t('附带说明（可不填）'))}
+          {heading(t('给他的说明（可不填）'))}
           <PlainTextArea
             value={prompt}
             onChange={setPrompt}
@@ -412,7 +412,7 @@ function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: str
 function confirmGrimoire(seat: number, characterName: string) {
   showAlert({
     title: t('把魔典发给 {n}号 {name}？', { n: seat + 1, name: characterName }),
-    message: t('他会看到此刻魔典的全部内容，包括角色、死活、标记和恶魔伪装。要作假请先改魔典。天亮自动收回。'),
+    message: t('他会看到此刻魔典的全部内容，包括角色、死活、标签和恶魔伪装。要作假请先改魔典。天亮自动收回。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('发魔典'), action: () => { sendGrimoire(seat) } },

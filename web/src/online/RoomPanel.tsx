@@ -148,7 +148,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
                 <span style={{ ...mono(20, 900), letterSpacing: 2 }}>{code}</span>
                 <span style={{ ...rounded(14, 700), flex: 1, minWidth: 0, color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>
-                  {status === 'online' ? t('{n} 人都入座了', { n: joined }) : t('正在重连…')}{pushState() === 'default' ? ` · ${t('通知没开')}` : ''}
+                  {status === 'online' ? t('{n} 人都入座了', { n: joined }) : t('正在重连…')}{pushState() === 'default' ? ` · ${t('通知未开启')}` : ''}
                 </span>
                 <SFIcon name="chevron.down" size={14} weight="bold" style={{ flexShrink: 0 }} />
               </button>
@@ -160,7 +160,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 200 }}>
                   <span style={{ ...rounded(15, 700) }}>
                     <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 6, background: status === 'online' ? '#34c759' : '#ff9f0a' }} />
-                    {status === 'online' ? t('已连接 · {joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
+                    {status === 'online' ? t('{joined}/{total} 人入座', { joined, total: seats.length }) : t('正在重连…')}
                   </span>
                   <span style={{ ...rounded(15), color: 'color-mix(in srgb, currentColor 70%, transparent)', wordBreak: 'break-all' }}>{t('玩家打开 {url} ，输入房间号', { url: SITE })}</span>
                 </div>
@@ -284,7 +284,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       buttons: [
         { label: t('私信'), action: () => openWhisper(seat, true) },
         { label: t('移出座位'), role: 'destructive', action: () => showAlert({
-          title: t('把 {who} 移出座位？', { who: seatLabel(seat, name) }), message: t('这个玩家要重新选座位。坐错位置时用。'),
+          title: t('把 {who} 移出座位？', { who: seatLabel(seat, name) }), message: t('他要重新选座位。'),
           buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSeat(seat) }],
         }) },
         { label: t('取消'), role: 'cancel' },
@@ -358,7 +358,6 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
   return (
     <div data-tour="room.whispers" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 4 }}>
       <STPageHeader title={t('私信')} onClose={onClose} />
-      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{t('点一个人和他私信，或者打开群聊。发出去的会显示在对方手机上。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         {/* 玩家的拉群申请：同意了才建群，群里的人才看得到 */}
         {asks.map((a) => (
@@ -515,7 +514,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   return (
     <div data-tour="room.chat" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 5 }}>
       <STPageHeader title={t('私信 · {who}', { who: seatLabel(seat, nickname) })} onClose={onClose} />
-      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{character ? `${character} · ` : ''}{t('发出去的会显示在他手机上，也记进整局记录')}</div>
+      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{character ? `${character} · ` : ''}{t('发出的消息也记进整局记录')}</div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
@@ -695,7 +694,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
   return (
     <div data-tour="room.dealPage" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
       <STPageHeader title={t('发角色')} onClose={onClose} />
-      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('默认发魔典上他拿的那张牌。也可以给他另挑一个（比如认知覆盖），记录里会写真实的角色。')}</div>
+      <div style={{ ...rounded(15), opacity: 0.7 }}>{t('默认发魔典上他拿的那张牌，也可以另挑一个，比如认知覆盖。记录里会写真实的角色。')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {players.map((c, i) => {
           const taken = room?.seats[i]?.taken
@@ -751,7 +750,7 @@ function HostPush() {
   const enable = async () => {
     const next = await askPermission()
     setState(next)
-    if (next === 'granted') setNote((await syncHostPush()) ? '' : t('没开成，等一下再试'))
+    if (next === 'granted') setNote((await syncHostPush()) ? '' : t('开启通知失败，请稍后再试'))
   }
   const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
     : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
@@ -941,7 +940,7 @@ function ShareSeats() {
   const on = useHost((s) => !!s.room?.shareSeats)
   return (
     <STSection title={t('同座位')}>
-      <STRow title={t('允许两个人坐同一个座位')} hint={t('人多时两个人玩同一个角色：玩家选座位时能和已经坐着的人一起坐，两个人的手机都收到这个座位的信息，谁回都算。')}>
+      <STRow title={t('允许两个人坐同一个座位')} hint={t('人多时两个人玩同一个角色。两个人的手机都收到这个座位的信息，谁回都算。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={on} onClick={() => setShareSeats(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!on} onClick={() => setShareSeats(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
@@ -970,8 +969,8 @@ function PrivateTalk() {
   return (
     <STSection title={t('私聊录音')}>
       <STRow title={t('允许玩家录私聊')} hint={gpt
-        ? t('玩家在自己手机上点“录私聊”才录，联机服务用你的 OpenAI Key 转成文字（Key 只存在这个房间里、不给任何人，关掉后删掉），费用算在你的 Key 上（大约每分钟 0.45 美分）。你关了这一页也照样转，下次打开记进这一局。游戏中只有你看得到，结束后在复盘的“录音”里看，AI 复盘也会参考。')
-        : t('要先在 AI 设置的“录公聊转文字”里选 OpenAI GPT、填好 Key：私聊录音用你的 Key 转，联机服务的免费额度不够。')}>
+        ? t('玩家在自己手机上点“录私聊”才录，用你的 OpenAI Key 转成文字，大约每分钟 0.45 美分。Key 只存在这个房间里，关闭后删除。你关了这一页也照样转，下次打开时记进这一局。游戏中只有你看得到，结束后在复盘的“录音”里看，AI 复盘也会参考。')
+        : t('要先在 AI 设置的“录公聊转文字”里选 OpenAI GPT、填好 Key。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={on} disabled={!gpt && !on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!on} onClick={() => allowPrivateTalk(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
@@ -991,7 +990,7 @@ function Spectators() {
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>
-      <STRow title={t('允许旁观的人看魔典')} hint={t('玩家页选座位时点“旁观”就是旁观的人。允许后他们看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁、记录，跟着你这边实时变。')}>
+      <STRow title={t('允许旁观的人看魔典')} hint={t('允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁和记录。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>

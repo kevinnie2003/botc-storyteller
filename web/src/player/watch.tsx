@@ -115,7 +115,7 @@ function WatchTalkPage({ onClose }: { onClose: () => void }) {
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {talk.length ? (
-          <TranscriptView lines={talk} note={t('说书人录下的白天公聊，机器自动转成文字，大约半分钟一段，分不出是谁说的，会有错字。')} />
+          <TranscriptView lines={talk} note={t('说书人录下的白天公聊，自动转成文字。分不出是谁说的，可能有错字。')} />
         ) : (
           <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转好的文字会出现在这里。')}</div>
         )}
@@ -174,7 +174,7 @@ export function Watchers({ onClick }: { onClick?: () => void }) {
   const list = [...all].sort((a, b) => Number(!!b.online) - Number(!!a.online))
   const chips = (
     <>
-      <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('观众 {n}/{all} 在线', { n: list.filter((x) => x.online).length, all: list.length })}</span>
+      <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('旁观 {n}/{all} 在线', { n: list.filter((x) => x.online).length, all: list.length })}</span>
       {list.map((x) => {
         const name = x.name || t('旁观的人')
         return (
@@ -191,7 +191,7 @@ export function Watchers({ onClick }: { onClick?: () => void }) {
   )
   const row = { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 } as const
   return onClick
-    ? <button aria-label={t('观众名单')} onClick={onClick} className="scroll-hidden" style={{ ...row, overflowX: 'auto', width: '100%', color: 'var(--ink)' }}>{chips}</button>
+    ? <button aria-label={t('旁观名单')} onClick={onClick} className="scroll-hidden" style={{ ...row, overflowX: 'auto', width: '100%', color: 'var(--ink)' }}>{chips}</button>
     : <div style={{ ...row, flexWrap: 'wrap' }}>{chips}</div>
 }
 /** 旁观聊天室：上面是还有谁在旁观，下面和说书人、其他旁观的人聊 */

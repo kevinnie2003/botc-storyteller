@@ -28,7 +28,7 @@ const keyOf = (final: FinalInfo) => String((final.game as { gameID?: unknown } |
 async function generate(final: FinalInfo) {
   if (useJob.getState().busy) return
   const key = keyOf(final)
-  useJob.setState({ key, busy: true, error: '', startedAt: Date.now(), progress: t('正在确认能不能传…') })
+  useJob.setState({ key, busy: true, error: '', startedAt: Date.now(), progress: t('正在确认能不能生成…') })
   const { signal } = controller = new AbortController()
   // 点了停止：界面已经收拾好了，后面的都不算
   const fail = (error: string) => { if (!signal.aborted) useJob.setState({ busy: false, error }) }

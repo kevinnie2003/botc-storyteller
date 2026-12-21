@@ -32,7 +32,7 @@ export async function createRoom(seats: number): Promise<{ code: string; hostTok
     throw new RelayError(t('连不上联机服务，请检查网络'))
   }
   const body = await res.json().catch(() => ({})) as { code?: string; hostToken?: string; error?: string }
-  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ? t(body.error) : t('开房间失败'))
+  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ? t(body.error) : t('开房间失败，请稍后再试'))
   return { code: body.code, hostToken: body.hostToken }
 }
 
@@ -45,7 +45,7 @@ export async function fetchRoom(code: string): Promise<RoomInfo | null> {
     throw new RelayError(t('连不上联机服务，请检查网络'))
   }
   if (res.status === 404) return null
-  if (!res.ok) throw new RelayError(t('读取房间失败'))
+  if (!res.ok) throw new RelayError(t('读不到这个房间，请稍后再试'))
   return await res.json() as RoomInfo
 }
 

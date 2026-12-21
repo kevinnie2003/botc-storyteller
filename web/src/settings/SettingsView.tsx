@@ -99,7 +99,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
     ],
   })
   const clearIcons = () => showAlert({
-    title: t('清除图标缓存吗？'),
+    title: t('清除存下的角色图标吗？'),
     message: t('清除后，离线时图标显示为问号，联网开局时重新下载。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
@@ -132,7 +132,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           </>}
 
           <SetGroup title={t('魔典座位')}>
-            <SetRow title={t('摆法')} hint={t('卡片两列排开，圆桌按座位围成一圈，名册一人一行')}>
+            <SetRow title={t('摆法')} hint={t('卡片按列排开，圆桌按座位围成一圈，名册一人一行')}>
               <SetSegments<SeatLayout> full options={[['cards', t('卡片')], ['ring', t('圆桌')], ['ledger', t('名册')]]} value={s.seatLayout} onChange={(v) => set('seatLayout', v)} />
             </SetRow>
             {/* 手机上卡片固定两列，不显示这一项 */}
@@ -163,7 +163,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
           <SetGroup title={t('带局习惯')}>
             <SetRow title={t('点号码先确认')} hint={t('切换死亡、复活前问一下，免得点错')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('点号码先确认')} />} />
-            <SetRow title={t('显示撤销')} hint={t('死亡、复活、删标签后，底下出一条“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
+            <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标签后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
             <SetRow title={t('新开一局预设几人')} right={
               <SetStepper
                 text={n ? t('{n} 人', { n }) : t('不预设')}
@@ -220,7 +220,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
           <SetGroup title={t('存储')}>
             <SetRow
-              title={t('图标缓存')}
+              title={t('存下的角色图标')}
               hint={iconCacheSize.count === 0 ? t('空') : t('{n} 个图标，{mb} MB', { n: iconCacheSize.count, mb: (iconCacheSize.bytes / 1_048_576).toFixed(1) })}
               right={<SetButton disabled={iconCacheSize.count === 0} onClick={clearIcons}>{t('清除')}</SetButton>}
             />

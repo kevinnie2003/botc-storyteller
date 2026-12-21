@@ -48,7 +48,7 @@ function assignWithUndo(character: Character) {
 
   if (!previous || sameCharacter(previous, character)) return
   const old = previous
-  const undoLabel = slot > 20 ? t('已把恶魔伪装换成{name}', { name: character.name }) : t('已把{n} 号换成{name}', { n: slot + 1, name: character.name })
+  const undoLabel = slot > 20 ? t('已把恶魔伪装换成 {name}', { name: character.name }) : t('已把 {n}号 换成 {name}', { n: slot + 1, name: character.name })
   registerUndo(undoLabel, () => {
     setGame((st) => {
       const next: Partial<typeof st> = {}

@@ -119,7 +119,7 @@ export function ToastHost() {
       {hidden > 0 ? (
         <div style={{
           ...rounded(13, 800), padding: '4px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', opacity: 0.9,
-        }}>{t('还有 {n} 条，在联机面板里', { n: hidden })}</div>
+        }}>{t('还有 {n} 条', { n: hidden })}</div>
       ) : null}
     </div>,
     document.body,

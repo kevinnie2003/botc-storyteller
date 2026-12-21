@@ -21,7 +21,7 @@ export function takeFriendLink() {
     url.searchParams.delete('friend')
     history.replaceState(history.state, '', url.href)
     if (!useAccount.getState().token) {
-      showAlert({ title: t('登录后加好友'), message: t('在这一页登录，登录后接着加好友。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('登录后加好友'), message: t('在这一页登录就行。'), buttons: [{ label: t('好') }] })
     }
   }
   void askPending(id)
@@ -54,7 +54,7 @@ async function askPending(fromURL: string | null) {
           addFriend(id)
             .then(() => {
               window.dispatchEvent(new Event('friends-changed'))
-              showAlert({ title: t('已加 {name} 为好友', { name }), message: t('在账号页的“好友”里能看到。'), buttons: [{ label: t('好') }] })
+              showAlert({ title: t('已加 {name} 为好友', { name }), message: t('在“我的”里的“好友”能看到。'), buttons: [{ label: t('好') }] })
             })
             .catch((e: Error) => showAlert({ title: t('加不了好友'), message: e.message, buttons: [{ label: t('好') }] }))
         },

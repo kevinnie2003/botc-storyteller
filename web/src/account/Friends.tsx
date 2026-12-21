@@ -51,9 +51,9 @@ function InviteButton({ friend, code }: { friend: FriendInfo; code: string }) {
     inviteFriend(friend.id)
       .then(({ sent }) => {
         setState('sent')
-        if (!sent) showAlert({ title: t('{name} 收不到邀请通知', { name: friend.name }), message: t('他要在玩家页登录、开了通知才收得到邀请。可以把房间号 {code} 直接发给他，他在好友列表里也能看到你在这个房间。', { code }), buttons: [{ label: t('好') }] })
+        if (!sent) showAlert({ title: t('{name} 收不到邀请通知', { name: friend.name }), message: t('他要登录并打开通知才收得到邀请。可以把房间号 {code} 直接发给他。', { code }), buttons: [{ label: t('好') }] })
       })
-      .catch((e: Error) => { setState('idle'); showAlert({ title: t('没邀请成'), message: e.message, buttons: [{ label: t('好') }] }) })
+      .catch((e: Error) => { setState('idle'); showAlert({ title: t('邀请失败'), message: e.message, buttons: [{ label: t('好') }] }) })
   }
   return state === 'sent'
     ? <span style={{ ...rounded(13, 800), color: dim(55), flexShrink: 0 }}>{t('已邀请')}</span>
@@ -107,10 +107,10 @@ export function InviteFriends({ code }: { code: string }) {
     <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
         : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
-          : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。')}</div>
+          : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩完一局、都登录了的人会自动成为好友。')}</div>
             : sorted.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i}
-                sub={here(f) ? t('已经在这个房间里') : f.room ? roomLine(f) : t('开了通知的话，手机上会收到邀请')}
+                sub={here(f) ? t('已经在这个房间里') : f.room ? roomLine(f) : undefined}
                 right={here(f) || f.room ? null : <InviteButton friend={f} code={code} />} />
             ))}
     </div>
@@ -134,7 +134,7 @@ function FriendRequests() {
     setBusy(r.id)
     answerFriendRequest(r.id, accept)
       .then(() => { setList((l) => l.filter((x) => x.id !== r.id)); if (accept) window.dispatchEvent(new Event('friends-changed')) })
-      .catch((e: Error) => showAlert({ title: t('没有处理成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .catch((e: Error) => showAlert({ title: t('处理失败'), message: e.message, buttons: [{ label: t('好') }] }))
       .finally(() => setBusy(''))
   }
   return (
@@ -184,7 +184,7 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
           : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
             : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
-                {t('一起玩过一局的人会自动成为好友（说书人和登录了的玩家）。也可以点“加好友”把你的好友链接发给别人。')}
+                {t('一起玩完一局、都登录了的人会自动成为好友。也可以点“加好友”把好友链接发给别人。')}
               </div>
             ) : shown.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}
@@ -216,7 +216,7 @@ function PrivacyRow() {
   const toggle = () => {
     setBusy(true)
     setPrivateStats(!priv)
-      .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
       .finally(() => setBusy(false))
   }
   return (

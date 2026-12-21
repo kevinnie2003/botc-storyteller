@@ -135,7 +135,7 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
     it('恶魔知道他是提线木偶', () => {
       const d = firstNightInfo('demon', t)
       expect(textsBySeat(d)[2]).toBe('你的爪牙：3号、4号、5号（提线木偶）\n不在场的角色：士兵、镇长、僧侣')
-      expect(d.notes).toEqual(['提线木偶（5号）以为自己是好人，不会收到爪牙信息，恶魔会看到他是提线木偶。'])
+      expect(d.notes).toEqual(['提线木偶（5号）以为自己是善良的，不会收到爪牙信息，恶魔会看到他是提线木偶。'])
     })
   })
 
@@ -154,7 +154,7 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
       const d = firstNightInfo('demon', t)
       expect(textsBySeat(d)[1]).toBe('你的爪牙：3号\n不在场的角色：')
       expect(hasBlankLine(textsBySeat(d)[1])).toBe(true)
-      expect(d.notes).toEqual(['疯子（1号）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。'])
+      expect(d.notes).toEqual(['疯子（1号）以为自己是恶魔，也收一条恶魔信息，请填上给他的不在场角色，一般和真恶魔的不一样。真恶魔会得知谁是疯子。'])
     })
     it('疯子不会得知谁是疯子，也看不到真恶魔的伪装', () => {
       const text = textsBySeat(firstNightInfo('demon', t))[1]
@@ -219,7 +219,7 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
     it('恶魔看到的爪牙里多一个魔术师', () => {
       const d = firstNightInfo('demon', t)
       expect(textsBySeat(d)[2]).toBe('你的爪牙：3号、4号、5号\n不在场的角色：士兵、镇长、僧侣')
-      expect(d.notes).toEqual(['魔术师（5号）已经混进去了，按座位号排，看不出谁是魔术师。'])
+      expect(d.notes).toEqual(['名单里已经加上魔术师（5号），按座位号排，看不出谁是魔术师。'])
     })
     it('魔术师坐在前面也按座位号排', () => {
       const d = firstNightInfo('demon', table([魔术师, 投毒者, 小恶魔]))

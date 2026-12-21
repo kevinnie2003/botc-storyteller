@@ -76,7 +76,7 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
     const error = (data as { error?: string } | null)?.error
-    throw new AccountError(error ? t(error) : t('出错了（{status}）', { status: res.status }), res.status)
+    throw new AccountError(error ? t(error) : t('出错了，请稍后再试（{status}）', { status: res.status }), res.status)
   }
   return data as T
 }

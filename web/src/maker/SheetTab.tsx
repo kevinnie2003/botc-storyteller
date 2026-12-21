@@ -48,7 +48,7 @@ export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进
           })}
         </div>
       </SetRow>
-      <SetRow title={t('标题样式')} hint={draft.logo ? t('有 logo 时标题用 logo') : t('“自动”按剧本名挑一种，每个剧本不一样')}>
+      <SetRow title={t('标题样式')} hint={draft.logo ? t('有 logo 时标题用 logo') : t('“自动”按剧本名挑一种')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
           {[0, ...TITLE_STYLES.map((_, i) => i + 1)].map((n) => {
             const on = (draft.sheet.title ?? 0) === n
@@ -113,7 +113,7 @@ export function SaveSheetButton({ draft }: { draft: Draft }) {
         background: 'var(--ink)', color: 'var(--paper)', opacity: busy ? 0.6 : 1,
       }}><SFIcon name="square.and.arrow.down" size={18} />{busy ? t('正在画……') : t('存成图片')}</button>
       <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', padding: '0 4px', lineHeight: 1.45 }}>
-        {t('角色多了字会自动变小。图标取不到的角色写名字的第一个字。')}
+        {t('图标取不到的角色写名字的第一个字。')}
       </div>
     </>
   )

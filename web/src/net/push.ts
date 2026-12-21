@@ -38,7 +38,7 @@ let keyCache: Uint8Array | null = null
 async function publicKey(): Promise<Uint8Array> {
   if (keyCache) return keyCache
   const res = await fetch(`${relayURL()}/push-key`)
-  if (!res.ok) throw new Error(t('联机服务没有开通知功能'))
+  if (!res.ok) throw new Error(t('现在开不了通知，请稍后再试'))
   const { key } = await res.json() as { key: string }
   const bin = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4))
   keyCache = Uint8Array.from(bin, (c) => c.charCodeAt(0))

@@ -106,7 +106,7 @@ function NotepadView() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '10px 12px calc(10px + env(safe-area-inset-bottom))', flexShrink: 0 }}>
-          <button style={barButton} onClick={() => setWordsOpen((v) => !v)}>{wordsOpen ? t('收起') : t('预设')}</button>
+          <button style={barButton} onClick={() => setWordsOpen((v) => !v)}>{wordsOpen ? t('收起') : t('词块')}</button>
           <button style={barButton} onClick={() => setText('')}>{t('清空')}</button>
           <button style={barButton} onClick={save}>{t('保存')}</button>
         </div>

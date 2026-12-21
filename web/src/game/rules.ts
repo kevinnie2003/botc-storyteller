@@ -160,14 +160,14 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
     ]
   const notMinion = (list: number[]) => (kind === 'minion' ? t('，不会收到爪牙信息') : list.length > 1 ? t('，恶魔不会看到他们') : t('，恶魔不会看到他'))
   const notes = [
-    marionettes.length ? t('提线木偶（{seats}）以为自己是好人，不会收到爪牙信息', { seats: seatsText(marionettes) }) + (kind === 'demon' && !poppy ? t('，恶魔会看到他是提线木偶') : '') + t('。') : '',
+    marionettes.length ? t('提线木偶（{seats}）以为自己是善良的，不会收到爪牙信息', { seats: seatsText(marionettes) }) + (kind === 'demon' && !poppy ? t('，恶魔会看到他是提线木偶') : '') + t('。') : '',
     lunatics.length ? (kind === 'minion'
       ? t('疯子（{seats}）不算恶魔，爪牙只会得知真恶魔。', { seats: seatsText(lunatics) })
-      : t('疯子（{seats}）以为自己是恶魔，也有一条，请填上给他的不在场角色（一般和真恶魔的不一样）。真恶魔会得知谁是疯子。', { seats: seatsText(lunatics) })) : '',
+      : t('疯子（{seats}）以为自己是恶魔，也收一条恶魔信息，请填上给他的不在场角色，一般和真恶魔的不一样。真恶魔会得知谁是疯子。', { seats: seatsText(lunatics) })) : '',
     alchemists.length ? t('炼金术士（{seats}）是善良的，没算进爪牙', { seats: seatsText(alchemists) }) + notMinion(alchemists) + t('。') : '',
     goodMinions.length ? t('{seats}挂着“善良”，没算进爪牙', { seats: seatsText(goodMinions) }) + notMinion(goodMinions) + t('。') : '',
     poppy && kind === 'demon' ? t('罂粟种植者在场：恶魔不知道爪牙是谁，只得知不在场的角色。') : '',
-    magicians.length && !poppy ? t('魔术师（{seats}）已经混进去了，按座位号排，看不出谁是魔术师。', { seats: seatsText(magicians) }) : '',
+    magicians.length && !poppy ? t('名单里已经加上魔术师（{seats}），按座位号排，看不出谁是魔术师。', { seats: seatsText(magicians) }) : '',
   ].filter(Boolean)
   return { items, notes, poppy }
 }

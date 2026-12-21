@@ -116,7 +116,7 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', background: 'var(--paper)', borderRadius: 14 }}>
-        {orderRow(t('首个夜晚'), first)}
+        {orderRow(t('首夜'), first)}
         {orderRow(t('其他夜晚'), other)}
       </div>
       {groupsOf(data).map((g) => (

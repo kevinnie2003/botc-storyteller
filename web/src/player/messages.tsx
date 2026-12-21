@@ -41,7 +41,7 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
         <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? t('你的角色变了') : t('说书人发来了你的角色')}</div>
         {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{t('说书人发来了你现在的角色，以这个为准')}</div> : null}
-        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按按钮，进度条满后显示，松手隐藏。别让旁边的人看到')}</div>
+        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按按钮，进度条满后显示，松手就藏起来。别让旁边的人看到')}</div>
         <RoleHold role={m.role} />
         <OffTableNote />
         <button style={bigButton()} onClick={() => ackMessage(m.id)}>{t('记住了')}</button>
@@ -232,7 +232,7 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
       <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <div style={{ flex: 1, lineHeight: 1.2 }}>
           <div style={rounded(22, 900)}>{t('魔典')}</div>
-          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，关闭后收回')}</div>
+          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，点“看完了”后不能再看')}</div>
         </div>
         <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('看完了')}</button>
       </div>

@@ -61,7 +61,7 @@ export function MakerView() {
       {wide ? <div style={{ ...rounded(26, 900), padding: '0 2px' }}>{t('剧本工坊')}</div>
         : <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />}
       <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: '0 4px' }}>
-        {t('从角色总表里挑角色，也可以自己写原创角色。做好以后能直接开局、存成剧本 JSON、生成剧本图，或者上传到剧本库给大家用。')}
+        {t('从剧本库里的角色挑，也可以写原创角色。做好的剧本能直接开局、存成剧本 JSON、生成剧本图，或者上传到剧本库。')}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <BigButton icon="plus" title={t('新建剧本')} onClick={() => setOpenId(addDraft())} />

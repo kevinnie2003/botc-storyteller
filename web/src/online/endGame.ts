@@ -35,7 +35,7 @@ export function confirmEndGame() {
 function chooseWinner() {
   showAlert({
     title: t('哪一方胜利？'),
-    message: t('所有玩家会收到输赢结果，然后打开复盘。'),
+    message: t('选好后打开复盘。开着房间时，玩家手机上也会显示输赢。'),
     sheet: true,
     buttons: [
       { label: t('善良阵营胜利'), action: () => { void finish('good') } },

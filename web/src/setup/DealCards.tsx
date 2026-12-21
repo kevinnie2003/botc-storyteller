@@ -142,7 +142,7 @@ export function DealCards() {
     status = t('已抽 {dealt} / {total}', { dealt: drawnCount, total: choices.length })
   } else if (currentDrawn) {
     main = { label: t('下一位：{n}号', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
-    status = t('{n}号 看完后点“下一位”，再把设备交给他', { n: current + 1 })
+    status = t('{n}号 看完后点“下一位”，把设备交给 {m}号', { n: current + 1, m: nextSeat + 1 })
   } else {
     main = { label: t('下一位') }
     status = t('请 {n}号 长按一张牌', { n: current + 1 })

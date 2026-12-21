@@ -95,7 +95,6 @@ function ConversationView() {
 
   const askExport = () => showAlert({
     title: t('把整局记录存成长图吗？'),
-    message: t('把全部记录画成一张长图，存进相册。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {

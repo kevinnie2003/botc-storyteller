@@ -92,7 +92,7 @@ function MiniRing() {
   )
 }
 
-const TABS = [t('相克##能力分类'), t('提名##能力分类'), t('被提##能力分类'), t('投票##能力分类'), t('处决##能力分类'), t('圆桌##能力分类')]
+const TABS = [t('相克##能力分类'), t('提名##能力分类'), t('被提名##能力分类'), t('投票##能力分类'), t('处决##能力分类'), t('圆桌##能力分类')]
 const CHECKS = [null, needsCareForNomination, needsCareForBeingNominated, needsCareForVoting, needsCareForExecution] as const
 
 /** 现在这个阶段最该看的一页：入夜、天亮、提名、投票、处决时跟着换（按 gameState、nominationPhase、votingPhase 的顺序，后面的说了算） */

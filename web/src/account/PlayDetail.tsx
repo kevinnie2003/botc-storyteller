@@ -67,7 +67,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       {error ? (
         <div style={{ ...rounded(15, 700), color: 'var(--warningRed)', textAlign: 'center' }}>{error}</div>
       ) : !final ? (
-        <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在取复盘…')}</div>
+        <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
       ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
       </div>
     </>

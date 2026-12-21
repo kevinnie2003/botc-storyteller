@@ -32,7 +32,7 @@ export function PushPrompt() {
     setBusy(true)
     setError('')
     const next = await askPermission()
-    if (next === 'granted' && !(await syncPush())) setError(t('没开成，等一下再试'))
+    if (next === 'granted' && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
     // 关过的，浏览器多半不让网页再问，只能去系统设置里开
     if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
     setBusy(false)
@@ -44,13 +44,13 @@ export function PushPrompt() {
     return (
       <button onClick={() => setHidden(false)} style={{ ...red, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', textAlign: 'left' }}>
         <SFIcon name="bell.slash" size={18} weight="bold" />
-        <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0 }}>{t('通知没开')}</span>
+        <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0 }}>{t('通知未开启')}</span>
         <span style={rounded(15, 900)}>{t('去开启')}</span>
       </button>
     )
   }
   const text = state === 'ios-install'
-    ? t('iPhone 要先添加到主屏幕才能收提醒：先在顶上的“账号”里离开座位，再点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”重新进房间')
+    ? t('iPhone 要先添加到主屏幕才能收通知。在顶上的“账号”里离开座位，点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开“三叉戟”重新进房间')
     : state === 'unsupported'
       ? t('夜里请一直开着这个页面，不然会错过说书人找你。')
       : t('锁屏、切到别的 app 时，说书人找你不会提醒，容易错过。')
@@ -58,7 +58,7 @@ export function PushPrompt() {
     <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="bell.slash" size={24} weight="bold" />
-        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器收不了通知') : t('通知没开')}</div>
+        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器收不了通知') : t('通知未开启')}</div>
         <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
           <SFIcon name="xmark" size={18} weight="bold" />
         </button>
@@ -96,17 +96,17 @@ export function PushSettings() {
     setError('')
     const next = await askPermission()
     // 入座了就把订阅交给中转；还没入座的话，入座时会交
-    if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('没开成，等一下再试'))
+    if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
     if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
     setBusy(false)
     setState(next)
     window.dispatchEvent(new Event('push-state'))
   }
   const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
-    : state === 'denied' ? t('已关闭。要在系统设置里为这个网页打开通知，回来后这里会更新。')
+    : state === 'denied' ? t('已关闭。请在系统设置里为这个网页打开通知。')
     : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
     : state === 'unsupported' ? t('这个浏览器收不了通知。')
-    : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会提醒。')
+    : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
   return (
     <STSection title={t('通知')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -153,7 +153,7 @@ export function TalkBar() {
   if (!on) {
     const ask = () => showAlert({
       title: t('录私聊？'),
-      message: t('私聊会录下来，交给说书人那边转成文字，游戏结束后在复盘里看，AI 复盘也会参考。录音转完就删掉，游戏中谁都看不到转出来的文字（说书人除外）。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
+      message: t('私聊会录下来转成文字，游戏结束后在复盘里看，AI 复盘也会参考。录音转完就删掉，游戏中只有说书人看得到文字。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
     })
     return (

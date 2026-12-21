@@ -112,7 +112,7 @@ useHost.subscribe((s, prev) => {
   // 房间信息刚到（连上、换了房间）：默认允许的在这里打开
   if (s.room && s.room.code !== prev.room?.code) refreshGPT(true)
   if (s.talkInbox !== prev.talkInbox) takeInbox()
-  if (s.talkBadKey && !prev.talkBadKey) showAlert({ title: t('玩家录的私聊转不了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录公聊转文字”里检查。录音先留在联机服务里，改好了接着转。') })
+  if (s.talkBadKey && !prev.talkBadKey) showAlert({ title: t('玩家录的私聊转不了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录公聊转文字”里检查。录音先存着，改好了接着转。') })
 })
 useGame.subscribe((s, prev) => {
   if (s.transcript !== prev.transcript) syncTalk(false)

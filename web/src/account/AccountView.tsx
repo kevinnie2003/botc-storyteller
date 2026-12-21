@@ -34,7 +34,7 @@ export function PrivacyLink() {
 
 /** 我们存什么（账号页、主网站“我的”底下） */
 export function StoredNote() {
-  return <>{t('只保存 Google 账号的编号、邮箱、用户名、存档和战绩，不上传 AI Key。')}<PrivacyLink /></>
+  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不上传 AI Key。')}<PrivacyLink /></>
 }
 
 /** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响）。主屏幕 app 里没有标签页，就在这里打开 */
@@ -134,7 +134,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
     setSavingAvatar(true)
     setAvatar(id)
       .then(() => setPicking(false))
-      .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+      .catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
       .finally(() => setSavingAvatar(false))
   }
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
@@ -158,7 +158,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
         {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
-          message: storyteller ? t('本机的存档保留，不再同步。') : t('之后入座不再记战绩。'),
+          message: storyteller ? t('这台设备上的存档还在，之后不再同步。') : t('之后入座不再记战绩。'),
           buttons: [
             { label: t('取消'), role: 'cancel' },
             { label: t('退出登录'), role: 'destructive', action: () => { void logout() } },

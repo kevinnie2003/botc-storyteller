@@ -361,7 +361,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { goNight(); closePanels(); ensureKillTag() }, interactive: true,
     // 选“只天亮”也算做完（被保护没死），不然天亮后卡在这一步
     done: () => game().gameState === 2 },
-    { targets: ['menu.gear', 'menu.exit'], title: t('存档、复盘和离开'), lines: [
+    { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。'),
       t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方。“说书记录”中列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
       t('左上角的返回箭头回到首页，分好角色的对局都会自动存档。多数操作之后，屏幕底部会出现“撤销”。'),
@@ -480,7 +480,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去），圈房间号
     { targets: ['room.open', 'room.code'], title: t('开房间'), lines: () => [
       host().code ? t('房间已经开好，房间号显示在上方。') : t('请点“开房间”。'),
-      t('演示房间只在本机模拟，不会联网，演示玩家会自动入座和回复。'),
+      t('演示房间不联网，演示玩家会自动入座和回复。'),
     ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
       t('玩家用手机打开三叉戟，输入房间号，选择自己的座位并填写昵称。'),
@@ -541,7 +541,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
 
   const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
     t('一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，每名玩家的手机上都会显示胜负，并可以查看整局时间线。'),
-    t('下一局开房间时可以继续使用这个房间，玩家无需重新输入房间号。'),
+    t('下一局开新房间后，还在这个房间的玩家手机上会出现“说书人开了新房间”，点“进入”就能过去。'),
     t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
     t('左上角的返回箭头回到首页。多数操作之后，屏幕底部会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),
   ], prepare: () => closePanels(), branch: t('继续了解') }
@@ -551,7 +551,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   for (const s of base) {
     if (s.title === t('给玩家看信息：打开记事本')) { steps.push(...night); continue }
     if (s.title === t('给玩家看信息：拼一句话')) continue
-    if (s.title === t('存档、复盘和离开')) { steps.push(end); continue }
+    if (s.title === t('结束、复盘和离开')) { steps.push(end); continue }
     steps.push(s)
     if (s.title === t('恶魔伪装')) steps.push(...openPanel)
   }
@@ -573,7 +573,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     wake.prepare = () => { ensureRolesSent(); prepare?.() }
   }
   const day = byTitle(t('天亮'))
-  if (day && Array.isArray(day.lines)) day.lines = [...day.lines, t('夜里的死亡不会立即显示在玩家手机上，天亮后才同步；白天的死亡会立即同步。')]
+  if (day && Array.isArray(day.lines)) day.lines = [...day.lines, t('夜里的死亡不会立即显示在玩家手机上，天亮后才显示；白天的死亡会马上显示。')]
   // 开着房间时记录页没有“记一句话”那一栏（说书人会当成私信），只讲存长图
   const log = byTitle(t('记发言、存长图'))
   if (log) {
@@ -689,7 +689,7 @@ function applyPhone(steps: TourStep[]) {
       t('看完后点右上角的 ✕ 关闭，教程会自动进入下一步。'),
     ] },
     [t('入夜')]: { lines: [t('一天结束时，点提名投票面板最下方的“入夜”（也可以点上方的月亮）。')] },
-    [t('存档、复盘和离开')]: { lines: [
+    [t('结束、复盘和离开')]: { lines: [
       t('在齿轮面板中点“开联机房间”：玩家用手机输入房间号入座，夜里在夜晚顺序中点“发信息”“让他选”，信息会直接发到他的手机。一局结束后，在齿轮面板中点“结束游戏”并选择胜利方，结果和复盘会发到每名玩家的手机上。'),
       t('齿轮面板中的“说书记录”列出所有对局，可以载入继续，也可以查看复盘、让 AI 生成复盘长图。'),
       t('左上角的返回箭头回到首页。多数操作之后，屏幕下方会出现“撤销”。主要流程到此结束，还可以继续了解其他功能。'),

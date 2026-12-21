@@ -33,7 +33,7 @@ export function LoginOptions() {
             <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />{t('或')}<span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
           </div>
           <EmailForm />
-          <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('以前用 Google 登录过的，先用 Google 再登录一次，之后用同一个邮箱收验证码，进的就是同一个账号。')}</div>
+          <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('用 Google 登录过的，先用 Google 登录一次，之后用同一个邮箱收验证码，就能进同一个账号。')}</div>
         </>
       ) : null}
     </div>
@@ -50,7 +50,7 @@ function askName() {
       { label: t('以后再说'), role: 'cancel' },
       { label: t('好'), action: () => {
         const name = alertInputValue().trim()
-        if (name) changeUsername(name).catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+        if (name) changeUsername(name).catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
       } },
     ],
   })

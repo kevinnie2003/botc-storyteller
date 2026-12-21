@@ -84,7 +84,7 @@ export default {
   '发送反馈': 'Send feedback',
   '正在发送…': 'Sending…',
   '收到了，谢谢': 'Got it, thank you',
-  '会有人来看的。': 'Someone will look at it.',
+  "网站管理员看过后会处理。": "The site admin will look at it.",
   '没有发出去': 'Not sent',
   '用图片生成剧本': 'Script from a photo',
   '接着玩': 'Continue',
@@ -95,16 +95,16 @@ export default {
   '错误': 'Error',
   '读取存档失败。': 'Could not load the saved game.',
   '没有找到存档。': 'No saved game found.',
-  '确定离开当前城镇吗？': 'Leave this town?',
-  '这一局已经存进存档，可以在存档里载入': 'This game is saved. You can load it again from saved games.',
-  '还没分好角色，这个城镇不会保存': 'Characters are not dealt yet, so this town will not be saved.',
+  "离开小镇？": "Leave the town?",
+  "这一局已存好，可以在“说书记录”里载入": "This game is saved. You can load it from Storyteller records.",
+  "还没分好角色，这一局不会保存": "Characters aren’t assigned yet, so this game won’t be saved",
   '说书人配版': 'Storyteller setup',
 
   // 选角色
   '剧本旅行者': 'Script Travellers',
   '官方旅行者': 'Official Travellers',
-  '已把{n} 号换成{name}': 'Changed #{n} to {name}',
-  '已把恶魔伪装换成{name}': 'Changed a Demon bluff to {name}',
+  "已把 {n}号 换成 {name}": 'Changed #{n} to {name}',
+  "已把恶魔伪装换成 {name}": 'Changed a Demon bluff to {name}',
   '恶魔伪装 {n}': 'Demon bluff {n}',
   '为{n}号选角色': 'Character for #{n}',
 
@@ -137,7 +137,6 @@ export default {
   '记事本': 'Notepad',
   '输入信息': 'Type here',
   '收起': 'Hide',
-  '预设': 'Presets',
 
   // 整局记录
   '整局记录': 'Game log',
@@ -176,9 +175,9 @@ export default {
   '存图': 'Save image',
 
   // 传奇角色
-  '选择传说角色': 'Choose Fabled',
+  "选择传奇角色": 'Choose Fabled',
   '官方传奇角色': 'Official Fabled',
-  '已加': 'Added',
+  "已加上": 'Added',
   '这个剧本没有传奇角色': 'This script has no Fabled',
 
   // 存长图

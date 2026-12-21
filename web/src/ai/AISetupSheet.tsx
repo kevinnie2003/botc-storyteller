@@ -78,7 +78,7 @@ function SetupBody({ onClose, playableCharacters, playerCount, onApply }: {
       result.reasoning = str(object.reasoning)
       result.tally = str(object.tally)
       result.postDraw = strings(object.post_draw)
-      if (result.bag.length === 0) throw new AIError('badFormat', t('没有给出任何剧本里的角色'))
+      if (result.bag.length === 0) throw new AIError('badFormat', t('AI 给的角色都不在这个剧本里'))
       return result
     })
   }

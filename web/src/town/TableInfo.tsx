@@ -39,13 +39,13 @@ export function TableInfo({ alive = false }: { /** 多一行几名玩家、几�
         {playName}
         {author ? <span style={{ ...rounded(13, 600), color: 'var(--muted)', marginLeft: 8 }}>{author}</span> : null}
       </div>
-      {!enough ? <div style={muted}>{t('人数太少，当前有{n}名玩家', { n: playerCount })}</div> : null}
+      {!enough ? <div style={muted}>{t('至少要 5 名玩家，现在有 {n} 名', { n: playerCount })}</div> : null}
       {enough && playerCount <= 20 ? <CountLine label={t('应有')} counts={teamCounts[playerCount] ?? []} /> : null}
       {seats.length >= 5 ? <CountLine label={t('实有')} counts={TEAMS.map((team) => seats.filter((c) => c.team === team).length)} /> : null}
       {alive && enough ? (
         <div style={{ ...muted, display: 'flex', justifyContent: 'space-between' }}>
-          <span>{t('玩家: {n}', { n: playerCount })}</span>
-          <span>{t('存活: {n}', { n: aliveCount })}</span>
+          <span>{t('玩家：{n}', { n: playerCount })}</span>
+          <span>{t('存活：{n}', { n: aliveCount })}</span>
         </div>
       ) : null}
     </>

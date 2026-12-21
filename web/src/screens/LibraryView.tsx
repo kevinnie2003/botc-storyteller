@@ -487,7 +487,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
     try {
       await sendFeedback(entry.id, { kind, text: text.trim(), contact: contact.trim() })
       onClose()
-      showAlert({ title: t('收到了，谢谢'), message: t('会有人来看的。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('收到了，谢谢'), message: t('网站管理员看过后会处理。'), buttons: [{ label: t('好') }] })
     } catch (e) {
       fail(t('没有发出去'), e)
       setBusy(false)

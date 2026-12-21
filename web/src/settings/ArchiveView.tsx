@@ -80,7 +80,7 @@ function BackupBar({ count }: { count: number }) {
     }
     showAlert({
       title: t('导入 {n} 局存档？', { n: b.games.length }),
-      message: t('已有的局会保留，同一局保留较新的那份。设置会被文件里的覆盖；文件里没有 AI Key，需要重新填。导入后页面会刷新。'),
+      message: t('已有的局不会丢，同一局留较新的那份。设置换成文件里的，AI Key 要重新填。导入后页面会刷新。'),
       buttons: [
         { label: t('取消'), role: 'cancel' },
         {
@@ -128,7 +128,7 @@ function BackupBar({ count }: { count: number }) {
       <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>
         {user
           ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : syncSkipped ? syncSkipped : t('已登录 {name}，存档自动同步', { name: user.username })
-          : t('换手机、换浏览器或换网址时，先导出再导入。登录账号（在设置里）后会自动同步。')}
+          : t('换手机或换浏览器时，先导出再导入。登录后会自动同步。')}
       </span>
     </div>
   )

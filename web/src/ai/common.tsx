@@ -47,7 +47,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
     ]
     progress(t('格式有误，正在重写…'))
   }
-  throw new AIError('badFormat', t('模型连续两次没有返回合法的 JSON，请点重新生成'))
+  throw new AIError('badFormat', t('AI 两次都没按格式回复，请点“重新生成”'))
 }
 
 export const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -209,7 +209,7 @@ export function AIWish({ value, onChange, placeholder, chips = [], folded, maxLi
   if (folded && !open) {
     return (
       <button onClick={() => setOpen(true)} style={{ ...rounded(15), display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ai-secondary)', textAlign: 'left', minHeight: 32, width: '100%' }}>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value.trim() ? t('诉求：{wish}', { wish: value.trim() }) : t('没写诉求')}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value.trim() ? t('要求：{wish}', { wish: value.trim() }) : t('没写要求')}</span>
         <SFIcon name="pencil" size={14} />
       </button>
     )

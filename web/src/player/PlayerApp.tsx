@@ -166,7 +166,6 @@ function SeatScreen() {
           <div data-tour="seat-name" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>{t('你的昵称（必填）')}</div>
             <PlainTextArea singleLine value={name} onChange={setName} maxLength={12} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()} placeholder={t('大家都认得的名字')} style={field} />
-            <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('其他玩家选人时会看到“几号 · 昵称”')}</div>
           </div>
           {/* 新的一局重新选座位：上一局的座位还空着，一键坐回去 */}
           {lastSeat >= 0 && lastSeat < room.seats.length && !room.seats[lastSeat].taken ? (
@@ -174,7 +173,7 @@ function SeatScreen() {
           ) : null}
           <AccountLine when="seat" />
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>
-          {room.shareSeats ? <div style={{ ...rounded(14, 600), opacity: 0.6, marginTop: -8 }}>{t('说书人允许两个人坐同一个座位：虚线框的座位坐着一个人，点了可以和他一起坐。')}</div> : null}
+          {room.shareSeats ? <div style={{ ...rounded(14, 600), opacity: 0.6, marginTop: -8 }}>{t('虚线框的座位已经坐了一个人，点它可以和他一起坐。')}</div> : null}
           {room.seats.length === 0 ? (
             <div style={{ ...rounded(15, 600), opacity: 0.7 }}>{t('说书人还没定人数，请稍等')}</div>
           ) : (
@@ -221,7 +220,7 @@ function SeatScreen() {
                 },
               }],
             })}>{t('旁观')}</button>
-            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座，不能投票；能和说书人、其他旁观的人聊天，说书人允许后能看魔典、夜晚顺序和记录')}</div>
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座、不能投票，能和说书人聊天。说书人允许后能看魔典')}</div>
           </div>
         </div>
       )}
@@ -369,7 +368,7 @@ function SeatedScreen() {
         <STSection title={t('你的座位')}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <STChoice selected={false} onClick={() => showAlert({
-              title: t('换座位？'), message: t('现在的座位会空出来，然后按你现在坐的位置选一个。说书人发给这个座位的信息不会跟过去。'),
+              title: t('换座位？'), message: t('现在的座位会空出来，再按你在桌上的位置选一个。说书人发给这个座位的信息不会跟过去。'),
               buttons: [{ label: t('取消'), role: 'cancel' }, {
                 label: t('换座位'), action: () => {
                   if (changeSeat()) setShowAccount(false)

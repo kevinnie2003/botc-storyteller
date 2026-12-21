@@ -38,7 +38,7 @@ export function SpectatorOrder({ story }: { story: LiveStory }) {
   const aliveOf = (id: number) => (id >= 0 ? story.alive[id] !== false : true)
   return (
     <div style={{ ...card, gap: 2 }}>
-      <div style={{ ...rounded(18, 900), padding: '2px 4px 6px' }}>{story.firstNight ? t('第一晚') : t('其他晚')}</div>
+      <div style={{ ...rounded(18, 900), padding: '2px 4px 6px' }}>{story.firstNight ? t('首夜') : t('其他夜晚')}</div>
       {story.night.map((info, i) => {
         const awake = info.playerID === story.awake
         return <Row key={`n${i}`} info={info} alive={aliveOf(info.playerID)} awake={awake} opacity={awake ? 1 : unassigned.has(info.characterName) ? 0.35 : 0.8} />

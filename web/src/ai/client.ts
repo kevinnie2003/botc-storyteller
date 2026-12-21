@@ -32,16 +32,16 @@ export class AIError extends Error {
 
   static describe(kind: AIErrorKind, detail: string, code: number): string {
     switch (kind) {
-      case 'notConfigured': return t('还没有配置 AI。请先在 AI 设置里填写 API Key 和模型。')
+      case 'notConfigured': return t('还没有设置 AI。请先在 AI 设置里填好 Key 和模型。')
       case 'badURL': return t('接口地址不正确，请检查 AI 设置。')
       case 'http':
-        if (code === 401 || code === 403) return t('API Key 无效或没有权限（{code}）：{detail}', { code, detail })
-        if (code === 429) return t('请求太频繁或额度不足（429）：{detail}', { detail })
+        if (code === 401 || code === 403) return t('Key 无效或没有权限（{code}）：{detail}', { code, detail })
+        if (code === 429) return t('用得太频繁，或者额度用完了（429）：{detail}', { detail })
         return t('请求失败（{code}）：{detail}', { code, detail })
       case 'refusal': return t('模型拒绝了这次请求，可以换个说法或换个模型再试。')
       case 'empty': return t('模型没有返回内容，请重试。')
       case 'truncated': return t('模型的回复太长被截断了，请重试或换一个模型。')
-      case 'badFormat': return t('模型返回的格式不对：{detail}', { detail })
+      case 'badFormat': return t('AI 的回复读不出来，请重试：{detail}', { detail })
       case 'network': return detail
     }
   }
@@ -88,8 +88,8 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
       throw new AIError('network', t('网络没有连接，请联网后重试。'))
     }
     throw new AIError('network',
-      t('连不上 {host}：{provider} 可能不允许从网页直接调用（浏览器的跨域限制），也可能是网络不通。', { host: url.host, provider: cfg.provider.name }) +
-      t('网页版请换一个允许网页调用的提供商（例如 Claude、OpenRouter），或者在 AI 设置里把接口地址换成支持跨域的代理。'))
+      t('连不上 {host}，可能是网络不通，也可能是 {provider} 不让网页直接连。', { host: url.host, provider: cfg.provider.name }) +
+      t('请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者把接口地址换成代理。'))
   }
 }
 
@@ -392,7 +392,7 @@ export async function aiListModels(cfg: AIConfig): Promise<string[]> {
     const list = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : []
     return list.map((m) => m?.id).filter((id): id is string => typeof id === 'string')
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', t('请求超时，请检查网络或接口地址。'))
+    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', t('AI 太久没有回应，请检查网络，或者 AI 设置里的接口地址。'))
     throw e
   } finally {
     clearTimeout(timer)

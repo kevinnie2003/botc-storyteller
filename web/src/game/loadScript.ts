@@ -110,9 +110,9 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string =>
 function readCharacter(item: Record<string, unknown>, id: string): Character | string {
   // 旅行者有 traveler、traveller 两种拼法
   const team = item.team === 'traveller' ? 'traveler' : item.team
-  if (typeof team !== 'string') return t('ID: {id} 角色阵营缺失', { id })
-  if (typeof item.name !== 'string') return t('ID: {id} 角色名称缺失', { id })
-  if (typeof item.ability !== 'string') return t('ID: {id} 角色能力缺失', { id })
+  if (typeof team !== 'string') return t('角色 {id} 没写阵营（team）', { id })
+  if (typeof item.name !== 'string') return t('角色 {id} 没写名字（name）', { id })
+  if (typeof item.ability !== 'string') return t('角色 {id} 没写能力（ability）', { id })
   return {
     id,
     name: item.name,

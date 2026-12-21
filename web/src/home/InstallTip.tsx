@@ -15,7 +15,7 @@ function stepsOf(way: InstallWay): Step[] {
     case 'in-app': return [
       { icon: 'ellipsis', text: t('点右上角的“···”') },
       { icon: 'safari', text: t('选“在浏览器打开”') },
-      { icon: 'plus.app', text: t('在浏览器里再加到主屏幕') },
+      { icon: 'plus.app', text: t('在浏览器里再添加到主屏幕') },
     ]
     case 'safari-26': return [
       // iOS 26 的 Safari 有三种标签栏：“底部”共享按钮就在底栏上，“紧凑”“顶部”收在地址栏旁边的 ··· 里，网页分不出是哪种，两种都写（2026-12-20 用户发来的截图）
@@ -53,13 +53,13 @@ export function InstallTip({ auto }: { auto: boolean }) {
   return (
     <div onClick={close} className="install-dim" style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div
-        role="dialog" aria-label={t('把三叉戟加到主屏幕')} onClick={(e) => e.stopPropagation()} className="install-card"
+        role="dialog" aria-label={t('把三叉戟添加到主屏幕')} onClick={(e) => e.stopPropagation()} className="install-card"
         style={{ width: '100%', maxWidth: 480, margin: '0 10px calc(10px + env(safe-area-inset-bottom))', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 28, padding: 20, display: 'flex', flexDirection: 'column', gap: 18 }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <img src={APP_ICON} alt="" width={56} height={56} style={{ display: 'block', borderRadius: 14, flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={rounded(19, 900)}>{t('把三叉戟加到主屏幕')}</div>
+            <div style={rounded(19, 900)}>{t('把三叉戟添加到主屏幕')}</div>
             <div style={{ ...rounded(13.5, 600), color: 'var(--muted)', marginTop: 3, lineHeight: 1.45 }}>{t('全屏打开，能收到说书人的提醒')}</div>
           </div>
         </div>

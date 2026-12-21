@@ -134,7 +134,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
       <AIErrorText text={job?.error} />
       {plan ? <>
         <div style={{ ...aiCard, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {plan.tags.length === 0 ? <div style={rounded(16)}>{t('没有需要挂的开局标记。')}</div> : null}
+          {plan.tags.length === 0 ? <div style={rounded(16)}>{t('开局不用加标签。')}</div> : null}
           {plan.tags.map((tag, i) => {
             const c = players[tag.playerIndex], source = characters.find((x) => x.name === tag.from)
             const seat = t('{n}号', { n: tag.playerIndex + 1 })

@@ -150,9 +150,9 @@ function Stepper({ value, sign, onChange }: { value: number; sign: string; onCha
   })
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <button aria-label={t('少一张')} disabled={value <= 0} onClick={() => onChange(value - 1)} style={btn(value <= 0)}><SFIcon name="minus" size={16} weight="bold" /></button>
+      <button aria-label={t('少一票')} disabled={value <= 0} onClick={() => onChange(value - 1)} style={btn(value <= 0)}><SFIcon name="minus" size={16} weight="bold" /></button>
       <span style={{ ...mono(18, 700), minWidth: 44, textAlign: 'center', color: value ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 45%, transparent)' }}>{value ? `${sign}${value}` : '0'}</span>
-      <button aria-label={t('多一张')} disabled={value >= 99} onClick={() => onChange(value + 1)} style={btn(value >= 99)}><SFIcon name="plus" size={16} weight="bold" /></button>
+      <button aria-label={t('多一票')} disabled={value >= 99} onClick={() => onChange(value + 1)} style={btn(value >= 99)}><SFIcon name="plus" size={16} weight="bold" /></button>
     </div>
   )
 }

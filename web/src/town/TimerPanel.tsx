@@ -72,7 +72,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
           <button style={button(true)} onClick={then(onRun)}>{running ? t('暂停') : started ? t('继续') : t('开始')}</button>
           <button style={button()} onClick={then(onClear)}>{t('归零')}</button>
         </div>
-        <div style={{ ...rounded(15, 800), paddingTop: 4 }}>{t('倒计时（分钟），选择后立即开始')}</div>
+        <div style={{ ...rounded(15, 800), paddingTop: 4 }}>{t('倒计时（分钟）')}</div>
         <div style={row}>
           {[1, 2, 3, 5, 10].map((n) => <button key={n} style={button(countdown === n * 60)} onClick={then(() => onCountdown(n * 60))}>{n}</button>)}
         </div>

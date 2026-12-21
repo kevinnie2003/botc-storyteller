@@ -149,7 +149,7 @@ function RolesTab({ draft, set, onEdit, onPick }: { draft: Draft; set: (f: Parti
       <SetGroup title={t('剧本信息')}>
         <InlineField title={t('剧本名')} value={draft.name} onChange={(name) => set({ name })} max={40} placeholder={t('比如：月落鸦啼')} />
         <InlineField title={t('作者')} value={draft.author} onChange={(author) => set({ author })} max={60} placeholder={t('你的名字')} />
-        <SetRow title={t('Logo')} hint={t('剧本名做成的图，剧本图和剧本库里用。没有就显示文字')}>
+        <SetRow title={t('Logo')} hint={t('剧本图和剧本库里用它代替剧本名，不传就写文字')}>
           {draft.logo ? <img src={draft.logo} alt="" style={{ maxWidth: '100%', maxHeight: 90, objectFit: 'contain', alignSelf: 'flex-start' }} /> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <SmallButton onClick={() => { void pickLogo() }}><SFIcon name="photo" size={14} />{draft.logo ? t('换一张') : t('上传')}</SmallButton>

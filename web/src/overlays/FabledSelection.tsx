@@ -32,7 +32,7 @@ function FabledRow({ character, added, onPick }: { character: Character; added: 
           <span style={{ ...mono(compact ? 17 : 20, 700), flex: 1, minWidth: 0 }}>{character.name}</span>
           {added ? (
             <span style={{ ...rounded(13, 800), display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-              <SFIcon name="checkmark" size={14} weight="bold" />{t('已加')}
+              <SFIcon name="checkmark" size={14} weight="bold" />{t('已加上')}
             </span>
           ) : null}
         </span>
@@ -61,7 +61,7 @@ function FabledPage() {
   const heading = (text: string) => <div style={{ ...mono(18, 700), padding: '14px 4px 4px' }}>{text}</div>
   const row = (c: Character) => <FabledRow key={c.id} character={c} added={added.has(c.name)} onPick={() => pick(c)} />
   return (
-    <Page title={t('选择传说角色')} zIndex={116} onClose={close} bodyStyle={{ padding: '4px 14px calc(20px + env(safe-area-inset-bottom))', gap: 8 }}>
+    <Page title={t('选择传奇角色')} zIndex={116} onClose={close} bodyStyle={{ padding: '4px 14px calc(20px + env(safe-area-inset-bottom))', gap: 8 }}>
       {heading(t('剧本传奇角色'))}
       {inScript.length === 0 ? <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '0 4px' }}>{t('这个剧本没有传奇角色')}</div> : null}
       {inScript.map(row)}

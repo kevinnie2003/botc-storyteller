@@ -77,7 +77,7 @@ function steps(): TourStep[] {
     {
       targets: ['player-main'], interactive: true, prepare: ensureRole,
       title: t('收到角色'),
-      lines: [t('说书人发来了你的角色。按住按钮，进度条满了才显示，松手就藏起来，别让旁边的人看到。'), t('看完点“记住了”。')],
+      lines: [t('说书人发来了你的角色。长按按钮，进度条满了才显示，松手就藏起来，别让旁边的人看到。'), t('看完点“记住了”。')],
       done: () => !!last('role')?.readAt,
     },
     {
@@ -112,7 +112,7 @@ function steps(): TourStep[] {
       title: t('天亮了'),
       lines: [
         t('入夜、天亮时会弹一张卡片，写昨晚谁死了、今天谁被处决。第一个白天写的“说书人吊死在钟楼上”是个玩笑。'),
-        t('点“知道了”关掉。白天的讨论、提名和投票都在桌上当面进行。'),
+        t('点“知道了”关闭。白天的讨论、提名和投票都在桌上当面进行。'),
         t('血染钟楼是逻辑游戏，只盘大家说的话。每个人都要看手机收信息、写笔记，谁在看手机说明不了什么。'),
       ],
       done: () => state().room?.phase === '第1天' && bannerClosed(), // i18n-ignore 阶段名是数据
@@ -133,7 +133,7 @@ function steps(): TourStep[] {
       targets: ['whisper-page'], interactive: true, phoneCard: 'bottom',
       prepare: () => { if (!state().sent.length) sendWhisper('text', t('你好，第一次玩，请多关照')) },
       title: t('说书人回复了'),
-      lines: [t('说书人的回复出现在这里。看完点右上角的 ✕ 关掉。')],
+      lines: [t('说书人的回复出现在这里。看完点右上角的 ✕ 关闭。')],
       done: () => !shown('whisper-page'),
     },
     {
@@ -153,7 +153,7 @@ function steps(): TourStep[] {
     {
       targets: ['players-page'], interactive: true, phoneCard: 'bottom',
       title: t('死了也还在游戏里'),
-      lines: [t('死了的人还能说话，整局还能投一次票（死人票），阵营赢了也算赢。'), t('看完点右上角的 ✕ 关掉。')],
+      lines: [t('死了的人还能说话，整局还能投一次票（死人票），阵营赢了也算赢。'), t('看完点右上角的 ✕ 关闭。')],
       done: () => !shown('players-page'),
     },
     {

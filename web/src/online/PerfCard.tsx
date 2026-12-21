@@ -26,7 +26,7 @@ function fateText(how: DeathHow | undefined, n: number): string {
   if (how === 'executed') return n ? t('第 {n} 天被处决', { n }) : t('被处决')
   if (how === 'exiled') return n ? t('第 {n} 天被流放', { n }) : t('被流放')
   if (how === 'night') return n ? t('第 {n} 夜死亡', { n }) : t('夜里死')
-  if (how === 'day') return n ? t('第 {n} 天死亡', { n }) : t('白天别的原因')
+  if (how === 'day') return n ? t('第 {n} 天死亡', { n }) : t('白天其他死因')
   return t('活到了最后')
 }
 

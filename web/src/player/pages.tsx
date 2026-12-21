@@ -219,13 +219,13 @@ export const OPEN_PLAYER_RULES = 'trident-player-rules'
 export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules: () => void }) {
   const rows: [string, string, string][] = [
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
-    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就盖上。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
+    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就藏起来。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
     ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以生成剧本图。')],
     ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
     ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
     ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],
-    ['eye.slash', t('别截图，别给别人看'), t('角色、信息、私信都只给你一个人看。拿屏幕或截图给别人看，线下对局里做不到，算场外；有提线木偶、疯子、双生花这类角色时，恶魔、爪牙的信息一给别人看就是铁证。')],
+    ['eye.slash', t('别截图，别给别人看'), t('角色、信息、私信都只给你一个人看。把屏幕或截图给别人看算场外信息。有提线木偶、疯子、双生花这类角色时，恶魔、爪牙的信息一给别人看就是铁证。')],
   ]
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>

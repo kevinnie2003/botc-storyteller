@@ -49,7 +49,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
     setStatus(null)
     if (fields.model !== undefined) AISettings.setModel(fields.model, provider)
     if (fields.baseURL !== undefined) AISettings.setBaseURL(fields.baseURL.trim() === provider.defaultBaseURL ? '' : fields.baseURL, provider)
-    if (fields.apiKey !== undefined && !AISettings.setAPIKey(fields.apiKey, provider)) setStatus({ text: t('API Key 保存到浏览器失败'), ok: false })
+    if (fields.apiKey !== undefined && !AISettings.setAPIKey(fields.apiKey, provider)) setStatus({ text: t('Key 没有存进这个浏览器'), ok: false })
   }
   const choose = (id: string) => {
     AISettings.providerID = id
@@ -179,9 +179,9 @@ function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
         onChange={(v) => { VoiceSettings.setEngine(v); setStatus(null) }}
       />
       {engine === 'relay' ? (
-        <div style={hint}>{t('用 Cloudflare 的 Whisper 转，不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。')}</div>
+        <div style={hint}>{t('不用 Key。全站每天一共能转 200 分钟，要先开联机房间或者登录。')}</div>
       ) : <>
-        <div style={hint}>{t('用你自己的 OpenAI Key，手机直接发给 OpenAI 转（gpt-transcribe），认得更准，不占全站的额度。按 OpenAI 的价格收费，大约每分钟 0.45 美分。连不上 OpenAI 时这一段改用联机服务转。')}</div>
+        <div style={hint}>{t('用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分。连不上 OpenAI 时改用免费的转。')}</div>
         {mainIsOpenAI ? (
           <div style={{ ...rounded(15, 700) }}>{shownKey ? t('用上面填的 OpenAI Key。') : t('在上面填 OpenAI 的 Key。')}</div>
         ) : (
@@ -200,7 +200,7 @@ function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
           {busy ? <Spinner size={18} /> : null}
           <div><STChoice selected={false} disabled={busy || shownKey.trim() === ''} onClick={() => { void check() }}><span style={rounded(16, 700)}>{t('检查 Key')}</span></STChoice></div>
         </div>
-        {!shownKey.trim() ? <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>{t('还没填 OpenAI 的 Key，现在照旧用联机服务转。')}</div> : null}
+        {!shownKey.trim() ? <div style={{ ...rounded(14, 700), color: 'var(--ai-red)' }}>{t('还没填 OpenAI 的 Key，现在用免费的转。')}</div> : null}
         {status ? <div role="status" className="ai-select-text" style={{ ...rounded(14, 700), lineHeight: 1.4, wordBreak: 'break-word', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
       </>}
     </div>

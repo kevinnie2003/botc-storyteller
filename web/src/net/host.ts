@@ -864,7 +864,7 @@ export function kickSpectator(id: string) {
 function userSend(msg: ClientMessage): boolean {
   if (socket?.send(msg)) return true
   if (!fitsRelay(msg)) {
-    showToast({ id: `send-too-big-${Date.now()}`, title: t('内容太多，发不出去'), message: t('一次发的东西超过了联机的上限，可以分几次发。') })
+    showToast({ id: `send-too-big-${Date.now()}`, title: t('内容太多，发不出去'), message: t('分成几条再发。') })
     return false
   }
   showToast({

@@ -47,7 +47,7 @@ export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) =>
 function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {
   setBusy(true)
   setHideStats(hide)
-    .catch((e: Error) => showAlert({ title: t('没有改成'), message: e.message, buttons: [{ label: t('好') }] }))
+    .catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
     .finally(() => setBusy(false))
 }
 
@@ -400,7 +400,7 @@ function HostedGames({ list }: { list: HostedGame[] }) {
       await setHostedHidden(g.id, !g.hidden)
       window.dispatchEvent(new Event('plays-changed'))
     } catch (e) {
-      showAlert({ title: t('没改成'), message: (e as Error).message, buttons: [{ label: t('好') }] })
+      showAlert({ title: t('修改失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
     }
     setBusy('')
   }
@@ -732,7 +732,7 @@ function Perf({ s }: { s: PlayStats }) {
     { key: 'alive', name: t('活到最后'), n: P.death.alive, color: 'var(--townsfolk)' },
     { key: 'night', name: t('夜里死'), n: P.death.night, color: 'var(--traveler)' },
     { key: 'executed', name: t('被处决'), n: P.death.executed, color: 'var(--minion)' },
-    { key: 'day', name: t('白天别的原因'), n: P.death.day, color: 'var(--outsider)' },
+    { key: 'day', name: t('白天其他死因'), n: P.death.day, color: 'var(--outsider)' },
   ].filter((d) => d.n > 0)
   return (
     <Section title={t('我的表现')}>

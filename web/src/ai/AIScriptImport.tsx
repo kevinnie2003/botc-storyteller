@@ -190,7 +190,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
             <div>{bare.length === 0 ? t('所有角色都有图标。') : t('没有图标：{names}', { names: bare.join(t('、')) })}</div>
           </div>
         ) : null}
-        {quiet(t('保存 JSON'), exportJSON)}
+        {quiet(t('存成剧本 JSON'), exportJSON)}
         {image ? quiet(t('整份重新生成'), () => { void generateScript() }) : null}
         {quiet(t('换一张图'), fromPhotos)}
       </div>

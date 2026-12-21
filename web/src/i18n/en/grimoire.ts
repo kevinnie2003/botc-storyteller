@@ -59,11 +59,11 @@ export default {
   // 小镇、卡片、局势信息
   '未分配': 'Unassigned',
   '人存活，共 {n} 人': 'alive of {n}',
-  '人数太少，当前有{n}名玩家': 'Too few players ({n})',
+  "至少要 5 名玩家，现在有 {n} 名": "At least 5 players needed, now {n}",
   '应有': 'Expected',
   '实有': 'Actual',
-  '玩家: {n}': 'Players: {n}',
-  '存活: {n}': 'Alive: {n}',
+  "玩家：{n}": 'Players: {n}',
+  "存活：{n}": 'Alive: {n}',
   '这个角色没有能力描述': 'This character has no ability text',
   '全局': 'Global',
   '标签': 'Reminders',
@@ -82,7 +82,7 @@ export default {
   // 计时器
   '暂停': 'Pause',
   '继续': 'Resume',
-  '倒计时（分钟），选择后立即开始': 'Countdown in minutes, starts right away',
+  "倒计时（分钟）": "Countdown (minutes)",
   '切换为正计时': 'Count up instead',
   '倒置': 'Flip',
   // 死亡、中毒、醉酒时问他放的标签（overlays/SourceTags.tsx）
@@ -115,8 +115,6 @@ export default {
 
   // 夜晚顺序
   '不在场': 'Not in play',
-  '第一晚': 'First night',
-  '其他晚': 'Other nights',
   '不需要唤醒': 'Does not wake',
 
   // 相克和提示
@@ -137,13 +135,12 @@ export default {
   '当前：{n}号 {name}': 'Now: #{n} {name}',
   '会改配版的角色': 'Characters that change setup',
   '离开小镇': 'Leave town',
-  '齿轮面板': 'Gear menu',
 
   // 通知条
-  '还有 {n} 条，在联机面板里': '{n} more in the online panel',
+  "还有 {n} 条": "{n} more",
   '相克##能力分类': 'Jinxes',
   '提名##能力分类': 'Nominate',
-  '被提##能力分类': 'Nominee',
+  "被提名##能力分类": 'Nominee',
   '投票##能力分类': 'Vote',
   '处决##能力分类': 'Execute',
   '圆桌##能力分类': 'Seating',
@@ -182,8 +179,8 @@ export default {
   '减票': 'Minus votes',
   '投了': 'Voted',
   '没投': 'No vote',
-  '少一张': 'One less',
-  '多一张': 'One more',
+  "少一票": 'One less',
+  "多一票": 'One more',
   '额外的 {n} 票': '{n} extra votes',
   '{n} 张负票': '{n} minus votes',
   '不需要唤醒的 {n} 个角色': '{n:character|characters} that do not wake',

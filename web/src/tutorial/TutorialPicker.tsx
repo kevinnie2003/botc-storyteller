@@ -14,7 +14,7 @@ interface Option { art: React.ReactNode; crop: string; title: string; desc: stri
 const pick = (go: () => void) => () => { closeTutorialPicker(); go() }
 
 function content(kind: PickerKind): { title: string; sub?: string; options: Option[] } {
-  const rules: Option = { art: <RulesArt />, crop: '44 30 140 100', title: t('血染钟楼新手规则'), desc: t('一章一章讲清规则，配能动手点的小例子，最后有小测验。'), meta: t('第一次玩看这个，大约 15 分钟'), go: pick(openRules) }
+  const rules: Option = { art: <RulesArt />, crop: '44 30 140 100', title: t('血染钟楼新手规则'), desc: t('一章一章讲清规则，配能动手点的小例子，最后有小测验。'), meta: t('第一次玩看这个，大约 10 分钟'), go: pick(openRules) }
   const demo: Option = { art: <DemoArt />, crop: '78 8 138 118', title: t('怎么用三叉戟联机'), desc: t('在模拟的房间里走一遍：入座、收角色、夜里选人、私信说书人。'), meta: t('会玩了看这个，大约 3 分钟'), go: pick(openPlayerDemo) }
   if (kind === 'player') return { title: t('新手教程'), options: [rules, demo] }
   if (kind === 'any') return {

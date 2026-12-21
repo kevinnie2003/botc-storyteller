@@ -53,7 +53,7 @@ export function ReserveSheet({ shown, deck, taken, reserved, onChange, seat, onC
   return (
     <MobilePage title={t('为{n}号提前选角色', { n: seat + 1 })} onClose={onClose} zIndex={118} scroll={false} bodyStyle={{ paddingBottom: 0 }}>
       <div className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 8, padding: pad }}>
-        <div style={{ ...phoneHint, paddingBottom: 4 }}>{t('点一张牌指定给这个座位，再点一下取消。变淡的牌已被抽走或指定')}</div>
+        <div style={{ ...phoneHint, paddingBottom: 4 }}>{t('点一张牌指定给这个座位，再点一下取消。变淡的牌已经抽走或指定了')}</div>
         {TEAMS.flatMap((team) => deck.flatMap((c, card) => (c.team !== team ? [] : [
           <Choice
             key={card}

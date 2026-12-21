@@ -86,7 +86,7 @@ export function GroupAskPage({ onClose }: { onClose: () => void }) {
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('拉群##申请')}</div>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选要拉进群的人。说书人同意后群才会建好，被拉的人才看得到。')}</div>
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选要拉进群的人。说书人同意后才建群，群里的人才看得到。')}</div>
       <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（可以不写）')} style={field} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8, alignContent: 'start' }}>
         {seats.map((x, i) => {

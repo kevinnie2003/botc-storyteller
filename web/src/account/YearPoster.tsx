@@ -146,7 +146,7 @@ function TownSquare({ r }: { r: YearReview }) {
   const hasStar = r.seats.some((s) => s.star)
   return (
     <div style={{ ...card, alignItems: 'center', gap: 12, padding: '24px 24px 22px' }}>
-      <span style={{ ...label, alignSelf: 'flex-start' }}>{t('你在 {year} 年坐过的每一局（从正上方起，顺时针从早到晚）', { year: r.year })}</span>
+      <span style={{ ...label, alignSelf: 'flex-start' }}>{t('你在 {year} 年坐过的每一局', { year: r.year })}</span>
       <div style={{ width: D, height: D, position: 'relative' }}>
         <div style={{ position: 'absolute', inset: 44, borderRadius: '50%', border: '2px dashed rgba(246,241,226,0.18)' }} />
         {r.seats.map((s, i) => {

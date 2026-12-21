@@ -198,7 +198,7 @@ export function refineScript(instruction: string, done: () => void) {
       imageJPEG: jpeg, maxTokens: 16000, effort: 'low', signal, onProgress: () => {},
     })
     const patch = aiExtractJSON(answer)
-    if (!isObject(patch)) throw new AIError('badFormat', t('不是 JSON'))
+    if (!isObject(patch)) throw new AIError('badFormat', t('没有按格式回复'))
     const items = useImageImport.getState().script.map((it) => ({ ...it }))
     const changed = applyPatch(patch, items)
     fillIcons(items)

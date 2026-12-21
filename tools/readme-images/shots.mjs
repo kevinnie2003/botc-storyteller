@@ -203,7 +203,7 @@ await step('night role', async () => {
   await pA.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pA.mouse.down(); await pA.waitForTimeout(2500)
   await snap(pA, { path: D + 'p-role.png' }); await pA.mouse.up()
 })
-await step('ipad night', async () => { await st.getByText(T('第一晚'), { exact: true }).first().click().catch(() => {}); await st.waitForTimeout(800); await snap(st, { path: D + 'ipad-night.png' }) })
+await step('ipad night', async () => { await st.getByText(T('首夜'), { exact: true }).first().click().catch(() => {}); await st.waitForTimeout(800); await snap(st, { path: D + 'ipad-night.png' }) })
 await step('demon draft', async () => {
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
   await st.getByText(T('发到手机…')).nth(1).click(); await st.waitForTimeout(1000); await snap(st, { path: D + 'phone-draft.png' })
