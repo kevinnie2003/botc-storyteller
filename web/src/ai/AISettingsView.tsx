@@ -8,7 +8,7 @@ import { useCompact } from '../ui/compact'
 import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { AISettings, aiProviders, openAIProvider, useAISettings, VoiceSettings, type AIConfig, type AIProvider, type VoiceEngine } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
-import { AIButton, aiCard, faint, Spinner } from './common'
+import { AIButton, aiCard, Spinner } from './common'
 import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 
@@ -137,7 +137,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
         </div>
         <VoiceCard mainIsOpenAI={provider.id === 'openai'} />
       </div>
-      <div style={{ flexShrink: 0, borderTop: `2px solid ${faint(15)}`, padding: compact ? '10px 16px 12px' : '12px 28px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', padding: compact ? '10px 16px 12px' : '12px 28px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {status ? <div role="status" className="ai-select-text" style={{ ...rounded(15, 700), lineHeight: 1.4, wordBreak: 'break-word', maxHeight: 110, overflowY: 'auto', color: status.ok ? 'var(--ai-green)' : 'var(--ai-red)' }}>{status.text}</div> : null}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <AIButton filled text={busy ? t('请稍候…') : t('测试连接')} disabled={busy || apiKey.trim() === '' || model.trim() === ''} onClick={() => { void test() }} />

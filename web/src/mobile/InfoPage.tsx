@@ -27,6 +27,7 @@ export function Bluffs({ size = 54, plain = false }: { size?: number; plain?: bo
           <button
             key={index}
             onClick={() => openCharacterSelection(index + 21)}
+            aria-label={c.name ? undefined : t('选恶魔伪装')}
             style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: plain ? 1 : 4, padding: plain ? 3 : 6, borderRadius: 10, width: '30%', color: 'var(--ink)',
               // 伪装的角色在场上有人拿着：红框提醒
@@ -36,7 +37,7 @@ export function Bluffs({ size = 54, plain = false }: { size?: number; plain?: bo
             {c.imageURL ? <CachedImage url={c.imageURL} size={size} /> : (
               <span style={{ width: size, height: size, borderRadius: '50%', boxShadow: 'inset 0 0 0 1.5px var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)' }}><SFIcon name="plus" size={Math.round(size * 0.4)} weight="bold" /></span>
             )}
-            <span style={{ ...rounded(plain ? 11.5 : 14, 700), lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{c.name || t('点选')}</span>
+            <span style={{ ...rounded(plain ? 11.5 : 14, 700), lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{c.name || '\u00a0'}</span>
           </button>
         )
       })}

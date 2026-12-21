@@ -126,7 +126,7 @@ export default {
 
   // 手机布局
   '信息': 'Info',
-  '点选': 'Tap',
+  '选恶魔伪装': 'Pick a demon bluff',
   '加传奇角色': 'Add Fabled',
   '还没有传奇角色': 'No Fabled yet',
   '相克和提示': 'Jinxes and hints',

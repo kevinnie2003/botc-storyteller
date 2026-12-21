@@ -178,7 +178,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
           {g.items.map((it) => row(it, g.color))}
         </div>
       ))}
-      <div style={{ borderTop: `2px solid ${dim(15)}`, paddingTop: 6, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 6, display: 'flex', flexDirection: 'column' }}>
         <button onClick={() => setShowDetails((v) => !v)} style={{ ...rounded(15, 700), color: faint, display: 'flex', alignItems: 'center', gap: 4, minHeight: 40 }}>
           <span>{t('夜晚顺序和图标')}</span>
           <SFIcon name={showDetails ? 'chevron.down' : 'chevron.right'} size={14} weight="semibold" />

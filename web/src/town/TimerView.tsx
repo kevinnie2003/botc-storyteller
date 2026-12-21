@@ -70,19 +70,25 @@ export function TimerView() {
   }
 
   const label: React.CSSProperties = { ...rounded(10.5, 600), color: 'var(--muted)', lineHeight: 1.2 }
-  const num: React.CSSProperties = { ...rounded(15, 800), fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }
-  const cell: React.CSSProperties = { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }
+  const numBase: React.CSSProperties = { ...rounded(15, 800), fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }
+  // 超过一小时多了一段（1:02:05），手机上三格挤不下，字小一号
+  const num = (text: string): React.CSSProperties => (text.length > 5 ? { ...numBase, fontSize: 13 } : numBase)
+  const gameText = clockText((clock - timerState.gameStartTime) / 1000)
+  const phaseText = gameState === 0 ? '00:00' : clockText((clock - phaseStart) / 1000)
+  const timerText = gameState === 0 ? '00:00' : clockText(shown)
+  // 按内容分宽度（不平均分）：超过一小时的时间比计时器宽
+  const cell: React.CSSProperties = { flex: '1 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
       {gameState !== 0 ? (
         <div style={cell}>
           <span style={label}>{t('本局')}</span>
-          <span style={num}>{clockText((clock - timerState.gameStartTime) / 1000)}</span>
+          <span style={num(gameText)}>{gameText}</span>
         </div>
       ) : null}
       <div style={cell}>
         <span style={label}>{night ? t('夜晚') : gameState === 2 ? t('白天') : t('游戏')}</span>
-        <span style={num}>{gameState === 0 ? '00:00' : clockText((clock - phaseStart) / 1000)}</span>
+        <span style={num(phaseText)}>{phaseText}</span>
       </div>
       {open ? (
         <TimerPanel
@@ -97,13 +103,13 @@ export function TimerView() {
       <button
         aria-label={t('计时器')}
         onClick={tap}
-        style={{ ...cell, flex: 1.2, color: 'var(--ink)', cursor: ended ? 'default' : 'pointer', padding: '2px 4px', borderRadius: 9, background: 'var(--panel2)' }}
+        style={{ ...cell, flex: '1.2 1 auto', minWidth: 0, color: 'var(--ink)', cursor: ended ? 'default' : 'pointer', padding: '2px 4px', borderRadius: 9, background: 'var(--panel2)' }}
       >
         <span style={label}>{countdown > 0 ? t('倒计时') : t('计时器')}</span>
         <span style={{
-          ...num, borderRadius: 4, padding: '0 2px',
+          ...num(timerText), borderRadius: 4, padding: '0 2px',
           color: flash ? '#fff' : 'var(--ink)', background: flash ? 'var(--demon)' : 'transparent',
-        }}>{gameState === 0 ? '00:00' : clockText(shown)}</span>
+        }}>{timerText}</span>
       </button>
     </div>
   )

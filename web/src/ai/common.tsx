@@ -91,7 +91,7 @@ export function AIPanel({ title, onClose, footer, children, scroll }: {
         <div style={{ padding: `6px ${side}px 20px`, display: 'flex', flexDirection: 'column', gap: 14, flex: '1 0 auto' }}>{children}</div>
       </div>
       {footer ? (
-        <div style={{ flexShrink: 0, borderTop: `2px solid ${faint(15)}`, padding: `${compact ? 10 : 14}px ${side}px ${compact ? 12 : 18}px` }}>{footer}</div>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', padding: `${compact ? 10 : 14}px ${side}px ${compact ? 12 : 18}px` }}>{footer}</div>
       ) : null}
     </div>
   )
