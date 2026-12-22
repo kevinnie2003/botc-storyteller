@@ -38,7 +38,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
 
   if (!what && method === 'GET') {
     return json({
-      ...(await accounts.stats()), backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null, hosting: (await accounts.hostingNow()).length,
+      ...(await accounts.stats()), backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null, daily: await accounts.getMeta('dailyProgress') ?? null, hosting: (await accounts.hostingNow()).length,
       asr: await accounts.asrUsage(), asrLimits: ASR_LIMITS, errors: (await accounts.clientErrors()).length,
     })
   }

@@ -64,6 +64,12 @@ function writeSaved(v: Saved | null) {
   try { if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v)); else localStorage.removeItem(SAVE_KEY) } catch { /* 存不了就算了 */ }
 }
 
+/** 这个座位不是我的了：存着的口令也清掉。另一个标签页刚坐了别的座位、存了新的口令就不动它 */
+function forgetSeat() {
+  if (!seatToken || readSaved()?.seatToken === seatToken) writeSaved(null)
+  seatToken = ''
+}
+
 /** 旁观的口令：刷新页面还是旁观 */
 const WATCH_KEY = 'RoomWatch'
 function watchSaved(): { code: string; watchToken: string } | null {
@@ -253,8 +259,9 @@ function onMessage(msg: ServerMessage) {
         set({ watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: t('说书人请你离开了旁观') })
         return
       }
-      seatToken = ''
-      writeSaved(null)
+      forgetSeat()
+      // 在这个浏览器的另一个标签页里离开、换了座位：这一页也回到选座位
+      if (msg.reason === 'left') { clearOutbox(); set({ seat: -1, inbox: [], sent: [], groups: [], groupAsk: null, error: t('你在另一个页面离开了座位') }); return }
       // 新的一局重新选座位：不给“坐回几号”，大家常换位置，要按现在坐的位置选（手机上的座位号和桌上不一样，结算、战绩就记错了）。
       // 上一局的复盘、评选、赞踩也清掉
       writeLastSeat(usePlayer.getState().code, -1)
@@ -267,8 +274,7 @@ function onMessage(msg: ServerMessage) {
       // 中转写的是中文，这里翻译；“几号已经有人了”带座位号，按 code 认
       const error = msg.code === 'seat-taken' && lastClaim >= 0 ? (lastShare ? t('{n}号已经坐满了', { n: lastClaim + 1 }) : t('{n}号已经有人了', { n: lastClaim + 1 })) : t(msg.message)
       if (msg.code === 'bad-token') {
-        seatToken = ''
-        writeSaved(null)
+        forgetSeat()
         clearOutbox()
         set({ seat: -1, inbox: [], sent: [], error })
       } else if (msg.code === 'no-room' || msg.code === 'closed') {
@@ -441,13 +447,13 @@ export function setTalking(on: boolean): boolean {
  * 传一段私聊录音给中转，等说书人取走去转（player/talkRecorder.ts）。
  * phase、at 是开始录的那一刻（入夜、结束时手上那段算白天的），withSeats 是和几号私聊（可以空着）。成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
  */
-export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number, withSeats: number[]): Promise<{ error: string; status: number }> {
+export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number, withSeats: number[], id: string): Promise<{ error: string; status: number }> {
   const code = usePlayer.getState().code
   if (!code || !seatToken || isPlayerDemo()) return { error: '你没有坐在这个房间里', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
   try {
     const res = await fetch(`${relayURL()}/rooms/${code}/talk`, {
       method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audio, type, seconds, phase, ago: Date.now() - at, ...(withSeats.length ? { with: withSeats } : {}) }), signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ id, audio, type, seconds, phase, ago: Date.now() - at, ...(withSeats.length ? { with: withSeats } : {}) }), signal: AbortSignal.timeout(60_000),
     })
     if (res.ok) return { error: '', status: 200 }
     const body = await res.json().catch(() => null) as { error?: string } | null

@@ -127,9 +127,26 @@ export function notWoken(s: { playersAssignedCharacters: Character[]; playableCh
     .filter((r) => r.playerID > -4 && !woken.has(nightRowKey(r)) && !skipsTonight(r, table))
 }
 
+/**
+ * 正在叫的是不是这一行。唤醒时按座位记，光看座位不够：舞蛇人选中恶魔后两人换了角色，那个座位这时对上的是后面恶魔那一行，
+ * 可恶魔还没叫过（以前“下一个”就从恶魔往后找，中间的女巫、洗脑师都跳过去了，2026-12-22）。所以还要是今晚叫过的
+ */
+export const isAwakeRow = (r: OrderInfo, awake: number, woken: Set<string>) => r.playerID === awake && (!woken.size || woken.has(nightRowKey(r)))
+
+/** 正在叫的座位；叫完换了角色、这个座位现在对着的是还没叫过的那一行时，不算正在叫（-666 和没有叫人一样） */
+export function awakeSeat(awake: number, seat: Character | undefined, woken: Set<string>): number {
+  if (awake < 0 || !seat) return awake
+  return isAwakeRow({ playerID: awake, characterName: seat.name } as OrderInfo, awake, woken) ? awake : -666
+}
+
 /** “下一个”是谁：正在叫的那行往后找；没有正在叫的，就从今晚叫过的最后一个往后。叫过的不再叫（回头点了前面的人也一样） */
 export function nextToWake(rows: OrderInfo[], awake: number, woken: Set<string>, skip: (r: OrderInfo) => boolean): OrderInfo | undefined {
-  let at = rows.findIndex((r) => r.playerID === awake)
-  if (at < 0) rows.forEach((r, i) => { if (woken.has(nightRowKey(r))) at = i })
+  let at = rows.findIndex((r) => isAwakeRow(r, awake, woken))
+  if (at < 0) {
+    // 叫过以后换了角色的，那一行没有了：按叫他时的角色找位置（舞蛇人换到了别的座位上，也不用再叫一次）
+    const keys = new Set(rows.map(nightRowKey))
+    const moved = new Set([...woken].filter((k) => !keys.has(k)).map((k) => k.slice(k.indexOf('|') + 1)))
+    rows.forEach((r, i) => { if (woken.has(nightRowKey(r)) || moved.has(r.characterName)) at = i })
+  }
   return rows.slice(at + 1).find((r) => !woken.has(nightRowKey(r)) && !skip(r))
 }

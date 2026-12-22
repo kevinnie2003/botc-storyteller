@@ -2,6 +2,8 @@
 // 提线木偶、疯子、炼金术士不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
 import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, withTrueRoles, type FirstNightTable } from './rules'
+import { rolesOf } from './seatRoles'
+import { sideOf } from './side'
 import { deathVotesAfterVote, exiledToday, isTravelerSeat, noDeathVoteOnDeath } from './traveler'
 import { defaultCharacter, makeReminder, type Character, type GameLogEntry, type GameSaveData, type Reminder } from './types'
 
@@ -473,5 +475,44 @@ describe('英文剧本：按官方 id 和英文标记认角色', () => {
   })
   it('战绩里的真实角色认英文标记', () => {
     expect(trueRoleName(chef, [mark('Drunk', 'Is The Drunk')], new Set(['Chef', 'Drunk']))).toBe('Drunk')
+  })
+})
+
+describe('“善良”“邪恶”标记不是角色', () => {
+  const card = (name: string, team: string) => ({ name, team, imageURL: `${name}.png` }) as unknown as Character
+  const tag = (from: string, effect: string) => ({ from, effect }) as unknown as Reminder
+  const chars = [card('政客', 'outsider'), card('小恶魔', 'demon'), card('酒鬼', 'outsider'), card('善良', 'misc'), card('邪恶', 'misc'), card('爪牙', 'misc'), card('恶魔', 'misc')]
+  const table = (states: Reminder[][]) => ({ playableCharacters: chars, travelers: [], characters: chars, playersAssignedCharacters: [card('政客', 'outsider'), card('小恶魔', 'demon')], playersStates: states }) as unknown as GameSaveData
+  it('挂着“邪恶”的政客还是政客，算邪恶；“是酒鬼”照旧认', () => {
+    expect(rolesOf(table([[tag('邪恶', '邪恶')], [tag('善良', '善良')]]))).toMatchObject([{ name: '政客', team: 'outsider', evil: true }, { name: '小恶魔', team: 'demon', evil: false }])
+    expect(rolesOf(table([[tag('邪恶', '邪恶'), tag('酒鬼', '是酒鬼')], []]))[0]).toMatchObject({ name: '酒鬼', evil: true })
+    expect(rolesOf(table([[tag('', '是恶魔')], []]))[0].name).toBe('政客')
+  })
+  it('以前存下的真实身份写着“邪恶”的，显示手上那张牌', () => {
+    const g = withTrueRoles(table([[], []]), [{ name: '邪恶', team: 'misc', icon: '邪恶.png' }, { name: '小恶魔', team: 'demon' }])
+    expect(g.playersAssignedCharacters[0]).toMatchObject({ name: '政客', team: 'outsider', imageURL: '政客.png' })
+  })
+  it('标记写的是哪边：战绩和判胜负认法一样', () => {
+    expect(['善良', '邪恶', '变成邪恶', '转为善良阵营', 'Good', 'Turns Evil', '唤醒邪恶', '善良被处决', '不会变成邪恶', '中毒'].map(sideOf))
+      .toEqual(['good', 'evil', 'evil', 'good', 'good', 'evil', null, null, null, null])
+  })
+})
+
+describe('倒置（暂不生效）的标记不算阵营和真实身份（2026-12-22 用户定的）', () => {
+  const off = (r: Reminder): Reminder => ({ ...r, isReversed: true })
+  it('倒置的“善良”“邪恶”', () => {
+    expect(isEvil(洗衣妇, [stMark('邪恶')])).toBe(true)
+    expect(isEvil(洗衣妇, [off(stMark('邪恶'))])).toBe(false)
+    expect(isEvil(投毒者, [off(stMark('善良'))])).toBe(true)
+    // 倒置了一个，另一个还在
+    expect(isEvil(洗衣妇, [off(stMark('邪恶')), stMark('邪恶')])).toBe(true)
+  })
+  it('倒置的“是某某”', () => {
+    const names = new Set(['洗衣妇', '酒鬼', '疯子', '小恶魔'])
+    expect(trueRoleName(洗衣妇, [off(mark('酒鬼', '是酒鬼'))], names)).toBe('洗衣妇')
+    expect(seatIs(洗衣妇, [off(mark('提线木偶', '是提线木偶'))], '提线木偶')).toBe(false)
+    expect(isEvil(洗衣妇, [off(mark('提线木偶', '是提线木偶'))])).toBe(false)
+    expect(isEvil(小恶魔, [off(mark('疯子', '是疯子'))])).toBe(true)
+    expect(isTravelerSeat({ travelers: [替罪羊], characters: [], playableCharacters: [], playersAssignedCharacters: [洗衣妇], playersStates: [[off(stMark('是替罪羊'))]] }, 0)).toBe(false)
   })
 })

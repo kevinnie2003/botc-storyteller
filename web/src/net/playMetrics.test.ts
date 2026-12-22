@@ -1,6 +1,7 @@
 // 战绩里的个人表现、MVP、说书人带局摘要：npm test
 import { describe, expect, it } from 'vitest'
-import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatInText, seatPerf } from './playMetrics'
+import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatInText, seatPerf } from './playMetrics'
+import { gameTimeline, lastDeath } from './timeline'
 import { slimFinal } from './playDetail'
 import type { FinalInfo } from './protocol'
 import { ROLE_FEATS } from './roleFeats'
@@ -751,5 +752,71 @@ describe('拿着镇民牌的双生花（花开两朵，2026-12-13）', () => {
     expect(seatPerf(g(...l), 6).turned).toBe('evil')
     const held = [card(4, '双生花', 2), card(7, '送葬者'), mark(7, '双生花', '双生花', 2), log(8), log(9), mark(7, '邪恶', '邪恶', 3), log(10)]
     expect(seatPerf(g(...held), 6).turned).toBe('evil')
+  })
+})
+
+describe('2026-12-22 检查出来的', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const pick = (seat: number, who: number) => ({ ...log(3, seat, [who]), message: `选了 ${who}号` })
+  const mark = (who: number, source: string, message: string) => ({ ...log(1, who), source, message })
+  const g = (l: object[], cards = game.playersAssignedCharacters) => ({ playName: '', playersAssignedCharacters: cards, allLogs: l })
+  const deal = board.map((name, i) => card(i + 1, name, [0, 0, 0, 2, 1, 3, 0, 0][i]))
+
+  it('后来才当上恶魔的，以前几晚选的人不算恶魔选的', () => {
+    // 4号投毒者第二夜选了 2号，第三夜小恶魔死了、4号变成小恶魔
+    const l = [...deal, log(8), log(9), log(10), log(11), pick(4, 2), log(10), log(11), log(6, 6, [6]), card(4, '小恶魔', 3)]
+    const cards = board.map((name, i) => ({ name: i === 3 ? '小恶魔' : name, team: i === 3 ? 'demon' : teams[i] }))
+    expect(seatPerf(g(l, cards), 1).dodgedDemon).toBeUndefined()
+    // 真恶魔选的照旧算
+    expect(seatPerf(g([...deal, log(8), log(9), log(10), log(11), pick(6, 2), log(10)]), 1).dodgedDemon).toBe(1)
+  })
+  it('换角色没进记录的（没发到手机上），按最后的身份认恶魔', () => {
+    const cards = board.map((name, i) => ({ name: i === 3 ? '小恶魔' : name, team: i === 3 ? 'demon' : teams[i] }))
+    const l = [...deal, log(8), log(9), log(10), log(4, 2, [2, 4]), vote(2, [1, 2, 3, 5]), log(6, 4, [4])]
+    expect(seatPerf(g(l, cards), 1)).toMatchObject({ votedDemon: 1, calledDemon: 1 })
+  })
+  it('方古跳到我身上的那晚：不算躲过恶魔', () => {
+    const start = [...deal.slice(0, 5), card(6, '方古', 3), ...deal.slice(6)]
+    const cards = board.map((name, i) => (i === 4 ? { name: '方古', team: 'demon' } : i === 5 ? { name: '方古', team: 'demon' } : { name, team: teams[i] }))
+    const l = [...start, log(8), log(9), log(10), log(11), pick(6, 5), log(6, 6, [6]), card(5, '方古', 3), log(10)]
+    expect(seatPerf(g(l, cards), 4).dodgedDemon).toBeUndefined()
+  })
+  it('票数按投票时活着几个算：后来加进来的旅行者不算在里面', () => {
+    // 8 个座位里 8 号是第二天才加的旅行者；第一天 7 人，4 票过半
+    const l = [...deal.slice(0, 7), log(8), log(9), log(10), log(4, 2, [2, 5]), { ...vote(2, [1, 2, 3]), alive: 6, players: 7 }, log(6, 5, [5]), log(11), log(7, 8), card(8, '枪手', 4)]
+    expect(seatPerf(g(l), 0).keyVote).toBe(1)
+  })
+  it('公主：处决后的那一晚，天亮后才点死的也算死了人', () => {
+    const start = [card(1, '公主'), ...deal.slice(1)]
+    const day1 = [...start, log(8), log(9), log(10), log(4, 1, [1, 5]), vote(1, [1, 2, 3, 4]), log(6, 5, [5]), log(11), log(10)]
+    const cards = board.map((name, i) => ({ name: i ? name : '公主', team: teams[i] }))
+    expect(seatPerf(g([...day1, log(4, 2, [2, 6])], cards), 0).princessSave).toBe(true)
+    expect(seatPerf(g([...day1, log(6, 3, [3]), log(4, 2, [2, 6])], cards), 0).princessSave).toBeUndefined()
+  })
+  it('提名贞洁者被处决的那天不算“没有处决”', () => {
+    const start = [...deal.slice(0, 6), card(7, '贞洁者'), deal[7]]
+    const cards = board.map((name, i) => ({ name: i === 6 ? '贞洁者' : name, team: teams[i] }))
+    const l = [...start, log(8), log(9), log(10), log(6, 2, [2]), mark(7, '贞洁者', '失去能力')]
+    expect(seatPerf(g(l, cards), 1).death).toBe('executed')
+    expect(seatPerf(g(l, cards), 0).noExecEnd).toBeUndefined()
+  })
+  it('挂“变成邪恶”也算换阵营', () => {
+    expect(seatPerf(g([...deal, log(8), log(9), mark(2, '灵言师', '变成邪恶')]), 1).turned).toBe('evil')
+  })
+  it('流放的票不够，当天别的原因死了：不算被流放', () => {
+    const cards = board.map((name, i) => ({ name: i === 7 ? '枪手' : name, team: i === 7 ? 'traveler' : teams[i] }))
+    const l = (voters: number[]) => [...deal.slice(0, 7), card(8, '枪手', 4), log(8), log(9), log(10), { ...log(4, 1, [1, 8]), exile: true }, { ...vote(1, voters), alive: 8, players: 8 }, log(6, 8, [8])]
+    expect(seatPerf(g(l([1, 2]), cards), 7).death).toBe('day')
+    expect(seatPerf(g(l([1, 2, 3, 4]), cards), 7).death).toBe('exiled')
+  })
+  it('时间线也一样：票不够的流放不写“被流放”，后来加人不影响过半', () => {
+    const l = [...deal.slice(0, 7), card(8, '枪手', 4), log(8), log(9), log(10), { ...log(4, 1, [1, 8]), exile: true }, { ...vote(1, [1, 2]), alive: 8, players: 8 }, log(6, 8, [8])]
+    expect(lastDeath(gameTimeline(g(l)), 7)?.how).toBe('day')
+  })
+  it('真实身份写成“邪恶”的换回手上那张牌；没有要换的原样返回', () => {
+    const roles = [{ name: '邪恶', evil: true, team: 'misc', icon: 'x' }, { name: '占卜师', evil: false, team: 'townsfolk' }]
+    const cards = { playersAssignedCharacters: [{ name: '政客', team: 'outsider', imageURL: 'p.png' }, { name: '占卜师', team: 'townsfolk' }] }
+    expect(realRoles(cards, roles)).toEqual([{ name: '政客', evil: true, team: 'outsider', icon: 'p.png' }, roles[1]])
+    expect(realRoles(cards, [roles[1], roles[1]])).toEqual([roles[1], roles[1]])
   })
 })

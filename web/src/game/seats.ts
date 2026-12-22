@@ -5,6 +5,7 @@ import { defaultCharacter } from './types'
 import { teamCounts } from './builtins'
 import { team2Int } from './loadScript'
 import { makeLog } from './log'
+import { tagLog } from './seatLogs'
 
 /** 座位相关的那几列 */
 export interface SeatColumns {
@@ -133,6 +134,7 @@ export function openingLogs(seats: Character[], tags: Reminder[][], bluffs: Char
         message: r.effect, messager: i + 1, source: r.from, type: 1, characterName: c.name,
         playerNumbers: [r.playerId], playerCharacters: [c.name, r.from], playerTeams: [team2Int(c.team), r.team],
       }))
+      if (r.isReversed) logs.push(tagLog('reverse', i, r, c))
     }
   })
   for (const b of bluffs) {

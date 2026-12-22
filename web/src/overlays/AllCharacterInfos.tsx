@@ -1,6 +1,6 @@
 // 全部角色能力：上面是首夜、其他夜晚的顺序（一排图标），下面每类角色一组，最后是特殊规则和相克规则。
 // 说书人页、玩家页、剧本库的预览、存成的长图都用同一份内容（CharacterInfosBody），宽的地方排两栏
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { charactersToScript } from '../maker/convert'
 import type { Character, Jinx, OrderInfo } from '../game/types'
 import { setGame, useGame } from '../game/store'
@@ -12,11 +12,12 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton } from '../mobile/MobilePage'
 import { Page } from '../ui/Page'
+import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 
 
 /** 剧本图（经典样式，剧本工坊里的那一份），点了才下载 */
-const ScriptSheetPage = lazy(() => import('../maker/SheetTab').then((m) => ({ default: m.ScriptSheetPage })))
+const ScriptSheetPage = lazyPart(() => import('../maker/SheetTab').then((m) => m.ScriptSheetPage))
 
 export interface LayoutData {
   playableCharacters: Character[]
@@ -156,10 +157,8 @@ export function CharacterInfosPage({ data, name, author, onClose }: {
         <CharacterInfosBody data={data} columns={compact ? 1 : 2} />
       </Page>
       {sheet ? (
-        <Suspense fallback={null}>
-          <ScriptSheetPage zIndex={125} onClose={() => setSheet(false)}
-            items={charactersToScript([...data.playableCharacters.filter((c) => c.team !== 'traveler'), ...data.travelersInPlay, ...data.fabledInPlay], data.jinxes ?? [], data.infoOrder, name, author)} />
-        </Suspense>
+        <ScriptSheetPage zIndex={125} onClose={() => setSheet(false)}
+          items={charactersToScript([...data.playableCharacters.filter((c) => c.team !== 'traveler'), ...data.travelersInPlay, ...data.fabledInPlay], data.jinxes ?? [], data.infoOrder, name, author)} />
       ) : null}
     </>
   )

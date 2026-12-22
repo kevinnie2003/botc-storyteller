@@ -4,7 +4,9 @@ import type { FinalInfo, HostedGame, RoomInfo, Winner } from './protocol'
 import type { GameSaveData } from '../game/types'
 
 export interface OwnerStats {
-  users: number; newUsers7d: number; activeSessions7d: number; plays: number; backup: boolean; backupUsage: { blocked?: string } | null; hosting: number
+  users: number; newUsers7d: number; activeSessions7d: number; plays: number; backup: boolean; backupUsage: { blocked?: string } | null;
+  /** 今天的备份做到第几个账号、几个没成 */
+  daily?: { day: string; done: number; total?: number; failed?: number } | null; hosting: number
   /** 录公聊转文字：最近几天每天用了几秒、几个说书人，和每天的上限（秒） */
   asr?: { day: string; seconds: number; people: number }[]; asrLimits?: { all: number }
   /** 网页出错的报告有几种 */

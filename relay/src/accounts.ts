@@ -7,7 +7,8 @@ import { sendPush } from './push'
 import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
-import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, seatPerf } from '../../web/src/net/playMetrics'
+import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
+import { playIcon } from '../../web/src/net/playDetail'
 import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
@@ -556,8 +557,15 @@ export class Accounts extends DurableObject<object> {
     return this.sql.exec<{ name: string }>('SELECT name FROM users WHERE id = ?', id).toArray()[0]?.name ?? null
   }
 
+  /** 这几个账号里还在的（没删掉的） */
+  async existing(ids: string[]): Promise<string[]> {
+    return ids.filter((id) => this.sql.exec('SELECT id FROM users WHERE id = ?', id).toArray().length > 0)
+  }
+
   /** 记下这个人现在在哪个房间（入座、说书人开房间时） */
   async setPresence(userId: string, room: string, role: 'host' | 'player'): Promise<void> {
+    // 说书人用同一个账号又在自己的房间里坐了个座位（试玩家页）：还算他在带这个房间，不然换设备接着带、站长后台都找不到这个房间
+    if (role === 'player' && this.sql.exec("SELECT room FROM presence WHERE user_id = ? AND room = ? AND role = 'host'", userId, room).toArray().length) return
     this.sql.exec('INSERT OR REPLACE INTO presence (user_id, room, role, at) VALUES (?, ?, ?, ?)', userId, room, role, Date.now())
   }
 
@@ -572,9 +580,9 @@ export class Accounts extends DurableObject<object> {
       .map((r) => ({ userId: r.user_id, room: r.room, at: r.at }))
   }
 
-  /** 离开了这个房间（离开座位、被请出去）；已经去了别的房间的不动 */
-  async clearPresence(userId: string, room: string): Promise<void> {
-    this.sql.exec('DELETE FROM presence WHERE user_id = ? AND room = ?', userId, room)
+  /** 离开了这个房间（离开座位、被请出去是 player，换了人带是 host）；已经去了别的房间的、同时在带这个房间的不动 */
+  async clearPresence(userId: string, room: string, role: 'host' | 'player'): Promise<void> {
+    this.sql.exec('DELETE FROM presence WHERE user_id = ? AND room = ? AND role = ?', userId, room, role)
   }
 
   /** 房间关了 */
@@ -713,7 +721,11 @@ const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries
 export class UserData extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env)
-    const sql = ctx.storage.sql
+    this.createTables()
+  }
+
+  private createTables() {
+    const sql = this.ctx.storage.sql
     sql.exec(`CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, deleted_at INTEGER, data BLOB)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS recaps (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, data BLOB NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS plays (game_id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL, json TEXT NOT NULL)`)
@@ -747,13 +759,21 @@ export class UserData extends DurableObject<object> {
     // 结束了没有：看同步上来时算好的摘要（有胜负就是结束了）；没有摘要的（以前同步的）不知道，按保存时间比
     const games = this.sql.exec<GameRow & { json: string | null }>('SELECT g.id AS id, g.saved_at AS saved_at, g.deleted_at AS deleted_at, s.json AS json FROM games g LEFT JOIN game_summaries s ON s.id = g.id').toArray()
       .map((r) => ({ id: r.id, savedAt: r.saved_at, ...(r.deleted_at ? { deletedAt: r.deleted_at } : {}), ...summaryEnded(r.json) }))
-    const recaps = this.sql.exec<{ id: string }>('SELECT id FROM recaps').toArray().map((r) => r.id)
+    const rows = this.sql.exec<{ id: string; updated_at: number }>('SELECT id, updated_at FROM recaps').toArray()
+    const recaps = rows.map((r) => r.id)
     const local = {
       games: (Array.isArray(req?.games) ? req.games : []).filter((g) => typeof g?.id === 'string' && typeof g.savedAt === 'number').slice(0, 5000)
         .map((g) => ({ id: g.id, savedAt: g.savedAt, ...(typeof g.ended === 'boolean' ? { ended: g.ended } : {}) })),
       recaps: (Array.isArray(req?.recaps) ? req.recaps : []).filter((id) => typeof id === 'string').slice(0, 5000),
     }
-    return planSync(local, { games, recaps })
+    const plan = planSync(local, { games, recaps })
+    // 复盘在别的设备上重新生成过：网页带着自己那份是什么时候的（recapAt），比云端的旧就再下载一次。
+    // 旧版网页不带；第一次带的时候还不知道，先告诉它云端现在的时间
+    const known = req?.recapAt && typeof req.recapAt === 'object' ? req.recapAt : null
+    if (!known) return plan
+    const mine = new Set(local.recaps)
+    plan.recapPull.push(...rows.filter((r) => mine.has(r.id) && typeof known[r.id] === 'number' && known[r.id] < r.updated_at).map((r) => r.id))
+    return { ...plan, recapAt: Object.fromEntries(rows.map((r) => [r.id, r.updated_at])) }
   }
 
   /** 存一局：body 是 { savedAt, data }（data 是存档的 JSON 文本） */
@@ -850,11 +870,12 @@ export class UserData extends DurableObject<object> {
       .map((g) => (hidden.has(g.id) ? { ...g, hidden: true } : g)).sort((x, y) => y.savedAt - x.savedAt)
   }
 
-  async putRecap(id: string, data: string): Promise<Result<{ ok: true }>> {
+  async putRecap(id: string, data: string): Promise<Result<{ ok: true; at: number }>> {
     const blob = await gzip(data)
     if (blob.byteLength > MAX_BLOB) return { error: '复盘太大了，没有同步' }
-    this.sql.exec('INSERT OR REPLACE INTO recaps (id, updated_at, data) VALUES (?, ?, ?)', id, Date.now(), blob)
-    return { ok: true }
+    const at = Date.now()
+    this.sql.exec('INSERT OR REPLACE INTO recaps (id, updated_at, data) VALUES (?, ?, ?)', id, at, blob)
+    return { ok: true, at }
   }
 
   async getRecap(id: string): Promise<string | null> {
@@ -892,6 +913,18 @@ export class UserData extends DurableObject<object> {
           const final = JSON.parse(detail ?? 'null') as FinalInfo | null
           if (final) {
             // 精简过的复盘没有时间戳，算不出时长：用以前记的
+            // 真实身份记成了“善良”“邪恶”的（2026-12-22 修的），换回手上那张牌，存下的复盘也改
+            const roles = realRoles(final.game, final.roles)
+            if (roles !== final.roles) {
+              const mine = roles?.[p.seat]
+              if (mine && final.roles?.[p.seat] !== mine) {
+                const { team: _t, icon: _i, ...rest } = p
+                const icon = playIcon(mine.icon)
+                p = { ...rest, role: mine.name.slice(0, 30), ...(mine.team ? { team: mine.team } : {}), ...(icon ? { icon } : {}) }
+              }
+              final.roles = roles
+              this.sql.exec('UPDATE play_details SET data = ? WHERE game_id = ?', await gzip(JSON.stringify(final)), p.gameId)
+            }
             const perf = seatPerf(final.game, p.seat, final.roles)
             if (!perf.minutes && p.perf?.minutes) perf.minutes = p.perf.minutes
             p = { ...p, perf, mvp: mvpOf(final.recap, p.seat) }
@@ -986,5 +1019,7 @@ export class UserData extends DurableObject<object> {
   /** 删除账号时把数据全删掉 */
   async wipe(): Promise<void> {
     await this.ctx.storage.deleteAll()
+    // 表也一起删了：建回来，后面删账号那步要是出错，这个账号还能照常用、再删一次
+    this.createTables()
   }
 }

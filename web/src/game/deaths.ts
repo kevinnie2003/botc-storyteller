@@ -4,7 +4,8 @@ import type { PublicDeath } from '../net/protocol'
 import { t } from '../i18n'
 
 export { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
-import { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
+import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from './deathRules'
+import { dropMisclicks } from './tidyLogs'
 
 // 这两个值是数据（拿来比较），显示时用 deathKindText 翻译
 export type DeathKind = '被处决' | '被流放' // i18n-ignore 数据值
@@ -37,24 +38,28 @@ export function voteText(e: GameLogEntry): string {
 
 /**
  * 哪些死亡记录是被处决、被流放（按记录 id）：白天死的人如果是当天（上一次处决之后）得票最多的被提名者，就是被处决；
- * 被提名的是旅行者就是被流放（流放的票不和处决的票比，流放了也不影响后面的处决，和 voting.ts、战绩一样）。白天因为别的原因死的（比如被女巫诅咒后发起提名）、夜里死的都不算
+ * 被提名的是旅行者就是被流放（流放的票不和处决的票比，流放了也不影响后面的处决，和 voting.ts、战绩一样）。白天因为别的原因死的（比如被女巫诅咒后发起提名）、夜里死的都不算。
+ * 提名贞洁者当场死的是被处决（记录里没有那次提名，见 deathRules 的 virginAfter）
  */
-export function deathKinds(logs: GameLogEntry[]): Map<string, DeathKind> {
+export function deathKinds(all: GameLogEntry[]): Map<string, DeathKind> {
+  const logs = dropMisclicks(all)
   const kinds = new Map<string, DeathKind>()
   let isDay = false
-  let today: { nominee: number; votes: number; traveler: boolean }[] = []
+  let today: { nominee: number; votes: number; traveler: boolean; need: number }[] = []
+  /** 刚提名、还没记票 */
+  let open = false
   /** 上一次处决之后的提名从 today 的第几项起（屠夫一天处决两次） */
   let from = 0
-  for (const e of logs) {
+  for (const [i, e] of logs.entries()) {
     switch (e.type) {
-      case 9: case 11: isDay = false; today = []; from = 0; break
-      case 10: isDay = true; today = []; from = 0; break
-      case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: isExile(e) }); break
-      case 5: { const last = today.at(-1); if (last) last.votes = voteCount(e); break }
+      case 9: case 11: isDay = false; today = []; from = 0; open = false; break
+      case 10: isDay = true; today = []; from = 0; open = false; break
+      case 4: today.push({ nominee: (e.playerNumbers ?? [])[1] ?? STORYTELLER_SEAT, votes: 0, traveler: isExile(e), need: 1 }); open = true; break
+      case 5: { const last = today.at(-1); if (last) { last.votes = voteCount(e); last.need = exileNeed(e) } open = false; break }
       case 6: {
         if (!isDay) break
-        if (today.some((x) => x.traveler && x.nominee === e.messager && x.votes > 0)) { kinds.set(e.id, '被流放'); break } // i18n-ignore 数据值
-        if (!executionOf(today.map((x) => (x.traveler ? { ...x, votes: 0 } : x)), from, e.messager)) break
+        if (today.some((x) => x.traveler && x.nominee === e.messager && x.votes >= x.need)) { kinds.set(e.id, '被流放'); break } // i18n-ignore 数据值
+        if (!executionOf(today.map((x) => (x.traveler ? { ...x, votes: 0 } : x)), from, e.messager) && (open || !virginAfter(logs, i, e.messager))) break
         kinds.set(e.id, '被处决') // i18n-ignore 数据值
         from = today.length
         break
@@ -71,7 +76,8 @@ const DAWN_MS = 3 * 60_000
  * 给玩家看的死亡（PublicDeath）：现在死着的每个座位，最后一次死是被处决、被流放还是别的，第几夜或第几天死的。
  * 处决的判断用 deathKinds；天亮后马上记下的（还没人提名、DAWN_MS 之内）算前一晚的
  */
-export function publicDeaths(logs: GameLogEntry[], alive: boolean[]): PublicDeath[] {
+export function publicDeaths(all: GameLogEntry[], alive: boolean[]): PublicDeath[] {
+  const logs = dropMisclicks(all)
   const kinds = deathKinds(logs)
   const last = new Map<number, PublicDeath>()
   let night = 0, day = 0, isDay = false, dayStart = 0, nominated = false

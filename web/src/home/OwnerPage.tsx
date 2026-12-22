@@ -226,9 +226,7 @@ function Stats() {
       {cell(stats.activeSessions7d, t('最近 7 天登录过'))}{cell(stats.plays, t('记过的局'))}
       {cell(stats.hosting, t('24 小时内开着房间'))}
     </div>
-    <div style={{ ...muted, padding: '0 4px', color: stats.backupUsage?.blocked ? 'var(--warningRed)' : 'var(--muted)' }}>
-      {!stats.backup ? t('没有设置备份。') : stats.backupUsage?.blocked ? t('备份停了：{reason}', { reason: stats.backupUsage.blocked }) : t('每天自动备份正常。')}
-    </div>
+    <BackupLine stats={stats} />
     <AsrUsage stats={stats} />
     {users ? (<>
       <div style={{ background: 'var(--paper)', borderRadius: 14, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -245,6 +243,22 @@ function Stats() {
       </div>
     </>) : <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => ownerUsers().then(setUsers).catch(fail(t('读不到账号列表')))}>{t('看全部账号')}</button>}
   </>)
+}
+
+/** 备份做得怎么样：停了、有没成的写红字 */
+function BackupLine({ stats }: { stats: OwnerStats }) {
+  const d = stats.daily
+  const blocked = stats.backupUsage?.blocked
+  // 每小时跑一次：最后一次是前天以前的，就是没在跑了
+  const stopped = !!d && Date.now() - Date.parse(d.day) > 2 * 24 * 60 * 60 * 1000
+  const bad = stats.backup && (!!blocked || stopped || !!d?.failed)
+  const text = !stats.backup ? t('没有设置备份。')
+    : blocked ? t('备份停了：{reason}', { reason: blocked })
+    : stopped ? t('备份停了，最后一次是 {day}。', { day: d.day })
+    : d?.failed ? t('今天有 {n} 个账号没有备份成功。', { n: d.failed })
+    : d?.total ? t('每天自动备份正常，今天已备份 {done}/{total} 个账号。', { done: d.done, total: d.total })
+    : t('每天自动备份正常。')
+  return <div style={{ ...muted, padding: '0 4px', color: bad ? 'var(--warningRed)' : 'var(--muted)' }}>{text}</div>
 }
 
 /** 录公聊转文字用了多少：免费额度一天约 214 分钟，中转自己限到 asrLimits */

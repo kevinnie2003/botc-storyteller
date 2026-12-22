@@ -34,6 +34,9 @@ export function EndView() {
   // 这时不按旧复盘算成就发给说书人（会把上一局的成就当成这局的）
   const fresh = !ended.gameId || ended.gameId === (typeof gameID === 'string' ? gameID.slice(0, 64) : '')
   const gameId = ended.playId || (typeof gameID === 'string' && gameID ? gameID.slice(0, 64) : `${code}-${ended.version}`)
+  // 结束那一刻各座位的昵称：之后有人离座、换人，还是写这一局的人（以前的中转没发，按现在坐的）
+  const frozen = ended.names ?? (fresh ? final?.names : undefined)
+  const names = (seats ?? []).map((s, i) => frozen?.[i] || s.name)
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 
@@ -57,7 +60,7 @@ export function EndView() {
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (<div data-tour="mvp">
         <MvpCard
           mvp={ended.mvp}
-          seats={(seats ?? []).map((s, i) => ({ nick: s.name, role: final?.roles?.[i] }))}
+          seats={names.map((nick, i) => ({ nick, role: final?.roles?.[i] }))}
           mine={mine}
           me={seat}
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
@@ -67,8 +70,8 @@ export function EndView() {
       {seat >= 0 ? <RateHost /> : null}
       {seat >= 0 ? <AccountLine when="end" /> : null}
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
-      {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={seats?.map((x) => x.name)} /></Suspense> : null}
-      {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={seats?.map((x) => x.name)} /></Suspense> : null}
+      {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={names} /></Suspense> : null}
+      {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={names} /></Suspense> : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
       {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :

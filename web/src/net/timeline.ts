@@ -1,8 +1,9 @@
 // 结算页“我的表现 / 全场表现”的时间线：把整局记录按第几夜、第几天摆开，每个座位每个阶段发生了什么。
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
-import { STORYTELLER_SEAT, executionOf, isExile, virginAfter, voteCount } from '../game/deathRules'
+import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
+import { PSEUDO } from '../game/roleNames'
 import { tidyGame } from '../game/tidyLogs'
-import { PSEUDO, alignment, picksOf, rolePicksOf } from './playMetrics'
+import { alignment, picksOf, rolePicksOf } from './playMetrics'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
 
 type Obj = Record<string, unknown>
@@ -258,7 +259,7 @@ export function timelineOf(game: unknown): Timeline {
         const [by, nominee] = nums(e.playerNumbers)
         pending = {
           by: by ?? -1, nominee: nominee ?? STORYTELLER_SEAT, votes: 0, voters: [], dead: [], exile: isExile(e), out: 'none',
-          need: Math.ceil(Math.max(0, seats - dead.size) / 2), deadNominee: nominee !== undefined && dead.has(nominee),
+          need: isExile(e) ? 1 : Math.ceil(Math.max(0, seats - dead.size) / 2), deadNominee: nominee !== undefined && dead.has(nominee),
         }
         today.push(pending)
         break
@@ -268,6 +269,9 @@ export function timelineOf(game: unknown): Timeline {
         pending = null
         if (!last) break
         last.votes = voteCount(e)
+        // 按投票时活着几个算（流放是全部玩家的一半）：后来才加进来的旅行者不算在里面
+        if (last.exile) last.need = exileNeed(e)
+        else if (typeof e.alive === 'number') last.need = Math.ceil(e.alive / 2)
         last.voters = nums(e.playerNumbers).filter(valid)
         last.dead = last.voters.filter((n) => dead.has(n))
         break
@@ -277,7 +281,7 @@ export function timelineOf(game: unknown): Timeline {
         if (!valid(who) || !started) break
         let how: DeathHow = isDay ? 'day' : 'night'
         if (isDay) {
-          const exiled = today.find((x) => x.exile && x.nominee === who && x.votes > 0 && x.out === 'none')
+          const exiled = today.find((x) => x.exile && x.nominee === who && x.votes > 0 && x.votes >= x.need && x.out === 'none')
           const hit = exiled ? undefined : executionOf(today.filter((x) => !x.exile), execFrom, who)
           // 提名贞洁者当场被处决：记录里没有这次提名，按贞洁者紧接着给自己挂的标记认，补一条提名（没有投票）
           const virgin = !exiled && !hit && !pending ? virginAfter(logs, i, who) : null

@@ -12,6 +12,7 @@ import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
 import { uuid } from '../game/uuid'
 import { resumeHost, stopHost } from '../net/host'
+import { prefetchParts } from '../ui/lazyPart'
 import { t } from '../i18n'
 
 /** n 个空座位：都活着、都有死人票 */
@@ -66,6 +67,7 @@ function prefetch(urls: string[]) {
  */
 export function runTown(): () => void {
   openTown()
+  prefetchParts()
   resumeHost()
   const first = useGame.getState()
   settings().set('gameIsNight', isNight(first.gameState))

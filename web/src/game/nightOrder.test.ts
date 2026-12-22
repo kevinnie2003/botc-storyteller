@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextToWake, notWoken, restsWhenDead, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
+import { awakeSeat, isAwakeRow, nextToWake, notWoken, restsWhenDead, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
 import { defaultCharacter, type Character, type GameLogEntry, type OrderInfo, type Reminder } from './types'
 
 const row = (playerID: number, characterName: string): OrderInfo => ({ order: 1, reminder: '', playerID, imageURL: '', characterName, team: 'townsfolk' })
@@ -24,6 +24,18 @@ describe('夜晚顺序“下一个”', () => {
   })
   it('回头点了前面的人，叫过的不再叫', () => {
     expect(nextToWake(rows, -2, new Set(['-2|所有爪牙', '3|投毒者']), never)?.characterName).toBe('洗衣妇')
+  })
+  it('叫过的人中途换了角色：还从刚才的位置往后', () => {
+    // 3号舞蛇人选中5号恶魔，两人换了角色
+    const before = [row(3, '舞蛇人'), row(1, '女巫'), row(5, '诺-达鲺'), row(2, '筑梦师')]
+    const after = [row(5, '舞蛇人'), row(1, '女巫'), row(3, '诺-达鲺'), row(2, '筑梦师')]
+    const woken = new Set(['3|舞蛇人'])
+    expect(nextToWake(before, 3, woken, never)?.characterName).toBe('女巫')
+    expect(nextToWake(after, 3, woken, never)?.characterName).toBe('女巫')
+    expect(after.map((r) => isAwakeRow(r, 3, woken))).toEqual([false, false, false, false])
+    expect(nextToWake(after, 1, new Set(['3|舞蛇人', '1|女巫']), never)?.characterName).toBe('诺-达鲺')
+    // 变成了剧本里排在前面的角色、原来的角色不在场了：从叫过的最后一个往后
+    expect(nextToWake([row(4, '女巫'), row(1, '麻脸巫婆'), row(2, '筑梦师')], 4, new Set(['1|麻脸巫婆', '4|洗脑师']), never)?.characterName).toBe('筑梦师')
   })
   it('误点死亡又点活的，不算今晚死的', () => {
     expect([...tonight([log(11), log(6, 5, '', [5]), log(6, 6, '', [6]), log(12, 5, '', [5])]).died]).toEqual([5])
@@ -89,5 +101,17 @@ describe('天亮前提醒今晚还没唤醒的', () => {
     const table = (n: number) => ({ seats: seven.slice(0, n), states: [], alive: Array(n).fill(true), died: new Set<number>() })
     expect(skipsTonight(row(-2, '所有爪牙'), table(7))).toBe(false)
     expect(skipsTonight(row(-2, '所有爪牙'), table(6))).toBe(true)
+  })
+})
+
+describe('标题栏、旁观写的正在唤醒谁（awakeSeat）', () => {
+  const card = (name: string) => ({ ...defaultCharacter, name })
+  it('今晚唤醒过的座位照写；换了角色、新角色还没唤醒的不写', () => {
+    expect(awakeSeat(2, card('舞蛇人'), new Set(['2|舞蛇人']))).toBe(2)
+    expect(awakeSeat(2, card('小恶魔'), new Set(['2|舞蛇人']))).toBe(-666)
+  })
+  it('爪牙信息、恶魔信息和没有唤醒谁时不变', () => {
+    expect(awakeSeat(-2, undefined, new Set(['-2|所有爪牙']))).toBe(-2)
+    expect(awakeSeat(-666, undefined, new Set())).toBe(-666)
   })
 })

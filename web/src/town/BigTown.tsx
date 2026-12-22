@@ -23,14 +23,14 @@ import { t } from '../i18n'
 const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 18 }
 const small: React.CSSProperties = { ...rounded(12, 700), color: 'var(--muted)', lineHeight: 1.2 }
 
-/** 顶栏右边的按钮：图标下面一行小字 */
+/** 顶栏右边的按钮：图标下面一行小字。竖着的 iPad（820 宽）上收窄一点，都放得下 */
 function BarButton({ icon, label, tour, onClick, badge, active }: { icon: string; label: string; tour: string; onClick: () => void; badge?: number; active?: boolean }) {
   return (
     <button
       data-tour={tour}
       onClick={onClick}
       style={{
-        position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 58, padding: '6px 6px 5px', borderRadius: 12,
+        position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 'clamp(46px, 5.6vw, 58px)', padding: '6px clamp(2px, 0.6vw, 6px) 5px', borderRadius: 12,
         color: 'var(--ink)', background: active ? 'var(--panel2)' : undefined,
       }}
     >
@@ -58,17 +58,17 @@ function TopBar({ onExit }: { onExit: () => void }) {
   const online = useHost((s) => !!s.code)
   const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
   const seg = (on: boolean): React.CSSProperties => ({
-    width: 48, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    width: 'clamp(40px, 5vw, 48px)', height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: on ? 'var(--accent)' : 'transparent', color: on ? 'var(--accentInk)' : 'var(--muted)',
   })
   return (
-    <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px 6px 6px', flexShrink: 0 }}>
+    <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 'clamp(6px, 1vw, 10px)', padding: '6px 8px 6px 6px', flexShrink: 0 }}>
       <button data-tour="menu.exit" aria-label={t('离开小镇')} onClick={onExit} style={{ width: 40, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)', flexShrink: 0 }}>
         <SFIcon name="chevron.left" size={24} />
       </button>
       <div style={{ minWidth: 0, flex: '0 1 220px', lineHeight: 1.2 }}>
         <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || t('说书人')}</div>
-        <div style={small}>{phase}</div>
+        <div style={{ ...small, whiteSpace: 'nowrap' }}>{phase}</div>
       </div>
       <div style={{ display: 'flex', background: 'var(--panel2)', borderRadius: 13, padding: 3, flexShrink: 0 }}>
         <button data-tour="menu.moon" aria-label={t('入夜')} onClick={askGoNight} style={seg(night)}><SFIcon name={night ? 'moon.fill' : 'moon'} size={20} /></button>
@@ -78,11 +78,11 @@ function TopBar({ onExit }: { onExit: () => void }) {
         <span style={small}>{t('存活')}</span>
         <span style={{ ...rounded(17, 800), fontVariantNumeric: 'tabular-nums' }}>{aliveCount}/{playerCount}</span>
       </div>
-      <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 230, display: 'flex' }}><TimerView /></div>
+      <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 'clamp(196px, 24vw, 230px)', display: 'flex' }}><TimerView /></div>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
         <BarButton icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
-        <BarButton icon="person.2.crop.square.stack" label={t('角色能力')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
+        <BarButton icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
         <BarButton icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
         {online
           ? <BarButton icon="bubble.left.and.bubble.right" label={t('私信')} tour="menu.whispers" onClick={openWhisperList} badge={unread} />

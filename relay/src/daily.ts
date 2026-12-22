@@ -10,8 +10,8 @@ import { communityOf } from './community'
 import { libraryOf } from './library'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
 
-/** 每次最多处理几个用户 */
-const BATCH = 10
+/** 每次处理几个用户：一天 24 次，按人数定，留一点余量（一次最多 40 个，再多一次调用的子请求不够用） */
+export const batchOf = (users: number) => Math.min(40, Math.max(10, Math.ceil(users / 20)))
 /** 备份留几天 */
 const KEEP_DAYS = 30
 /** 备份总大小上限（免费 10 GB） */
@@ -22,7 +22,11 @@ export const MAX_WRITES = 200_000
 /** 这个月用了几次写入；备份停了的话为什么停 */
 export interface BackupUsage { month: string; writes: number; bytes: number; blocked?: string }
 
-interface Progress { day: string; done: number }
+/**
+ * 今天做到哪了：done 是第几个，total 是一共几个，failed 是没备份成的。人太多一天做不完时，last 是最后做的那个，
+ * 第二天从他后面接着做（以前每天都从头开始，排在后面的人一直备份不到，2026-12-22）
+ */
+export interface Progress { day: string; done: number; total?: number; failed?: number; start?: string; last?: string }
 
 export interface DailyReport { day: string; sessions: number; users: number; warmed: number; backedUp: number; finished: boolean; blocked?: string }
 
@@ -49,10 +53,12 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
 
   // 新的一天：清口令、删掉太旧的备份、量一下总大小、备份账号表，从头开始
   if (prog.day !== day) {
-    prog = { day, done: 0 }
+    const unfinished = prog.total !== undefined && prog.done < prog.total
+    prog = { day, done: 0, failed: 0, ...(unfinished && prog.last ? { start: prog.last } : {}) }
     report.sessions = await accounts.cleanSessions(now)
     try { await communityOf(env).tidy(now) } catch (e) { console.error('community tidy failed', String(e)) }
-    if (bucket && canWrite(10)) {
+    if (bucket) {
+      // 删旧的、量大小每天都做：停了备份也要做，不然总大小一直停在超了上限的那个数，再也恢复不了
       usage.writes += await pruneBackups(bucket, now)
       const size = await bucketSize(bucket)
       usage.writes += size.lists
@@ -74,13 +80,16 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
     }
   }
 
-  const users = (await accounts.allUsers()).map((u) => u.id).sort()
+  const sorted = (await accounts.allUsers()).map((u) => u.id).sort()
+  const start = prog.start ?? ''
+  const users = [...sorted.filter((id) => id > start), ...sorted.filter((id) => id <= start)]
   report.users = users.length
+  prog.total = users.length
   const versions = `${PERF_VERSION}:${HOSTED_VERSION}`
   const warmedFor = (await accounts.getMeta('warmedVersions')) as string | undefined
   // 版本变了：今天的这一轮顺便重算；这一轮做完才记下
   const warm = warmedFor !== versions
-  for (const id of users.slice(prog.done, prog.done + BATCH)) {
+  for (const id of users.slice(prog.done, prog.done + batchOf(users.length))) {
     const data = env.USERDATA.get(env.USERDATA.idFromName(id))
     try {
       if (warm) { await data.warm(); report.warmed++ }
@@ -91,7 +100,8 @@ export async function runDaily(env: Env, now = Date.now()): Promise<DailyReport>
         usage.bytes += gz.byteLength
         report.backedUp++
       }
-    } catch (e) { console.log('daily user failed', id, String(e)) }
+    } catch (e) { prog.failed = (prog.failed ?? 0) + 1; console.error('daily user failed', id, String(e)) }
+    prog.last = id
     prog.done++
   }
   if (prog.done >= users.length) {

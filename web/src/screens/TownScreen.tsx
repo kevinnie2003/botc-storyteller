@@ -1,6 +1,6 @@
 // 小镇：手机是 mobile/MobileTown.tsx，大屏是 town/BigTown.tsx；点开的各种页面两边共用。
 // 打开、存档、离开时做的事在 town/townLife.ts
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { useNav } from '../nav'
 import { setGame, useGame } from '../game/store'
 import { settings } from '../settings/store'
@@ -21,16 +21,16 @@ import { MobileTown } from '../mobile/MobileTown'
 import { BigTown } from '../town/BigTown'
 import { RoomPanel } from '../online/RoomPanel'
 import { useOpened } from '../ui/useOpened'
+import { lazyPart } from '../ui/lazyPart'
 import { resendFinal, sendFinal } from '../online/endGame'
 import { useHost } from '../net/host'
 import { confirmExit, loadArchive, runTown } from '../town/townLife'
 
-// 结束游戏后的说书人结算（连着战绩、成就的代码）用到时才下载
-// AI 的页面带着很长的提示词，用到才下载
-const AIAdvisor = lazy(() => import('../ai/AIAdvisor').then((m) => ({ default: m.AIAdvisor })))
-const AIPostDrawSheet = lazy(() => import('../ai/AIPostDrawSheet').then((m) => ({ default: m.AIPostDrawSheet })))
-const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
-const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
+// AI 的页面带着很长的提示词，结束游戏后的说书人结算连着战绩、成就的代码：不放进首屏，打开小镇后空闲时再下载
+const AIAdvisor = lazyPart(() => import('../ai/AIAdvisor').then((m) => m.AIAdvisor), { ahead: true })
+const AIPostDrawSheet = lazyPart(() => import('../ai/AIPostDrawSheet').then((m) => m.AIPostDrawSheet), { ahead: true })
+const ReviewView = lazyPart(() => import('../ai/ReviewView').then((m) => m.ReviewView), { ahead: true })
+const HostEndSummary = lazyPart(() => import('../online/HostEndSummary').then((m) => m.HostEndSummary), { ahead: true })
 
 /** iPad 横屏的状态栏和底部横条留出的位置 */
 const IPAD_SAFE = { top: 32, bottom: 25 }
@@ -80,8 +80,8 @@ export function TownScreen() {
         </div>
       )}
 
-      {advisorUsed ? <Suspense fallback={null}><AIAdvisor open={showAIAdvisor} onClose={() => setGame({ showAIAdvisor: false })} /></Suspense> : null}
-      {postDrawUsed ? <Suspense fallback={null}><AIPostDrawSheet open={showAIPostDraw} onClose={() => setGame({ showAIPostDraw: false })} /></Suspense> : null}
+      {advisorUsed ? <AIAdvisor open={showAIAdvisor} onClose={() => setGame({ showAIAdvisor: false })} /> : null}
+      {postDrawUsed ? <AIPostDrawSheet open={showAIPostDraw} onClose={() => setGame({ showAIPostDraw: false })} /> : null}
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
       {demo ? <DemoTour /> : null}
       <RoomPanel />
@@ -97,13 +97,13 @@ function EndReview() {
   const gameID = useGame((s) => s.gameID)
   if (!useOpened(open)) return null
   return (
-    <Suspense fallback={null}><ReviewView
+    <ReviewView
       open={open}
       gameID={gameID}
       autoGenerate
       onClose={() => setGame({ showEndReview: false })}
       onRecap={(recap) => { void sendFinal(recap) }}
-      summary={(g) => <Suspense fallback={null}><HostEndSummary game={g} /></Suspense>}
-    /></Suspense>
+      summary={(g) => <HostEndSummary game={g} />}
+    />
   )
 }

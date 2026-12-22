@@ -19,6 +19,13 @@ export function voteCount(e: GameLogEntry): number {
 }
 
 
+/**
+ * 流放要几票：全部玩家（死了的也算）的一半，看投票记录里当时一共几个人；以前的记录没写，用 players（不知道就是 1，有人投票就算）。
+ * 票不够的流放不成立，那个人当天死了是别的原因
+ */
+export const exileNeed = (vote: GameLogEntry | undefined, players?: number): number =>
+  Math.max(1, typeof vote?.players === 'number' ? Math.ceil(vote.players / 2) : players ? Math.ceil(players / 2) : 1)
+
 /** 一天里的一次提名：被提名的人、得了几票 */
 export interface DayNomination { nominee: number; votes: number }
 

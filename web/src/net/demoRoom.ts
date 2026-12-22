@@ -111,9 +111,9 @@ export class DemoSocket {
         this.phase = msg.phase
         this.night = msg.night
         for (const m of this.messages) {
-          // 天亮收回魔典；新的一晚收回之前没回的（角色除外）
+          // 天亮收回魔典；新的一晚收回之前没回的（角色、说书人发的文字除外）
           if (!this.night && m.kind === 'grimoire' && !m.readAt) { m.cancelled = true; m.readAt = Date.now() }
-          if (this.night && changed && !m.readAt && !m.cancelled && m.kind !== 'role' && m.phase !== this.phase) { m.cancelled = true; m.readAt = Date.now() }
+          if (this.night && changed && !m.readAt && !m.cancelled && m.kind !== 'role' && m.kind !== 'text' && m.phase !== this.phase) { m.cancelled = true; m.readAt = Date.now() }
         }
         this.pushRoom()
         this.pushHost()

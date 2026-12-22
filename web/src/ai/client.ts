@@ -168,13 +168,15 @@ export function buildAnthropicRequest(cfg: AIConfig, o: SendOptions & { stream?:
     ? { model: cfg.model, stream: true, max_tokens: o.maxTokens ?? 32000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
     : { model: cfg.model, max_tokens: o.maxTokens ?? 16000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
   if (o.system !== '') body.system = systemWithLanguage(o.system)
+  const model = cfg.model.toLowerCase()
+  // 4.5 这一代的 Haiku、Sonnet 和更早的型号不认思考强度（effort），带上就整个请求报错（Opus 4.5 认）
+  const effortOK = official && !/haiku-4|sonnet-4-5|sonnet-4-2|opus-4-1|opus-4-2|-4-0|-3-/.test(model)
   if (o.stream) {
-    if (o.effort && official) body.output_config = { effort: o.effort }
+    if (o.effort && effortOK) body.output_config = { effort: o.effort }
     // 让 Claude 把思考过程的摘要也流式发回来，用来显示进度。旧型号不支持这种写法，跳过。
-    const model = cfg.model.toLowerCase()
     const oldModel = model.includes('haiku-4') || model.includes('-4-5') || model.includes('-4-1') || model.includes('-3-')
     if (o.wantThinking && official && !oldModel) body.thinking = { type: 'adaptive', display: 'summarized' }
-  } else if (o.thorough && official) {
+  } else if (o.thorough && effortOK) {
     // 配版这类要反复权衡的任务，让 Claude 用更高的思考强度。只对官方接口发这个参数，第三方的 Claude 兼容接口不一定认识它。
     body.output_config = { effort: 'high' }
   }

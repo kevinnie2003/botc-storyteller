@@ -2,23 +2,24 @@
 // 纯函数，不用翻译、不改传进来的记录；网页和中转（playMetrics.ts、timeline.ts）都用，免得两边认法不一样
 import type { GameLogEntry } from './types'
 import { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
-import { isRoleName } from './roleNames'
+import { isRoleName, markedRoleName } from './roleNames'
+import { sideOf, type Side } from './side'
 
-const DEMON = 3, TRAVELER = 4
+const MINION = 2, DEMON = 3, TRAVELER = 4
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : [])
 const cardOf = (e: GameLogEntry) => (Array.isArray(e.playerCharacters) ? String(e.playerCharacters[0] ?? '') : '')
 const isPhase = (t: number) => t === 9 || t === 10 || t === 11
 
 /**
- * 点错了死亡：点死、紧接着（中间没有别的记录）又点复活，当没发生过。
+ * 点错了死亡：点死、紧接着（中间没有别的记录）又点复活，当没发生过；反过来，点复活、紧接着又点死（误点了死人的号码）也一样，还是原来那次死亡。
  * 局里有能当晚救活人的角色时分不清，不动
  */
-function dropMisclicks(logs: GameLogEntry[]): GameLogEntry[] {
+export function dropMisclicks(logs: GameLogEntry[]): GameLogEntry[] {
   if (logs.some((e) => e.type === 0 && ['教授', '沙巴洛斯'].some((r) => isRoleName(cardOf(e), r)))) return logs // i18n-ignore 角色名
   const out: GameLogEntry[] = []
   for (const e of logs) {
     const last = out.at(-1)
-    if (e.type === 12 && last?.type === 6 && last.messager === e.messager) out.pop()
+    if (last && last.messager === e.messager && ((e.type === 12 && last.type === 6) || (e.type === 6 && last.type === 12))) out.pop()
     else out.push(e)
   }
   return out
@@ -85,6 +86,64 @@ function dropUnsentRoles(logs: GameLogEntry[]): GameLogEntry[] {
 }
 
 /**
+ * “善良”“邪恶”标记被移除、倒置（暂不生效）了就不再算（2026-12-22 用户定的），恢复生效又算。算战绩、画时间线只看“加标记”那条，所以：
+ * - 同一个阶段里加上又移除、倒置，当没加过；倒置又恢复，当没动过；
+ * - 隔了阶段的，移除、倒置那一刻起变回他自己那边（补一条“善良”或“邪恶”），恢复那一刻再变过去。
+ * 开局就倒置着的“是某某”、角色自己的同名标记也当没加过，开局阵营不按它算
+ */
+function undoSideTags(logs: GameLogEntry[]): GameLogEntry[] {
+  if (!logs.some((e) => e.type === 14 || e.type === 15)) return logs
+  /** evt：让它变成现在这样的那条记录在 out 里的位置（没写记录是 -1），phase：在哪个阶段 */
+  interface Tag { effect: string; side: Side | null; on: boolean; evt: number; phase: number }
+  const out: (GameLogEntry | null)[] = []
+  const tags = new Map<number, Tag[]>(), cards = new Map<number, number>(), real = new Map<number, number>()
+  let phase = 0, started = false
+  const sideNow = (who: number): Side => {
+    const team = real.get(who) ?? cards.get(who)
+    const own: Side = team === MINION || team === DEMON ? 'evil' : 'good', other: Side = own === 'evil' ? 'good' : 'evil'
+    return (tags.get(who) ?? []).some((x) => x.on && x.side === other) ? other : own
+  }
+  for (const e of logs) {
+    const who = e.messager, effect = String(e.message ?? '')
+    if (e.type === 8 || isPhase(e.type)) { started = true; phase += isPhase(e.type) ? 1 : 0 }
+    if (e.type === 0) { const t = nums(e.playerTeams)[0]; if (t !== undefined) cards.set(who, t) }
+    if (e.type === 1) {
+      const side = sideOf(effect), from = String(e.playerCharacters?.[1] ?? e.source ?? '')
+      const role = started ? null : markedRoleName(effect, from)
+      if (side || role) {
+        tags.set(who, [...(tags.get(who) ?? []), { effect, side, on: true, evt: out.length, phase }])
+        const t = nums(e.playerTeams)[1]
+        if (role && !side && role.name === from && t !== undefined && t < TRAVELER) real.set(who, t)
+      }
+    }
+    const tag = e.type === 14 || e.type === 15 ? (tags.get(who) ?? []).filter((x) => x.effect === effect && (e.type === 15 || x.on)).at(-1) : undefined
+    if (!tag) {
+      // 移除的是已经倒置的：早就不算了
+      if (e.type === 14) tags.set(who, (tags.get(who) ?? []).filter((x) => x.effect !== effect))
+      out.push(e)
+      continue
+    }
+    const before = sideNow(who)
+    tag.on = e.type === 15 && !tag.on
+    if (tag.side === null) {
+      // “是某某”：只管开局前就倒置着的
+      if (!started && !tag.on) { out[tag.evt] = null; real.delete(who) }
+    } else {
+      const now = sideNow(who)
+      if (tag.phase === phase && tag.evt >= 0) { out[tag.evt] = null; tag.evt = -1 }
+      else if (now !== before) {
+        tag.evt = out.length
+        out.push({ ...e, id: `${e.id}-side`, type: 1, message: now === 'good' ? '善良' : '邪恶', source: '说书人' }) // i18n-ignore 记录的字段是数据
+      } else tag.evt = -1
+      tag.phase = phase
+    }
+    if (e.type === 14) tags.set(who, tags.get(who)!.filter((x) => x !== tag))
+    out.push(e)
+  }
+  return out.filter((e): e is GameLogEntry => !!e)
+}
+
+/**
  * 最后一天投票处决了人、游戏就此结束，说书人没点死亡就点了“结束游戏”：补上他的死亡。
  * 只认和胜负对得上的：得票最多的只有他、票数过半；他是恶魔、善良赢了，或者他不是恶魔、处决后只剩两个人、邪恶赢了
  */
@@ -105,7 +164,11 @@ function finalExecution(logs: GameLogEntry[], winner: unknown, seats: number, de
       const who = nums(e.playerNumbers)[1]
       open = who && !isExile(e) ? { who, votes: 0, need: Math.ceil((seats - dead.size) / 2), at: i } : null
       if (open) round.push(open)
-    } else if (e.type === 5 && open) { open.votes = voteCount(e); open.at = i }
+    } else if (e.type === 5 && open) {
+      open.votes = voteCount(e)
+      if (typeof e.alive === 'number') open.need = Math.ceil(e.alive / 2)
+      open.at = i
+    }
     // 今天有人死了（处决了，或者别的死法）：只看之后的提名
     else if (e.type === 6) { dead.add(e.messager); round = []; open = null }
     else if (e.type === 12) dead.delete(e.messager)
@@ -129,7 +192,7 @@ export function tidyGame(game: unknown): { logs: GameLogEntry[]; alive: boolean[
   const g = (game && typeof game === 'object' ? game : {}) as { allLogs?: unknown; winner?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
   const raw = (Array.isArray(g.allLogs) ? g.allLogs : []).filter((e): e is GameLogEntry => !!e && typeof e === 'object' && typeof (e as GameLogEntry).type === 'number')
   const cards = (Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters : []) as ({ team?: unknown } | null)[]
-  const done = finalExecution(dropUnsentRoles(dropMisclicks(raw)), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
+  const done = finalExecution(undoSideTags(dropUnsentRoles(dropMisclicks(raw))), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
   const alive = Array.isArray(g.playersIsAlive) && g.playersIsAlive.length ? g.playersIsAlive.map((a, i) => a === true && i !== done.executed - 1) : undefined
   return { logs: done.logs, alive }
 }

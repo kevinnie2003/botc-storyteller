@@ -1,5 +1,5 @@
 // 设置页（2026-12-19 改版）：分组列表，一组一块，开关用拨动开关，几个选项用分段按钮
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
@@ -12,6 +12,7 @@ import { defaultNotepadTags, useSettings, type SeatLayout } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
 import { useAccount } from '../net/account'
+import { lazyPart } from '../ui/lazyPart'
 import { savedLang, setLang, t, type Lang } from '../i18n'
 import { CompactSeatCard, ReminderChipView } from '../town/SeatCardView'
 import { teamIdColor } from '../game/teams'
@@ -36,7 +37,7 @@ function FontPreview({ scale, compact }: { scale: number; compact: boolean }) {
   )
 }
 
-const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
+const AccountView = lazyPart(() => import('../account/AccountView').then((m) => m.AccountView))
 
 const set = useSettings.getState().set
 
@@ -236,7 +237,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
         </div>
       </div>
       <AISettingsView open={showAISettings} onClose={() => { setShowAISettings(false); setAIHint(aiSettingsHint()) }} />
-      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => setShowAccount(false)} storyteller /></Suspense> : null}
+      {showAccount ? <AccountView open onClose={() => setShowAccount(false)} storyteller /> : null}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // 旅行者：牌就是旅行者，或者拿着镇民、爪牙这类牌（有局内身份），但挂着“是某某”（某某是旅行者）的标记
 import type { GameState } from './store'
 import type { GameLogEntry } from './types'
-import { isMarkerTarget } from './rules'
+import { inForce, isMarkerTarget } from './rules'
 
 /** 这一局能出现的旅行者名字 */
 function travelerNames(s: Pick<GameState, 'travelers' | 'characters' | 'playableCharacters'>): Set<string> {
@@ -16,7 +16,7 @@ export function isTravelerSeat(s: Pick<GameState, 'travelers' | 'characters' | '
   const names = travelerNames(s)
   // 英文剧本的标记大小写不一定和角色名一样（"Is the beggar"），按小写比
   const lower = new Set([...names].map((n) => n.toLowerCase()))
-  return (s.playersStates[index] ?? []).some((r) => lower.has((isMarkerTarget(r.effect) ?? r.effect).trim().toLowerCase()) || (names.has(r.from) && r.effect.includes(r.from)))
+  return inForce(s.playersStates[index]).some((r) => lower.has((isMarkerTarget(r.effect) ?? r.effect).trim().toLowerCase()) || (names.has(r.from) && r.effect.includes(r.from)))
 }
 
 /**

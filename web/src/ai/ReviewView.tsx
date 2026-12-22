@@ -5,7 +5,7 @@ import { GroupChatView } from './GroupChatView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
-import { archiveLoad, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
+import { archiveLoad, loadLastGame, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamColor } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
 import { useGame } from '../game/store'
@@ -127,7 +127,9 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const g = source ? source.game : await archiveLoad(gameID).catch(() => null)
+      const last = loadLastGame()
+      // 没存进说书记录的（设备空间满了）：用“继续上一局”的那份
+      const g = source ? source.game : (await archiveLoad(gameID).catch(() => null)) ?? (last?.gameID === gameID ? last : null)
       const r = normalizeRecap(source ? source.recap : await recapLoad<unknown>(gameID).catch(() => null))
       if (cancelled) return
       setGame(g)

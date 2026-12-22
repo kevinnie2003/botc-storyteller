@@ -736,6 +736,8 @@ export interface SyncRequest {
   /** ended：这一局点过结束游戏（有胜负）。没结束的版本不能盖掉结束了的，见 accountSync 的 planSync */
   games: { id: string; savedAt: number; ended?: boolean }[]
   recaps: string[]
+  /** 本机的复盘是云端哪个时刻的那一份（毫秒）：云端的更新就再下载。不知道的不写 */
+  recapAt?: Record<string, number>
 }
 
 /** 中转告诉网页：哪些要上传、哪些要下载、哪些在别的设备上删掉了 */
@@ -745,6 +747,8 @@ export interface SyncPlan {
   remove: string[]
   recapPush: string[]
   recapPull: string[]
+  /** 云端每份复盘的时间（带了 recapAt 才给） */
+  recapAt?: Record<string, number>
 }
 
 /** 说书人那边的计时（中转按自己的时钟换算成时间点，玩家用 serverTime 校准本机时钟） */
@@ -1002,7 +1006,7 @@ export type ServerMessage =
   // 给玩家
   | { type: 'seated'; seat: number; name: string; seatToken: string }
   | { type: 'inbox'; messages: RoomMessage[]; sent?: Whisper[] }
-  | { type: 'kicked'; reason?: 'reset' | 'unwatch' }
+  | { type: 'kicked'; reason?: 'reset' | 'unwatch' | 'left' }
   /** 这个座位的战绩记到哪个账号（null 是不记） */
   | { type: 'account'; username: string | null }
   /** 我投了谁（MVP 评选），重新连上时也发 */

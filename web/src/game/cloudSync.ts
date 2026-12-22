@@ -2,13 +2,16 @@
 // 本机照样先存（离线也能用），有网时再同步；规则和存档导入一样，同一局留保存时间更新的那份（见 net/accountSync.ts）。
 // 什么时候同步：打开页面、登录、存了一局（过几秒合并成一次）、删了一局、存了复盘、打开存档页、网络恢复
 import { create } from 'zustand'
-import { entries, get, set } from 'idb-keyval'
+import { entries, get, keys, set } from 'idb-keyval'
 import { AccountError, accountAPI, accountToken, useAccount } from '../net/account'
 import { syncEach } from '../net/accountSync'
+import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import type { SyncPlan } from '../net/protocol'
 import { addPendingDelete, dropPendingDelete, pendingDeletes } from './pendingDeletes'
-import { archiveDB, archiveDeleteLocal, loadLastGame, noteSaved, onArchiveEvent, recapDB, reloadIfStale, saveLastGame, type ArchiveRecord } from './persistence'
+import { heldGames, holdGames, noteOwner, othersGames, pruneOwners } from './gameOwners'
+import { addPendingRecap, dropPendingRecap, noteRecapTimes, pendingRecaps, recapTimes } from './recapSync'
+import { archiveDB, archiveDeleteLocal, loadLastGame, noteSaved, onArchiveEvent, recapDB, recapPosterDelete, reloadIfStale, saveLastGame, type ArchiveRecord } from './persistence'
 
 interface SyncState {
   syncing: boolean
@@ -17,11 +20,13 @@ interface SyncState {
   error: string
   /** 这次有几局没传上去（比如太大），别的都同步了：一句说明，没有是空 */
   skipped: string
+  /** 这台设备上有几局是另一个账号的，没往这个账号传 */
+  held: number
   /** 每同步完一次加一，存档页看到它变了就重新读列表 */
   version: number
 }
 
-export const useSync = create<SyncState>(() => ({ syncing: false, lastSync: 0, error: '', skipped: '', version: 0 }))
+export const useSync = create<SyncState>(() => ({ syncing: false, lastSync: 0, error: '', skipped: '', held: 0, version: 0 }))
 
 let running: Promise<void> | null = null
 let again = false
@@ -60,6 +65,47 @@ async function deleteInCloud(user: string, id: string, at: number) {
   dropPendingDelete(user, id)
 }
 
+/** 把一份复盘传上云端（直接覆盖云端的）。没送到就留在名单里，下次同步再传 */
+async function pushRecap(user: string, id: string) {
+  const recap = await get<unknown>(id, recapDB)
+  if (recap !== undefined) {
+    try {
+      const r = await accountAPI<{ at?: number }>(`/me/recaps/${encodeURIComponent(id)}`, { method: 'PUT', raw: JSON.stringify(recap) })
+      if (typeof r.at === 'number') noteRecapTimes(user, { [id]: r.at })
+    } catch (e) {
+      // 中转明确不收的（太大）不再试；没网、登录过期、服务器一时出错留着
+      if (e instanceof AccountError && e.status === 400) dropPendingRecap(user, id)
+      throw e
+    }
+  }
+  dropPendingRecap(user, id)
+}
+
+/** 正问着要不要传的是哪个账号，免得每次同步都弹一个 */
+let asking = ''
+/** 这台设备上有另一个账号的局：问一次要不要传到现在这个账号。不传的记下来不再问，账号页还能传 */
+function askOthers(user: string, ids: string[]) {
+  if (asking === user) return
+  asking = user
+  const name = useAccount.getState().user?.username ?? ''
+  showAlert({
+    title: t('这台设备上有另一个账号的对局'),
+    message: t('有 {n} 局是另一个账号带的，要上传到“{name}”吗？不上传也会留在这台设备上。', { n: ids.length, name }),
+    buttons: [
+      { label: t('不上传'), role: 'cancel', action: () => { asking = ''; holdGames(user, ids) } },
+      { label: t('上传'), action: () => { asking = ''; if (userID() === user) uploadOthers(ids) } },
+    ],
+  })
+}
+
+/** 另一个账号的局也传到现在这个账号。没说是哪几局就是全部 */
+export function uploadOthers(ids?: string[]) {
+  const user = userID()
+  if (!user) return
+  if (ids) { noteOwner(user, ids); void syncNow(); return }
+  void entries<string, ArchiveRecord>(archiveDB).then((l) => uploadOthers([...othersGames(user, l.map(([id]) => id))]))
+}
+
 /** 这次同步开始以后在这台设备上删掉的：同步计划是删之前定的，别又下载回来 */
 const deletedNow = new Set<string>()
 
@@ -71,16 +117,31 @@ async function run() {
     const user = userID()
     for (const [id, at] of Object.entries(pendingDeletes(user))) {
       // 删了又从备份导入、接着玩过：当没删
-      if ((games.find(([x]) => x === id)?.[1].savedAt ?? 0) > at) dropPendingDelete(user, id)
+      const r = games.find(([x]) => x === id)?.[1]
+      if (r && (r.imported || r.savedAt > at)) dropPendingDelete(user, id)
       else await deleteInCloud(user, id, at)
     }
     const recapIDs = (await entries<string, unknown>(recapDB)).map(([id]) => id).filter((id) => !id.endsWith('.png'))
-    const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt, ended: !!r.data.winner })), recaps: recapIDs } })
+    const plan = await accountAPI<SyncPlan>('/me/sync', { body: { games: games.map(([id, r]) => ({ id, savedAt: r.savedAt, ended: !!r.data.winner })), recaps: recapIDs, recapAt: recapTimes(user) } })
     const byID = new Map(games)
+    // 只属于别的账号、这个账号的云端也没有的：不传，下面问一次。从备份文件导入的是特意放进来的，照传
+    const others = othersGames(user, games.filter(([, r]) => !r.imported).map(([id]) => id))
+    const held = plan.push.filter((id) => others.has(id))
+    plan.push = plan.push.filter((id) => !others.has(id))
+    plan.recapPush = plan.recapPush.filter((id) => !held.includes(id))
+    // 刚从备份文件导入的，云端记着“删掉了”：是特意找回来的，当成刚存的传上去
+    for (const id of plan.remove.filter((x) => byID.get(x)?.imported)) {
+      const r: ArchiveRecord = { ...byID.get(id)!, savedAt: Date.now() }
+      byID.set(id, r)
+      await set(id, r, archiveDB)
+      plan.push.push(id)
+    }
+    plan.remove = plan.remove.filter((x) => !byID.get(x)?.imported)
     let changed = false
     const skipped: { id: string; reason: string }[] = []
+    // 同步到一半退出登录、换了账号：马上停，别把这个账号的局传进另一个账号（换完会重新同步一次）
     const each = async (ids: string[], one: (id: string) => Promise<void>) => {
-      skipped.push(...await syncEach(ids, one, (e) => !(e instanceof AccountError) || e.status === 401))
+      skipped.push(...await syncEach(ids, (id) => { if (userID() !== user) throw new Error(''); return one(id) }, (e) => !(e instanceof AccountError) || e.status === 401))
     }
     await each(plan.push, async (id) => {
       const r = byID.get(id)
@@ -109,16 +170,37 @@ async function run() {
     })
     reloadIfStale()
     for (const id of plan.remove) { await archiveDeleteLocal(id); changed = true }
-    await each(plan.recapPush, async (id) => {
-      const recap = await get(id, recapDB)
-      if (recap !== undefined) await accountAPI(`/me/recaps/${encodeURIComponent(id)}`, { method: 'PUT', raw: JSON.stringify(recap) })
-    })
-    await each(plan.recapPull, async (id) => {
+    // 本机重新生成过、上次没传成的，以本机的为准
+    const waiting = pendingRecaps(user).filter((id) => !held.includes(id))
+    await each([...new Set([...plan.recapPush, ...waiting])], (id) => pushRecap(user, id))
+    const done: Record<string, number> = {}
+    await each(plan.recapPull.filter((id) => !waiting.includes(id)), async (id) => {
       const recap = await accountAPI<unknown>(`/me/recaps/${encodeURIComponent(id)}`)
       await set(id, recap, recapDB)
+      // 复盘长图是按旧的画的，下次打开重新画
+      await recapPosterDelete(id)
+      if (plan.recapAt?.[id]) done[id] = plan.recapAt[id]
       changed = true
     })
+    // 第一次带时间的：本机已经有的那些，记下云端现在的时间，以后比它新的才再下载
+    const seen = recapTimes(user)
+    for (const id of recapIDs) if (seen[id] === undefined && plan.recapAt?.[id]) done[id] = plan.recapAt[id]
+    noteRecapTimes(user, done)
+    // 都同步过了，“刚导入”的记号去掉：以后在别的设备上删掉照样跟着删
+    for (const [id, r] of byID) {
+      if (!r.imported || skipped.some((x) => x.id === id)) continue
+      const now = await get<ArchiveRecord>(id, archiveDB)
+      if (now?.imported) await set(id, { data: now.data, savedAt: now.savedAt } satisfies ArchiveRecord, archiveDB)
+    }
+    if (userID() !== user) throw new Error('')
+    // 同步好的都是这个账号的了
+    const left = await keys<string>(archiveDB)
+    pruneOwners(left)
+    noteOwner(user, left.filter((id) => byID.has(id) || plan.pull.includes(id)).filter((id) => !held.includes(id) && !skipped.some((x) => x.id === id)))
+    const refusedHere = heldGames(user), ask = held.filter((id) => !refusedHere.includes(id))
+    if (ask.length) askOthers(user, ask)
     useSync.setState((s) => ({
+      held: held.length,
       syncing: false, lastSync: Date.now(), version: changed ? s.version + 1 : s.version,
       skipped: skippedText(skipped, (id) => byID.get(id)?.data.playName ?? ''),
     }))
@@ -146,9 +228,15 @@ export function startCloudSync() {
       addPendingDelete(user, e.id, at)
       void deleteInCloud(user, e.id, at).catch(() => scheduleSync())
     } else if (e.kind === 'recap') {
-      // 复盘重新生成了：直接覆盖云端的
-      void get(e.id, recapDB).then((recap) => recap !== undefined && accountAPI(`/me/recaps/${encodeURIComponent(e.id)}`, { method: 'PUT', raw: JSON.stringify(recap) })).catch(() => {})
+      // 复盘重新生成了：直接覆盖云端的；没送到的记着，下次同步再传
+      const user = userID()
+      // 另一个账号的局不往这个账号传
+      if (othersGames(user, [e.id]).size) return
+      addPendingRecap(user, e.id)
+      void pushRecap(user, e.id).catch(() => scheduleSync())
     } else {
+      // 登录着带的局是这个账号的（还没同步就退出了也认得）
+      noteOwner(userID(), [e.id], true)
       scheduleSync()
     }
   })
@@ -158,7 +246,7 @@ export function startCloudSync() {
     if (s.token === lastToken) return
     lastToken = s.token
     if (s.token) void syncNow()
-    else { refused.clear(); useSync.setState({ lastSync: 0, error: '', skipped: '' }) }
+    else { refused.clear(); asking = ''; useSync.setState({ lastSync: 0, error: '', skipped: '', held: 0 }) }
   })
   window.addEventListener('online', () => scheduleSync(1000))
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(2000) })

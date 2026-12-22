@@ -1,5 +1,6 @@
 // 存档：这一局、说书记录里的全部对局、复盘
 // “继续上一局”的最近存档放 localStorage（键名同 iPad 的 SavedGameState），存档列表和复盘放 IndexedDB
+import { forgetDeleted, noteDeleted, wasDeleted } from './deletedGames'
 import { createStore, del, entries, get, set } from 'idb-keyval'
 import type { GameSaveData } from './types'
 import { useGame, type GameState } from './store'
@@ -130,7 +131,12 @@ export function saveLastGame(d: GameSaveData) {
   try { localStorage.setItem('SavedGameState', JSON.stringify(d)) } catch { /* 空间满了就算了 */ }
 }
 
-export interface ArchiveRecord { data: GameSaveData; savedAt: number }
+export interface ArchiveRecord {
+  data: GameSaveData
+  savedAt: number
+  /** 刚从备份文件导入、还没同步过：云端记着“删掉了”也留着，传上去 */
+  imported?: boolean
+}
 
 export interface ArchiveEntry {
   id: string
@@ -177,8 +183,10 @@ export const archiveOrder = (e: { savedAt: number; endedAt: number }) => e.ended
 
 export async function archiveSave(d: GameSaveData, unchanged = false) {
   if (!d.gameID || !shouldArchive(d)) return
-  if (unchanged && await get(d.gameID, archiveDB)) return
+  // 没变过的：已经有了，或者在这台设备上删掉了，都不存
+  if (unchanged && (wasDeleted(d.gameID) || await get(d.gameID, archiveDB))) return
   await set(d.gameID, { data: d, savedAt: Date.now() } satisfies ArchiveRecord, archiveDB)
+  forgetDeleted(d.gameID)
   noteSaved(d.gameID)
   emit({ kind: 'saved', id: d.gameID })
 }
@@ -225,6 +233,7 @@ export async function archiveDelete(id: string) {
 
 /** 只删这台设备上的（云端同步时，别的设备删掉的局用这个跟着删） */
 export async function archiveDeleteLocal(id: string) {
+  noteDeleted(id)
   await del(id, archiveDB)
   await del(id, recapDB)
   await del(`${id}.png`, recapDB)
@@ -260,9 +269,13 @@ export async function saveGame(): Promise<void> {
   const d = makeSaveData(s)
   saveLastGame(d)
   const text = JSON.stringify(d)
-  const unchanged = text === savedText
+  const before = savedText
   savedText = text
-  await archiveSave(d, unchanged)
+  try { await archiveSave(d, text === before) } catch (e) {
+    // 没存上（空间满了）：下次照样当成变过的，再存一次
+    if (savedText === text) savedText = before
+    throw e
+  }
 }
 
 /**

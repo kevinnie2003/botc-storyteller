@@ -56,7 +56,7 @@ export function votesByDay(logs: readonly GameLogEntry[], aliveNow: number, play
       })
     } else if (e.type === 6) {
       if (isDay) {
-        const gone = today.find((x) => x.exile && x.to === e.messager && x.votes > 0)
+        const gone = today.find((x) => x.exile && x.to === e.messager && x.end === 'alive')
         const hit = gone ?? executionOf(today.map((x, k) => ({ nominee: x.to, votes: x.exile ? 0 : x.votes, k })), from, e.messager)
         if (gone) gone.end = 'exiled'
         else if (hit) { today[(hit as { k: number }).k].end = 'executed'; from = today.length }

@@ -176,8 +176,8 @@ export const ROLE_FEATS: Record<string, RoleFeat> = {
   巫毒师: { death: (c, _who, hit) => !!hit && hit.voters.some((v) => v !== c.me) && hit.voters.every((v) => v === c.me || hit.dead.includes(v)) && 'voudonExec' },
   吟游诗人: { death: (c, who, hit) => !!hit && c.isMinion(who) && !c.dead.has(c.me) && 'minstrelHit' },
   屠夫: { death: (c, _who, hit) => !!hit && c.execsToday >= 2 && 'doubleExec' },
-  // 第一天我提名的人被处决了，接下来那一晚没人死
-  公主: { end: (c) => c.execs.some((x) => x.day === 1 && x.by === c.me && x.who !== c.me && c.day > x.day && !c.nightDead.get(x.night + 1)?.length) && 'princessSave' },
+  // 第一天我提名的人被处决了，接下来那一晚没人死（天亮后才点死的也算那一晚）
+  公主: { end: (c) => c.execs.some((x) => x.day === 1 && x.by === c.me && x.who !== c.me && c.day > x.day && c.peaceful(x.night + 1)) && 'princessSave' },
 
   // 白天死人
   送葬者: { death: (c, who, hit) => !!hit && who !== c.me && c.isDemon(who) && !c.dead.has(c.me) && 'undertakerDemon' },

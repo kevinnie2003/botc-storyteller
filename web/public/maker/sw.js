@@ -44,6 +44,8 @@ async function cachePage(res) {
   const files = linkedFiles(await fresh.clone().text())
   const old = await cache.match(SCOPE, MATCH)
   const oldFiles = old ? linkedFiles(await old.text()) : []
+  // 先把要的文件存齐再换上新页面：网差时页面下来了、文件没下来，换了就断网打不开（有一个没下来就出错，下次再存）
+  await Promise.all(files.filter((f) => f.startsWith(ASSETS)).map(async (f) => { if (!(await cache.match(f, MATCH))) await cache.add(f) }))
   await cache.put(SCOPE, fresh)
   if (oldFiles.length && files.some((f) => f.startsWith(ASSETS) && !oldFiles.includes(f))) {
     for (const req of await cache.keys()) {

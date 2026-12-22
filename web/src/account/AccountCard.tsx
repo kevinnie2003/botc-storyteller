@@ -1,12 +1,15 @@
 // 首页（主网站、剧本工坊）右上角的账号：登录了一个小牌子写战绩概况，点开是账号页
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { accountAvailable, counted, fetchHosted, fetchPlays, useAccount } from '../net/account'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
+import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 
 // 头像的图标不放进首屏，用到时才下载，没下载好先画人形图标
-const AvatarLazy = lazy(() => import('./avatars').then((m) => ({ default: m.Avatar })))
+const AvatarLazy = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
+  silent: true, fallback: () => <SFIcon name="person.crop.circle" size={28} />,
+})
 
 /** 战绩概况：说书人写带过几局，玩家写打了几局、胜率。没登录、隐藏了战绩、还没取回来是 null */
 function useStatsLine(storyteller: boolean): string | null {
@@ -43,7 +46,7 @@ export function AccountChip({ onOpen, storyteller = false }: { onOpen: () => voi
       padding: '4px 11px 4px 4px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)',
     }}>
       {user?.avatar ? (
-        <Suspense fallback={<SFIcon name="person.crop.circle" size={28} />}><AvatarLazy avatar={user.avatar} name={user.username} size={28} /></Suspense>
+        <AvatarLazy avatar={user.avatar} name={user.username} size={28} />
       ) : <SFIcon name="person.crop.circle" size={28} />}
       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub ?? user.username}</span>
     </button>

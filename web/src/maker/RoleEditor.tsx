@@ -100,8 +100,9 @@ function NightNote({ value, onChange }: { value: string; onChange: (v: string) =
 /** 一串标记：框里的字自己记着（不然打到一半的顿号会被整理掉），改了才拆开存 */
 function ListField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [text, setText] = useState(() => joinList(value))
-  // 外面改了（AI 补全）就换成新的；自己打字时拆开还是一样的，不动
+  // 外面改了（AI 补全）就换成新的；自己打字时拆开还是一样的，不动。
+  // 导入的剧本里一个标记可能自己带着逗号、换行（“死亡，中毒”），两边都拆开再比，不然永远不一样、一直重画
   const joined = joinList(value)
-  if (joined !== joinList(splitList(text))) setText(joined)
+  if (joinList(splitList(joined)) !== joinList(splitList(text))) setText(joined)
   return <Field label="" value={text} onChange={(v) => { setText(v); onChange(splitList(v)) }} max={400} />
 }

@@ -1,7 +1,8 @@
-// 手机布局开关：屏幕窄（竖着的手机）或者矮（横着的手机）时用手机版界面，iPad 和电脑上不变
+// 手机布局开关：屏幕窄（竖着的手机、竖着的 iPad mini）或者矮（横着的手机）时用手机版界面，别的 iPad 和电脑上是大屏的。
+// 大屏的两栏至少要 800 宽，不到的话角色名只剩一个字、顶栏右边的按钮在屏幕外面（2026-12-22）
 import { useSyncExternalStore } from 'react'
 
-const QUERY = '(max-width: 699px), (max-height: 499px)'
+const QUERY = '(max-width: 799px), (max-height: 499px)'
 const mq = typeof window !== 'undefined' ? window.matchMedia(QUERY) : null
 
 export const isCompact = () => mq?.matches ?? false

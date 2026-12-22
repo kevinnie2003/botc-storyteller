@@ -72,3 +72,28 @@ describe('给玩家看的死亡', () => {
     expect(publicDeaths(logs, [false, false])).toEqual([{ seat: 0, cause: 'died', night: false, n: 1 }, { seat: 1, cause: 'died' }])
   })
 })
+
+describe('2026-12-22 检查出来的', () => {
+  const vote = (by: number, voters: number[], extra: Partial<GameLogEntry> = {}) => ({ ...log(5, by, voters, voters.map(() => 'x')), ...extra })
+  const nominate = (by: number, who: number, exile = false) => ({ ...log(4, by, [by, who]), ...(exile ? { exile: true } : {}) })
+  const mark = (who: number, source: string, message: string) => ({ ...log(1, who), source, message })
+
+  it('提名贞洁者当场死的是被处决；之后别人的票只和这之后的比', () => {
+    const virgin = log(6, 2, [2]), later = log(6, 5, [5])
+    const kinds = deathKinds([log(9), log(10), nominate(1, 5), vote(1, [1, 2]), virgin, mark(4, '贞洁者', '失去能力'), later])
+    expect(kinds.get(virgin.id)).toBe('被处决')
+    expect(kinds.has(later.id)).toBe(false)
+    expect(publicDeaths([log(9), log(10), virgin, mark(4, '贞洁者', '失去能力')], [true, false])).toMatchObject([{ seat: 1, cause: 'executed', night: false, n: 1 }])
+  })
+  it('流放的票不到全部玩家的一半：之后当天死了不算被流放；够了才算；以前的记录没写人数，有人投就算', () => {
+    const death = log(6, 3, [3])
+    const day = (v: GameLogEntry) => deathKinds([log(9), log(10), nominate(1, 3, true), v, death]).get(death.id)
+    expect(day(vote(1, [1, 2], { players: 8 }))).toBeUndefined()
+    expect(day(vote(1, [1, 2, 4, 5], { players: 8 }))).toBe('被流放')
+    expect(day(vote(1, [1]))).toBe('被流放')
+  })
+  it('误点复活、马上又点死：还是原来那次死亡', () => {
+    const night = log(6, 2, [2])
+    expect(publicDeaths([log(9), log(10), log(11), night, log(10), log(12, 2), log(6, 2, [2])], [true, false])).toEqual([{ seat: 1, cause: 'died', night: true, n: 2 }])
+  })
+})

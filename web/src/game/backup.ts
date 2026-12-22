@@ -1,7 +1,8 @@
 // 存档导出导入：读写浏览器里的存档列表、AI 复盘、“继续上一局”和设置。文件格式和合并规则在 backupFile.ts
 import { entries, setMany } from 'idb-keyval'
 import { BACKUP_APP, BACKUP_VERSION, isExportedPref, planMerge, type BackupFile, type BackupGame } from './backupFile'
-import { archiveDB, loadLastGame, recapDB, saveLastGame } from './persistence'
+import { forgetDeleted } from './deletedGames'
+import { archiveDB, loadLastGame, recapDB, saveLastGame, type ArchiveRecord } from './persistence'
 
 const TIMER_KEY = 'TimerState'
 
@@ -41,7 +42,9 @@ export async function restoreBackup(b: BackupFile): Promise<RestoreResult> {
     recapIDs: new Set(localRecaps.map(([id]) => id)),
     hasLastGame: loadLastGame() !== null,
   })
-  if (plan.games.length) await setMany(plan.games, archiveDB)
+  // 标上“刚导入”：删掉过的局从文件里找回来，云端还记着删掉了，不标的话下次同步又跟着删
+  if (plan.games.length) await setMany(plan.games.map(([id, g]) => [id, { ...g, imported: true } satisfies ArchiveRecord] as [string, ArchiveRecord]), archiveDB)
+  for (const [id] of plan.games) forgetDeleted(id)
   if (plan.recaps.length) await setMany(plan.recaps, recapDB)
   if (plan.lastGame) {
     saveLastGame(plan.lastGame)

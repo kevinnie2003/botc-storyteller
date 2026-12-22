@@ -38,4 +38,5 @@ export default {
   "连接失败，等一会再试": "Still no connection. Try again in a moment.",
   "没下载下来": "The page didn't finish downloading",
   "网络不太好。存档和房间都还在，再试一次就好。": "The connection is weak. Your saves and room are safe. Just try again.",
+  '这一部分还没下载好，联网后再打开。魔典可以照常使用。': 'This part has not been downloaded yet. Open it again once you are online. The grimoire keeps working.',
 } satisfies Record<string, string>

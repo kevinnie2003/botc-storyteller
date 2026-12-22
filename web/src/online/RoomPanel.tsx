@@ -1,5 +1,5 @@
 // 三叉戟联机（说书人这边）：开房间、看谁入座、私聊、把角色发到手机（可以只发给一个人）、关房间
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
 import { createPortal } from 'react-dom'
@@ -14,7 +14,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
-const InviteFriends = lazy(() => import('../account/Friends').then((m) => ({ default: m.InviteFriends })))
+const InviteFriends = lazyPart(() => import('../account/Friends').then((m) => m.InviteFriends))
 import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
@@ -24,6 +24,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { relayURL } from '../net/relay'
 import { useNav } from '../nav'
 import { askPermission, pushState, type PushState } from '../net/push'
+import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 import { absentNames, teamInk } from '../game/teams'
 import { SITE } from '../site'
@@ -175,7 +176,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                   </STChoice>
                 ) : null}
               </div>
-              {inviting && code ? <Suspense fallback={null}><InviteFriends code={code} /></Suspense> : null}
+              {inviting && code ? <InviteFriends code={code} /> : null}
             </STSection>
 
             <HostPush />
@@ -269,9 +270,9 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       {dealing ? <DealRoles onClose={() => { if (direct) onClose(); else setDealing(false) }} /> : null}
       {pickSeat >= 0 && pickSeat < players.length ? <PickRole seat={pickSeat} onClose={() => setPickSeat(-1)} /> : null}
       {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
-      {chatSeat >= 0 && chatSeat < players.length ? <SeatChat seat={chatSeat} onClose={closeWhisper} /> : null}
+      {chatSeat >= 0 && chatSeat < players.length ? <SeatChat key={chatSeat} seat={chatSeat} onClose={closeWhisper} /> : null}
       {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
-      {openGroup ? <GroupChat id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
+      {openGroup ? <GroupChat key={openGroup} id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
       {openWatch ? <WatchChat onClose={() => useHost.setState({ openWatch: false })} /> : null}
     </div>
   )
@@ -467,6 +468,17 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
  * 下面直接写、直接发到他手机。词块和记事本的一样（座位号、角色、伪装、常用词），点一下加到后面。
  * 给玩家手机发文字只走这里，记事本只是给玩家看的大字板
  */
+/**
+ * 打到一半的字按人、按群分开记：正给 3号写着，点了 1号 的“回复”，写到一半的不能跟到 1号 那里（以前会发错人，2026-12-22），
+ * 回到 3号 时还在。换了一局就不要了
+ */
+const drafts = new Map<string, string>()
+function useDraft(who: string): [string, (v: string) => void] {
+  const key = `${useGame((s) => s.gameID)}|${who}`
+  const [text, setText] = useState(() => drafts.get(key) ?? '')
+  return [text, (v) => { setText(v); if (v) drafts.set(key, v); else drafts.delete(key) }]
+}
+
 function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const messages = useHost((s) => s.messages)
   const whispers = useHost((s) => s.whispers)
@@ -477,7 +489,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   const predefinedTags = useGame((s) => s.predefinedTags)
   const notepadTags = useSettings((s) => s.notepadTags)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraft(`seat${seat}`)
   // 词块默认展开：和记事本一样点着拼，不用从空白开始想
   const [showWords, setShowWords] = useState(true)
   /** 全屏大字给玩家看（和记事本收起后一样），开着房间时不用再切到记事本 */
@@ -551,7 +563,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
               <span style={{ ...rounded(12.5, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{title}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {g.map((w, i) => (
-                  <button key={i} onClick={() => setText((v) => `${v}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, background: 'var(--panel2)', color: 'var(--ink)' }}>{w}</button>
+                  <button key={i} onClick={() => setText(`${text}${w} `)} style={{ ...rounded(15, 800), padding: '5px 10px', borderRadius: 10, background: 'var(--panel2)', color: 'var(--ink)' }}>{w}</button>
                 ))}
               </div>
             </div>
@@ -782,7 +794,8 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
   const evil = players.flatMap((c, i) => (c.team === 'minion' || c.team === 'demon' ? [i] : []))
   const save = () => { if (saveGroup(group?.id ?? uuid(), name.trim(), picked)) onClose() }
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 5 }}>
+    // 从群聊里点“编辑”打开的，要盖在群聊（6）上面
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 7 }}>
       <STPageHeader title={group ? t('编辑群') : t('拉群')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 20 }}>
         <PlainTextArea
@@ -840,7 +853,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
 function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (g: GroupInfo) => void }) {
   const g = useHost((s) => s.groups.find((x) => x.id === id))
   const roomSeats = useHost((s) => s.room?.seats)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraft(`group${id}`)
   const scroller = useRef<HTMLDivElement>(null)
   const count = g?.messages.length ?? 0
   useEffect(() => {

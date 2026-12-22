@@ -4,6 +4,7 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, SyncPlan } from '../../web/src/net/protocol'
 import { planSync } from '../../web/src/net/accountSync'
+import { batchOf } from '../src/daily'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
 import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
 
@@ -1470,3 +1471,113 @@ describe('录音转文字', () => {
     })
   })
 })
+
+describe('2026-12-22 检查出来的', () => {
+  const accounts = () => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  async function room(seats: number) {
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats }) })
+    return (await res.json()) as { code: string; hostToken: string }
+  }
+  async function sit(code: string, seat: number, token: string) {
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token })
+    await p.waitFor('account')
+    return p
+  }
+  const end = (code: string, hostToken: string, final: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+
+  it('复盘在别的设备上重新生成过：带着时间的设备下次同步再下载，旧版网页照旧', async () => {
+    const a = await register()
+    const put = (text: string) => call<{ at: number }>('/me/recaps/r1', { method: 'PUT', token: a.token, body: text })
+    await call('/me/games/r1', { method: 'PUT', token: a.token, body: { savedAt: 10, data: '{}' } })
+    const first = (await put('{"v":1}')).body.at
+    const sync = (extra: object) => call<SyncPlan>('/me/sync', { token: a.token, body: { games: [{ id: 'r1', savedAt: 10 }], recaps: ['r1'], ...extra } }).then((r) => r.body)
+    expect(await sync({ recapAt: { r1: first } })).toMatchObject({ recapPull: [], recapAt: { r1: first } })
+    await new Promise((r) => setTimeout(r, 5))
+    const second = (await put('{"v":2}')).body.at
+    expect(second).toBeGreaterThan(first)
+    expect((await sync({ recapAt: { r1: first } })).recapPull).toEqual(['r1'])
+    // 不知道自己那份是什么时候的：先不下载，只告诉它云端的时间
+    expect(await sync({ recapAt: {} })).toMatchObject({ recapPull: [], recapAt: { r1: second } })
+    const old = await sync({})
+    expect(old.recapPull).toEqual([])
+    expect(old.recapAt).toBeUndefined()
+  })
+
+  it('说书人用同一个账号又坐进自己的房间：还算在带这个房间，离开座位也不丢', async () => {
+    const a = await register()
+    const { code, hostToken } = await room(2)
+    const host = await connect(code)
+    host.send({ type: 'hello', hostToken })
+    await host.waitFor('host')
+    host.send({ type: 'account', token: a.token })
+    const role = () => runInDurableObject(accounts(), async (_o, state) => state.storage.sql.exec<{ role: string }>('SELECT role FROM presence WHERE user_id = ?', a.user.id).toArray().map((r) => r.role))
+    for (let i = 0; i < 50 && !(await role()).length; i++) await new Promise((r) => setTimeout(r, 10))
+    const p = await sit(code, 0, a.token)
+    expect(await role()).toEqual(['host'])
+    p.send({ type: 'leave' })
+    await host.waitFor('room', (m) => !m.room.seats[0].taken, host.log.length)
+    expect(await role()).toEqual(['host'])
+  })
+
+  it('入座以后删了账号：结束时不再给他记战绩', async () => {
+    const a = await register()
+    const b = await register()
+    const { code, hostToken } = await room(2)
+    await sit(code, 0, a.token)
+    await sit(code, 1, b.token)
+    expect((await call('/me/delete', { token: a.token, method: 'POST', body: {} })).status).toBe(200)
+    await end(code, hostToken, { winner: 'good', results: [true, true], recap: null, roles: [{ name: '厨师', evil: false }, { name: '洗衣妇', evil: false }], game: { gameID: 'gone-1', playName: '暗流涌动' } })
+    expect((await call<PlayRecord[]>('/me/plays', { token: b.token })).body[0].mates).toEqual([])
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(a.user.id)), async (_o, state) => {
+      expect(state.storage.sql.exec('SELECT game_id FROM plays').toArray()).toEqual([])
+    })
+  })
+
+  it('以前把“邪恶”标记记成了角色名：读战绩时换回手上那张牌，点开的复盘也改', async () => {
+    const a = await register()
+    const { code, hostToken } = await room(2)
+    await sit(code, 0, a.token)
+    const cards = [{ id: '1', name: '政客', team: 'outsider', imageURL: 'https://example.com/p.png' }, { id: '2', name: '小恶魔', team: 'demon', imageURL: '' }]
+    await end(code, hostToken, { winner: 'evil', results: [true, true], recap: null, roles: [{ name: '政客', evil: true, team: 'outsider' }, { name: '小恶魔', evil: true, team: 'demon' }], game: { gameID: 'pseudo-1', playName: '暗流涌动', playersAssignedCharacters: cards, allLogs: [] } })
+    // 改成以前存的样子
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(a.user.id)), async (o, state) => {
+      const u = o as unknown as { playDetail(id: string): Promise<string>; recordPlay(p: unknown, d: string): Promise<void> }
+      const p = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM plays').toArray()[0].json) as PlayRecord
+      const d = JSON.parse(await u.playDetail('pseudo-1')) as { roles: object[] }
+      d.roles[0] = { name: '邪恶', evil: true, team: 'misc', icon: 'https://example.com/evil.png' }
+      await u.recordPlay({ ...p, role: '邪恶', team: 'misc', icon: 'https://example.com/evil.png', perf: { ...p.perf, v: 16 } }, JSON.stringify(d))
+    })
+    expect((await call<PlayRecord[]>('/me/plays', { token: a.token })).body[0]).toMatchObject({ role: '政客', team: 'outsider', icon: 'https://example.com/p.png', evil: true, perf: { v: PERF_VERSION } })
+    expect((await call<{ roles: object[] }>('/me/plays/pseudo-1', { token: a.token })).body.roles[0]).toEqual({ name: '政客', evil: true, team: 'outsider', icon: 'https://example.com/p.png' })
+  })
+
+  it('每日备份：总大小超过上限停了以后，第二天重新量，降下来就接着备份；没做完的第二天从后面接着做', async () => {
+    await register()
+    const month = new Date().toISOString().slice(0, 7)
+    const daily = () => call<{ backedUp: number; blocked?: string; finished: boolean }>('/admin/daily', { token: 'test-admin', body: {} })
+    await runInDurableObject(accounts(), async (_o, state) => {
+      await state.storage.put('dailyProgress', { day: '2000-01-01', done: 3, total: 3 })
+      await state.storage.put('backupUsage', { month, writes: 0, bytes: 100 * 1024 ** 3, blocked: '备份总大小 100.00 GB，超过上限' })
+    })
+    const r = (await daily()).body
+    expect(r.blocked).toBeUndefined()
+    expect(r.backedUp).toBeGreaterThan(0)
+    // 昨天只做到一半：今天先做排在后面的
+    const ids = await runInDurableObject(accounts(), async (_o, state) => state.storage.sql.exec<{ id: string }>('SELECT id FROM users').toArray().map((u) => u.id).sort())
+    const mid = ids[Math.floor(ids.length / 2)]
+    await runInDurableObject(accounts(), async (_o, state) => { await state.storage.put('dailyProgress', { day: '2000-01-01', done: 1, total: ids.length, last: mid }) })
+    await daily()
+    const prog = await runInDurableObject(accounts(), async (_o, state) => state.storage.get<{ start?: string; last?: string; done: number; failed?: number }>('dailyProgress'))
+    const order = [...ids.filter((x) => x > mid), ...ids.filter((x) => x <= mid)]
+    expect(prog).toMatchObject({ start: mid, last: order[prog!.done - 1], failed: 0 })
+  })
+
+  it('一次备份几个账号跟着人数走', () => {
+    expect([1, 27, 240, 500, 5000].map(batchOf)).toEqual([10, 10, 12, 25, 40])
+  })
+})
+

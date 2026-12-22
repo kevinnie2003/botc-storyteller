@@ -12,7 +12,7 @@ import { isTravelerSeat } from '../game/traveler'
 import { grimoireSnapshot } from './grimoire'
 import { liveFrames } from './live'
 import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './choose'
-import { nightOrder } from '../game/nightOrder'
+import { awakeSeat, nightOrder, tonight } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { withoutGroups } from '../game/groupChat'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
@@ -203,7 +203,7 @@ export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { lab
  */
 export function openWhisper(seat: number, inPanel = false) {
   if (seat < 0) { openWhisperList(); return }
-  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, openGroup: '' })
+  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, openGroup: '', openWatch: false })
 }
 
 /** 关掉私信：从面板或私信列表点开的回到那里，从别处点开的连面板一起关 */
@@ -214,7 +214,7 @@ export function closeWhisper() {
 
 /** 私信列表：每个座位一行（最后一句、几条未读），点进去和他私信 */
 export function openWhisperList() {
-  useHost.setState({ showPanel: true, chatList: true, chatSeat: -1, openGroup: '' })
+  useHost.setState({ showPanel: true, chatList: true, chatSeat: -1, openGroup: '', openWatch: false })
 }
 
 export function closeWhisperList() {
@@ -340,7 +340,8 @@ function announceWatch(chat: WatchMessage[]) {
 
 /** 打开联机面板里的旁观聊天室 */
 export function openWatchChat() {
-  set({ showPanel: true, openWatch: true })
+  // 同一时间只开一个聊天：盖在下面的私信还开着的话，玩家新发来的会被当成看过了
+  set({ showPanel: true, openWatch: true, chatSeat: -1, openGroup: '' })
 }
 
 /** 在旁观聊天室发言 */
@@ -355,7 +356,7 @@ export function answerGroupAsk(id: string, ok: boolean): boolean {
 
 /** 打开联机面板里某个群的聊天 */
 export function openGroupChat(id: string) {
-  set({ showPanel: true, openGroup: id })
+  set({ showPanel: true, openGroup: id, chatSeat: -1, openWatch: false })
 }
 
 /**
@@ -390,7 +391,7 @@ function scheduleLive(now = false) {
 function liveStory(s: ReturnType<typeof game>): LiveStory {
   const order = nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.firstNightOrder)
   return {
-    firstNight: s.firstNightOrder, awake: s.currentlyAwakePlayerIndex,
+    firstNight: s.firstNightOrder, awake: awakeSeat(s.currentlyAwakePlayerIndex, s.playersAssignedCharacters[s.currentlyAwakePlayerIndex], tonight(s.allLogs).woken),
     night: order.night, idle: order.idle, unassigned: [...order.unassigned],
     alive: s.playersIsAlive,
     logs: s.allLogs.map((e) => { const { audioURL, ...rest } = e; void audioURL; return rest }),
@@ -799,7 +800,11 @@ export function stopHost() {
 
 /** 关掉房间：所有玩家都会被请出去 */
 export function closeRoom() {
-  socket?.send({ type: 'close' })
+  // 没连上就没关成：口令留着，不然房间还开着、自己再也进不去了
+  if (socket && !socket.send({ type: 'close' })) {
+    showToast({ id: `close-failed-${Date.now()}`, group: 'send-failed', title: t('网络连接失败，房间没有关闭'), message: t('连上以后请再关一次。') })
+    return
+  }
   writeSaved(null)
   window.setTimeout(stopHost, 200)
 }

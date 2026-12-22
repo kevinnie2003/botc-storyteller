@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdInk } from '../game/teams'
-import { isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
+import { isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
 import { wake } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -113,16 +113,17 @@ export function OrderView() {
 
   const { night, idle } = nightOrder(seats, playable, firstNight)
   const { woken, died } = tonight(allLogs)
+  // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
+  const isTonight = firstNight === (gameState === 1)
+  const isAwake = (r: OrderInfo) => (isTonight ? isAwakeRow(r, awakeID, woken) : r.playerID === awakeID)
   const absent = (r: OrderInfo) => r.playerID <= -4
   const absentCount = [...night, ...idle].filter(absent).length
   const shown = (r: OrderInfo) => showAbsent || !absent(r)
   const rows = night.filter(shown)
   const idlePresent = idle.filter((r) => !absent(r))
-  const idleRows = idlePresent.filter((r) => showIdle || r.playerID === awakeID)
+  const idleRows = idlePresent.filter((r) => showIdle || isAwake(r))
   const idleAbsent = showAbsent ? idle.filter(absent) : []
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
-  // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
-  const isTonight = firstNight === (gameState === 1)
   const table: NightTable = { seats, states, alive, died }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
   const dying = (id: number) => isTonight && isDying(id, table)
@@ -154,7 +155,7 @@ export function OrderView() {
           {rows.map((info) => (
             <NightRow
               key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
-              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
+              awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
           {idlePresent.length ? (
@@ -165,7 +166,7 @@ export function OrderView() {
           {idleRows.map((info) => (
             <NightRow
               key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
-              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
+              awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
           {absentCount ? (
@@ -176,7 +177,7 @@ export function OrderView() {
           {idleAbsent.map((info) => (
             <NightRow
               key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
-              awake={info.playerID === awakeID} done={isTonight && woken.has(nightRowKey(info))}
+              awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
         </div>

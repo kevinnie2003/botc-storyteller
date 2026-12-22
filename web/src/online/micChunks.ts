@@ -24,7 +24,7 @@ export interface MicChunksOptions<T> {
   meta: () => T
   /** 交出一段：开始的时刻、多少秒 */
   onChunk: (blob: Blob, at: number, seconds: number, meta: T) => void
-  /** 回到前台时麦克风拿不回来了：已经停了 */
+  /** 麦克风断了、拿不回来了：已经停了 */
   onLost: () => void
 }
 
@@ -47,23 +47,56 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
   let wake: WakeLockSentinel | null = null
   /** 这一段有声音的格数和总格数 */
   let chunk = { voiced: 0, ticks: 0 }
+  /** 正在等系统给麦克风（弹着权限框）：这时再点一次不再要一个，不然会多开一个关不掉的 */
+  let starting: Promise<boolean> | null = null
+  let getting = false
+  /** 上一次重新拿麦克风的时刻：刚拿到又断了就不再试 */
+  let lastGot = 0
+
+  const release = (s: MediaStream | null) => s?.getTracks().forEach((tr) => tr.stop())
+
+  /** 用这个麦克风录。录着时它断了（蓝牙耳机、外接麦克风拔掉）马上重新拿一个 */
+  const attach = (s: MediaStream) => {
+    release(stream)
+    stream = s
+    for (const tr of s.getAudioTracks()) tr.addEventListener('ended', () => { if (stream === s && document.visibilityState === 'visible') void regain() })
+    startMeter()
+    startChunk()
+  }
+
+  /** 麦克风断了：重新拿，拿到了接着录；拿不到就停下、告诉外面 */
+  const regain = async () => {
+    if (!on || getting) return
+    getting = true
+    let s: MediaStream | null = null
+    try { if (Date.now() - lastGot > 3000) s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }) } catch { /* 拿不到 */ }
+    getting = false
+    lastGot = Date.now()
+    if (!on) { release(s); return }
+    if (!s) { stop(); o.onLost(); return }
+    stopParts()
+    attach(s)
+  }
 
   const startChunk = () => {
     if (!stream) return
     const type = mimeType()
     let rec: MediaRecorder
-    try { rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: o.bitrate }) } catch { stop(); return }
+    try { rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: o.bitrate }) } catch { void regain(); return }
     const parts: Blob[] = []
     const info = { at: Date.now(), meta: o.meta(), voiced: 0, ticks: 0 }
     chunk = info
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
     rec.onstop = () => {
+      // 没人叫它停、自己停了（麦克风断了）：重新拿。在后台时等回到前台再拿
+      if (recorder === rec && on && document.visibilityState === 'visible') void regain()
       const seconds = (Date.now() - info.at) / 1000
       const blob = new Blob(parts, { type: rec.mimeType || type })
       if (seconds < 2 || !blob.size || (info.ticks > 0 && info.voiced / info.ticks < o.minVoiced)) return
       o.onChunk(blob, info.at, seconds, info.meta)
     }
-    rec.start()
+    // 麦克风已经断了时这里会出错：重新拿，不然后面一段都不录了、界面还写着正在录
+    try { rec.start() } catch { void regain(); return }
     recorder = rec
     rotateTimer = window.setTimeout(() => {
       if (!on || recorder !== rec) return
@@ -113,21 +146,15 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
   const onVisible = () => {
     if (document.visibilityState !== 'visible' || !on) return
     void keepAwake()
-    if (stream && stream.getAudioTracks().some((tr) => tr.readyState === 'live')) return
-    void (async () => {
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }) } catch { stop(); o.onLost(); return }
-      if (!on) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; return }
-      stopParts()
-      startMeter()
-      startChunk()
-    })()
+    if (stream?.getAudioTracks().some((tr) => tr.readyState === 'live') && recorder && recorder.state !== 'inactive') return
+    void regain()
   }
 
   function stop() {
     if (!on) return
     on = false
     stopParts()
-    stream?.getTracks().forEach((tr) => tr.stop())
+    release(stream)
     stream = null
     void wake?.release().catch(() => {})
     wake = null
@@ -145,13 +172,17 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
     cut,
     async start() {
       if (on) return true
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }) } catch { return false }
-      on = true
-      startMeter()
-      startChunk()
-      void keepAwake()
-      document.addEventListener('visibilitychange', onVisible)
-      return true
+      starting ??= (async () => {
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO })
+          on = true
+          attach(s)
+          void keepAwake()
+          document.addEventListener('visibilitychange', onVisible)
+          return true
+        } catch { return false } finally { starting = null }
+      })()
+      return starting
     },
     stop,
   }

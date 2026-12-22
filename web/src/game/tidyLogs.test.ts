@@ -118,3 +118,51 @@ describe('刺客', () => {
     expect(assassin(2, [L(9), L(10), L(11), L(6, 5), L(6, 1)])).toBe(true)
   })
 })
+
+describe('误点复活', () => {
+  it('点复活、紧接着又点死：还是原来那次死亡；有教授的局分不清，不动', () => {
+    const l = [L(9), L(10), L(11), L(6, 5), L(10), L(12, 5), L(6, 5)]
+    expect(tidyGame(game(l)).logs.filter((e) => e.type === 6 || e.type === 12)).toHaveLength(1)
+    expect(seatPerf(game(l), 4)).toMatchObject({ death: 'night', deathDay: 2 })
+    expect(seatPerf(game(l), 4).revived).toBeUndefined()
+    expect(tidyGame(game([role(5, '教授', 0), ...l])).logs.filter((e) => e.type === 6 || e.type === 12)).toHaveLength(3)
+  })
+})
+
+describe('阵营标记被移除、倒置了就不再算（2026-12-22 用户定的）', () => {
+  const off = (who: number, message: string) => L(14, who, { message })
+  const flip = (who: number, message: string) => L(15, who, { message })
+  const turns = (g: unknown, seat: number) => evs(g, seat).flatMap((e) => (e.k === 'turned' ? [e.side] : []))
+  it('加错了，同一个阶段里又移除或倒置：当没加过', () => {
+    for (const undo of [off, flip]) {
+      const g = game([L(9), L(10), mark(1, '邪恶', '说书人'), undo(1, '邪恶')])
+      expect(turns(g, 1)).toEqual([])
+      expect(seatPerf(g, 0).turned).toBeUndefined()
+    }
+  })
+  it('隔了阶段才移除或倒置：变回他自己那边，恢复了再变过去', () => {
+    const g = game([L(9), mark(1, '邪恶', '说书人'), L(10), flip(1, '邪恶')])
+    expect(turns(g, 1)).toEqual(['evil', 'good'])
+    expect(seatPerf(g, 0).turned).toBe('good')
+    expect(turns(game([L(9), mark(1, '邪恶', '说书人'), L(10), off(1, '邪恶')]), 1)).toEqual(['evil', 'good'])
+    const back = game([L(9), mark(1, '邪恶', '说书人'), L(10), flip(1, '邪恶'), L(11), flip(1, '邪恶')])
+    expect(turns(back, 1)).toEqual(['evil', 'good', 'evil'])
+    expect(seatPerf(back, 0).turned).toBe('evil')
+  })
+  it('倒置了马上又恢复：当没动过', () => {
+    expect(turns(game([L(9), mark(1, '邪恶', '说书人'), L(10), flip(1, '邪恶'), flip(1, '邪恶')]), 1)).toEqual(['evil'])
+  })
+  it('标记和他自己那边一样、或者还有一个一样的，移除不算换阵营；移除已经倒置的也不算', () => {
+    expect(turns(game([L(9), mark(4, '邪恶', '说书人'), L(10), off(4, '邪恶')]), 4)).toEqual([])
+    expect(turns(game([L(9), mark(1, '邪恶', '说书人'), mark(1, '转为邪恶', '某角色'), L(10), off(1, '邪恶')]), 1)).toEqual(['evil'])
+    expect(turns(game([L(9), mark(1, '邪恶', '说书人'), L(10), flip(1, '邪恶'), L(11), off(1, '邪恶')]), 1)).toEqual(['evil', 'good'])
+  })
+  it('别的标记（中毒这类）移除、倒置不受影响', () => {
+    const g = game([L(9), mark(1, '中毒', '投毒者'), flip(1, '中毒'), L(10)])
+    expect(tidyGame(g).logs.some((e) => e.type === 1 && e.message === '中毒')).toBe(true)
+  })
+  it('开局时就倒置着的：阵营标记、角色自己的同名标记都当没加过', () => {
+    const g = { ...game([L(9), L(10)]), allLogs: [role(1, '洗衣妇', 0), L(1, 1, { message: '双生花', source: '双生花', playerCharacters: ['洗衣妇', '双生花'], playerTeams: [0, 2] }), flip(1, '双生花'), role(2, '厨师', 0), mark(2, '邪恶', '说书人'), flip(2, '邪恶'), L(8), L(9), L(10)] }
+    expect(timelineOf(g).start.slice(0, 2)).toEqual(['good', 'good'])
+  })
+})

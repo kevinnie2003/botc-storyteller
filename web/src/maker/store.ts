@@ -27,6 +27,37 @@ export async function loadDrafts() {
   } catch { useMaker.setState({ loaded: true }) }
 }
 
+/**
+ * 别的标签页改过的草稿换成新的：每个标签页手里都是整份草稿，开着没动的旧页面再存一次就把别的页面改的盖掉了（草稿只在这台设备上，找不回来）。
+ * 自己还有没存的改动就先不换
+ */
+async function refreshDrafts() {
+  if (!useMaker.getState().loaded) return
+  let stored: Draft[]
+  try { stored = (await entries<string, Draft>(db)).map(([, d]) => d).filter((d) => d && typeof d.id === 'string') } catch { return }
+  const byID = new Map(stored.map((d) => [d.id, d]))
+  const mine = (id: string) => timers.has(id) || failed.has(id)
+  const { drafts, openId } = useMaker.getState()
+  const kept = drafts.flatMap((d) => {
+    const other = byID.get(d.id)
+    byID.delete(d.id)
+    if (mine(d.id)) return [d]
+    // 在别的页面删掉了
+    if (!other) return []
+    return [other.updatedAt > d.updatedAt ? other : d]
+  })
+  const next = [...kept, ...byID.values()].sort((a, b) => b.updatedAt - a.updatedAt)
+  if (next.length === drafts.length && next.every((d) => drafts.includes(d))) return
+  useMaker.setState({ drafts: next, ...(openId && !next.some((d) => d.id === openId) ? { openId: null } : {}) })
+}
+/** 存了、删了草稿就告诉别的标签页；旧浏览器没有就等回到前台时再看 */
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('storyteller-maker')
+if (channel) channel.onmessage = () => { void refreshDrafts() }
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refreshDrafts() })
+  window.addEventListener('pageshow', (e) => { if (e.persisted) void refreshDrafts() })
+}
+
 const timers = new Map<string, number>()
 /** 没存上的（多半是这台设备的存储满了）。提醒过一次就不再弹，存上了以后再出错才重新提醒 */
 const failed = new Set<string>()
@@ -35,6 +66,7 @@ async function write(d: Draft): Promise<boolean> {
   try {
     await set(d.id, d, db)
     failed.delete(d.id)
+    channel?.postMessage(d.id)
     return true
   } catch {
     const told = failed.size > 0
@@ -89,7 +121,7 @@ export function removeDraft(id: string) {
   timers.delete(id)
   failed.delete(id)
   useMaker.setState((s) => ({ drafts: s.drafts.filter((d) => d.id !== id) }))
-  void del(id, db).catch(() => {})
+  void del(id, db).then(() => channel?.postMessage(id)).catch(() => {})
 }
 
 interface CatalogState { catalog: RoleCatalog | null; loading: boolean; error: string }

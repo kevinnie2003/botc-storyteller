@@ -14,7 +14,7 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { locale, t } from '../i18n'
 
-/** 同一局点开过就不再下载 */
+/** 同一局点开过的先画上次的，同时再下载一次：AI 复盘、MVP 常常是后来才有的 */
 const cache = new Map<string, FinalInfo>()
 
 export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => void }) {
@@ -26,11 +26,10 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
   const [final, setFinal] = useState<FinalInfo | null>(() => cache.get(play.gameId) ?? null)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (cache.has(play.gameId)) return
     let alive = true
     fetchPlayDetail(play.gameId)
       .then((f) => { cache.set(play.gameId, f); if (alive) setFinal(f) })
-      .catch((e: Error) => { if (alive) setError(e.message) })
+      .catch((e: Error) => { if (alive && !cache.has(play.gameId)) setError(e.message) })
     return () => { alive = false }
   }, [play.gameId])
 

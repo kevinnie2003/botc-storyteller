@@ -38,3 +38,14 @@ describe('同步一项一项传', () => {
     expect(sent).toEqual(['a', 'b'])
   })
 })
+
+describe('一条记录只对一条消息', () => {
+  it('两晚选了同一个人，只记下了第一晚的：第二晚的要补记', () => {
+    const list = [msg({ id: '第一晚', kind: 'choose', picks: [3] }), msg({ id: '第二晚', kind: 'choose', picks: [3] })]
+    expect(loggedResponses([log(1, 'picked 4', { playerNumbers: [4] })], list, () => '选了 4号').map((m) => m.id)).toEqual(['第一晚'])
+  })
+  it('两句一样的私信，只记下了一句：另一句要补记', () => {
+    const ws = [{ id: 'a', seat: 0, kind: 'text', text: '好' }, { id: 'b', seat: 0, kind: 'text', text: '好' }] as Whisper[]
+    expect(loggedWhispers([log(1, '私信：好')], ws, (w) => `私信：${w.text}`)).toEqual(['a'])
+  })
+})

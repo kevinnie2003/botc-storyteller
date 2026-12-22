@@ -29,6 +29,7 @@ export default {
   '没有胜利方': 'No winner',
   '说书人关闭了房间': 'The Storyteller closed the room',
   '说书人把你移出了座位，请重新选座位': 'The Storyteller removed you from your seat. Please pick a seat again.',
+  '你在另一个页面离开了座位': 'You left your seat from another page.',
   '没有这个座位': 'That seat does not exist',
   '还没有设置 Google 登录': 'Google sign-in is not set up',
   'Google 登录没有成功，请再试一次': 'Google sign-in did not work. Please try again.',

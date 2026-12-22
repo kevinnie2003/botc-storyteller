@@ -58,7 +58,11 @@ async function finish(winner: Winner) {
   const data = makeSaveData()
   if (data.gameID !== 'demo') {
     saveLastGame(data)
-    await archiveSave(data)
+    // 没存上（设备空间满了）也要接着发结果、打开复盘，不然玩家那边一直不结束
+    try { await archiveSave(data) } catch (e) {
+      console.error('archive failed', e)
+      showToast({ id: `archive-failed-${Date.now()}`, title: t('这一局没有存进说书记录'), message: t('设备的存储空间可能满了。清理后再打开这一局，会重新存一次。') })
+    }
   }
   void sendFinal(null)
   setGame({ showEndReview: true })

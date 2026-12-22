@@ -8,7 +8,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, setAvatar, useAccount } from '../net/account'
 import { Avatar, AvatarPicker } from './avatars'
-import { syncNow, useSync } from '../game/cloudSync'
+import { syncNow, uploadOthers, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
 import { YearReviewEntry } from './YearReviewEntry'
 import type { Achievement } from './achievements'
@@ -231,15 +231,24 @@ ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
 }
 
 function SyncRow() {
-  const { syncing, lastSync, error, skipped } = useSync()
+  const { syncing, lastSync, error, skipped, held } = useSync()
   const time = lastSync ? new Date(lastSync).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''
   const hint = syncing ? t('正在同步…') : error ? t('同步失败：{error}', { error: t(error) }) : skipped ? skipped : lastSync ? t('{time} 已同步', { time }) : t('还没同步')
   return (
-    <STRow title={t('存档同步')} hint={hint}>
-      <div style={{ display: 'flex' }}>
-        <STChoice selected={false} disabled={syncing} onClick={() => { void syncNow() }}><span style={rounded(16, 800)}>{t('立即同步')}</span></STChoice>
-      </div>
-    </STRow>
+    <>
+      <STRow title={t('存档同步')} hint={hint}>
+        <div style={{ display: 'flex' }}>
+          <STChoice selected={false} disabled={syncing} onClick={() => { void syncNow() }}><span style={rounded(16, 800)}>{t('立即同步')}</span></STChoice>
+        </div>
+      </STRow>
+      {held ? (
+        <STRow title={t('另一个账号的对局')} hint={t('这台设备上有 {n} 局没有上传到这个账号', { n: held })}>
+          <div style={{ display: 'flex' }}>
+            <STChoice selected={false} disabled={syncing} onClick={() => uploadOthers()}><span style={rounded(16, 800)}>{t('上传到这个账号')}</span></STChoice>
+          </div>
+        </STRow>
+      ) : null}
+    </>
   )
 }
 

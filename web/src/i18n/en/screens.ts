@@ -157,6 +157,7 @@ export default {
   '其他夜晚': 'Other nights',
   '剧本传奇角色': 'Script Fabled',
   '角色能力': 'Character abilities',
+  '角色能力##顶栏': 'Abilities',
   '更多': 'More',
   '全部角色能力': 'All abilities',
   '相克规则': 'Jinxes',

@@ -74,6 +74,8 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
 
 /** OpenAI 转文字的模型（网页 online/recorder.ts 也用它）。gpt-4o-transcribe 这一代 2027-02-26 下线 */
 export const GPT_MODEL = 'gpt-transcribe'
+/** OpenAI 多久没回就算这次没成：不然一直等着，后面的录音全堵住 */
+const GPT_TIMEOUT_MS = 90_000
 
 /** badKey Key 不对，noMoney OpenAI 的余额用完了，quota 今天的免费额度用完了，format 这段录音它认不出来，other 别的（连不上、太忙），过一会儿再试 */
 export type TalkResult = { text: string } | { error: 'badKey' | 'noMoney' | 'quota' | 'format' | 'other' }
@@ -103,7 +105,7 @@ export async function gptTranscribe(env: Env, gpt: { key: string; languages: str
   for (const k of gpt.keywords) form.append('keywords[]', k)
   if (gpt.prompt) form.append('prompt', gpt.prompt)
   try {
-    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${gpt.key}` }, body: form })
+    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${gpt.key}` }, body: form, signal: AbortSignal.timeout(GPT_TIMEOUT_MS) })
     if (!res.ok) {
       const text = await res.text()
       console.error('talk gpt', res.status, text.slice(0, 300))
@@ -121,7 +123,13 @@ export async function gptTranscribe(env: Env, gpt: { key: string; languages: str
 export async function whisperTranscribe(env: Env, key: string, setup: { languages: string[]; keywords: string[] }, audio: string, type: string, seconds: number): Promise<TalkResult> {
   const sec = Math.ceil(Math.max(1, Math.min(MAX_SECONDS, seconds)))
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
-  if (await accounts.asrUse(key, sec, ASR_LIMITS) === null) return { error: 'quota' }
+  try {
+    if (await accounts.asrUse(key, sec, ASR_LIMITS) === null) return { error: 'quota' }
+  } catch (e) {
+    // 记额度的那边正在重启：当临时出错，过一会再试
+    console.error('asrUse', String(e))
+    return { error: 'other' }
+  }
   const lang = setup.languages[0] === 'en' ? 'en' : 'zh'
   try {
     if (env.ASR_FAKE && !type.includes('wav')) throw new Error('认不出格式')
@@ -133,7 +141,7 @@ export async function whisperTranscribe(env: Env, key: string, setup: { language
     }) as { text?: string }
     return { text: String(out.text ?? '').trim() }
   } catch (e) {
-    await accounts.asrUse(key, -sec, ASR_LIMITS)
+    try { await accounts.asrUse(key, -sec, ASR_LIMITS) } catch { /* 退不回去就算了 */ }
     console.error('talk whisper', String(e))
     // 不是 WAV 的（用 GPT 时录的，后来改成了免费的）多半是认不出格式
     return { error: type.includes('wav') ? 'other' : 'format' }

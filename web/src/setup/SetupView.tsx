@@ -1,8 +1,9 @@
 // 配版：盖住小镇的一整页，标题栏写现在是哪一步，右上角 AI 配版和 ✕（退出）。
 // 一打开是选牌页（PickCards），某一类可以让玩家盲选（BlindPick），牌数够了玩家开抽（DealCards）。
 // 手机和 iPad 是同一种排法，状态在 flowState.ts
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useOpened } from '../ui/useOpened'
+import { lazyPart } from '../ui/lazyPart'
 import { game, setGame, useGame } from '../game/store'
 import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { BlindPick } from './BlindPick'
@@ -10,8 +11,8 @@ import { DealCards } from './DealCards'
 import { fillSetupBag, startSetupFlow, teamNames, useSetupFlow, type SetupStep } from './flowState'
 import { PickCards } from './PickCards'
 import { t } from '../i18n'
-// AI 配版带着很长的提示词，用到才下载
-const AISetupSheet = lazy(() => import('../ai/AISetupSheet').then((m) => ({ default: m.AISetupSheet })))
+// AI 配版带着很长的提示词，不放进首屏
+const AISetupSheet = lazyPart(() => import('../ai/AISetupSheet').then((m) => m.AISetupSheet), { ahead: true })
 
 const titleOf = (step: SetupStep, team: number) =>
   step === 'blind' ? t('{team}盲选', { team: teamNames[team] }) : step === 'deal' ? t('玩家开抽') : t('说书人配版')
@@ -54,13 +55,13 @@ function Setup() {
           {!ready ? null : step === 'blind' ? <BlindPick team={team} /> : step === 'deal' ? <DealCards /> : <PickCards />}
         </div>
       </MobilePage>
-      {aiUsed ? <Suspense fallback={null}><AISetupSheet
+      {aiUsed ? <AISetupSheet
         open={aiOpen}
         onClose={() => setAIOpen(false)}
         playableCharacters={playableCharacters}
         playerCount={playerCount}
         onApply={(bag, notes) => { setAIOpen(false); fillSetupBag(bag, notes) }}
-      /></Suspense> : null}
+      /> : null}
     </>
   )
 }

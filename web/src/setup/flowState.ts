@@ -90,6 +90,8 @@ export function startSetupFlow() {
     extrasPicked: [],
     drawn: Array.from({ length: playerCount }, () => -1),
   })
+  // 上一次 AI 配版留下的待办是上一版的：不清掉，这次手动配完也会弹出来，还会写给 AI
+  setGame({ aiSetupNotes: '' })
 }
 
 /** 上一版配好以后留下的：座位标记、全局标记、恶魔伪装 */

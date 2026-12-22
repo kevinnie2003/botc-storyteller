@@ -3,7 +3,8 @@
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'
-import { isMarkerTarget, markedRoleName, namesOf, ROLES } from './roleNames'
+import { isMarkerTarget, isPseudoRole, markedRoleName, namesOf, ROLES } from './roleNames'
+import { saysSide, type Side } from './side'
 export { isMarkerTarget, isRoleName } from './roleNames'
 
 /** 这张牌是不是这个角色（只看牌，不看标记） */
@@ -14,6 +15,9 @@ export function cardIs(c: Character | undefined, name: string): boolean {
   return !!role && !!c.id && normalizeRoleId(c.id) === role[0]
 }
 
+/** 正在生效的标记：倒置（暂不生效）的不算阵营、不算真实身份（2026-12-22 用户定的） */
+export const inForce = (states: Reminder[] | undefined): Reminder[] => (states ?? []).filter((r) => !r.isReversed)
+
 /**
  * 这个座位“是不是”某个角色。两种记法都认：
  * - 座位上直接是这张牌
@@ -23,7 +27,7 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
   if (cardIs(c, name)) return true
   const names = namesOf(name)
   const lower = names.map((n) => n.toLowerCase())
-  return (states ?? []).some((r) => {
+  return inForce(states).some((r) => {
     const target = isMarkerTarget(r.effect)
     if (target && lower.includes(target.toLowerCase())) return true
     return names.includes(r.from) && names.some((n) => r.effect.includes(n))
@@ -37,10 +41,11 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
  */
 export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>, held?: Set<string>): string {
   const byLower = new Map([...roleNames].map((n) => [n.toLowerCase(), n]))
-  for (const r of states ?? []) {
+  for (const r of inForce(states)) {
     const m = markedRoleName(r.effect, r.from)
     const name = m ? byLower.get(m.name.toLowerCase()) : undefined
-    if (!name || name === c?.name) continue
+    // 魔典自带的“善良”“邪恶”“爪牙”“恶魔”也在角色列表里，不是角色
+    if (!name || name === c?.name || isPseudoRole(name)) continue
     if (m?.same && held?.has(name)) continue
     return name
   }
@@ -58,26 +63,16 @@ export function withTrueRoles(game: GameSaveData, roles?: { name: string; team?:
   let changed = false
   const seats = (game.playersAssignedCharacters ?? []).map((c, i) => {
     const r = roles?.[i]
-    const name = r?.name || trueRoleName(c, game.playersStates?.[i], names, held)
+    const name = (r?.name && !isPseudoRole(r.name) ? r.name : '') || trueRoleName(c, game.playersStates?.[i], names, held)
     if (!name || name === c.name) return c
     const real = all.find((x) => x.name === name)
     changed = true
-    return { ...c, name, team: r?.team || real?.team || c.team, imageURL: r?.icon || real?.imageURL || c.imageURL }
+    return { ...c, name, team: (r?.name === name && r.team) || real?.team || c.team, imageURL: (r?.name === name && r.icon) || real?.imageURL || c.imageURL }
   })
   return changed ? { ...game, playersAssignedCharacters: seats } : game
 }
 
-/**
- * 标记写的是不是“这个人现在是善良（邪恶）的”：整个标记就是这两个字，或者写着变过去了（转为邪恶、加入邪恶、变成善良阵营）。
- * 只是提到阵营的不算（2026-12-21）：罂粟种植者的“唤醒邪恶”、利维坦的“善良被处决”、混沌的“善良中毒”、半兽人的“当做邪恶”
- */
-const SIDE = {
-  善良: [/^(?:是|为)?善良(?:阵营|方|的|玩家)?$|(?:转|变|改|加入|融入|归入|投靠|成为)[^，。、（）()]{0,3}善良(?:阵营|方|的|玩家)?(?=$|[，。、（）()\s])/, /^(?:is |are )?good(?: player| team)?$|\b(?:turns?|turned|becomes?|became|now|joins?|joined)(?: to)?(?: the)? good\b/i], // i18n-ignore
-  邪恶: [/^(?:是|为)?邪恶(?:阵营|方|的|玩家)?$|(?:转|变|改|加入|融入|归入|投靠|成为)[^，。、（）()]{0,3}邪恶(?:阵营|方|的|玩家)?(?=$|[，。、（）()\s])/, /^(?:is |are )?evil(?: player| team)?$|\b(?:turns?|turned|becomes?|became|now|joins?|joined)(?: to)?(?: the)? evil\b/i], // i18n-ignore
-} // i18n-ignore 比较的是剧本里的字
-const NOT = /不会|不能|不再|无法|禁止|no more|\bnot\b|can.?t/i // i18n-ignore 同上
-const marked = (states: Reminder[] | undefined, word: keyof typeof SIDE) =>
-  (states ?? []).some((r) => !NOT.test(r.effect) && SIDE[word].some((re) => re.test(r.effect.trim())))
+const marked = (states: Reminder[] | undefined, word: Side) => inForce(states).some((r) => saysSide(r.effect, word))
 
 /**
  * 这个座位最后算不算邪恶：
@@ -90,7 +85,7 @@ export function isEvil(c: Character, states: Reminder[] = [], trueTeam?: string)
   // trueTeam：真实身份（trueRoleName）的类型，拿着镇民牌的双生花是爪牙
   const evilTeam = (team?: string) => team === 'minion' || team === 'demon'
   const evilCharacter = !secretlyGood && (evilTeam(c.team) || evilTeam(trueTeam) || seatIs(c, states, '提线木偶'))
-  return evilCharacter ? !marked(states, '善良') : marked(states, '邪恶')
+  return evilCharacter ? !marked(states, 'good') : marked(states, 'evil')
 }
 
 export interface FirstNightTable {
@@ -145,7 +140,7 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
   // 拿着爪牙牌的炼金术士（真拿着炼金术士牌的本来就是镇民，不用管）
   const alchemists = seats.filter((i) => is(i, '炼金术士') && players[i].team === 'minion')
   // 挂着“善良”的爪牙
-  const goodMinions = seats.filter((i) => players[i].team === 'minion' && !alchemists.includes(i) && marked(states[i], '善良'))
+  const goodMinions = seats.filter((i) => players[i].team === 'minion' && !alchemists.includes(i) && marked(states[i], 'good'))
   const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
   const minions = seats.filter((i) => (players[i].team === 'minion' || marionettes.includes(i)) && !alchemists.includes(i) && !goodMinions.includes(i))
   const awake = minions.filter((i) => !marionettes.includes(i))

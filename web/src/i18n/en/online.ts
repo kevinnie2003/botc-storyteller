@@ -619,4 +619,8 @@ export default {
   "录音先存着，过一会儿自动再试。": "The recordings are kept and will be tried again soon.",
   "有一段录音转不出来": "One recording couldn't be transcribed",
   "试了几次都不行，这一段没有文字。": "It failed several times, so this part has no text.",
+  '网络连接失败，房间没有关闭': 'No connection. The room was not closed.',
+  '这一局没有存进说书记录': 'This game was not saved to your records',
+  '设备的存储空间可能满了。清理后再打开这一局，会重新存一次。': 'Your device may be out of storage. Free up some space and open this game again to save it.',
+  '连上以后请再关一次。': 'Close it again once you are back online.',
 } satisfies Record<string, string>

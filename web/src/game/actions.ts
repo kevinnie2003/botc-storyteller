@@ -8,7 +8,7 @@ import { game, setGame, type GameState } from './store'
 import { makeLog } from './log'
 import { aliveLog, deathVotesAfterToggle, tagLog, type ReminderTarget } from './seatLogs'
 import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, randomDeal, restoreLastSeat } from './seats'
-import { registerUndo } from './undo'
+import { clearUndo, registerUndo } from './undo'
 import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
 import { cancelAIJob, clearAIJob } from '../ai/jobs'
@@ -185,19 +185,21 @@ export function randomAssign() {
   if (s.playerCount < 5) return
   const { seats, bluffs } = randomDeal(s.playableCharacters, s.playerCount)
   // 标记是上一套角色的，跟着清掉；AI 没应用的方案也不能再套上来
-  setGame({ playersAssignedCharacters: seats, notPresentedGoodCharacters: bluffs, playersStates: s.playersStates.map(() => []), globalStates: [] })
+  setGame({ playersAssignedCharacters: seats, notPresentedGoodCharacters: bluffs, playersStates: s.playersStates.map(() => []), globalStates: [], aiSetupNotes: '' })
   cancelAIJob('postDraw')
   clearAIJob('postDraw')
   // 已经配好的版会被换掉，点错了能撤销（中间加减过人就不退了）
   registerUndo(t('已随机分配角色'), () => {
     if (game().playersAssignedCharacters !== seats) return
-    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters, playersStates: s.playersStates, globalStates: s.globalStates })
+    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters, playersStates: s.playersStates, globalStates: s.globalStates, aiSetupNotes: s.aiSetupNotes })
   })
 }
 
 export function startGame() {
   const s = game()
   if (s.playersAssignedCharacters.length < 5) return
+  // “已随机分配角色 · 撤销”还亮着的话收掉：开始了再撤销，发好的角色就全空了
+  clearUndo()
   const logs = [...s.allLogs, ...openingLogs(s.playersAssignedCharacters, s.playersStates, s.notPresentedGoodCharacters)]
   setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false, startedAt: s.startedAt || Date.now() })
 }

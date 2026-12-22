@@ -280,12 +280,13 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'delete' && method === 'POST') {
-    forgetUser(user.id)
-    const r = await accounts.deleteUser(token)
-    if ('error' in r) return json(r, 400)
+    // 先删数据、最后删账号：中间哪一步出错了，账号还在，可以再点一次；反过来的话数据留在那里、再也没人能删
     await data.wipe()
     await libraryOf(env).removeUser(user.id)
     await communityOf(env).removeUser(user.id)
+    const r = await accounts.deleteUser(token)
+    if ('error' in r) return json(r, 400)
+    forgetUser(user.id)
     return json({ ok: true })
   }
   if (parts[1] === 'favorites' && parts.length === 2) {

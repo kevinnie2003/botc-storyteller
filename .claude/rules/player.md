@@ -13,4 +13,5 @@ paths:
 - 说书人开了倒计时，玩家页平时的等待页换成大字倒计时（`player/PlayerApp.tsx` 的 `BigCountdown`），最后 30 秒变红，到点写“时间到”；停在中途写“倒计时已暂停”，归零后换回平时的页面。
 - 玩家演示房间（2026-12-20 用户要的）：`/online/?tutorial` 进房间号 `DEMO`，`net/playerDemo.ts` 在本机模拟中转和说书人（不连网），`player/PlayerTour.tsx` 用和说书人教程同一个 `TourOverlay` 带着在真界面上走一遍：入座、收角色、入夜、选人、收信息、天亮、私信、笔记、第二天、结束投 MVP。打开时 `net/memoryStorage.ts` 把 localStorage 换成内存里的一份，演示不会动真的笔记、房间、设置；结束回 `/`。玩家页要圈的地方标 `data-tour`。
 - 第一次入座的说明（`player/pages.tsx` 的 `IntroSheet`）中间能滑、按钮固定在底下，矮屏幕也看得到“知道了”（2026-12-21）。计时的写法两边共用 `ui/clockText.ts`，不到一小时写 01:16。
+- 录私聊录到一半断线、重新入座的，自动停下（`talkRecorder.ts`），不会以为还在录；结算页的昵称用结束那一刻的，之后有人离座也不变（2026-12-22）。
 - 后台提前下载结算要用的文件失败了不出声、不刷新，用户自己点开时失败才刷新一次再试（`player/lazyParts.tsx`、`errorReport.ts` 的 `quietly`、`opened`，2026-12-21：以前网络抖一下整页就刷新，正在打的私信没了）。

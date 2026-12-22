@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
   // 版本号每次都要上网取（src/ui/UpdateBanner.tsx 拿它看有没有发新版本）
   if (url.pathname.endsWith('/version.json')) return
   if (req.mode === 'navigate') {
-    event.respondWith(pageNetworkFirst(req))
+    event.respondWith(pageNetworkFirst(event, req))
   } else {
     event.respondWith(shellCacheFirst(req))
   }
@@ -154,11 +154,24 @@ function usable(res, req) {
 
 // ---------- 页面本身 ----------
 
-async function pageNetworkFirst(req) {
+/**
+ * 新的页面先把它要的文件存齐了再换上：发了新版本、网又很差时，页面下来了文件没下来，换了就断网打不开了
+ * （旧版本的文件明明都还在，2026-12-22）
+ */
+async function storePage(cache, res) {
+  const files = [...(await res.clone().text()).matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map((m) => new URL(m[1], SCOPE))
+    .filter((u) => u.origin === self.location.origin && /\/assets\//.test(u.pathname))
+    .map((u) => u.href)
+  await Promise.all(files.map(async (u) => { if (!(await cache.match(u))) await cache.add(u) }))
+  await cache.put(INDEX_URL, res)
+}
+
+async function pageNetworkFirst(event, req) {
   const cache = await caches.open(SHELL_CACHE)
   try {
     const res = await withTimeout(fetch(req), 4000)
-    if (res.ok) cache.put(INDEX_URL, res.clone()).catch(() => {})
+    if (res.ok) event.waitUntil(storePage(cache, res.clone()).catch(() => {}))
     return res
   } catch {
     return (await cache.match(INDEX_URL)) || Response.error()

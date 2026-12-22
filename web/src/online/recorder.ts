@@ -16,6 +16,7 @@ import { accountToken } from '../net/account'
 import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
+import { uuid } from '../game/uuid'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
 import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
 import type { TalkSetup } from '../net/protocol'
@@ -224,13 +225,15 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
 async function toRoom(room: string, token: string, blob: Blob, seconds: number, phase: string, at: number, secret: number[] | null) {
   const file = useHost.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
   const audio = await blobToBase64(file)
+  // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
+  const id = uuid()
   for (let attempt = 0; attempt < 4; attempt++) {
     let status = 0, error = ''
     try {
       const res = await fetch(`${relayURL()}/rooms/${room}/talk`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
         // 开始录的那一刻是第几天：入夜、结束时手上那段是之后才传上去的
-        body: JSON.stringify({ audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at, ...(secret ? { private: true, with: secret } : {}) }),
+        body: JSON.stringify({ id, audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at, ...(secret ? { private: true, with: secret } : {}) }),
       })
       if (res.ok) return
       status = res.status
@@ -286,11 +289,17 @@ useGame.subscribe((s) => {
 
 /** 已经按这份房间信息说过“正在录” */
 let told: unknown = null
-// 房间里还写着在录（刷新了页面、上次没来得及告诉房间）：这台没在录就改回来
+/** 这次连上以后看过房间里写没写着在录 */
+let checked = false
+// 房间里还写着在录（刷新了页面、上次没来得及告诉房间）：这台没在录就改回来。每次连上只看一次：
+// 同一局开了两个页面、另一页真的在录时，两页一个说没录、一个说在录，会来回改个不停，玩家手机一直收
 useHost.subscribe((s) => {
-  if (s.status !== 'online' || !s.room) return
+  if (s.status !== 'online' || !s.room) { checked = false; return }
   const on = useRecorder.getState().on
-  if (s.room.recording && !on) setRoomRecording(false)
+  if (!checked) {
+    checked = true
+    if (s.room.recording && !on) setRoomRecording(false)
+  }
   // 先开始录、后开的房间：告诉房间，玩家手机上要一直写着“说书人正在录音”
   if (on && !s.room.recording && !s.room.ended && s.room !== told) { told = s.room; setRoomRecording(true) }
 })

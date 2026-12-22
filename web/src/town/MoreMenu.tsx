@@ -92,7 +92,10 @@ export function MoreMenu() {
       <div style={{
         position: 'fixed', zIndex: 1, right: compact ? 10 : 16, top: compact ? 'calc(env(safe-area-inset-top) + 58px)' : 104,
         width: compact ? 'min(280px, calc(100vw - 20px))' : 300, display: 'flex', flexDirection: 'column',
-        background: 'var(--paper)', color: 'var(--ink)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+        background: 'var(--paper)', color: 'var(--ink)', borderRadius: 16, boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+        // 横着拿手机时比屏幕高，能往下滑
+        maxHeight: compact ? 'calc(100dvh - env(safe-area-inset-top) - 58px - max(10px, env(safe-area-inset-bottom)))' : 'calc(100dvh - 120px)',
+        overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
         transformOrigin: 'top right', animation: 'st-submenu-in .2s ease-in-out',
       }}>
         <PlayerCount />

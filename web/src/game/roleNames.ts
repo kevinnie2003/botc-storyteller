@@ -148,6 +148,7 @@ export const ROLES: Record<string, [id: string, english: string]> = {
 const ALIASES: Record<string, string[]> = {
   炼金术士: ['炼金术师'], // i18n-ignore
   镜像双子: ['邪恶双子'], // i18n-ignore
+  交际花: ['流莺'], // i18n-ignore
 }
 
 /** 这个角色的各种叫法：中文名，加上英文名和别的译名 */
@@ -178,3 +179,7 @@ export function markedRoleName(effect: string, from?: string): { name: string; s
   const e = effect.trim()
   return e && from && e === from.trim() ? { name: e, same: true } : null
 }
+
+/** 魔典自带的“善良”“邪恶”“爪牙”“恶魔”（builtins.ts，来源也写自己）：是标记，不是角色 */
+export const PSEUDO = new Set(['善良', '邪恶', '爪牙', '恶魔', 'Good', 'Evil', 'Minion', 'Demon']) // i18n-ignore
+export const isPseudoRole = (name: string) => PSEUDO.has(name)

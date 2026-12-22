@@ -17,6 +17,7 @@ import { ExtraSetup } from '../panels/ExtraSetup'
 import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
 import { phaseLabel, phaseText } from '../game/phase'
+import { awakeSeat, tonight } from '../game/nightOrder'
 import { openWhisperList, useHost } from '../net/host'
 import { t } from '../i18n'
 
@@ -57,8 +58,8 @@ function savedSheetShare(): number {
 /** 底部可以拉起的流程面板：配版时是设置调整，夜里是唤醒顺序，白天是提名投票 */
 function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded: (v: boolean) => void }) {
   const gameState = useGame((s) => s.gameState)
-  const awake = useGame((s) => s.currentlyAwakePlayerIndex)
-  const awakeName = useGame((s) => (s.currentlyAwakePlayerIndex >= 0 ? s.playersAssignedCharacters[s.currentlyAwakePlayerIndex]?.name ?? '' : ''))
+  const awake = useGame((s) => (s.currentlyAwakePlayerIndex >= 0 ? awakeSeat(s.currentlyAwakePlayerIndex, s.playersAssignedCharacters[s.currentlyAwakePlayerIndex], tonight(s.allLogs).woken) : -666))
+  const awakeName = useGame((s) => (awake >= 0 ? s.playersAssignedCharacters[awake]?.name ?? '' : ''))
   const kind = gameState === 0 ? 'setup' : gameState === 1 || gameState === 3 ? 'order' : 'voting'
   const title = kind === 'setup' ? t('设置调整') : kind === 'order' ? t('夜晚顺序') : t('提名投票')
   // 收起来也看得到现在处决台上是谁

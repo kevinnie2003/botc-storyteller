@@ -74,7 +74,7 @@ function assignWithUndo(character: Character) {
 function askTravelerTeam(slot: number, name: string) {
   const states = game().playersStates[slot] ?? []
   const good = t(goodReminder.effect), evil = t(evilReminder.effect)
-  if (states.some((r) => r.effect === good || r.effect === evil)) return
+  if (states.some((r) => !r.isReversed && (r.effect === good || r.effect === evil))) return
   const tag = (r: typeof goodReminder) => () => addSeatReminder([slot], { ...r, from: t(r.from), effect: t(r.effect) })
   showAlert({
     title: t('{n}号 {name} 是哪个阵营？', { n: slot + 1, name }),

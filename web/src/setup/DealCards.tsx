@@ -2,7 +2,7 @@
 // 长按座位号可以提前给他定好角色（ReserveSheet），一张张抽太慢可以一键随机发完。
 // 抽到哪张、谁定了哪张的规则在 drawCards.ts
 import { useLayoutEffect, useMemo, useState } from 'react'
-import type { Character } from '../game/types'
+import { defaultCharacter, type Character } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
 import { useCompact } from '../ui/compact'
 import { usePress } from '../ui/gestures'
@@ -86,13 +86,20 @@ export function DealCards() {
   // 翻开的只有选中的座位抽到的那张（换座位时别人的都盖上）
   const faceUp = current === -1 ? -1 : choiceOf(current)
 
+  // 牌全抽完后还空着的座位（15 人以上只有 15 张牌）：重新配版时不留上一版的角色，旅行者照旧。没抽完时先不动
+  const clearRest = (drawn: number[], cards: Character[], after: Character[]) => {
+    if (drawn.filter((c) => c >= 0).length < cards.length) return after
+    return after.map((c, seat) => ((drawn[seat] ?? -1) >= 0 || c.team === 'traveler' ? c : defaultCharacter))
+  }
+
   const draw = (at: number) => {
     if (current === -1 || choiceOf(current) !== -1 || taken.has(at)) return
     const next = drawCard(deck, reserved, taken, current, at)
     setDeck(next.cards)
     setReserved(next.reserved)
-    setFlow({ drawn: choices.map((c, seat) => (seat === current ? at : c)) })
-    setGame({ playersAssignedCharacters: game().playersAssignedCharacters.map((c, seat) => (seat === current ? next.cards[at] : c)) })
+    const drawn = choices.map((c, seat) => (seat === current ? at : c))
+    setFlow({ drawn })
+    setGame({ playersAssignedCharacters: clearRest(drawn, next.cards, game().playersAssignedCharacters.map((c, seat) => (seat === current ? next.cards[at] : c))) })
   }
 
   // 还没抽的座位一次随机发好，直接回小镇。抽过的、提前定好的都不变
@@ -100,7 +107,7 @@ export function DealCards() {
     const next = dealRest(choices, deck.length, reserved, shuffled)
     setFlow({ drawn: next })
     setGame({
-      playersAssignedCharacters: game().playersAssignedCharacters.map((c, seat) => deck[next[seat] ?? -1] ?? c),
+      playersAssignedCharacters: clearRest(next, deck, game().playersAssignedCharacters.map((c, seat) => deck[next[seat] ?? -1] ?? c)),
       showSetup: false,
     })
   }

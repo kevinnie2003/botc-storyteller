@@ -1357,4 +1357,115 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     await host.waitFor('talkError', (m) => m.code === 'lost')
     await host.waitFor('talkQueue', (m) => m.n === 0)
   })
+
+  it('同一段录音传了两次（回音没送到，手机又传）：只转一次', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    const once = { audio, type: 'audio/wav', seconds: 7, id: 'chunk-0120' }
+    expect((await talk(code, hostToken, 'POST', once)).status).toBe(200)
+    await host.waitFor('talkDone')
+    const stub = env.ROOM.get(env.ROOM.idFromName(code))
+    await runInDurableObject(stub, async (o) => (o as unknown as { talkAt: Map<string, number> }).talkAt.clear())
+    expect((await talk(code, hostToken, 'POST', once)).status).toBe(200)
+    await host.settle()
+    await runInDurableObject(stub, async (_o, state) => {
+      expect(await state.storage.get('talkText')).toHaveLength(1)
+      expect((await state.storage.get<string[]>('talkIndex')) ?? []).toHaveLength(0)
+    })
+  })
+
+  it('正在转的那一轮断了（中转重启）：到点自己接着转，不用等说书人连上来', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    const stub = env.ROOM.get(env.ROOM.idFromName(code))
+    await runInDurableObject(stub, async (o) => { (o as unknown as { kickTalk: () => void }).kickTalk = () => {} })
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 9 })).status).toBe(200)
+    await runInDurableObject(stub, async (o, state) => {
+      expect(await state.storage.getAlarm()).toBeLessThan(Date.now() + 5 * 60_000)
+      delete (o as { kickTalk?: unknown }).kickTalk
+      ;(o as unknown as { data: { talkRetryAt?: number } }).data.talkRetryAt = 1
+      await (o as unknown as { alarm(): Promise<void> }).alarm()
+    })
+    expect((await host.waitFor('talkDone')).lines[0].text).toBe('转好了 9 秒')
+  })
+
+  it('结束以后才坐下的：也收到录音转的文字', async () => {
+    const { code, hostToken, host } = await openRoom(2, 1)
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 6 })).status).toBe(200)
+    await host.waitFor('talkDone')
+    await endGame(code, hostToken, 2)
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 1, name: '回来的' })
+    expect((await p.waitFor('talk', (m) => m.lines.length > 0)).lines[0].text).toBe('转好了 6 秒')
+  })
+})
+
+describe('2026-12-22 检查出来的', () => {
+  it('入夜时没看的文字信息不收回，没选的人照样收回', async () => {
+    const { host, players } = await openRoom(1)
+    host.send({ type: 'phase', phase: '第1天', night: false })
+    send(host, [{ id: 't1', seat: 0, kind: 'text', text: '好的' }, { id: 'c1', seat: 0, kind: 'choose', text: '', count: 1 }])
+    await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'c1'))
+    host.send({ type: 'phase', phase: '第2夜', night: true })
+    const inbox = await players[0].waitFor('inbox', (m) => !!m.messages.find((x) => x.id === 'c1')?.cancelled)
+    expect(inbox.messages.find((x) => x.id === 't1')!.cancelled).toBeUndefined()
+    expect(inbox.messages.find((x) => x.id === 't1')!.readAt).toBeUndefined()
+  })
+
+  it('同一个人开着两个标签页：在一页离开座位，另一页也离开，收不到后来那个人的角色', async () => {
+    const { code, host, players } = await openRoom(2)
+    const { seatToken } = players[0].log.find((m) => m.type === 'seated') as { seatToken: string }
+    const tab = await connect(code)
+    tab.send({ type: 'hello', seatToken })
+    await tab.waitFor('inbox')
+    players[0].send({ type: 'leave' })
+    expect((await tab.waitFor('kicked')).reason).toBe('left')
+    const next = await connect(code)
+    next.send({ type: 'hello' })
+    next.send({ type: 'claim', seat: 0, name: '后来的' })
+    await next.waitFor('seated')
+    // 旧标签页再点一次“离开”，不能把后来的人请走
+    tab.send({ type: 'leave' })
+    send(host, [{ id: 'r1', seat: 0, kind: 'role', text: '', role: { name: '小恶魔', ability: '', imageURL: '', team: 'demon' } }])
+    await next.waitFor('inbox', (m) => m.messages.some((x) => x.id === 'r1'))
+    await tab.settle()
+    expect(tab.log.some((m) => m.type === 'inbox' && m.messages.some((x) => x.id === 'r1'))).toBe(false)
+    expect(host.room()!.seats[0]).toMatchObject({ taken: true, name: '后来的' })
+  })
+
+  it('换座位也一样：另一页变回没入座', async () => {
+    const { code, players } = await openRoom(3, 1)
+    const { seatToken } = players[0].log.find((m) => m.type === 'seated') as { seatToken: string }
+    const tab = await connect(code)
+    tab.send({ type: 'hello', seatToken })
+    await tab.waitFor('inbox')
+    players[0].send({ type: 'claim', seat: 2, name: '玩家1' })
+    expect((await tab.waitFor('kicked')).reason).toBe('left')
+  })
+
+  it('接着玩又结束了一次：上一次的 MVP 票不带过来，大家重新投', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    const end = (endId: string) => exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'good', results: [true, true], recap: null, game: { gameID: 'again' }, roles: [], endId }),
+    })
+    await end('one')
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1)
+    await end('two')
+    const r = await host.waitFor('room', (m) => !!m.room.ended && !m.room.ended.mvp?.voted, host.log.length)
+    expect(r.room.ended?.mvp?.winners).toBeUndefined()
+    players[0].send({ type: 'mvpVote', seat: 0 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1, host.log.length)
+  })
+
+  it('结束后有人自己离开座位：他那份成就还在；被移出的不留', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    for (const p of players) p.send({ type: 'achievements', list: [{ id: 'games', level: 0, change: 'new' }] })
+    await host.waitFor('room', (m) => !!m.room.ended?.achievements?.[0] && !!m.room.ended.achievements[1])
+    players[0].send({ type: 'leave' })
+    expect((await host.waitFor('room', (m) => !m.room.seats[0].taken, host.log.length)).room.ended?.achievements?.[0]).toHaveLength(1)
+    host.send({ type: 'kick', seat: 1 })
+    expect((await host.waitFor('room', (m) => !m.room.seats[1].taken, host.log.length)).room.ended?.achievements?.[1]).toBeNull()
+  })
 })

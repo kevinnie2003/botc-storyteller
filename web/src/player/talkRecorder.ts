@@ -8,6 +8,7 @@ import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
 import { setTalking, uploadTalk, usePlayer } from '../net/player'
 import type { RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
+import { uuid } from '../game/uuid'
 import { t } from '../i18n'
 
 interface TalkState {
@@ -67,8 +68,10 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
     // 用免费额度转（说书人没给 GPT Key）：Cloudflare 的 Whisper 只认得 WAV
     const file = usePlayer.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
     const audio = await blobToBase64(file)
+    // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
+    const id = uuid()
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, withSeats)
+      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, withSeats, id)
       if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
       if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
@@ -85,12 +88,13 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
   }
 }
 
-// 入夜、游戏结束、说书人关掉、离开座位：自动停。重新连上时告诉中转这台没在录（刷新了页面、上次没来得及说）
-let lastStatus = ''
+// 入夜、游戏结束、说书人关掉、离开座位：自动停。每次连上、坐回座位后告诉中转这台没在录（刷新了页面、上次没来得及说）。
+// 刚连上时座位和房间信息还没到，要等都到了再说，不然说书人那边一直写着“正在录”
+let ready = false
 usePlayer.subscribe((s) => {
   if (useTalk.getState().on && (s.seat < 0 || !talkAllowed(s.room))) stopTalk()
-  if (s.status !== lastStatus) {
-    lastStatus = s.status
-    if (s.status === 'online' && s.seat >= 0 && s.room?.privateTalk && !useTalk.getState().on) setTalking(false)
-  }
+  const now = s.status === 'online' && s.seat >= 0 && !!s.room?.privateTalk
+  if (now === ready) return
+  ready = now
+  if (now && !useTalk.getState().on) setTalking(false)
 })

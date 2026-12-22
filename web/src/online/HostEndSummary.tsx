@@ -2,7 +2,7 @@
 // 可以存成一张图分享。放在结束游戏后的复盘页里（ai/ReviewView 的 summary）。成就统计和画图的代码用到时才加载。
 // 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）。
 // 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不算站长自己的说书人成就
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, RoomInfo, Winner } from '../net/protocol'
@@ -17,14 +17,15 @@ import { ImagePreview } from '../account/ShareStats'
 import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
+import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
 import { gameEndedAt, gameStartedAt, saveGame } from '../game/persistence'
 import { clockText, dayText, lengthParts, sameDay } from './gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 
-const AchievementStats = lazy(() => import('../account/EndStats').then((m) => ({ default: m.AchievementStats })))
-const HostEndAchievements = lazy(() => import('../account/StatsView').then((m) => ({ default: m.HostEndAchievements })))
+const AchievementStats = lazyPart(() => import('../account/EndStats').then((m) => m.AchievementStats), { ahead: true })
+const HostEndAchievements = lazyPart(() => import('../account/StatsView').then((m) => m.HostEndAchievements), { ahead: true })
 
 export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { room: RoomInfo | null } }) {
   const hostEnded = useHost((s) => (s.status !== 'off' ? s.room?.ended : undefined))
@@ -99,10 +100,10 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
       {rating ? <RatingCard rating={rating} closed={!!owner || !ended || !!ended.ratingClosed} /> : null}
-      {hostedNow && !owner ? <Suspense fallback={null}><HostEndAchievements game={hostedNow} /></Suspense> : null}
+      {hostedNow && !owner ? <HostEndAchievements game={hostedNow} /> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
-        <Suspense fallback={null}><AchievementStats lists={lists} names={names} /></Suspense>
+        <AchievementStats lists={lists} names={names} />
       ) : null}
       <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
         {image ? <ImagePreview image={image} name={t('{name}结算.png', { name: game.playName || t('说书人') })} title={t('结算图')} shareTitle={t('结算')} onClose={() => setImage(null)} /> : null}
