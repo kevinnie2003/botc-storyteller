@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demonInfo, minionInfo } from './builtins'
-import { loadGameData } from './loadScript'
+import { loadGameData, loricAsFabled } from './loadScript'
 import { nightOrder } from './nightOrder'
 
 const role = (name: string, team: string, firstNight = 0, more: object = {}) => ({ id: name, name, team, ability: '能力', firstNight, otherNight: 0, ...more })
@@ -11,6 +11,26 @@ describe('读剧本', () => {
     const s = loadGameData([role('洗衣妇', 'townsfolk'), role('自制旅行者', 'traveller')])
     expect(s.travelers.map((c) => c.name)).toEqual(['自制旅行者'])
     expect(s.travelers[0].team).toBe('traveler')
+  })
+
+  it('奇遇角色（loric）和传奇角色列在一起，不发给玩家，带的标记还在', () => {
+    const s = loadGameData([role('洗衣妇', 'townsfolk'), role('哨兵', 'fabled'), role('忘川', 'loric', 0, { reminders: ['忘却'] })])
+    expect(s.fabled.map((c) => [c.name, c.team])).toEqual([['哨兵', 'fabled'], ['忘川', 'fabled']])
+    expect(s.playableCharacters.some((c) => c.name === '忘川')).toBe(false)
+    expect(s.characters.filter((c) => c.name === '忘川').map((c) => c.team)).toEqual(['fabled'])
+    expect(s.allReminders.some((r) => r.from === '忘川' && r.effect === '忘却' && r.team === 5)).toBe(true)
+  })
+
+  it('以前存下来的局里的奇遇角色，打开时归到传奇角色；没有的原样不动', () => {
+    const now = loadGameData([role('洗衣妇', 'townsfolk'), role('哨兵', 'fabled'), role('忘川', 'loric')])
+    const [sentinel, loric] = now.fabled
+    const saved = { ...loric, team: 'loric' }
+    const old = { characters: now.characters.map((c) => (c.name === '忘川' ? saved : c)), playableCharacters: [...now.playableCharacters, saved], fabled: [sentinel] }
+    const out = loricAsFabled(old)
+    expect(out.fabled).toEqual(now.fabled)
+    expect(out.playableCharacters).toEqual(now.playableCharacters)
+    expect(out.characters).toEqual(now.characters)
+    expect(loricAsFabled(now).fabled).toBe(now.fabled)
   })
 
   it('相克规则不当成角色，带的标记还在；写了夜晚顺序的留在夜晚顺序里', () => {

@@ -77,6 +77,19 @@ export function withNewFabled(characters: Character[], allReminders: Reminder[])
   }
 }
 
+/** 打开以前的存档时，把奇遇角色（loric）归到传奇角色：以前读剧本时把它们放在了发给玩家的角色里，哪里都不显示 */
+export function loricAsFabled(d: { characters: Character[]; playableCharacters: Character[]; fabled: Character[] }): { characters: Character[]; playableCharacters: Character[]; fabled: Character[] } {
+  const { characters, playableCharacters, fabled } = d
+  const isLoric = (c: Character) => c.team === 'loric'
+  if (![...characters, ...playableCharacters].some(isLoric)) return { characters, playableCharacters, fabled }
+  const asFabled = (c: Character): Character => (isLoric(c) ? { ...c, team: 'fabled' } : c)
+  return {
+    characters: characters.map(asFabled),
+    playableCharacters: playableCharacters.filter((c) => !isLoric(c)),
+    fabled: [...fabled, ...playableCharacters.filter(isLoric).map(asFabled)],
+  }
+}
+
 /** 夜晚顺序里的“所有爪牙”“恶魔”两行按现在的界面语言写。读剧本、读存档都要：builtins 里写的是中文 */
 export function translateInfoRows() {
   minionInfo.characterName = t('所有爪牙')
@@ -116,8 +129,8 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string =>
 
 /** 剧本里一个角色读成 Character；缺阵营、名字、能力的给出原因 */
 function readCharacter(item: Record<string, unknown>, id: string): Character | string {
-  // 旅行者有 traveler、traveller 两种拼法
-  const team = item.team === 'traveller' ? 'traveler' : item.team
+  // 旅行者有 traveler、traveller 两种拼法；奇遇角色（loric）和传奇角色一样，只有说书人用
+  const team = item.team === 'traveller' ? 'traveler' : item.team === 'loric' ? 'fabled' : item.team
   if (typeof team !== 'string') return t('角色 {id} 没写阵营（team）', { id })
   if (typeof item.name !== 'string') return t('角色 {id} 没写名字（name）', { id })
   if (typeof item.ability !== 'string') return t('角色 {id} 没写能力（ability）', { id })
