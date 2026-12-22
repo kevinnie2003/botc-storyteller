@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, cleanTranscript, similarity, transcriptChunks, transcriptForAI } from './transcript'
+import { addLine, cleanTranscript, similarity, transcriptChunks, type TranscriptLine } from './transcript'
+
+const transcriptForAI = (lines?: TranscriptLine[]) => transcriptChunks(lines, Infinity)[0] ?? ''
 
 describe('公聊转写整理', () => {
   it('扔掉 Whisper 编出来的视频结尾话', () => {
@@ -46,5 +48,14 @@ describe('公聊转写整理', () => {
     expect(addLine(lines, { ...a, private: { seat: 5, name: '小红' } })).toHaveLength(2)
     expect(addLine(lines, { ...a, at: at + 120_000 })).toHaveLength(2)
     expect(addLine(lines, { at, phase: '第1天', text: a.text })).toHaveLength(2)
+  })
+  it('录的人选了和几号聊：合并时把两边的人凑齐，给 AI 的文字写上', () => {
+    const at = new Date(2026, 0, 20, 20, 1).getTime()
+    const a = { at, phase: '第1天', text: '我是厨师，第一晚得到了1', private: { seat: 3, name: '小明', with: [5, 0] } }
+    const b = { at: at + 5000, phase: '第1天', text: '我是厨师，第一晚得到了1，你呢', private: { seat: 5, name: '小红' } }
+    const lines = addLine(addLine([], a), b)
+    expect(lines).toEqual([{ ...b, private: { ...b.private, with: [0, 3] } }])
+    expect(transcriptForAI(lines)).toContain('（私聊，6号小红的手机录的，和1号、4号聊）')
+    expect(transcriptForAI([{ ...b }])).toContain('（私聊，6号小红的手机录的）')
   })
 })

@@ -9,6 +9,8 @@ import { setupPWA } from './pwa'
 import { t } from './i18n'
 // 玩家录的私聊取来转、公聊文字发给旁观的人（开着房间时才动）
 import './online/talkSync'
+// 群聊的文字存进这一局（只给说书人和 AI 复盘看）
+import './online/groupKeep'
 
 document.title = t('三叉戟魔典·血染钟楼')
 

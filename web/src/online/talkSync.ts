@@ -1,4 +1,4 @@
-// 说书人这台和房间里的录音转文字（2026-12-21 统一的）：说书人录的公聊（recorder.ts）和玩家录的私聊（player/talkRecorder.ts）都传到房间，
+// 说书人这台和房间里的录音转文字（2026-12-21 统一的）：说书人录的公聊、私聊（recorder.ts）和玩家录的私聊（player/talkRecorder.ts）都传到房间，
 // 由中转统一转（说书人关了网页也照样转）：有说书人的 GPT Key 用 GPT，没有用免费额度。这里做三件事：
 // 1. 把转文字设置交给中转（连上房间、改了 AI 设置时；recorder.ts 的 talkSetup：选了 GPT 才带 Key，还有语言、这局的角色名）。
 // 2. 中转转好的发回来（talkDone）就记进这一局的 transcript（私聊的标着是几号的手机录的），再告诉中转收下了（ackTalk）。
@@ -53,7 +53,7 @@ function takeInbox() {
       // 中转重发的（上次收下没送到）不重复记
       if (!text || tr.some((x) => x.at === l.at && x.text === text && x.private?.seat === l.private?.seat)) continue
       tr = addLine(tr, { at: l.at, phase: l.phase, text, ...(l.private ? { private: l.private } : {}) })
-      if (!l.private) mine++
+      if (!l.private || l.private.seat < 0) mine++
     }
     return { transcript: tr }
   })

@@ -439,15 +439,15 @@ export function setTalking(on: boolean): boolean {
 
 /**
  * 传一段私聊录音给中转，等说书人取走去转（player/talkRecorder.ts）。
- * phase、at 是开始录的那一刻（入夜、结束时手上那段算白天的）。成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
+ * phase、at 是开始录的那一刻（入夜、结束时手上那段算白天的），withSeats 是和几号私聊（可以空着）。成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
  */
-export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number): Promise<{ error: string; status: number }> {
+export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number, withSeats: number[]): Promise<{ error: string; status: number }> {
   const code = usePlayer.getState().code
   if (!code || !seatToken || isPlayerDemo()) return { error: '你没有坐在这个房间里', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
   try {
     const res = await fetch(`${relayURL()}/rooms/${code}/talk`, {
       method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audio, type, seconds, phase, ago: Date.now() - at }), signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ audio, type, seconds, phase, ago: Date.now() - at, ...(withSeats.length ? { with: withSeats } : {}) }), signal: AbortSignal.timeout(60_000),
     })
     if (res.ok) return { error: '', status: 200 }
     const body = await res.json().catch(() => null) as { error?: string } | null

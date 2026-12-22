@@ -14,6 +14,7 @@ import { liveFrames } from './live'
 import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './choose'
 import { nightOrder } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
+import { withoutGroups } from '../game/groupChat'
 import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
@@ -898,6 +899,8 @@ export type FinalSent = 'ok' | 'none' | 'refused' | 'failed'
 export async function uploadFinal(final: FinalInfo): Promise<FinalSent> {
   const saved = readSaved()
   if (!saved || saved.gameID !== game().gameID) return 'none'
+  // 群聊只有说书人和他的 AI 能看，不发给玩家
+  final = { ...final, game: withoutGroups(final.game) }
   // 嵌着的小图也带上（战绩里点开、复盘长图要画）；加起来太长就都不带
   const text = encodeForRelay(final, true)
   try {

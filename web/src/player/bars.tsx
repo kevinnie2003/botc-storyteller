@@ -8,7 +8,9 @@ import { SFIcon } from '../ui/SFIcon'
 import { clockText } from '../ui/clockText'
 import { useAccount, accountAvailable } from '../net/account'
 import { AccountView } from './lazyParts'
-import { startTalk, stopTalk, talkAllowed, useTalk } from './talkRecorder'
+import { talkWhoAll } from '../game/talkWho'
+import { SeatPick } from './SeatPick'
+import { setTalkWith, startTalk, stopTalk, talkAllowed, useTalk } from './talkRecorder'
 import { showAlert } from '../ui/Alert'
 
 /** 开通知：说书人找你时，就算切到别的 app 也会弹提醒 */
@@ -128,21 +130,32 @@ export function PushSettings() {
  * 说书人为下一局开了新房间（2026-12-12 删掉沿用房间后加的）：顶上一条，点“进入”离开这里的座位、进新房间。
  * 没登录、看不到好友房间的人也能直接过去
  */
-/** 说书人正在录公聊转文字：一直写着（加州录音要所有人知道，2026-12-20） */
+/** 说书人正在录音转文字：一直写着（加州录音要所有人知道，2026-12-20） */
 export function RecordingNotice() {
   const on = usePlayer((s) => !!s.room?.recording)
   if (!on) return null
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 12, background: 'color-mix(in srgb, #d23a3a 12%, var(--paper))', color: '#d23a3a', flexShrink: 0, ...rounded(14, 800) }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d23a3a', flexShrink: 0 }} />
-      {t('说书人正在录音，公聊会转成文字，结束后大家能看')}
+      {t('说书人正在录音，会转成文字，结束后大家能看')}
     </div>
+  )
+}
+/** 选和几号私聊：开始录之前、录着时点红条都能选。note 是录之前要看的说明 */
+function TalkWith({ note }: { note?: string }) {
+  const picked = useTalk((s) => s.with)
+  return (
+    <>
+      <div style={{ ...rounded(16, 700), marginTop: 2 }}>{note ? t('和谁私聊？可以多选，不选也能录') : t('可以多选，中途有人来了、走了随时改')}</div>
+      <SeatPick picked={picked} onChange={setTalkWith} min={68} storyteller />
+      {note ? <div style={{ ...rounded(14), lineHeight: 1.45, color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'pre-wrap', marginTop: 4 }}>{note}</div> : null}
+    </>
   )
 }
 /** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，写录了多久，带“停止” */
 export function TalkBar() {
   const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
-  const { on, since, sent, busy } = useTalk()
+  const { on, since, sent, busy, with: withSeats } = useTalk()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
@@ -152,11 +165,14 @@ export function TalkBar() {
   if (!on && !allowed) return null
   const RED = '#d23a3a'
   if (!on) {
-    const ask = () => showAlert({
-      title: t('录私聊？'),
-      message: t('私聊会录下来转成文字：说书人和旁观的人马上看得到，游戏结束后玩家在复盘里看，AI 复盘也会参考。游戏中别的玩家看不到。录音转完就删掉。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。'),
-      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
-    })
+    const ask = () => {
+      setTalkWith([])
+      showAlert({
+        title: t('录私聊'),
+        content: <TalkWith note={t('私聊会录下来转成文字：说书人和旁观的人马上看得到，游戏结束后玩家在复盘里看，AI 复盘也会参考。游戏中别的玩家看不到。录音转完就删掉。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。')} />,
+        buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
+      })
+    }
     return (
       <button onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
         <SFIcon name="mic" size={15} />{t('录私聊')}
@@ -167,10 +183,14 @@ export function TalkBar() {
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 12px', borderRadius: 12, background: `color-mix(in srgb, ${RED} 12%, var(--paper))`, flexShrink: 0 }}>
       <span className="rec-dot" style={{ width: 9, height: 9, borderRadius: '50%', background: RED, flexShrink: 0 }} />
-      <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+      <button onClick={() => showAlert({ title: t('和谁私聊'), content: <TalkWith /> })} style={{ flex: 1, minWidth: 0, lineHeight: 1.25, textAlign: 'left', color: 'var(--ink)' }}>
         <div style={{ ...rounded(14, 800), color: RED }}>{t('正在录私聊')} {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</div>
-        <div style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{busy ? t('正在上传') : t('已传 {n} 段', { n: sent })}</div>
-      </div>
+        <div style={{ ...rounded(13, 700), display: 'flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{withSeats.length ? t('和 {who}', { who: talkWhoAll(withSeats) }) : t('选和谁私聊')}</span>
+          <SFIcon name="pencil" size={12} />
+          <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', marginLeft: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>{busy ? t('正在上传') : t('已传 {n} 段', { n: sent })}</span>
+        </div>
+      </button>
       <button onClick={stopTalk} style={{ ...rounded(14, 800), height: 32, padding: '0 14px', borderRadius: 16, background: 'var(--panel2)', color: RED }}>{t('停止')}</button>
     </div>
   )

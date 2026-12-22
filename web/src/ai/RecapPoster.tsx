@@ -1,4 +1,4 @@
-// AI 复盘的一图流：结构化的复盘内容画成一张 900 宽的长图，可以保存和分享
+// AI 复盘画成一张长图，可以保存和分享。按夜晚、白天讲的新复盘在 RecapStory.tsx，这里的 OldPoster 画 2026-12-21 以前存下的（900 宽，不要改版）
 // 导出的图片永远是浅色，不跟深色模式：海报根节点上把颜色变量都定死成浅色的值
 import { iconDataURL } from '../ui/iconData'
 import { createRoot } from 'react-dom/client'
@@ -7,83 +7,9 @@ import type { GameSaveData } from '../game/types'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
-
-export interface RecapTurningPoint { when: string; text: string }
-export interface RecapKeyInfo { player: string; info: string; effect: string; inferred: boolean }
-
-export interface RecapData {
-  winner: string
-  headline: string
-  turningPoints: RecapTurningPoint[]
-  evil: string
-  good: string
-  /** 旧版只有一个本局最佳 */
-  mvpPlayer: string
-  mvpReason: string
-  mvpWinPlayer: string
-  mvpWinReason: string
-  mvpLosePlayer: string
-  mvpLoseReason: string
-  keyInfo: RecapKeyInfo[]
-}
-
-const s = (v: unknown) => (typeof v === 'string' ? v : '')
-const obj = (v: unknown): Record<string, unknown> | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
-
-export function emptyRecap(): RecapData {
-  return {
-    winner: '', headline: '', turningPoints: [], evil: '', good: '', mvpPlayer: '', mvpReason: '',
-    mvpWinPlayer: '', mvpWinReason: '', mvpLosePlayer: '', mvpLoseReason: '', keyInfo: [],
-  }
-}
-
-/** 读存好的复盘：旧版没有 keyInfo 等字段，缺的按空值读 */
-export function normalizeRecap(v: unknown): RecapData | null {
-  const o = obj(v)
-  if (!o) return null
-  const r = emptyRecap()
-  for (const k of Object.keys(r) as (keyof RecapData)[]) {
-    if (k === 'turningPoints' || k === 'keyInfo') continue
-    ;(r as unknown as Record<string, string>)[k] = s(o[k])
-  }
-  r.turningPoints = Array.isArray(o.turningPoints)
-    ? o.turningPoints.map(obj).filter((x): x is Record<string, unknown> => x !== null).map((x) => ({ when: s(x.when), text: s(x.text) }))
-    : []
-  r.keyInfo = Array.isArray(o.keyInfo)
-    ? o.keyInfo.map(obj).filter((x): x is Record<string, unknown> => x !== null)
-      .map((x) => ({ player: s(x.player), info: s(x.info), effect: s(x.effect), inferred: x.inferred === true }))
-    : []
-  return r
-}
-
-/** 模型返回的 JSON → 复盘内容 */
-export function recapFrom(object: Record<string, unknown>): RecapData {
-  const r = emptyRecap()
-  r.winner = s(object.winner)
-  r.headline = s(object.headline)
-  r.turningPoints = (Array.isArray(object.turning_points) ? object.turning_points : []).flatMap((item) => {
-    const d = obj(item)
-    if (!d || typeof d.text !== 'string') return []
-    return [{ when: s(d.when), text: d.text }]
-  })
-  r.evil = s(object.evil)
-  r.good = s(object.good)
-  const mvp = obj(object.mvp)
-  if (mvp) { r.mvpPlayer = s(mvp.player); r.mvpReason = s(mvp.reason) }
-  const win = obj(object.mvp_win)
-  if (win) { r.mvpWinPlayer = s(win.player); r.mvpWinReason = s(win.reason) }
-  const lose = obj(object.mvp_lose)
-  if (lose) { r.mvpLosePlayer = s(lose.player); r.mvpLoseReason = s(lose.reason) }
-  r.keyInfo = (Array.isArray(object.key_info) ? object.key_info : []).flatMap((item) => {
-    const d = obj(item)
-    if (!d || typeof d.info !== 'string') return []
-    const inferred = typeof d.inferred === 'boolean'
-      ? d.inferred
-      : typeof d.inferred === 'string' ? (d.inferred === 'true' || d.inferred.includes('推') || /infer/i.test(d.inferred)) : true // i18n-ignore 认模型写的“推测”
-    return [{ player: s(d.player), info: d.info, effect: s(d.effect), inferred }]
-  })
-  return r
-}
+import { isStory, recapWinnerIsGood, type RecapData } from './recapData'
+import { recapIconURLs } from './recapSeats'
+import { RecapStory, STORY_WIDTH } from './RecapStory'
 
 // MARK: 海报
 
@@ -154,21 +80,11 @@ function nameSize(name: string, columns: number): number {
 
 const text = (size: number, weight: number | string = 400): React.CSSProperties => ({ ...rounded(size, weight), whiteSpace: 'pre-wrap', wordBreak: 'break-word' })
 
-/**
- * 复盘里的胜利方是善良吗（null 是没定）。提示词要模型填“善良/邪恶/未知”，说书人判定的也存成中文；
- * 英文界面时模型可能写成 Good / Evil，两种都认
- */
-export function recapWinnerIsGood(winner: string): boolean | null {
-  if (winner.includes('善') || /good/i.test(winner)) return true // i18n-ignore 认存下的中文值
-  if (winner.includes('邪') || winner.includes('恶') || /evil/i.test(winner)) return false // i18n-ignore 认存下的中文值
-  return null
-}
-
 /** 关键转折的时间是不是夜里（“第2夜”或 "Night 2"） */
 const isNightLabel = (when: string) => when.includes('夜') || /night/i.test(when) // i18n-ignore 认模型写的中文时间
 
 /** names：联机时各座位的昵称（结束游戏那一刻坐着的人），画在角色名下面；不开房间的局没有 */
-export function RecapPoster({ game, recap, icons, names }: { game: GameSaveData; recap: RecapData; icons: Record<string, string | null>; names?: string[] }) {
+function OldPoster({ game, recap, icons, names }: { game: GameSaveData; recap: RecapData; icons: Record<string, string | null>; names?: string[] }) {
   const winnerIsGood = recapWinnerIsGood(recap.winner)
   const dayCount = game.allLogs.filter((l) => l.type === 10).length
   const seats = game.playersAssignedCharacters
@@ -336,22 +252,30 @@ function imageAsDataURL(url: string): Promise<string | null> {
   })
 }
 
-/** 把海报画成 PNG（2 倍） */
+/**
+ * 画多大：平时 2 倍。新复盘是很长的一张，iPhone 的画布最多 1677 万像素（4096×4096）、一边最多 16384，
+ * 超了会画出空白，所以长的按这个上限缩小
+ */
+export const posterRatio = (width: number, height: number) => Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16_000 / height)
+
+/** 把海报画成 PNG */
 export async function renderRecapPoster(game: GameSaveData, recap: RecapData, names?: string[]): Promise<Blob | null> {
   const host = document.createElement('div')
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;pointer-events:none;'
+  const width = isStory(recap) ? STORY_WIDTH : 900
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;pointer-events:none;`
   document.body.appendChild(host)
   const root = createRoot(host)
   try {
-    const urls = [...new Set(game.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
+    const urls = recapIconURLs(game)
     // 不用 flushSync：玩家页是在 useEffect 里调用的，那时 React 不让同步渲染，会画出空白。渲染完等节点出来再截
-    root.render(<RecapPoster game={game} recap={recap} icons={cachedIcons(urls)} names={names} />)
+    const props = { game, recap, icons: cachedIcons(urls), names }
+    root.render(isStory(recap) ? <RecapStory {...props} /> : <OldPoster {...props} />)
     for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return null
     await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
     if (document.fonts?.ready) await document.fonts.ready
-    return await snapshotBlob(node, { pixelRatio: 2, width: 900, backgroundColor: '#efe8e6', skipFonts: true, cacheBust: false })
+    return await snapshotBlob(node, { pixelRatio: posterRatio(width, node.offsetHeight), width, backgroundColor: '#efe8e6', skipFonts: true, cacheBust: false })
   } catch {
     return null
   } finally {

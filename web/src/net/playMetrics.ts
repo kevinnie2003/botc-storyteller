@@ -495,12 +495,8 @@ export function rolePicksOf(e: { message?: unknown }): string[] {
     .filter((x) => x && !/^(\d{1,2}\s*号|#\d{1,2})/.test(x) && x !== '没有人' && x !== 'nobody') // i18n-ignore
 }
 
-/** “2号 占卜师”“#2 Fortune Teller”“Seat 2” 里的座位号（从 1 开始），认不出是 0 */
-export function seatInText(text: unknown): number {
-  if (typeof text !== 'string') return 0
-  const m = /(\d{1,2})\s*号/.exec(text) ?? /#\s*(\d{1,2})/.exec(text) ?? /\b(?:seat|player)\s*(\d{1,2})\b/i.exec(text) ?? /^\s*(\d{1,2})\b/.exec(text) // i18n-ignore
-  return m ? Number(m[1]) : 0
-}
+export { seatInText } from './seatText'
+import { seatInText } from './seatText'
 
 /** AI 复盘里这个座位（从 0 开始）当了什么 MVP：win 胜方、lose 败方、mvp 旧版只有一个 MVP */
 export function mvpOf(recap: unknown, seat: number): ('win' | 'lose' | 'mvp')[] {

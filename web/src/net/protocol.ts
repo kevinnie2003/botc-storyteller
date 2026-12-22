@@ -850,25 +850,30 @@ export interface ScriptJinx {
   type: number
 }
 
-/** 转出来的一段文字：说书人录的公聊，或者玩家录的私聊（private 写着是几号的手机录的）。旁观的人随时看得到，玩家结束后看得到 */
+/** 转出来的一段文字：说书人录的公聊，或者说书人、玩家录的私聊（private 写着是谁的手机录的，seat -1 是说书人）。旁观的人随时看得到，玩家结束后看得到 */
 export interface TalkLine {
   at: number
   /** 第几天（中文阶段名，是数据不翻译） */
   phase: string
   text: string
-  private?: { seat: number; name: string }
+  /** with：录的人自己选的和谁私聊（从 0 开始，-1 是说书人），没选就没有 */
+  private?: { seat: number; name: string; with?: number[] }
 }
 
 /**
- * 一段录音（POST /rooms/<房间号>/talk）：说书人录的公聊（seat 是 -1）或者玩家录的私聊。中转暂存着，
+ * 一段录音（POST /rooms/<房间号>/talk）：说书人录的公聊、私聊（seat 是 -1）或者玩家录的私聊。中转暂存着，
  * 有说书人给的 GPT Key 用 GPT 转，没有用 Cloudflare 的免费额度转，转完就删。
  * audio 是 base64；at、phase 是开始录的那一刻（网页告诉中转离现在多久、是第几天，at 按中转的时钟算）
  */
 export interface TalkChunk {
   id: string
-  /** 几号的手机录的；-1 是说书人录的公聊 */
+  /** 几号的手机录的；-1 是说书人 */
   seat: number
   name: string
+  /** 私聊（没有就是说书人录的公聊） */
+  private?: true
+  /** 私聊：和谁（从 0 开始，-1 是说书人） */
+  with?: number[]
   at: number
   phase: string
   seconds: number

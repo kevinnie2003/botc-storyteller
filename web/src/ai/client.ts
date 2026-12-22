@@ -141,7 +141,7 @@ export function systemWithLanguage(system: string): string {
   if (!isEnglish) return system
   return `${system}
 
-IMPORTANT: The Storyteller uses this app in English. Write every human-readable part of your answer in English, including text inside JSON values. Keep JSON keys, and any fixed values the instructions above require, exactly as specified. Use character names and reminder names exactly as they are written in the script (the script may be in English). Seats are numbered the same way; write "#3" instead of "3号".` // i18n-ignore 给 AI 的英文说明，举例用了中文写法
+IMPORTANT: The Storyteller uses this app in English. Write every human-readable part of your answer in English, including text inside JSON values. Keep JSON keys, and any fixed values the instructions above require, exactly as specified. Use character names and reminder names exactly as they are written in the script (the script may be in English). Seats are numbered the same way; write "#3" instead of "3号". Text you are asked to copy word for word from a recording stays in its original language.` // i18n-ignore 给 AI 的英文说明，举例用了中文写法
 }
 
 /** 发送一次对话，返回模型的文字回复。图片会附在第一条用户消息上。 */

@@ -15,6 +15,8 @@ export interface LogParams {
   playerTeams?: number[]
   /** 提名时被提名的是旅行者（见 GameLogEntry.exile） */
   exile?: boolean
+  /** 提名时选好被提名者的时刻（见 GameLogEntry.at） */
+  at?: number
   /** 投票时的情况（见 GameLogEntry） */
   alive?: number
   players?: number
@@ -23,7 +25,7 @@ export interface LogParams {
   sentKind?: SentKind
 }
 
-function toText(p: Required<Omit<LogParams, 'audioURL' | 'alive' | 'players' | 'ghosts' | 'sentTo' | 'sentKind'>>): string {
+function toText(p: Required<Omit<LogParams, 'audioURL' | 'at' | 'alive' | 'players' | 'ghosts' | 'sentTo' | 'sentKind'>>): string {
   const { message, messager, type, characterName, playerNumbers: n, playerCharacters: c } = p
   // 标签来源前面的座位号（全局标签、开局标签有）
   const from = (k: number) => `${n[k] >= 0 ? `${n[k] + 1} ` : ''}`
@@ -76,6 +78,7 @@ export function makeLog(p: LogParams): GameLogEntry {
   return {
     ...full,
     ...(p.exile ? { exile: true } : null),
+    ...(p.at ? { at: p.at } : null),
     ...(p.alive !== undefined ? { alive: p.alive } : null),
     ...(p.players !== undefined ? { players: p.players } : null),
     ...(p.ghosts?.length ? { ghosts: p.ghosts } : null),

@@ -888,6 +888,21 @@ describe('死亡同步', () => {
   })
 })
 
+describe('整段群聊不发给玩家', () => {
+  it('结束时传上来的存档里带着群聊，玩家拿到的没有', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    const groupChats = [{ id: 'g', name: '邪恶', seats: [0, 1], messages: [{ id: 'm', from: 0, text: '今晚刀谁', at: 1 }] }]
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, {
+      method: 'POST', headers: { Authorization: `Bearer ${hostToken}` },
+      body: JSON.stringify({ winner: 'evil', results: [true, true], recap: null, game: { gameID: 'mvp-game', playName: '暗流涌动', groupChats }, roles: [] }),
+    })
+    await host.waitFor('room', (m) => !!m.room.ended)
+    const text = await (await exports.default.fetch(`${BASE}/rooms/${code}/final`)).text()
+    expect(JSON.parse(text).game).toEqual({ gameID: 'mvp-game', playName: '暗流涌动' })
+    expect(text).not.toContain('今晚刀谁')
+  })
+})
+
 describe('玩家代替说书人生成 AI 复盘', () => {
   const postRecap = (code: string, token: string, recap: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/recap`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(recap),
@@ -1225,16 +1240,25 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect(done.lines).toMatchObject([{ private: { seat: 1, name: '玩家2' }, text: 'GPT 转好了 30 秒' }])
     expect((await s.waitFor('talk', (m) => m.lines.length > 0)).lines[0].private).toEqual({ seat: 1, name: '玩家2' })
     await host.waitFor('talkQueue', (m) => m.n === 0)
+    // 说书人也能录私聊（有人来找他用能力）：标着是说书人录的、和几号
+    const n = host.log.length
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/webm', seconds: 12, private: true, with: [2, -1, 9] })).status).toBe(200)
+    const his = await host.waitFor('talkDone', () => true, n)
+    expect(his.lines).toMatchObject([{ private: { seat: -1, name: '', with: [2] }, text: 'GPT 转好了 12 秒' }])
+    host.send({ type: 'talkAck', ids: his.lines.map((l) => l.id) })
+    await host.waitFor('talkQueue', (m) => m.n === 0, n)
     // 马上再传一段：太快
     expect((await talk(code, tok, 'POST', { audio })).status).toBe(429)
     // 说书人关了网页：照样转，再连上时把没收下的一起给他
     host.close()
-    expect((await talk(code, tok3, 'POST', { audio, seconds: 20 })).status).toBe(200)
+    // 选了和谁聊的带着（-1 是说书人）；自己、没有的座位、乱写的不要
+    expect((await talk(code, tok3, 'POST', { audio, seconds: 20, with: [1, 0, 2, 9, 1, -1, 'x'] })).status).toBe(200)
     await new Promise((r) => setTimeout(r, 200))
     const host2 = await connect(code)
     host2.send({ type: 'hello', hostToken })
     const again = await host2.waitFor('talkDone')
     expect(again.lines.map((l) => [l.private?.seat, l.text])).toEqual([[1, 'GPT 转好了 30 秒'], [2, 'GPT 转好了 20 秒']])
+    expect(again.lines.map((l) => l.private?.with)).toEqual([undefined, [-1, 0, 1]])
     // 收下了就不再给
     host2.send({ type: 'talkAck', ids: again.lines.map((l) => l.id) })
     await host2.settle()

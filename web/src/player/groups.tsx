@@ -12,6 +12,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { OffTableNote } from './messages'
+import { SeatPick } from './SeatPick'
 
 /** 每个群看到了哪条（时间），算未读用；存在这台手机上 */
 export const GROUP_READ_KEY = 'RoomGroupRead'
@@ -73,12 +74,9 @@ export function GroupButton({ onClick }: { onClick: () => void }) {
 }
 /** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到 */
 export function GroupAskPage({ onClose }: { onClose: () => void }) {
-  const seat = usePlayer((s) => s.seat)
-  const seats = usePlayer((s) => s.room?.seats) ?? []
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [flash, setFlash] = useState('')
-  const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))
   const send = () => { if (askGroup(name.trim(), picked)) onClose(); else setFlash(t('网不好，连上后再发')) }
   return (
     <div style={{ ...page, zIndex: 41, gap: 12 }}>
@@ -88,20 +86,8 @@ export function GroupAskPage({ onClose }: { onClose: () => void }) {
       </div>
       <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选要拉进群的人。说书人同意后才建群，群里的人才看得到。')}</div>
       <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（可以不写）')} style={field} />
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8, alignContent: 'start' }}>
-        {seats.map((x, i) => {
-          if (i === seat) return null
-          const on = picked.includes(i)
-          return (
-            <button key={i} onClick={() => toggle(i)} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '10px 6px', borderRadius: 14, border: '1px solid var(--line)',
-              background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)', minWidth: 0,
-            }}>
-              <span style={rounded(18, 900)}>{t('{n}号', { n: i + 1 })}</span>
-              <span style={{ ...rounded(13, 700), opacity: x.name ? 0.85 : 0.5, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.name || t('还没人坐')}</span>
-            </button>
-          )
-        })}
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <SeatPick picked={picked} onChange={setPicked} />
       </div>
       {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <button disabled={!picked.length} onClick={send} style={bigButton(true, !picked.length)}>

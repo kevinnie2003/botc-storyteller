@@ -190,7 +190,7 @@ export function VotingView() {
   // 换到哪一步。votingPhase、nominationPhase 照旧跟着变：旁边“相克和提示”的页签、教程看它们
   const pickNominator = () => set({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 })
   const pickNominee = (from: number) => set({ voteDraft: { from, to: -1, votes: [] }, nominationPhase: 1, votingPhase: 0 })
-  const startVote = (to: number) => { setExtraOpen(false); set({ voteDraft: { from: draft.from, to, votes: [] }, nominationPhase: 0, votingPhase: 1 }) }
+  const startVote = (to: number) => { setExtraOpen(false); set({ voteDraft: { from: draft.from, to, votes: [], at: Date.now() }, nominationPhase: 0, votingPhase: 1 }) }
   const toggleVote = (v: number) => set((s) => ({
     voteDraft: { ...s.voteDraft, votes: s.voteDraft.votes.includes(v) ? s.voteDraft.votes.filter((x) => x !== v) : [...s.voteDraft.votes, v] },
   }))

@@ -22,13 +22,13 @@ export function aiThinkingTail(_thinking: string): string {
 }
 
 /** 请求一个 JSON 对象；回复解析失败时自动再要一次，并把出错的原文存下来方便排查 */
-export async function aiRequestJSON(system: string, user: string, writingLabel: string, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>, effort = 'high'): Promise<Record<string, unknown>> {
+export async function aiRequestJSON(system: string, user: string, writingLabel: string, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>, effort = 'high', maxTokens = 16000): Promise<Record<string, unknown>> {
   let messages: AIChatMessage[] = [chatMessage('user', user)]
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await aiSendStreaming({
       system,
       messages,
-      maxTokens: 16000,
+      maxTokens,
       effort,
       signal,
       onThinking: (thought) => progress(aiThinkingTail(thought)),

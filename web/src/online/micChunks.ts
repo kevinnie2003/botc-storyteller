@@ -33,6 +33,8 @@ export interface MicChunks {
   start: () => Promise<boolean>
   /** 停止：手上这一段照样交出来 */
   stop: () => void
+  /** 从这一刻起另开一段（换了录的内容）：手上这一段照样交出来 */
+  cut: () => void
 }
 
 export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
@@ -132,7 +134,15 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
     document.removeEventListener('visibilitychange', onVisible)
   }
 
+  function cut() {
+    const last = recorder
+    if (!on || !last) return
+    startChunk()
+    if (recorder !== last && last.state !== 'inactive') last.stop()
+  }
+
   return {
+    cut,
     async start() {
       if (on) return true
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }) } catch { return false }

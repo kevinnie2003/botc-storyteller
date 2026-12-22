@@ -8,7 +8,9 @@ import type { GameSaveData } from '../game/types'
 import { withTrueRoles } from '../game/rules'
 import { rounded, STChoiceRow } from '../ui/kit'
 import { ReviewTimeline } from './ReviewTimeline'
-import { fetchIcons, iconIsCached, normalizeRecap, renderRecapPoster } from './RecapPoster'
+import { fetchIcons, iconIsCached, renderRecapPoster } from './RecapPoster'
+import { normalizeRecap } from './recapData'
+import { recapIconURLs } from './recapSeats'
 import { t } from '../i18n'
 import { shareFiles } from '../ui/shareFiles'
 
@@ -41,7 +43,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
       const first = await renderRecapPoster(game, recap, final.names)
       if (cancelled) return
       setPoster(first)
-      const missing = [...new Set(game.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u && !iconIsCached(u)))]
+      const missing = recapIconURLs(game).filter((u) => !iconIsCached(u))
       if (!missing.length) return
       await fetchIcons(missing, 8000)
       const again = await renderRecapPoster(game, recap, final.names)

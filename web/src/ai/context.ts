@@ -2,6 +2,7 @@
 import type { Character, GameLogEntry, GameSaveData, Jinx, Reminder } from '../game/types'
 import { useGame } from '../game/store'
 import type { TranscriptLine } from '../game/transcript'
+import type { GroupInfo } from '../net/protocol'
 
 export interface AIGameContext {
   playName: string
@@ -22,6 +23,8 @@ export interface AIGameContext {
   winner?: string
   /** 白天公聊的录音转出来的文字（复盘时当参考） */
   transcript?: TranscriptLine[]
+  /** 群聊的文字：只有说书人的存档里有（玩家代替生成时没有），AI 能参考、不许写进复盘 */
+  groupChats?: GroupInfo[]
   /** 公聊太长、AI 放不下时，先让 AI 一段一段总结出来的要点（ai/recapTalk.ts），有它就用它代替原文 */
   talkSummary?: string
 }
@@ -66,5 +69,6 @@ export function contextFromSave(game: GameSaveData): AIGameContext {
     setupNotes: '',
     winner: game.winner ?? '',
     transcript: game.transcript,
+    groupChats: game.groupChats,
   }
 }

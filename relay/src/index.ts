@@ -18,6 +18,7 @@ import { handleLibrary, Library } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
 import { cleanTranscript } from '../../web/src/game/transcript'
+import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -660,6 +661,8 @@ export class Room extends DurableObject<Env> {
     let final: FinalInfo
     try { final = JSON.parse(body) as FinalInfo } catch { return '格式不对' }
     if (final.winner !== 'good' && final.winner !== 'evil') return '没有胜利方'
+    // 群聊只给说书人和他的 AI 看：网页发之前已经去掉了，这里再挡一次
+    final.game = withoutGroups(final.game)
     const first = !data.ended
     const gameID = (final.game as { gameID?: unknown } | null)?.gameID
     // 同一次结束再传（比如 AI 复盘好了）沿用第一次的座位名单，别的就是新的一次结束，按现在的座位记
@@ -1189,7 +1192,7 @@ export class Room extends DurableObject<Env> {
    * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回 ok。
    * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
    */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown }): Promise<string> {
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown }): Promise<string> {
     const data = await this.load()
     if (!data) return '没有这个房间'
     const host = !!token && token === data.hostToken
@@ -1214,8 +1217,11 @@ export class Room extends DurableObject<Env> {
     const seconds = Math.max(1, Math.min(120, Number(body.seconds) || 30))
     const id = crypto.randomUUID().slice(0, 8)
     const ago = Math.max(seconds * 1000, Math.min(15 * 60_000, Number(body.ago) || 0))
+    // 私聊（玩家录的都是，说书人录的看 private）：录的人选的和几号聊（-1 是说书人），只留这个房间有的、不是自己的座位
+    const secret = !host || body.private === true
+    const withSeats = secret && Array.isArray(body.with) ? [-1, ...data.seats.map((_, i) => i)].filter((i) => i !== seat && (body.with as unknown[]).includes(i)) : []
     const chunk: TalkChunk = {
-      id, seat, name: name.slice(0, 40), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
+      id, seat, name: name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
       type: typeof body.type === 'string' ? body.type.slice(0, 60) : 'audio/webm', audio,
     }
     await this.ctx.storage.put(`talk:${id}`, chunk)
@@ -1266,7 +1272,7 @@ export class Room extends DurableObject<Env> {
       if ('text' in out) {
         const text = cleanTranscript(out.text).slice(0, 4000)
         if (text) added = true
-        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name } } : {}) })
+        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
         await this.dropChunk(id)
       } else if (out.error === 'badKey' || out.error === 'noMoney') {
         await this.ctx.storage.put('talkBadKey', out.error === 'badKey' ? true : 'noMoney')

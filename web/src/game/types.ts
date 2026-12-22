@@ -3,6 +3,7 @@
 import type { AchievementNote } from '../net/protocol'
 import type { VoteDraft } from './voting'
 import type { TranscriptLine } from './transcript'
+import type { GroupInfo } from '../net/protocol'
 
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 
@@ -69,6 +70,8 @@ export interface GameLogEntry {
   playerTeams: number[]
   /** 提名（type 4）：被提名的是旅行者，这是流放。拿着镇民、爪牙牌但挂着“是学徒”这类标记的也算，所以不能只看 playerTeams */
   exile?: boolean
+  /** 提名（type 4）：选好被提名者的时刻。提名和投票是投完票一起记的，timestamp 是投完票的时候；复盘把录音按时间排进来要用它（2026-12-21 加的，以前的没有） */
+  at?: number
   /** 投票（type 5）：当时活着几个、一共几个玩家（算过半用），哪些座位（从 0 开始）用掉了死人票（撤销时还回去） */
   alive?: number
   players?: number
@@ -131,6 +134,8 @@ export interface GameSaveData {
   endSummary?: EndSummary
   /** 白天公聊的录音转出来的文字（game/transcript.ts），没录过的没有 */
   transcript?: TranscriptLine[]
+  /** 群聊的文字（game/groupChat.ts）：只给说书人和 AI 复盘看，不发给玩家。没开房间、没拉过群的没有 */
+  groupChats?: GroupInfo[]
 }
 
 export const defaultCharacter: Character = {

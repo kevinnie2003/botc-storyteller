@@ -1,5 +1,7 @@
 // 复盘：按天和夜排列的时间线（只读），以及 AI 复盘长图
 import { TranscriptView } from './TranscriptView'
+import { groupLines } from '../game/groupChat'
+import { GroupChatView } from './GroupChatView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
@@ -20,7 +22,9 @@ import { AIActions, AIButton, AIErrorText, downloadBlob } from './common'
 import { shareFiles } from '../ui/shareFiles'
 import { AISettingsView } from './AISettingsView'
 import { AISettings } from './providers'
-import { fetchIcons, iconIsCached, normalizeRecap, recapFrom, renderRecapPoster, type RecapData } from './RecapPoster'
+import { fetchIcons, iconIsCached, renderRecapPoster } from './RecapPoster'
+import { normalizeRecap, recapFrom, type RecapData } from './recapData'
+import { recapIconURLs } from './recapSeats'
 import { EndedBadge, ReviewBuilder, ReviewTimeline } from './ReviewTimeline'
 import { t } from '../i18n'
 
@@ -76,9 +80,9 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
-  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk' | 'group'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
   /** 宽屏：左边是结算还是时间线（右边是 AI 复盘） */
-  const [left, setLeft] = useState<'summary' | 'timeline' | 'talk'>(summary ? 'summary' : 'timeline')
+  const [left, setLeft] = useState<'summary' | 'timeline' | 'talk' | 'group'>(summary ? 'summary' : 'timeline')
   const onRecapRef = useRef(onRecap)
   onRecapRef.current = onRecap
   /** 画图是异步的，只认最后一次 */
@@ -102,8 +106,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     const token = ++renderToken.current
     if (!g || !r) { setPoster(null); return }
     g = withTrueRoles(g)
-    const urls = [...new Set(g.playersAssignedCharacters.map((c) => c.imageURL).filter((u) => u !== ''))]
-    const missing = urls.filter((u) => !iconIsCached(u))
+    const missing = recapIconURLs(g).filter((u) => !iconIsCached(u))
     const first = await renderRecapPoster(g, r, seatNames(g))
     if (token !== renderToken.current || !alive.current) return
     setPoster(first)
@@ -167,7 +170,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     await runAIJob('recap', gameID, { title: t('AI 复盘') }, async (io) => {
       const object = await recapJSON(withHouseRules(recapSystem), ctx, io)
       // 生成时说书人关掉了复盘页也照样存下来、发给玩家
-      const result = recapFrom(object)
+      const result = recapFrom(object, ctx.transcript, groupLines(ctx.groupChats ?? [], ctx.logs))
       // 说书人结束游戏时选了胜利方，就以说书人的为准
       if (g.winner === 'good' || g.winner === 'evil') result.winner = g.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
       if (!source) {
@@ -249,6 +252,16 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     </button>
   )
 
+  // 录音转的文字、群聊各一个分页，有才显示
+  const talkTabs: ['talk' | 'group', string][] = [
+    ...(game?.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : []),
+    ...(game?.groupChats?.length ? [['group', t('群聊')] as ['group', string]] : []),
+  ]
+  const talkView = (which: 'talk' | 'group') => {
+    if (which === 'talk') return game?.transcript?.length ? <TranscriptView lines={game.transcript} /> : null
+    return game?.groupChats?.length ? <GroupChatView groups={game.groupChats} logs={game.allLogs} players={(shown ?? game).playersAssignedCharacters} names={seatNames(game)} /> : null
+  }
+
   if (compact) {
     const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
     return (
@@ -272,13 +285,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
 
         {game ? (
           <>
-            <STChoiceRow<'summary' | 'timeline' | 'recap' | 'talk'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : []), ['recap', t('AI 复盘')]]}
+            <STChoiceRow<'summary' | 'timeline' | 'recap' | 'talk' | 'group'>
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...talkTabs, ['recap', t('AI 复盘')]]}
               value={tab}
               onChange={setTab}
             />
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
-              {tab === 'talk' && game.transcript?.length ? <TranscriptView lines={game.transcript} /> : tab === 'summary' && summary ? summary(game) : tab === 'timeline' || tab === 'talk' ? (
+              {(tab === 'talk' || tab === 'group') && talkView(tab) ? talkView(tab) : tab === 'summary' && summary ? summary(game) : tab !== 'recap' ? (
                 <ReviewTimeline game={shown ?? game} names={seatNames(shown ?? game)} />
               ) : recapImage}
             </div>
@@ -312,16 +325,16 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
       {game ? (
         <div style={{ display: 'flex', gap: 18, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
           <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {summary || game.transcript?.length ? (
-            <STChoiceRow<'summary' | 'timeline' | 'talk'>
-              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...(game.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : [])]}
+          {summary || talkTabs.length ? (
+            <STChoiceRow<'summary' | 'timeline' | 'talk' | 'group'>
+              options={[...(summary ? [['summary', t('结算')] as ['summary', string]] : []), ['timeline', t('时间线')], ...talkTabs]}
               value={left}
               onChange={setLeft}
             />
           ) : null}
-          {left === 'talk' && game.transcript?.length ? (
+          {(left === 'talk' || left === 'group') && talkView(left) ? (
             <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 4 }}>
-              <TranscriptView lines={game.transcript} />
+              {talkView(left)}
             </div>
           ) : left === 'summary' && summary ? (
             <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>

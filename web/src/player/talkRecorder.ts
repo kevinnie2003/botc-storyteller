@@ -1,5 +1,6 @@
 // 玩家录私聊（2026-12-21 用户要的）：说书人允许了（默认允许）、玩家自己点“录私聊”才录，每 30 秒一段传到房间（net/player.ts 的 uploadTalk），
 // 和说书人录的公聊一样由中转转（有说书人的 GPT Key 用 GPT，没有用免费额度，这时先换成 WAV 再传），转完就删掉录音。手机上不留录音。
+// 录之前可以选和几号聊（多选，不选也能录），录着时点红条能改，选的跟着这段文字一直带到复盘里。
 // 转好的文字记进这一局：旁观的人马上看得到，玩家结束后在复盘的“录音”里看。
 // 入夜、游戏结束、说书人关掉、离开座位自动停。页面要开着，锁屏会断（回来自动接上，见 online/micChunks.ts）
 import { create } from 'zustand'
@@ -16,17 +17,27 @@ interface TalkState {
   sent: number
   /** 正在传的段数 */
   busy: number
+  /** 和几号私聊（从 0 开始，录的人自己选，可以不选，录着时也能改） */
+  with: number[]
 }
 
-export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, busy: 0 }))
+export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, busy: 0, with: [] }))
+
+/** 这一次录音是和谁聊：一段录完时才看，录到一半改了，手上这一段也按改过的算；停了再录是另一份 */
+let session: { with: number[] } = { with: [] }
+
+export function setTalkWith(seats: number[]) {
+  session.with = seats
+  useTalk.setState({ with: seats })
+}
 
 /** 现在能不能录私聊：说书人开了、白天、游戏没结束、这个浏览器能录 */
 export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
 
-const mic = micChunks<string>({
+const mic = micChunks<{ phase: string; session: { with: number[] } }>({
   chunkMs: 30_000, minVoiced: 0.08, bitrate: 24_000,
-  meta: () => usePlayer.getState().room?.phase ?? '',
-  onChunk: (blob, at, seconds, phase) => { void send(blob, seconds, phase, at) },
+  meta: () => ({ phase: usePlayer.getState().room?.phase ?? '', session }),
+  onChunk: (blob, at, seconds, m) => { void send(blob, seconds, m.phase, at, m.session.with) },
   onLost: () => stopTalk(),
 })
 
@@ -34,6 +45,7 @@ export async function startTalk() {
   if (useTalk.getState().on) return
   const s = usePlayer.getState()
   if (s.seat < 0 || !talkAllowed(s.room)) return
+  session = { with: useTalk.getState().with }
   if (!(await mic.start())) {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
     return
@@ -49,14 +61,14 @@ export function stopTalk() {
   setTalking(false)
 }
 
-async function send(blob: Blob, seconds: number, phase: string, at: number) {
+async function send(blob: Blob, seconds: number, phase: string, at: number, withSeats: number[]) {
   useTalk.setState((s) => ({ busy: s.busy + 1 }))
   try {
     // 用免费额度转（说书人没给 GPT Key）：Cloudflare 的 Whisper 只认得 WAV
     const file = usePlayer.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
     const audio = await blobToBase64(file)
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at)
+      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, withSeats)
       if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
       if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字

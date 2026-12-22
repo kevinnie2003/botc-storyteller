@@ -1,4 +1,5 @@
-// 白天录公聊、转成文字（2026-12-20 用户要的）：说书人在提名投票面板上点“录公聊”，入夜、结束游戏自动停。
+// 白天录公聊、转成文字（2026-12-20 用户要的）：说书人在提名投票面板上点麦克风，入夜、结束游戏自动停。
+// 有人来找说书人单独说话时（2026-12-21 用户要的，比如来用能力）切到“录私聊”，选和几号，说完切回公聊；一台手机同时只录一种。
 // 开着房间时（2026-12-21 统一的）：每 30 秒一段传到房间（POST /rooms/<房间号>/talk），和玩家录的私聊一样由中转转（有 GPT Key 用 GPT，
 // 没有用免费额度，这时先换成 WAV），转好的发回来（online/talkSync.ts 记进这一局），旁观的人也马上看得到。下面说的是没开房间时：
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
@@ -46,17 +47,31 @@ interface RecorderState {
   left: number | null
   /** 刚才有一段没转出来 */
   failed: number
+  /** 录的是私聊（不是公聊） */
+  secret: boolean
+  /** 和几号私聊（从 0 开始，可以不选，录着时也能改） */
+  with: number[]
 }
 
-export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0 }))
+export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, secret: false, with: [] }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
 
 let gameID = ''
 
-const mic = micChunks<string>({
+/** 这一次私聊是和谁：一段录完时才看，录到一半改了，手上这一段也按改过的算；录公聊时是 null */
+type Secret = { with: number[] } | null
+let session: Secret = null
+
+/** 选和几号私聊 */
+export function setRecordWith(seats: number[]) {
+  if (session) session.with = seats
+  setRec({ with: seats })
+}
+
+const mic = micChunks<{ phase: string; secret: Secret }>({
   chunkMs: CHUNK_MS, minVoiced: MIN_VOICED, bitrate: 32_000,
-  meta: () => phaseLabel(game().gameState, game().allLogs),
-  onChunk: (blob, at, seconds, phase) => { void upload(blob, at, phase, seconds) },
+  meta: () => ({ phase: phaseLabel(game().gameState, game().allLogs), secret: session }),
+  onChunk: (blob, at, seconds, m) => { void upload(blob, at, m.phase, seconds, m.secret?.with ?? null) },
   onLost: () => stopRecording(),
 })
 
@@ -68,21 +83,31 @@ function auth(): { room?: string; token: string } | null {
   return token ? { token } : null
 }
 
-/** 开始录（白天，在提名投票面板上点）。不能录的弹框说原因 */
-export async function startRecording(): Promise<void> {
+/** 开始录（白天，在提名投票面板上点）。secret 是录私聊，和几号先用 setRecordWith 选好。不能录的弹框说原因 */
+export async function startRecording(secret = false): Promise<void> {
   if (useRecorder.getState().on) return
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
   if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
   if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机功能暂时不能用') }); return }
   if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
+  session = secret ? { with: useRecorder.getState().with } : null
   if (!(await mic.start())) {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
     return
   }
   gameID = s.gameID
-  setRec({ on: true, since: Date.now(), done: 0, failed: 0 })
+  setRec({ on: true, since: Date.now(), done: 0, failed: 0, secret })
   setRoomRecording(true)
+}
+
+/** 录着时在公聊、私聊之间切换：手上这一段按原来的交出去，从现在起另算 */
+export function switchRecording(secret: boolean) {
+  const s = useRecorder.getState()
+  if (!s.on || s.secret === secret) return
+  session = secret ? { with: s.with } : null
+  setRec({ secret, since: Date.now() })
+  mic.cut()
 }
 
 /** 停止：手上这一段照样传完 */
@@ -129,7 +154,7 @@ async function sendGPT(blob: Blob): Promise<Sent> {
   form.append('languages[]', lang === 'en' ? 'en' : 'zh')
   // 这局的角色名当关键词，认得准一些（不能带尖括号、换行，不然整个请求被拒）
   for (const w of roleNames()) form.append('keywords[]', w)
-  if (lang !== 'en') form.append('prompt', '这是一局《血染钟楼》桌游的白天公聊，大家在讨论身份、提名和投票。') // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+  if (lang !== 'en') form.append('prompt', '这是一局《血染钟楼》桌游白天的发言，玩家在讨论身份、提名和投票。') // i18n-ignore 给 GPT 的提示，要和录音同一种语言
   try {
     const res = await fetch(`${AISettings.baseURL(p).replace(/\/+$/, '')}/audio/transcriptions`, {
       method: 'POST', headers: { Authorization: `Bearer ${AISettings.apiKey(p)}` }, body: form, signal: AbortSignal.timeout(90_000),
@@ -196,7 +221,7 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
 }
 
 /** 开着房间：传到房间，中转转好了发回来（talkSync.ts 记进这一局、数“转出几段”） */
-async function toRoom(room: string, token: string, blob: Blob, seconds: number, phase: string, at: number) {
+async function toRoom(room: string, token: string, blob: Blob, seconds: number, phase: string, at: number, secret: number[] | null) {
   const file = useHost.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
   const audio = await blobToBase64(file)
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -205,7 +230,7 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
       const res = await fetch(`${relayURL()}/rooms/${room}/talk`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
         // 开始录的那一刻是第几天：入夜、结束时手上那段是之后才传上去的
-        body: JSON.stringify({ audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at }),
+        body: JSON.stringify({ audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at, ...(secret ? { private: true, with: secret } : {}) }),
       })
       if (res.ok) return
       status = res.status
@@ -223,12 +248,13 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
   setRec((s) => ({ failed: s.failed + 1 }))
 }
 
-async function upload(blob: Blob, at: number, phase: string, seconds: number) {
+/** secret：私聊的和几号（没选是空的），公聊是 null */
+async function upload(blob: Blob, at: number, phase: string, seconds: number, secret: number[] | null) {
   const id = gameID
   setRec((s) => ({ busy: s.busy + 1 }))
   try {
     const room = hostRoomAuth()
-    if (room) { await toRoom(room.room, room.token, blob, seconds, phase, at); return }
+    if (room) { await toRoom(room.room, room.token, blob, seconds, phase, at, secret); return }
     const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
       setRec((s) => ({ failed: s.failed + 1 }))
@@ -247,7 +273,7 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number) {
     const text = cleanTranscript(r.text)
     setRec((s) => ({ left: r.left ?? s.left, ...(text ? { done: s.done + 1 } : {}) }))
     if (!text || game().gameID !== id) return
-    setGame((s) => ({ transcript: addLine(s.transcript, { at, phase, text }) }))
+    setGame((s) => ({ transcript: addLine(s.transcript, { at, phase, text, ...(secret ? { private: { seat: -1, name: '', ...(secret.length ? { with: secret } : {}) } } : {}) }) }))
   } finally {
     setRec((s) => ({ busy: Math.max(0, s.busy - 1) }))
   }

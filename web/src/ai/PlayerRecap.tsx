@@ -13,7 +13,7 @@ import { recapSystem } from './prompts'
 import { recapJSON } from './recapTalk'
 import { AIButton, AIBusy, aiCard, AIErrorText, useAIReady } from './common'
 import { AISettingsView } from './AISettingsView'
-import { recapFrom } from './RecapPoster'
+import { recapFrom } from './recapData'
 import { t } from '../i18n'
 
 /** 正在生成的那一次（key 是哪一局）；同一时间只生成一次 */
@@ -40,9 +40,10 @@ async function generate(final: FinalInfo) {
     if (signal.aborted) return
     say(t('正在思考…'))
     // 和说书人那边一样的提示词（不加说书人的本店规矩：那是说书人设置里的）
-    const object = await recapJSON(recapSystem, contextFromSave(final.game as GameSaveData), { progress: say, signal })
+    const ctx = contextFromSave(final.game as GameSaveData)
+    const object = await recapJSON(recapSystem, ctx, { progress: say, signal })
     if (signal.aborted) return
-    const recap = recapFrom(object)
+    const recap = recapFrom(object, ctx.transcript)
     // 胜负以说书人结束游戏时选的为准
     recap.winner = final.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
     say(t('正在发给大家…'))

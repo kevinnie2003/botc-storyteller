@@ -4,9 +4,9 @@ import type { GameLogEntry } from './types'
 
 /**
  * 正在进行的一次提名：提名者、被提名者（从 0 开始，21 是说书人，-1 是还没选）、投了票的人（座位和 21 说书人票），
- * 额外加了几票、减了几票（海猫王这类一次能加十几票，2026-12-11 改成数字）。以前的草稿把加票写成 22～24、减票 25～27，一个一票
+ * 额外加了几票、减了几票（海猫王这类一次能加十几票，2026-12-11 改成数字），at 是选好被提名者的时刻。以前的草稿把加票写成 22～24、减票 25～27，一个一票
  */
-export interface VoteDraft { from: number; to: number; votes: number[]; plus?: number; minus?: number }
+export interface VoteDraft { from: number; to: number; votes: number[]; plus?: number; minus?: number; at?: number }
 export const noDraft: VoteDraft = { from: -1, to: -1, votes: [] }
 
 /** 加了几票、减了几票（连同以前写在 votes 里的） */

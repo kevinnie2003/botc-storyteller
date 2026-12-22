@@ -1,5 +1,5 @@
 // 战绩里每一局存的复盘（纯函数）：中转记战绩时把结束游戏传上来的 FinalInfo 精简一下存进玩家账号。
-// 只留结算页的时间线（ai/ReviewTimeline）和 AI 复盘长图（ai/RecapPoster）用得到的：
+// 只留结算页的时间线（ai/ReviewTimeline）和 AI 复盘长图（ai/RecapStory、ai/RecapPoster）用得到的：
 // 剧本名、各座位的角色和死活、整局记录、AI 复盘。剧本全部角色的能力、提示标记这些不留，画出来和结算页一模一样。
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
@@ -15,6 +15,8 @@ type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
+const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
+
 /** 角色只留名字、阵营、图标（时间线和长图上显示的） */
 function slimCharacter(v: unknown) {
   const c = obj(v)
@@ -28,14 +30,14 @@ function slimLog(v: unknown) {
     id: e.id ?? '', type: e.type ?? 0, message: e.message ?? '', messager: e.messager ?? 0, characterName: e.characterName ?? '',
     logText: e.logText ?? '', playerNumbers: list(e.playerNumbers), playerCharacters: list(e.playerCharacters), playerTeams: list(e.playerTeams),
     ...(e.exile ? { exile: true } : {}),
+    // 投票时活着几个、一共几个、谁用了死人票（复盘长图写差几票、画死人票）
+    ...(e.type === 5 ? { ...(typeof e.alive === 'number' ? { alive: e.alive } : {}), ...(typeof e.players === 'number' ? { players: e.players } : {}), ...(list(e.ghosts).length ? { ghosts: nums(e.ghosts) } : {}) } : {}),
     // 标记是哪个角色放的（僧侣、占卜师这些角色专属成就认它）
     ...(e.type === 1 && e.source ? { source: e.source } : {}),
     // 说书人发给了谁、发的是什么（时间线列出每个人收到的信息）
     ...(e.type === 3 && typeof e.sentTo === 'number' ? { sentTo: e.sentTo, sentKind: e.sentKind } : {}),
   }
 }
-
-const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
 
 /** 录音转的文字：只留该有的字段，最多 3000 段 */
 function slimTalk(v: unknown): TalkLine[] {
@@ -45,13 +47,21 @@ function slimTalk(v: unknown): TalkLine[] {
     const p = obj(l.private)
     return [{
       at: l.at, phase: String(l.phase ?? '').slice(0, 20), text: l.text.slice(0, 4000),
-      ...(typeof p.seat === 'number' ? { private: { seat: p.seat, name: String(p.name ?? '').slice(0, 40) } } : {}),
+      ...(typeof p.seat === 'number' ? { private: { seat: p.seat, name: String(p.name ?? '').slice(0, 40), ...(list(p.with).length ? { with: nums(p.with).slice(0, 30) } : {}) } } : {}),
     }]
   })
 }
 
+/** 中途换掉的角色（现在没人拿着了）：复盘长图前面几夜要画它的图标 */
+function goneCards(g: Obj) {
+  const had = new Set(list(g.allLogs).flatMap((e) => (obj(e).type === 0 ? list(obj(e).playerCharacters) : [])))
+  for (const c of list(g.playersAssignedCharacters)) had.delete(obj(c).name)
+  return [...list(g.playableCharacters), ...list(g.characters), ...list(g.travelers)].map(slimCharacter)
+    .filter((c) => had.has(c.name) && had.delete(c.name))
+}
+
 export function slimFinal(final: FinalInfo): FinalInfo {
-  const g = obj(final.game)
+  const g = obj(final.game), gone = goneCards(g)
   return {
     winner: final.winner,
     results: final.results,
@@ -66,6 +76,7 @@ export function slimFinal(final: FinalInfo): FinalInfo {
       playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,
       playersIsAlive: list(g.playersIsAlive),
       playersAssignedCharacters: list(g.playersAssignedCharacters).map(slimCharacter),
+      ...(gone.length ? { playableCharacters: gone } : {}),
       allLogs: list(g.allLogs).map(slimLog),
     },
   }

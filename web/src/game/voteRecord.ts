@@ -35,7 +35,7 @@ export function recordVote(v: VoteInput): { logs: GameLogEntry[]; deathVotes: bo
   const { from, to } = draft
   const nominate = makeLog({
     message: '', messager: seat(from), source: '', type: 4, characterName: name(from),
-    playerNumbers: [seat(from), seat(to)], playerCharacters: [name(from), name(to)], playerTeams: [team(from), team(to)], exile: v.exile,
+    playerNumbers: [seat(from), seat(to)], playerCharacters: [name(from), name(to)], playerTeams: [team(from), team(to)], exile: v.exile, at: draft.at,
   })
   const ballot = makeLog({
     message: '', messager: seat(from), source: '', type: 5, characterName: name(from),

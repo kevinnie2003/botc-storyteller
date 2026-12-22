@@ -19,15 +19,27 @@ export function isTooLong(e: unknown): boolean {
   return /context|too long|too many tokens|maximum.{0,20}tokens|token limit|exceed|reduce the length|input length|上下文|超出|超过|过长|太长/i.test(e.detail) // i18n-ignore 认报错用的词
 }
 
+/** 这个错误是不是“这个模型一次写不了这么多”（max_tokens 超过了它的上限） */
+const isCapTooHigh = (e: unknown) => e instanceof AIError && e.kind === 'http' && /max_(?:completion_|output_)?tokens|output tokens/i.test(e.detail)
+
+/** 复盘写得长，想的和写的又一起算，给 32000；用户自己填的模型上限没这么高的，减一半再来 */
+async function writeRecap(system: string, ctx: AIGameContext, io: Pick<AIJobIO, 'progress' | 'signal'>): Promise<Record<string, unknown>> {
+  for (let max = 32000; ; max /= 2) {
+    try { return await aiRequestJSON(system, recapUser(ctx), t('正在写复盘…'), io, 'high', max) } catch (e) {
+      if (!isCapTooHigh(e) || max <= 8000 || io.signal?.aborted) throw e
+    }
+  }
+}
+
 /** 写复盘：先整段给；放不下而且有公聊，就先总结公聊再写 */
 export async function recapJSON(system: string, ctx: AIGameContext, io: Pick<AIJobIO, 'progress' | 'signal'>): Promise<Record<string, unknown>> {
   try {
-    return await aiRequestJSON(system, recapUser(ctx), t('正在写复盘…'), io)
+    return await writeRecap(system, ctx, io)
   } catch (e) {
     if (!isTooLong(e) || !ctx.transcript?.length || io.signal?.aborted) throw e
   }
   const talkSummary = await summarizeTalk(ctx, io)
-  return aiRequestJSON(system, recapUser({ ...ctx, talkSummary }), t('正在写复盘…'), io)
+  return writeRecap(system, { ...ctx, talkSummary }, io)
 }
 
 async function summarizeTalk(ctx: AIGameContext, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>): Promise<string> {
@@ -40,7 +52,7 @@ async function summarizeTalk(ctx: AIGameContext, { progress, signal }: Pick<AIJo
         const reply = await aiSendStreaming({
           system: talkSummarySystem,
           messages: [chatMessage('user', talkSummaryUser(chunks[i], i + 1, chunks.length))],
-          maxTokens: 4000,
+          maxTokens: 8000, // 每次提名两边各留一句原话，会思考的模型想的也算在里面
           effort: 'low',
           signal,
           onProgress: () => {},
@@ -49,7 +61,9 @@ async function summarizeTalk(ctx: AIGameContext, { progress, signal }: Pick<AIJo
       }
       return out.join('\n\n')
     } catch (e) {
-      if (!isTooLong(e) || size / 2 < MIN_CHUNK || signal?.aborted) throw e
+      // 放不下，或者要点太多写到一半断了：切小一点再来
+      const cut = e instanceof AIError && e.kind === 'truncated'
+      if (!(isTooLong(e) || cut) || size / 2 < MIN_CHUNK || signal?.aborted) throw e
     }
   }
 }
