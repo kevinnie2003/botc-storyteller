@@ -4,6 +4,7 @@ import { game, setGame } from '../game/store'
 import type { Character } from '../game/types'
 import { reportPlay } from '../net/library'
 import { lastRoleFor, roleInfo, sendRoles, useHost } from '../net/host'
+import { cancelAIJob } from '../ai/jobs'
 import { useNav } from '../nav'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
@@ -16,6 +17,8 @@ export function beginGame() {
 }
 
 function begin() {
+  // 还在生成的配版用不上了
+  cancelAIJob('setup')
   startGame()
   // 剧本库的“最热”按开过几局算，教程不算
   void reportPlay(game().playableCharacters)

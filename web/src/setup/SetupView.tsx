@@ -9,7 +9,7 @@ import { HeaderButton, MobilePage } from '../mobile/MobilePage'
 import { keepEdits, startAISetup, toggleAISetup, useAISetup, useSetupJob } from './aiSetup'
 import { BlindPick } from './BlindPick'
 import { DealCards } from './DealCards'
-import { startSetupFlow, teamNames, useSetupFlow, type SetupStep } from './flowState'
+import { teamNames, useSetupFlow, type SetupStep } from './flowState'
 import { PickCards } from './PickCards'
 import { t } from '../i18n'
 
@@ -24,9 +24,8 @@ function Setup() {
   const busy = !!useSetupJob()?.busy
   const [ready, setReady] = useState(false)
 
-  // 每次打开都重新洗牌、清空选择；AI 开不开照上次选的（aiSetup.ts 的 openSetup）
+  // 每次打开都重新洗牌，上次选到一半的牌放回去；AI 开不开照上次选的（aiSetup.ts）
   useLayoutEffect(() => {
-    startSetupFlow()
     startAISetup()
     setReady(true)
   }, [])

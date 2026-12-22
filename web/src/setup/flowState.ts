@@ -76,7 +76,7 @@ const KEYS = ['id', 'name', 'ability', 'firstNightOrder', 'otherNightOrder', 'fi
 /** 角色所有字段都一样才算同一个 */
 export const sameCharacter = (a: Character, b: Character) => KEYS.every((k) => a[k] === b[k])
 
-/** 打开配版时：洗牌，清空选择 */
+/** 打开配版时：洗牌，清空选择（上次选到一半的由 aiSetup.ts 的 resume 放回去） */
 export function startSetupFlow() {
   const { playableCharacters, playerCount } = game()
   const deck = shuffled(playableCharacters)
@@ -90,8 +90,6 @@ export function startSetupFlow() {
     extrasPicked: [],
     drawn: Array.from({ length: playerCount }, () => -1),
   })
-  // 上一次 AI 配版留下的待办是上一版的：不清掉，这次手动配完也会弹出来，还会写给 AI
-  setGame({ aiSetupNotes: '' })
 }
 
 /** 上一版配好以后留下的：座位标记、全局标记、恶魔伪装 */
@@ -156,8 +154,8 @@ export function askBlindPick() {
   })
 }
 
-/** 把 AI（或者新手教程）给的抽卡堆填进配版，回到选牌页让说书人确认 */
-export function fillSetupBag(bag: Character[], notes = '') {
+/** 桌上改成选着这几张（AI 给的、上次选到一半的、新手教程的），回到选牌页 */
+export function fillSetupBag(bag: Character[]) {
   // 选中的排到每一类最前面：牌多，散着要滑半天才看得全
   const left = [...bag]
   const first = flow().deck.map((c) => { const i = left.findIndex((x) => sameCharacter(x, c)); if (i >= 0) left.splice(i, 1); return i >= 0 })
@@ -171,6 +169,5 @@ export function fillSetupBag(bag: Character[], notes = '') {
     else picked[i] = true
   }
   setFlow({ deck, picked, extras, extrasPicked: extras.map(() => true) })
-  setGame({ aiSetupNotes: notes })
   setSetupStep('pick')
 }

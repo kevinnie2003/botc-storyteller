@@ -182,6 +182,8 @@ export default {
   '安排醉酒、干扰项和恶魔伪装': 'Drunk, red herring and Demon bluffs',
   '重新配版': 'Set up again',
   '自己选角色，或者让 AI 选': 'Pick characters yourself, or let AI pick',
+  '已选 {n} / {total} 张，点开接着配': '{n} of {total} cards picked. Tap to continue',
+  '全部取消': 'Clear all',
   '三叉戟魔典': 'Trident Grimoire',
   '上一局': 'Last game',
   '开新的一局': 'Start a new game',

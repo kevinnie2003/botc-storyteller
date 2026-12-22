@@ -7,8 +7,8 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ActionBar } from './ActionBar'
 import { AISetupAsk, AISetupBusy, AISetupButtons } from './aiParts'
-import { keepEdits, useAISetup, useSetupJob } from './aiSetup'
-import { askBlindPick, bagCount, cardsNeeded, cardsShort, setSetupStep, useSetupFlow } from './flowState'
+import { clearPicks, dealCards, undoClear, useAISetup, useSetupJob } from './aiSetup'
+import { askBlindPick, bagCount, cardsNeeded, cardsShort, useSetupFlow } from './flowState'
 import { barButton } from './styles'
 import { t } from '../i18n'
 
@@ -18,17 +18,18 @@ export function PickBar() {
   const count = useSetupFlow(bagCount)
   const [open, setOpen] = useState(false)
   const ai = useAISetup((s) => s.on)
+  const cleared = useAISetup((s) => !!s.cleared)
   const busy = !!useSetupJob()?.busy
   // 没选够、选多了时按钮直接写差几张（点了会说明为什么还不能开抽）
   const off = cardsShort(count, playerCount)
   const dealLabel = off > 0 ? t('还差 {n} 张', { n: off }) : off < 0 ? t('多了 {n} 张', { n: -off }) : t('玩家开抽')
   const dealStyle: React.CSSProperties = { ...barButton(true), ...(off ? { background: 'color-mix(in srgb, var(--accent) 45%, var(--mainbg))' } : {}) }
 
+  const pill: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, height: 36, padding: '0 12px', borderRadius: 18, flexShrink: 0, background: 'var(--panel2)', color: 'var(--ink)', ...rounded(14, 800), whiteSpace: 'nowrap' }
+  // 选的牌关掉再打开都留着，想从头选就点“全部取消”；点错了能恢复
+  const clear = count > 0 ? <button style={pill} onClick={clearPicks}>{t('全部取消')}</button> : cleared ? <button style={pill} onClick={undoClear}>{t('恢复')}</button> : null
   const toggle = adjusters.length > 0 ? (
-    <button
-      onClick={() => setOpen(!open)}
-      style={{ display: 'flex', alignItems: 'center', gap: 4, height: 36, padding: '0 12px', borderRadius: 18, flexShrink: 0, background: 'var(--panel2)', color: 'var(--ink)', ...rounded(14, 800), whiteSpace: 'nowrap' }}
-    >
+    <button onClick={() => setOpen(!open)} style={pill}>
       <span>{t('设置调整')} {adjusters.length}</span>
       <SFIcon name={open ? 'chevron.down' : 'chevron.up'} size={14} weight="bold" />
     </button>
@@ -49,9 +50,9 @@ export function PickBar() {
 
   // AI 正在配：整条换成进度和“停止”
   if (busy) return <ActionBar><AISetupBusy /></ActionBar>
-  const deal = <button style={dealStyle} onClick={() => { keepEdits(); setSetupStep('deal') }}>{dealLabel}</button>
+  const deal = <button style={dealStyle} onClick={dealCards}>{dealLabel}</button>
   return (
-    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={toggle} panel={ai ? <>{list}<AISetupAsk /></> : list}>
+    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={<>{clear}{toggle}</>} panel={ai ? <>{list}<AISetupAsk /></> : list}>
       {ai ? <AISetupButtons deal={deal} /> : <>
         <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
         {deal}

@@ -1,7 +1,10 @@
 // 配版时小镇卡片下面的按钮。还没发好角色：只有一个“配版”（自己选、AI 选是同一页，2026-12-22 用户要的，以前是两个按钮）；都发好了：最上面是“开始游戏”（开着联机房间时旁边有“发角色到玩家手机”），
 // 下面是这时才用得上的“AI 补完配版”和一个小的“重新配版”
+import { useEffect } from 'react'
 import { setGame, useGame } from '../game/store'
-import { openSetup } from '../setup/aiSetup'
+import { useAIJobBusy } from '../ai/jobs'
+import { draftIsMine, loadSetupDraft, openSetup } from '../setup/aiSetup'
+import { bagCount, cardsNeeded, useSetupFlow } from '../setup/flowState'
 import { useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -39,6 +42,14 @@ function Tile({ icon, title, hint, main, onClick }: { icon: string; title: strin
 export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean }) {
   const ready = useGame((s) => allDealt(s.playersAssignedCharacters))
   const room = useHost((s) => !!s.code)
+  const players = useGame((s) => s.playerCount)
+  const id = useGame((s) => s.gameID)
+  const busy = useAIJobBusy('setup')
+  const count = useSetupFlow(bagCount)
+  // 刷新网页回来，上次选到一半的牌还在
+  useEffect(loadSetupDraft, [id])
+  // 选到一半回小镇：写着还在，免得以为没了
+  const hint = busy ? t('AI 正在配版…') : count && draftIsMine() ? t('已选 {n} / {total} 张，点开接着配', { n: count, total: cardsNeeded(players) }) : t('自己选角色，或者让 AI 选')
   const small: React.CSSProperties = {
     ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--panel2)', border: 'none',
   }
@@ -63,7 +74,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
         </>
       ) : (
         <div data-tour="setup.buttons" style={row}>
-          <Tile main icon="person.2.crop.square.stack" title={t('配版')} hint={t('自己选角色，或者让 AI 选')} onClick={() => openSetup()} />
+          <Tile main icon="person.2.crop.square.stack" title={t('配版')} hint={hint} onClick={() => openSetup()} />
         </div>
       )}
     </div>

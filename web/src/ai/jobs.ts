@@ -37,6 +37,8 @@ export function useAIJob<T>(name: string, key: string): AIJob<T> | undefined {
   })
 }
 
+/** 小镇上的按钮用：只看在不在生成，不算面板开着，生成完照样弹通知 */
+export const useAIJobBusy = (name: string) => useJobs((s) => !!s[name]?.busy)
 export const aiJobBusy = (name: string) => !!useJobs.getState()[name]?.busy
 
 const patch = (name: string, key: string, p: Partial<AIJob>) => useJobs.setState((s) => {
