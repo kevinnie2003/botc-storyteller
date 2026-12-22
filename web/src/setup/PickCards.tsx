@@ -1,11 +1,15 @@
-// 选牌页（打开配版就是这一页）：四类角色的牌全部翻开，点一下选中、再点取消；同一个角色要两张时加重复角色。
+// 选牌页（打开配版就是这一页）：四类角色的牌全部翻开，点一下选中、再点取消，长按看能力；同一个角色要两张时加重复角色。
 // 底下的操作条在 PickBar（玩家盲选、玩家开抽、设置调整）
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { useGame } from '../game/store'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { showAlert } from '../ui/Alert'
+import { usePress } from '../ui/gestures'
 import { AddDuplicate } from './AddDuplicate'
+import { AISetupNotes } from './aiParts'
+import { useAISetup, useSetupJob } from './aiSetup'
 import { cardColorOf, CardFront, CardGrid, usePresence } from './cards'
 import { defaultTeamCounts, pickedCounts, setFlow, TEAM_ORDER, teamFill, teamNames, useSetupFlow } from './flowState'
 import { PickBar } from './PickBar'
@@ -22,10 +26,11 @@ function Heading({ color, children }: { color: string; children: React.ReactNode
   )
 }
 
-/** 一张能点的牌，选中的放大一点 */
+/** 一张能点的牌，选中的放大一点，长按看能力 */
 function Toggle({ character, color, on, onTap }: { character: Character; color: string; on: boolean; onTap: () => void }) {
+  const press = usePress({ onTap, onLongPress: () => showAlert({ title: character.name, message: character.ability, buttons: [{ label: t('好'), role: 'cancel' }] }), longPressSeconds: 0.4 })
   return (
-    <div onClick={onTap} style={{ width: 200, height: 300, cursor: 'pointer', transform: `scale(${on ? 1.05 : 0.95})`, transition: 'transform .3s ease-in-out' }}>
+    <div {...press} style={{ width: 200, height: 300, cursor: 'pointer', touchAction: 'pan-y', transform: `scale(${on ? 1.05 : 0.95})`, transition: 'transform .3s ease-in-out' }}>
       <CardFront character={character} cardColor={color} selected={on} />
     </div>
   )
@@ -41,13 +46,22 @@ export function PickCards() {
   const need = defaultTeamCounts(playerCount)
   const have = pickedCounts(flow)
   const width = useCardWidth(79)
+  const ai = useAISetup((s) => s.on)
+  // AI 正在配时先别点牌：配好了会整套换掉
+  const busy = !!useSetupJob()?.busy
+  const wait: React.CSSProperties = busy ? { opacity: 0.5, pointerEvents: 'none' } : {}
+  // AI 给了新的一套、写好点评：回到最上面看它写了什么
+  const list = useRef<HTMLDivElement>(null)
+  const news = useAISetup((s) => s.review ?? s.bags[s.at]?.reasoning)
+  useEffect(() => { if (news) list.current?.scrollTo({ top: 0, behavior: 'smooth' }) }, [news])
 
   return (
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%' }}>
       {addSheet.mounted ? <AddDuplicate shown={addSheet.shown} onClose={() => setAdding(false)} /> : null}
-      <div data-tour="setup.check" className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, padding: usePagePad() }}>
+      <div ref={list} data-tour="setup.check" className="scroll-hidden" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 12, padding: usePagePad() }}>
+        {ai && !busy ? <AISetupNotes /> : null}
         {TEAM_ORDER.map((team, i) => (
-          <section key={team} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <section key={team} style={{ display: 'flex', flexDirection: 'column', gap: 10, ...wait }}>
             <Heading color={teamFill(team)}>{`${teamNames[i]} ${have[i]} / ${need[i]}`}</Heading>
             <CardGrid target={width} style={{ padding: 2 }}>
               {flow.deck.flatMap((c, k) => (c.team !== team ? [] : [
@@ -56,7 +70,7 @@ export function PickCards() {
             </CardGrid>
           </section>
         ))}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 10, ...wait }}>
           <Heading color="var(--ink)">{t('添加重复角色')}</Heading>
           <CardGrid target={width} style={{ padding: 2 }}>
             {flow.extras.map((c, k) => (

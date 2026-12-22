@@ -95,7 +95,6 @@ export default {
   "离开小镇？": "Leave the town?",
   "这一局已存好，可以在“说书记录”里载入": "This game is saved. You can load it from Storyteller records.",
   "还没分好角色，这一局不会保存": "Characters aren’t assigned yet, so this game won’t be saved",
-  '说书人配版': 'Storyteller setup',
 
   // 选角色
   '剧本旅行者': 'Script Travellers',
@@ -182,8 +181,7 @@ export default {
   "文件里没有找到角色。如果是从网上或群里下载的剧本，可能格式不标准，换一份试试；自己写的话，每个角色都要有编号（id）、名字（name）、阵营（team）和能力（ability）。": "No characters found in this file. If you downloaded it, the format may be non-standard, so try another copy. If you wrote it, each character needs an id, name, team and ability.",
   '安排醉酒、干扰项和恶魔伪装': 'Drunk, red herring and Demon bluffs',
   '重新配版': 'Set up again',
-  '自己选，玩家抽牌': 'You pick, players draw',
-  'AI 按剧本选角色': 'AI picks from the script',
+  '自己选角色，或者让 AI 选': 'Pick characters yourself, or let AI pick',
   '三叉戟魔典': 'Trident Grimoire',
   '上一局': 'Last game',
   '开新的一局': 'Start a new game',

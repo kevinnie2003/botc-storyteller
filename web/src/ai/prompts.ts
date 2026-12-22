@@ -4,7 +4,7 @@ import { teamCounts } from '../game/builtins'
 import { useSettings } from '../settings/store'
 import type { AIGameContext } from './context'
 import { tipsText } from './knowledge'
-import { aiLogLines, aiTimeline } from './logText'
+import { aiLogLines, aiTimeline, recentLines } from './logText'
 
 export function teamCN(team: string): string {
   switch (team) {
@@ -176,8 +176,9 @@ export const storytellerCraft = `【说书人的基本原则】
 // MARK: AI 说书
 
 export function advisorSystem(ctx: AIGameContext): string {
-  // 整局一起转成文字（第几天第几夜要从头数），只给最近的一段
-  const logs = aiLogLines(ctx.logs).slice(-100).join('\n')
+  // 记录、录音、群聊按时间排在一起。每问一句都要整个发一遍，太长时只给最近的（三万字，差不多两三天的录音）
+  const talked = !!ctx.transcript?.length || !!ctx.groupChats?.length
+  const logs = recentLines(aiTimeline(ctx.logs, ctx.transcript ?? [], ctx.groupChats), 30000)
   return `你是一位带过上千局血染钟楼（Blood on the Clocktower）的资深线下说书人，现在给另一位正在带局的说书人当场外参谋。他会在游戏进行中问你：某个角色来要信息该给什么、醉酒中毒的玩家给什么假信息、需要说书人编的内容（博学者的两条信息、灵言师的词语等）怎么定、局势倾斜了怎么平衡。
 
 你的建议要达到高水平说书人的标准。给出建议之前先自问：一位有经验的说书人真的会这么做吗？这条建议会不会太直白、太随意，或者违背了这个能力的设计意图？不合格就换一个。
@@ -186,6 +187,8 @@ ${storytellerCraft}
 
 【回答要求】
 - 直接给成品。问给什么信息，就写出可以原样念给玩家听的话；问选什么词、选哪个人，就直接给出选择。然后用一两句说明为什么这样选、对局势有什么影响。
+- 要给某个玩家看的那句话单独写一行，开头标【给3号】（座位号照实写），后面直接是他会看到的话，不带引号、不带解释。程序会在这一行下面放一个“发给 3号”的按钮，说书人点一下就发到他手机，所以这一行里不要出现只有说书人能知道的事。给几个人就写几行，有备选的，备选也单独写一行。【给3号】这个记号原样写，不要翻译。不知道是几号，或者只是一批让说书人自己挑的备选，就不要标。
+- 问规则的时候，先说结论，再引用剧本里相关的能力原文说明为什么。剧本没写清楚的，直说这是说书人可以自己定的，并推荐一种。
 - 简短。整个回答控制在 150 字以内，最多 4 个要点，每个要点一行。说书人是在游戏中途看的，没时间读长文。说书人明确要一批备选让他自己挑的时候不受这个限制，按他要的数量和格式给，但每条仍然只写一行，不加解释。
 - 问题范围很大时（比如问整晚的信息怎么给），只挑最需要说书人做决定的两三处来讲，照规则直接给真信息的角色不用提。
 - 推荐一个方案，最多再给一个备选。说书人对建议不满意时，换一个思路重新给，不要在原方案上小修小补。
@@ -202,9 +205,18 @@ ${scriptText(ctx.playableCharacters, true)}${characterTipsSection(ctx.playableCh
 【魔典】
 ${grimoireText(ctx)}
 
-【最近的游戏记录】
-${logs === '' ? '（还没有记录）' : logs}`
+【${talked ? '游戏记录、录音和群聊，按时间排好' : '游戏记录'}】
+${talked ? `“录音：”是说书人或者玩家的手机录下来、机器自动转成的文字，没有标是谁说的，有错字和听错的词；标了“私聊”的写着是谁的手机录的。“群聊”是几个玩家在手机上打的字。用它们看各人自称是什么、邪恶方在装什么、好人在怀疑谁，让你给的信息接得上桌上正在讲的故事。听不出是谁说的，就不要安在某个人头上。
+` : ''}${logs === '' ? '（还没有记录）' : logs}`
 }
+
+/** 预设问题：各人自称是谁（有录音、群聊才问） */
+export const claimsPrompt = () => `按座位号列出每个人对外自称是什么角色、报过什么信息，一人一行，只写录音、群聊和记录里看得出来的，看不出来的人不列。最后用一两句说明：谁的说法和别人对不上，邪恶方现在装得像不像。这次不受 150 字的限制。`
+
+/** 预设问题：开局要说书人自己想的（灵言师的暗语、失忆者的能力），给几个备选自己挑 */
+export const mezephelesPrompt = () => `灵言师的暗语，给我 6 个备选，我自己挑。每个单独一行：先写暗语，再用括号写一句他可以怎么把话题往那边带。风格要各不相同，都要符合上面说的要求。`
+export const amnesiacPrompt = () => `失忆者的能力，给我 4 个备选，我自己挑。每个单独一行：先写完整的能力文字（照剧本里能力的写法），再用括号写一句他大概第几天能猜出来、靠什么猜。要和这个剧本、这一局的角色配合得上，几个备选的思路各不相同。这次不受 150 字的限制。`
+export const fishermanPrompt = () => `渔夫来要建议。给我 3 条备选，每条单独一行，都是可以原样念给他听的话，由弱到强。每条后面用括号写一句这样说会把他带到哪里。`
 
 /** 预设问题：一次给一批博学者信息让说书人自己挑。条数来自设置，真假各一半（要多真多假说书人自己颠倒就行） */
 export function savantBatchPrompt(): string {
@@ -353,7 +365,8 @@ export function talkSummaryUser(chunk: string, n: number, total: number): string
 
 // MARK: AI 配版
 
-export const setupSystem = `你是血染钟楼（Blood on the Clocktower）的资深说书人，负责为一局线下游戏配版，也就是决定哪些角色牌放进抽卡堆。
+/** 配版的规则，配版和点评共用 */
+const setupRules = `你是血染钟楼（Blood on the Clocktower）的资深说书人，负责为一局线下游戏配版，也就是决定哪些角色牌放进抽卡堆。
 
 配版规则：
 - 抽卡堆的牌数必须等于需要的牌数，每名玩家抽一张。只能用给出的剧本里的镇民、外来者、爪牙、恶魔，角色名必须和剧本里的完全一致。
@@ -395,7 +408,9 @@ export const setupSystem = `你是血染钟楼（Blood on the Clocktower）的�
 - 留意剧本里给出的相克规则和影响配置的角色之间的互动，数量调整不要算错。
 - 复杂度要适中。说书人没有特别要求时，酒鬼、疯子、提线木偶这类“玩家以为自己是别的角色”的机制一局最多用一个，会大幅改动阵营数量的角色也不要叠加，否则说书人难带、玩家难盘。说书人明确想要混乱或者点名要某种局时再放开。
 - 不要每次都选最经典、最稳妥的那一套，同一个剧本连着配两次，应该是两套不一样的看点。但新鲜感只靠换看点、换角色组合来做，不能拿平衡去换：自检不合格的牌，再有戏也要换掉。
-- 说书人提出的诉求优先满足。诉求和规则冲突时按规则来，并在说明里讲清楚。
+- 说书人提出的诉求优先满足。诉求和规则冲突时按规则来，并在说明里讲清楚。`
+
+export const setupSystem = `${setupRules}
 
 tally 写在 bag 前面，是你的自检：把打算放的牌数一遍，数出来不合格就先换牌，再写 bag。
 reasoning 要写这套配版的核心看点是什么、善良方靠什么解局、邪恶方靠什么搅局，两三句话，不要逐个角色罗列。说书人的诉求让这套牌明显对一边有利时，最后加一句提醒。
@@ -408,7 +423,36 @@ reasoning 要写这套配版的核心看点是什么、善良方靠什么解局�
   "post_draw": ["玩家抽完卡之后说书人要做的事，每条一句话，没有就给空数组"]
 }`
 
-export function setupUser(characters: Character[], playerCount: number, wish: string): string {
+/** 说书人自己配好了一套，请 AI 看看（配版页的“点评这一套”） */
+export const setupReviewSystem = `${setupRules}
+
+这次不用你配。说书人自己配好了一套，请你点评：照上面的规则数一遍，再告诉他这一套哪边占便宜、为什么，有没有明显的问题（数量不对、信息太多又没有反制、信息太少、角色之间打架），玩起来的看点在哪。没有大问题就直说可以开，不要为了提意见硬挑毛病。
+text 写给说书人看，三四句话，句子写完整，不要逐个角色罗列。
+真的值得换牌才写 swaps，最多 3 条，每条只换一张：out 是现在抽卡堆里的一张，in 是剧本里的角色，换完各阵营数量仍然要对。几条之间互不影响，单独换哪一条都成立。
+
+只输出一个 JSON 对象，不要输出别的文字。字符串里需要引号时用中文引号“”，不要用英文双引号，也不要在 JSON 前后加任何说明，格式：
+{
+  "lean": "good、even、evil 三个里选一个：善良方占便宜、差不多、邪恶方占便宜",
+  "text": "三四句话的点评",
+  "swaps": [{"out": "角色名", "in": "角色名", "why": "一句话说明为什么换"}]
+}`
+
+/** 配版时除了诉求，还要告诉 AI 的 */
+export interface SetupAsk {
+  wish?: string
+  /** 说书人先选好的牌：留着，AI 补齐其余的 */
+  kept?: string[]
+  /** 说书人从上一套里取消的牌 */
+  dropped?: string[]
+  /** 给过的几套，换一套时别重复 */
+  previous?: string[][]
+  /** 现在抽卡堆里的一套（要改、要点评的） */
+  bag?: string[]
+  /** 说书人说要怎么改 */
+  change?: string
+}
+
+export function setupUser(characters: Character[], playerCount: number, ask: SetupAsk): string {
   const cards = Math.min(playerCount, 15)
   let text = `玩家人数：${playerCount} 人${playerCount > 15 ? `（其中 ${playerCount - 15} 人是旅行者，不用你配）` : ''}
 需要的牌数：${cards} 张
@@ -416,8 +460,16 @@ export function setupUser(characters: Character[], playerCount: number, wish: st
 
 剧本角色：
 ${scriptText(characters)}${characterTipsSection(characters)}`
-  const w = wish.trim()
-  if (w !== '') text += `\n\n说书人的诉求：${w}`
+  const names = (list: string[]) => list.join('、')
+  const wish = ask.wish?.trim(), change = ask.change?.trim()
+  if (wish) text += `\n\n说书人的诉求：${wish}`
+  if (ask.previous?.length) text += `\n\n之前给过这几套，这次换一个看点，不要只换一两张：\n${ask.previous.map((b, i) => `${i + 1}. ${names(b)}`).join('\n')}`
+  if (ask.kept?.length) {
+    text += `\n\n说书人已经选好 ${ask.kept.length} 张：${names(ask.kept)}。这几张原样留在 bag 里，其余 ${Math.max(0, cards - ask.kept.length)} 张由你补齐，bag 总数还是 ${cards} 张。和平衡的数量冲突时以他选的为准，用你补的牌去找平衡。他选了酒鬼这类不进抽卡堆的角色时，意思是这局要有这个角色：照规则换成代替的牌，并在 reasoning 里说明。`
+  }
+  if (ask.dropped?.length) text += `\n\n说书人取消了这几张，不要再选：${names(ask.dropped)}`
+  if (ask.bag?.length) text += `\n\n现在抽卡堆里是这一套（${ask.bag.length} 张）：${names(ask.bag)}`
+  if (change) text += `\n\n说书人想这样改：${change}\n只换需要换的牌，其余原样留着，改完照规则重新数一遍。reasoning 先用一句话说换了什么、为什么，再说这一套的看点。`
   return text
 }
 

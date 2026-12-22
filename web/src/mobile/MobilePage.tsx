@@ -2,9 +2,11 @@
 import { createPortal } from 'react-dom'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
+import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
+import { useCompact } from '../ui/compact'
 import { t } from '../i18n'
 
-export function MobilePage({ title, onClose, zIndex = 100, right, children, scroll = true, background = 'var(--mainbg)', bodyStyle }: {
+export function MobilePage({ title, onClose, zIndex = 100, right, children, scroll = true, background = 'var(--mainbg)', bodyStyle, typing = false }: {
   title: React.ReactNode
   onClose: () => void
   zIndex?: number
@@ -15,13 +17,16 @@ export function MobilePage({ title, onClose, zIndex = 100, right, children, scro
   scroll?: boolean
   background?: string
   bodyStyle?: React.CSSProperties
+  /** 底下有输入框：弹出屏幕键盘时整页让开 */
+  typing?: boolean
 }) {
+  const keyboard = useKeyboardInset(useCompact() && typing)
   return createPortal(
     <div
       data-mobile-page
       style={{
         position: 'fixed', inset: 0, zIndex, background, color: 'var(--ink)', display: 'flex', flexDirection: 'column',
-        paddingTop: 'env(safe-area-inset-top)', animation: 'st-rise .25s cubic-bezier(.2,.8,.2,1)',
+        paddingTop: 'env(safe-area-inset-top)', animation: 'st-rise .25s cubic-bezier(.2,.8,.2,1)', ...(typing ? keyboardMargins(keyboard) : null),
       }}
     >
       <MobileHeader title={title} onClose={onClose} right={right} />
@@ -72,14 +77,15 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
 }
 
 /** 标题栏里的小按钮（图标 + 字） */
-export function HeaderButton({ icon, label, onClick, disabled }: { icon?: string; label?: string; onClick: () => void; disabled?: boolean }) {
+export function HeaderButton({ icon, label, onClick, disabled, on }: { icon?: string; label?: string; onClick: () => void; disabled?: boolean; /** 是个开关：开着是黑底 */ on?: boolean }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={on}
       style={{
         display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: label ? '0 12px' : 0, width: label ? undefined : 38,
-        justifyContent: 'center', borderRadius: 19, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0,
+        justifyContent: 'center', borderRadius: 19, border: '1px solid var(--line)', color: on ? 'var(--accentInk)' : 'var(--ink)', background: on ? 'var(--accent)' : undefined, flexShrink: 0,
         opacity: disabled ? 0.35 : 1, ...rounded(15, 800),
       }}
     >

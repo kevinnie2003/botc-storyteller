@@ -110,3 +110,11 @@ export function aiTimeline(logs: GameLogEntry[], transcript: readonly Transcript
     ...b.lines.map((l) => (ok(l.at) ? `[${clockOf(l.at)}] ${l.text}` : l.text)),
   ]).join('\n')
 }
+
+/** 只留最近的一段（不超过 max 字），从整行开始，开头补上是第几天第几夜 */
+export function recentLines(text: string, max: number): string {
+  if (text.length <= max) return text
+  const from = text.indexOf('\n', text.length - max) + 1
+  const rest = text.slice(from), head = text.slice(0, from).match(/^—— .+ ——$/gm)?.at(-1)
+  return ['（更早的省略了）', ...(head && !rest.startsWith('—— ') ? [head] : []), rest].join('\n') // i18n-ignore 给 AI
+}

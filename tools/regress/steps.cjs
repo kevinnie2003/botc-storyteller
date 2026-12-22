@@ -1,7 +1,7 @@
 // 一整局要点的界面，按顺序写。只用看得见的文字、按钮名和 data-tour，重写界面时这些不改，脚本就照样能跑。
 module.exports = async ({ page, tap, tour, plus, board }) => {
   // ——— 配版：说书人选 8 张牌，玩家开抽，一键随机发 ———
-  await tap('说书人配版', { exact: false, wait: 1200 })
+  await tap(page.locator('[data-tour="setup.buttons"] button'), { wait: 1200 })
   for (const n of board) await tap(n, { wait: 250 })
   await tap('玩家开抽', { button: true, exact: false, wait: 1200 })
   await tap('一键随机发', { button: true, wait: 1500 })

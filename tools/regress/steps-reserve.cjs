@@ -1,6 +1,6 @@
 // 玩家开抽时提前给座位定角色：1号定共情者再抽，3号定占卜师，其余随机发
 module.exports = async ({ page, tap, board }) => {
-  await tap('说书人配版', { exact: false, wait: 1200 })
+  await tap(page.locator('[data-tour="setup.buttons"] button'), { wait: 1200 })
   for (const n of board) await tap(n, { wait: 250 })
   await tap('玩家开抽', { button: true, exact: false, wait: 1200 })
   const press = async (x, y) => { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up(); await page.waitForTimeout(900) }

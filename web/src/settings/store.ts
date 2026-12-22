@@ -48,6 +48,8 @@ export interface Settings {
   notepadTags: string[]
   houseRules: string
   savantBatchTotal: number
+  /** 配版页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
+  setupAI: boolean
   hideTeamColors: boolean
   tutorialSeen: boolean
   countdownSeconds: number
@@ -65,6 +67,7 @@ const keys: Record<string, string> = {
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
   savantBatchTotal: 'settings.savantBatchTotal',
+  setupAI: 'settings.setupAI',
   hideTeamColors: 'hideTeamColors',
   tutorialSeen: 'tutorial.seen',
   countdownSeconds: 'timer.countdownSeconds',
@@ -82,6 +85,7 @@ export const useSettings = create<Settings>((set) => ({
   notepadTags: read('settings.notepadTags', defaultNotepadTags),
   houseRules: read('settings.houseRules', ''),
   savantBatchTotal: read('settings.savantBatchTotal', 14),
+  setupAI: read('settings.setupAI', false),
   hideTeamColors: read('hideTeamColors', false),
   tutorialSeen: read('tutorial.seen', false),
   countdownSeconds: read('timer.countdownSeconds', 0),

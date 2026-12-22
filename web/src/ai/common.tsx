@@ -358,7 +358,7 @@ export function AIToggle({ on, onChange, label, children }: { on: boolean; onCha
 }
 
 /** AI 的一段回答：空行分段，“- ”“1. ”开头的排成列表，“# ”开头的当小标题，其他照行内的写法 */
-export function AIAnswer({ text }: { text: string }) {
+export function AIAnswer({ text, special }: { text: string; /** 有的行不当普通文字，自己画（AI 说书里给玩家看的话） */ special?: (line: string) => React.ReactNode }) {
   const blocks: React.ReactNode[] = []
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
@@ -366,6 +366,8 @@ export function AIAnswer({ text }: { text: string }) {
     if (!line.trim() || /^\s*([-*_]\s*){3,}$/.test(line)) continue
     const item = /^(\s*)(?:[-*•]|(\d+)[.、)])\s+(.*)$/.exec(line), title = /^\s*#{1,6}\s+(.*)$/.exec(line)
     const gap = blocks.length === 0 ? 0 : lines[i - 1].trim() === '' ? 12 : 5
+    const own = special?.(line)
+    if (own) { blocks.push(<div key={i} style={{ margin: `${blocks.length ? 8 : 0}px 0 3px` }}>{own}</div>); continue }
     if (item) {
       blocks.push(
         <div key={i} style={{ display: 'flex', gap: 8, marginTop: gap, paddingLeft: Math.min(item[1].length, 4) * 5 }}>

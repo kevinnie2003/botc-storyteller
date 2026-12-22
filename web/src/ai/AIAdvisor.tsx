@@ -9,7 +9,9 @@ import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice } from '../ui/kit'
 import { aiSendStreaming, chatMessage, type AIChatMessage } from './client'
 import { makeAIContext } from './context'
-import { advisorSystem, savantBatchPrompt, withHouseRules } from './prompts'
+import { advisorSystem, amnesiacPrompt, claimsPrompt, fishermanPrompt, mezephelesPrompt, savantBatchPrompt, withHouseRules } from './prompts'
+import { sayLine } from './advice'
+import { SayCard } from './SayCard'
 import { AIActions, AIAnswer, AIButton, AIErrorText, AIPanel, AIProgressLine, AITextField, aiThinkingTail, useAIReady, aiSheetWidth } from './common'
 import { aiJobBusy, cancelAIJob, clearAIJob, runAIJob, useAIJob } from './jobs'
 import { t } from '../i18n'
@@ -66,15 +68,28 @@ function answer(gameID: string, history: AIChatMessage[], effort?: string) {
   })
 }
 
-/** 能直接点的问题，只放常问的：夜里才问今晚的信息，剧本里有博学者才问博学者 */
+/** 能直接点的问题，只放常问的：夜里才问今晚的信息，剧本里有哪个要说书人动脑子的角色才问哪个，过了用得着的时候就不列 */
 function useQuestions(): { text: string; prompt?: () => string; effort?: string }[] {
   const night = useGame((s) => s.gameState === 1 || s.gameState === 3)
-  const savant = useGame((s) => s.playableCharacters.some((c) => cardIs(c, '博学者'))) // i18n-ignore 认角色
+  const opening = useGame((s) => s.gameState <= 1), day = useGame((s) => s.gameState === 2)
+  const talked = useGame((s) => s.transcript.length > 0 || s.groupChats.some((g) => g.messages.length > 0))
+  const roles = useGame((s) => s.playableCharacters)
+  const has = (name: string) => roles.some((c) => cardIs(c, name))
   return [
     ...(night ? [{ text: t('今晚的信息怎么给比较好？') }] : []),
     { text: t('现在局势偏向哪边？我该怎么平衡？') },
-    ...(savant ? [{ text: t('一批博学者信息，我来挑'), prompt: savantBatchPrompt, effort: 'medium' }] : []),
+    ...(talked ? [{ text: t('大家都说自己是谁？'), prompt: claimsPrompt }] : []),
+    ...(has('博学者') ? [{ text: t('一批博学者信息，我来挑'), prompt: savantBatchPrompt, effort: 'medium' }] : []), // i18n-ignore 认角色，下面三个也是
+    ...(opening && has('灵言师') ? [{ text: t('灵言师的暗语，我来挑'), prompt: mezephelesPrompt }] : []), // i18n-ignore
+    ...(opening && has('失忆者') ? [{ text: t('失忆者的能力，我来挑'), prompt: amnesiacPrompt }] : []), // i18n-ignore
+    ...(day && has('渔夫') ? [{ text: t('渔夫的建议，我来挑'), prompt: fishermanPrompt }] : []), // i18n-ignore
   ]
+}
+
+/** 一条回答：要给玩家看的那几行做成能直接发的卡片 */
+function Answer({ text, live }: { text: string; live?: boolean }) {
+  const players = useGame((s) => s.playersAssignedCharacters.length)
+  return <AIAnswer text={text} special={(line) => { const say = sayLine(line, players); return say ? <SayCard {...say} live={live} /> : null }} />
 }
 
 export function AIAdvisor({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -148,7 +163,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
       {chat.length === 0 ? (
         // 还没问过：能直接点的问题排在底下，离手近
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 8 }}>
-          <div style={{ ...rounded(15), lineHeight: 1.5, color: 'var(--ai-secondary)', marginBottom: 4 }}>{t('AI 能看到当前魔典、标记和整局记录。')}</div>
+          <div style={{ ...rounded(15), lineHeight: 1.5, color: 'var(--ai-secondary)', marginBottom: 4 }}>{t('AI 能看到当前魔典、标记、整局记录，还有录音和群聊的文字。')}</div>
           {questions.map((q) => (
             <button key={q.text} className="ai-btn" disabled={!ready} onClick={() => ask(q)} style={{
               ...rounded(16, 700), color: 'var(--ink)', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14, minHeight: 48, padding: '8px 14px', textAlign: 'left', lineHeight: 1.3,
@@ -162,8 +177,8 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
         <div key={m.id} className="ai-select-text" style={{
           ...rounded(16, 700), lineHeight: 1.45, alignSelf: 'flex-end', maxWidth: '86%', color: 'var(--paper)', background: 'var(--ink)', padding: '9px 13px', borderRadius: '16px 16px 4px 16px', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
         }}>{m.display ?? m.text}</div>
-      ) : <AIAnswer key={m.id} text={m.text} />)}
-      {busy ? streaming === '' ? <AIProgressLine since={job.startedAt} text={job.progress} /> : <AIAnswer text={streaming} /> : null}
+      ) : <Answer key={m.id} text={m.text} />)}
+      {busy ? streaming === '' ? <AIProgressLine since={job.startedAt} text={job.progress} /> : <Answer text={streaming} live /> : null}
       {unanswered ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
           <AIErrorText text={job?.error} />

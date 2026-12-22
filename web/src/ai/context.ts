@@ -21,9 +21,9 @@ export interface AIGameContext {
   setupNotes: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
-  /** 白天公聊的录音转出来的文字（复盘时当参考） */
+  /** 录音转出来的文字，复盘、AI 说书当参考 */
   transcript?: TranscriptLine[]
-  /** 群聊的文字：只有说书人的存档里有（玩家代替生成时没有），AI 能参考、不许写进复盘 */
+  /** 群聊的文字：只有说书人的存档里有（玩家代替生成时没有），给 AI 看 */
   groupChats?: GroupInfo[]
   /** 公聊太长、AI 放不下时，先让 AI 一段一段总结出来的要点（ai/recapTalk.ts），有它就用它代替原文 */
   talkSummary?: string
@@ -47,6 +47,8 @@ export function makeAIContext(): AIGameContext {
     logs: s.allLogs,
     allReminders: s.allReminders,
     setupNotes: s.aiSetupNotes,
+    transcript: s.transcript,
+    groupChats: s.groupChats,
   }
 }
 

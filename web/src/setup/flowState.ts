@@ -158,7 +158,10 @@ export function askBlindPick() {
 
 /** 把 AI（或者新手教程）给的抽卡堆填进配版，回到选牌页让说书人确认 */
 export function fillSetupBag(bag: Character[], notes = '') {
-  const { deck } = flow()
+  // 选中的排到每一类最前面：牌多，散着要滑半天才看得全
+  const left = [...bag]
+  const first = flow().deck.map((c) => { const i = left.findIndex((x) => sameCharacter(x, c)); if (i >= 0) left.splice(i, 1); return i >= 0 })
+  const deck = [...flow().deck.filter((_, i) => first[i]), ...flow().deck.filter((_, i) => !first[i])]
   const picked = deck.map(() => false)
   const extras: Character[] = []
   for (const character of bag) {
@@ -167,7 +170,7 @@ export function fillSetupBag(bag: Character[], notes = '') {
     if (i === -1) extras.push(character)
     else picked[i] = true
   }
-  setFlow({ picked, extras, extrasPicked: extras.map(() => true) })
+  setFlow({ deck, picked, extras, extrasPicked: extras.map(() => true) })
   setGame({ aiSetupNotes: notes })
   setSetupStep('pick')
 }

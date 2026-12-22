@@ -1,11 +1,13 @@
 // 选牌页底下的操作条：写选了几张，“玩家盲选”和“玩家开抽”。剧本里有会改配置的角色（男爵这类）时，
-// 右上角多一个“设置调整”，点开列出这些角色的能力
+// 右上角多一个“设置调整”，点开列出这些角色的能力。开着 AI 时多一个输入框，没选够时主按钮是让 AI 配（AISetup.tsx）
 import { useState } from 'react'
 import { useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ActionBar } from './ActionBar'
+import { AISetupAsk, AISetupBusy, AISetupButtons } from './aiParts'
+import { keepEdits, useAISetup, useSetupJob } from './aiSetup'
 import { askBlindPick, bagCount, cardsNeeded, cardsShort, setSetupStep, useSetupFlow } from './flowState'
 import { barButton } from './styles'
 import { t } from '../i18n'
@@ -15,6 +17,8 @@ export function PickBar() {
   const adjusters = useGame((s) => s.playableCharacters).filter((c) => c.setup)
   const count = useSetupFlow(bagCount)
   const [open, setOpen] = useState(false)
+  const ai = useAISetup((s) => s.on)
+  const busy = !!useSetupJob()?.busy
   // 没选够、选多了时按钮直接写差几张（点了会说明为什么还不能开抽）
   const off = cardsShort(count, playerCount)
   const dealLabel = off > 0 ? t('还差 {n} 张', { n: off }) : off < 0 ? t('多了 {n} 张', { n: -off }) : t('玩家开抽')
@@ -43,10 +47,15 @@ export function PickBar() {
     </div>
   ) : null
 
+  // AI 正在配：整条换成进度和“停止”
+  if (busy) return <ActionBar><AISetupBusy /></ActionBar>
+  const deal = <button style={dealStyle} onClick={() => { keepEdits(); setSetupStep('deal') }}>{dealLabel}</button>
   return (
-    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={toggle} panel={list}>
-      <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
-      <button style={dealStyle} onClick={() => setSetupStep('deal')}>{dealLabel}</button>
+    <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={toggle} panel={ai ? <>{list}<AISetupAsk /></> : list}>
+      {ai ? <AISetupButtons deal={deal} /> : <>
+        <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
+        {deal}
+      </>}
     </ActionBar>
   )
 }

@@ -5,6 +5,7 @@ import { defaultCharacter, type Character } from '../game/types'
 import { team2Int } from '../game/loadScript'
 import { dayState, noDraft } from '../game/voting'
 import { fillSetupBag, setSetupStep, useSetupFlow, type SetupStep } from '../setup/flowState'
+import { openSetup as openSetupPage } from '../setup/aiSetup'
 import { useSettings } from '../settings/store'
 import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
@@ -171,7 +172,7 @@ function ensureVoted() {
 function openSetup(target: SetupStep, fillBag = false) {
   setGame({ showMenu: false, selectNewReminder: false, showNotepad: false })
   if (game().gameState !== 0) return
-  if (!game().showSetup) setGame({ showSetup: true })
+  if (!game().showSetup) openSetupPage(false)
   const filling = fillBag && stage() !== 'deal'
   window.setTimeout(() => { if (filling) fillSetupBag(demoRoster()) }, 400)
   window.setTimeout(() => { setSetupStep(target) }, filling ? 800 : 400)
@@ -248,14 +249,13 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
-      t('玩家卡片下方有两种配版方式：'),
-      t('说书人配版：由你选择本局使用的角色，再让玩家抽取。'),
-      t('AI 配版：由 AI 按剧本和人数直接配好，需要先填写 AI Key。'),
+      t('点玩家卡片下方的“配版”，选好本局使用的角色，再让玩家抽取。'),
+      t('也可以让 AI 选：点配版页右上角的“AI 配版”，由 AI 按剧本和人数选好，需要先填写 AI Key。'),
       t('角色全部分好后，会多出“AI 补完配版”，由 AI 安排醉酒、干扰项和恶魔伪装。'),
-      t('请点“说书人配版”。'),
+      t('请点“配版”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
     { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
-      t('点一张牌选中，再点一次取消。标题后面显示已选数量和应有数量：8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
+      t('点一张牌选中，再点一次取消，长按可以看能力。标题后面显示已选数量和应有数量：8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
       t('同一个角色需要两张时，点最下方的 ⊕。如果想让玩家参与配版，点“玩家盲选”，把设备交给玩家，由他在背面朝上的牌中选择。'),
       t('选够 8 张后，点底部的“玩家开抽”。'),
     ], prepare: () => openSetup('pick'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
@@ -605,12 +605,11 @@ function applyPhone(steps: TourStep[]) {
       t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
     ] },
     [t('开始配版')]: { lines: [
-      t('卡片下方有两种配版方式：'),
-      t('说书人配版：由你选择本局使用的角色，再让玩家抽取。AI 配版：由 AI 直接配好，需要先填写 AI Key。角色全部分好后，会多出“AI 补完配版”，安排醉酒、干扰项和恶魔伪装。'),
-      t('请点“说书人配版”。'),
+      t('点卡片下方的“配版”，选好本局使用的角色，再让玩家抽取。也可以点配版页右上角的“AI 配版”，让 AI 选好，需要先填写 AI Key。角色全部分好后，会多出“AI 补完配版”，安排醉酒、干扰项和恶魔伪装。'),
+      t('请点“配版”。'),
     ] },
     [t('选角色')]: { lines: [
-      t('点一张牌选中，再点一次取消。8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民，同一个角色需要两张时点 ⊕。'),
+      t('点一张牌选中，再点一次取消，长按可以看能力。8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民，同一个角色需要两张时点 ⊕。'),
       t('如果想让玩家参与配版，点“玩家盲选”，把手机交给玩家。选够 8 张后，点底部的“玩家开抽”。'),
     ], phoneCard: 'middle' },
     [t('抽卡：第一位玩家')]: { lines: [

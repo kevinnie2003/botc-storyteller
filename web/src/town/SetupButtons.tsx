@@ -1,6 +1,7 @@
-// 配版时小镇卡片下面的按钮。还没发好角色：选一种配版方式；都发好了：最上面是“开始游戏”（开着联机房间时旁边有“发角色到玩家手机”），
-// 下面是这时才用得上的“AI 补完配版”，两种配版缩成一行小的“重新配版”
+// 配版时小镇卡片下面的按钮。还没发好角色：只有一个“配版”（自己选、AI 选是同一页，2026-12-22 用户要的，以前是两个按钮）；都发好了：最上面是“开始游戏”（开着联机房间时旁边有“发角色到玩家手机”），
+// 下面是这时才用得上的“AI 补完配版”和一个小的“重新配版”
 import { setGame, useGame } from '../game/store'
+import { openSetup } from '../setup/aiSetup'
 import { useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -35,9 +36,6 @@ function Tile({ icon, title, hint, main, onClick }: { icon: string; title: strin
   )
 }
 
-const bySelf = () => setGame({ showSetup: true })
-const byAI = () => setGame({ openAISetupOnAppear: true, showSetup: true })
-
 export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean }) {
   const ready = useGame((s) => allDealt(s.playersAssignedCharacters))
   const room = useHost((s) => !!s.code)
@@ -45,7 +43,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
     ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--panel2)', border: 'none',
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: wide ? 30 : 16, width: '100%', maxWidth: wide ? 560 : undefined }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: wide ? 30 : 16, width: '100%', maxWidth: wide ? 560 : undefined, margin: '0 auto' }}>
       {ready ? (
         <>
           <div data-tour="setup.start" style={row}>
@@ -59,16 +57,13 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
           <div style={row}>
             <Tile icon="sparkles" title={t('AI 补完配版')} hint={t('安排醉酒、干扰项和恶魔伪装')} onClick={() => setGame({ showAIPostDraw: true })} />
           </div>
-          <div data-tour="setup.buttons" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <span style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', paddingRight: 2 }}>{t('重新配版')}</span>
-            <button style={small} onClick={bySelf}>{t('说书人配版')}</button>
-            <button style={small} onClick={byAI}>{t('AI 配版')}</button>
+          <div data-tour="setup.buttons" style={{ display: 'flex', justifyContent: 'center' }}>
+            <button style={small} onClick={() => openSetup()}>{t('重新配版')}</button>
           </div>
         </>
       ) : (
         <div data-tour="setup.buttons" style={row}>
-          <Tile main icon="person.2.crop.square.stack" title={t('说书人配版')} hint={t('自己选，玩家抽牌')} onClick={bySelf} />
-          <Tile icon="sparkles" title={t('AI 配版')} hint={t('AI 按剧本选角色')} onClick={byAI} />
+          <Tile main icon="person.2.crop.square.stack" title={t('配版')} hint={t('自己选角色，或者让 AI 选')} onClick={() => openSetup()} />
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 // 配版的其他路：酒鬼要安排、添加重复角色、设置调整、玩家盲选、手动开抽；再看信息页和传奇角色
 module.exports = async ({ page, tap, tour }) => {
-  await tap('说书人配版', { exact: false, wait: 1200 })
+  await tap(page.locator('[data-tour="setup.buttons"] button'), { wait: 1200 })
   for (const n of ['小恶魔', '男爵', '酒鬼', '圣徒', '洗衣妇', '占卜师']) await tap(n, { wait: 250 })
   await tap('送葬者', { wait: 250 })
   await tap('添加重复角色', { button: true, wait: 900 })

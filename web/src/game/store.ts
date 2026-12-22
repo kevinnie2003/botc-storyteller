@@ -72,7 +72,6 @@ export interface GameState {
   /** 结束游戏后的复盘页 */
   showEndReview: boolean
   showExitConfirmation: boolean
-  openAISetupOnAppear: boolean
   aiSetupNotes: string
   predefinedTags: string[]
   alertMessage: string
@@ -131,7 +130,6 @@ export const initialGameState: Omit<GameState, 'set'> = {
   showAIPostDraw: false,
   showEndReview: false,
   showExitConfirmation: false,
-  openAISetupOnAppear: false,
   aiSetupNotes: '',
   predefinedTags: [],
   alertMessage: '',
