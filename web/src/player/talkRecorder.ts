@@ -5,6 +5,7 @@
 // 入夜、游戏结束、说书人关掉、离开座位自动停。页面要开着，锁屏会断（回来自动接上，见 online/micChunks.ts）
 import { create } from 'zustand'
 import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
+import { toastLost } from '../online/toastLost'
 import { setTalking, uploadTalk, usePlayer } from '../net/player'
 import type { RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
@@ -18,11 +19,19 @@ interface TalkState {
   sent: number
   /** 正在传的段数 */
   busy: number
+  /** 丢了几段（网络不通、试了几次都不行） */
+  lost: number
   /** 和几号私聊（从 0 开始，录的人自己选，可以不选，录着时也能改） */
   with: number[]
 }
 
-export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, busy: 0, with: [] }))
+export const useTalk = create<TalkState>(() => ({ on: false, since: 0, sent: 0, busy: 0, lost: 0, with: [] }))
+
+/** 丢了一段：录着时写在录音条上；已经停了录音条没了，弹通知条 */
+function lost(offline: boolean) {
+  useTalk.setState((s) => ({ lost: s.lost + 1 }))
+  if (!useTalk.getState().on) toastLost(offline)
+}
 
 /** 这一次录音是和谁聊：一段录完时才看，录到一半改了，手上这一段也按改过的算；停了再录是另一份 */
 let session: { with: number[] } = { with: [] }
@@ -51,7 +60,7 @@ export async function startTalk() {
     showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
     return
   }
-  useTalk.setState({ on: true, since: Date.now(), sent: 0 })
+  useTalk.setState({ on: true, since: Date.now(), sent: 0, lost: 0 })
   setTalking(true)
 }
 
@@ -70,19 +79,24 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
     const audio = await blobToBase64(file)
     // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
     const id = uuid()
+    let offline = false
     for (let attempt = 0; attempt < 4; attempt++) {
       const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, withSeats, id)
       if (!r.error) { useTalk.setState((s) => ({ sent: s.sent + 1 })); return }
+      offline = r.status === 0
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
       if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
       // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
       // （已经停了的是手上最后那一段，不用再说）
-      if ((r.status === 400 || r.status === 403 || r.status === 429) && useTalk.getState().on) {
+      if (r.status === 400 || r.status === 403 || r.status === 429) {
+        if (!useTalk.getState().on) return
         stopTalk()
         showAlert({ title: t('私聊录音停了'), message: t(r.error) })
+        return
       }
-      return
+      break
     }
+    lost(offline)
   } finally {
     useTalk.setState((s) => ({ busy: Math.max(0, s.busy - 1) }))
   }

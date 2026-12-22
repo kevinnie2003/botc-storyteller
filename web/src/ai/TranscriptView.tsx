@@ -11,7 +11,7 @@ const time = (at: number) => { const d = new Date(at); return `${String(d.getHou
 /** “3号 小明”“说书人” */
 const recorder = (p: { seat: number; name: string }) => [talkWho(p.seat), p.name].filter(Boolean).join(' ')
 
-/** note：顶上的说明（旁观页用自己的，不提 AI 复盘） */
+/** note：顶上的说明（旁观页用自己的，不提 AI 复盘；空的就不写，说书人在“记录”里看用） */
 export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?: string }) {
   const days: { phase: string; lines: TranscriptLine[] }[] = []
   for (const l of lines) {
@@ -21,10 +21,10 @@ export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
+      {note === '' ? null : <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
         {note ?? t('白天录下的公聊，机器自动转成文字，分不出是谁说的，会有错字。AI 复盘会拿来参考。')}
         {lines.some((l) => l.private) ? ' ' + t('标着“私聊”的写着是谁的手机录的、和谁聊。') : ''}
-      </div>
+      </div>}
       {days.map((d, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ ...rounded(17, 900), display: 'flex', alignItems: 'center', gap: 6 }}>

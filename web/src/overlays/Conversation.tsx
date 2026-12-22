@@ -1,4 +1,5 @@
-// 整局记录：顶上按座位筛，中间是记录，底下记一句话（只记进记录，不发给任何人），能存成长图
+// 整局记录：顶上按座位筛，中间是记录，底下记一句话（只记进记录，不发给任何人），能存成长图。
+// 录过音、正在录时多一个“录音”分页（2026-12-22 用户要的：游戏中就能看），转出一段多一段
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Character, GameLogEntry } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
@@ -16,6 +17,10 @@ import { ConversationLogView } from './ConversationLog'
 import { logsOfSeat } from '../game/logSeat'
 import { renderToPng, saveImages, timestampName } from './exportImage'
 import { useHost } from '../net/host'
+import { useRecorder } from '../online/recorder'
+import { TranscriptView } from '../ai/TranscriptView'
+import { SetSegments } from '../settings/SettingsKit'
+import type { TranscriptLine } from '../game/transcript'
 import { t } from '../i18n'
 
 export function Conversation() {
@@ -64,6 +69,33 @@ function Empty() {
   return <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0' }}>{t('还没有和这个座位有关的记录')}</div>
 }
 
+const NONE: TranscriptLine[] = []
+
+/** 录下来转成的文字：打开时在最后一段，来了新的接着往下滚；往上翻着看以前的时不动 */
+function TalkPage({ compact }: { compact: boolean }) {
+  const lines = useGame((s) => s.transcript) ?? NONE
+  const scroller = useRef<HTMLDivElement>(null)
+  const atEnd = useRef(true)
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el && atEnd.current) el.scrollTop = el.scrollHeight
+  }, [lines])
+  return (
+    <div
+      ref={scroller}
+      className="scroll-hidden"
+      onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}
+      style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '12px 12px calc(20px + env(safe-area-inset-bottom))' : '14px 22px 20px' }}
+    >
+      {lines.length ? <TranscriptView lines={lines} note="" /> : (
+        <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0', lineHeight: 1.5 }}>
+          {t('正在录音，转好的文字会出现在这里，大约半分钟一段。')}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ConversationView() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const allLogs = useGame((s) => s.allLogs)
@@ -76,6 +108,11 @@ function ConversationView() {
   const scroller = useRef<HTMLDivElement>(null)
   // 只看一个座位（从 0 数），-1 是全部
   const [seat, setSeat] = useState(-1)
+  const hasTalk = useGame((s) => !!s.transcript?.length)
+  const recording = useRecorder((s) => s.on)
+  const [tab, setTab] = useState<'log' | 'talk'>('log')
+  const showTalk = hasTalk || recording
+  const talk = showTalk && tab === 'talk'
   const only = useMemo(() => (seat >= 0 ? logsOfSeat(allLogs, seat) : undefined), [allLogs, seat])
   const close = () => setGame({ showConversation: false })
 
@@ -84,7 +121,7 @@ function ConversationView() {
     const el = scroller.current
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }
-  useLayoutEffect(() => { scrollToEnd(false) }, [compact, seat])
+  useLayoutEffect(() => { scrollToEnd(false) }, [compact, seat, talk])
   useEffect(() => { scrollToEnd(true) }, [allLogs.length])
 
   useEffect(() => {
@@ -138,7 +175,7 @@ function ConversationView() {
       width={860}
       scroll={false}
       onClose={close}
-      right={<span data-tour="log.export" style={{ display: 'flex' }}><HeaderButton icon="square.and.arrow.down" label={compact ? t('长图') : t('存成长图')} onClick={askExport} /></span>}
+      right={talk ? undefined : <span data-tour="log.export" style={{ display: 'flex' }}><HeaderButton icon="square.and.arrow.down" label={compact ? t('长图') : t('存成长图')} onClick={askExport} /></span>}
     >
       <div data-tour="log.panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         {notice ? (
@@ -148,6 +185,12 @@ function ConversationView() {
             boxShadow: '0 6px 20px rgba(0,0,0,.18)', animation: 'st-fade .2s ease-out',
           }}>{notice}</div>
         ) : null}
+        {showTalk ? (
+          <div style={{ flexShrink: 0, padding: '8px 12px 4px' }}>
+            <SetSegments<'log' | 'talk'> full options={[['log', t('记录')], ['talk', t('录音')]]} value={talk ? 'talk' : 'log'} onChange={setTab} />
+          </div>
+        ) : null}
+        {talk ? <TalkPage compact={compact} /> : <>
         <SeatFilter count={players.length} seat={seat} onPick={setSeat} />
         <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
           <div style={{ padding: compact ? '12px 10px 20px' : '14px 22px 20px' }}>
@@ -183,6 +226,7 @@ function ConversationView() {
             {t('记下')}
           </button>
         </div>
+        </>}
       </div>
     </Page>
   )

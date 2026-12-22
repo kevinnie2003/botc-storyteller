@@ -842,7 +842,7 @@ export function setShareSeats(on: boolean) {
 
 /** 开始、停止录公聊：房间里记着，玩家手机上一直写着“说书人正在录音”（online/recorder.ts） */
 export function setRoomRecording(on: boolean): boolean {
-  return userSend({ type: 'recording', on })
+  return !!socket?.send({ type: 'recording', on })
 }
 
 /** 允许、不允许玩家录私聊（online/talkSync.ts 的 allowPrivateTalk） */

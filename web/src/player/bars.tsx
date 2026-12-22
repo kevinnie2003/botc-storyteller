@@ -155,7 +155,7 @@ function TalkWith({ note }: { note?: string }) {
 /** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，写录了多久，带“停止” */
 export function TalkBar() {
   const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
-  const { on, since, sent, busy, with: withSeats } = useTalk()
+  const { on, since, sent, busy, lost, with: withSeats } = useTalk()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
@@ -169,7 +169,7 @@ export function TalkBar() {
       setTalkWith([])
       showAlert({
         title: t('录私聊'),
-        content: <TalkWith note={t('私聊会录下来转成文字：说书人和旁观的人马上看得到，游戏结束后玩家在复盘里看，AI 复盘也会参考。游戏中别的玩家看不到。录音转完就删掉。\n\n录之前请告诉一起私聊的人，他们同意了再录。录的时候这一页要开着，锁屏会断。入夜自动停。')} />,
+        content: <TalkWith note={t('说书人和旁观的人马上能看，游戏结束后大家都能看。先跟一起聊的人说一声，录的时候别锁屏。')} />,
         buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
       })
     }
@@ -190,6 +190,7 @@ export function TalkBar() {
           <SFIcon name="pencil" size={12} />
           <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', marginLeft: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>{busy ? t('正在上传') : t('已传 {n} 段', { n: sent })}</span>
         </div>
+        {lost ? <div style={{ ...rounded(12, 700), color: RED }}>{t('{n} 段没发出去', { n: lost })}</div> : null}
       </button>
       <button onClick={stopTalk} style={{ ...rounded(14, 800), height: 32, padding: '0 14px', borderRadius: 16, background: 'var(--panel2)', color: RED }}>{t('停止')}</button>
     </div>

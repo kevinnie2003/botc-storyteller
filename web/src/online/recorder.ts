@@ -16,6 +16,7 @@ import { accountToken } from '../net/account'
 import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
+import { toastLost } from './toastLost'
 import { uuid } from '../game/uuid'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
 import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
@@ -46,16 +47,24 @@ interface RecorderState {
   done: number
   /** 全站今天还能转几分钟（中转回的） */
   left: number | null
-  /** 刚才有一段没转出来 */
+  /** 这次有几段没转出来 */
   failed: number
+  /** 这次有几段因为网络没发出去（试了几次都不行，丢了） */
+  unsent: number
   /** 录的是私聊（不是公聊） */
   secret: boolean
   /** 和几号私聊（从 0 开始，可以不选，录着时也能改） */
   with: number[]
 }
 
-export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, secret: false, with: [] }))
+export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, unsent: 0, secret: false, with: [] }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
+
+/** 丢了一段：录着时写在录音条上；已经停了（手上最后那一段）录音条没了，弹通知条 */
+function lost(offline: boolean) {
+  setRec((s) => (offline ? { unsent: s.unsent + 1 } : { failed: s.failed + 1 }))
+  if (!useRecorder.getState().on) toastLost(offline)
+}
 
 let gameID = ''
 
@@ -98,7 +107,7 @@ export async function startRecording(secret = false): Promise<void> {
     return
   }
   gameID = s.gameID
-  setRec({ on: true, since: Date.now(), done: 0, failed: 0, secret })
+  setRec({ on: true, since: Date.now(), done: 0, failed: 0, unsent: 0, secret })
   setRoomRecording(true)
 }
 
@@ -227,6 +236,7 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
   const audio = await blobToBase64(file)
   // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
   const id = uuid()
+  let offline = false
   for (let attempt = 0; attempt < 4; attempt++) {
     let status = 0, error = ''
     try {
@@ -239,6 +249,7 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
       status = res.status
       error = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? ''
     } catch { /* 断网 */ }
+    offline = status === 0
     // 断网、传得太快、还有很多没转完：过一会再传
     if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
     // 额度用完、不是说书人、结束了：停下来说一声（已经停了的是手上最后那一段，不用再说）
@@ -248,7 +259,7 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
     showAlert({ title: t('录音停了'), message: error ? t(error) : t('这一段没转出来') })
     return
   }
-  setRec((s) => ({ failed: s.failed + 1 }))
+  lost(offline)
 }
 
 /** secret：私聊的和几号（没选是空的），公聊是 null */
@@ -260,7 +271,6 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
     if (room) { await toRoom(room.room, room.token, blob, seconds, phase, at, secret); return }
     const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
-      setRec((s) => ({ failed: s.failed + 1 }))
       if (r.code === 'key') {
         stopRecording()
         showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。') })
@@ -270,7 +280,9 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
       if (r.status === 429 || r.status === 401) {
         stopRecording()
         showAlert({ title: t('录音停了'), message: r.error ? t(r.error) : t('这一段没转出来') })
+        return
       }
+      lost(r.status === 0)
       return
     }
     const text = cleanTranscript(r.text)
@@ -291,15 +303,18 @@ useGame.subscribe((s) => {
 let told: unknown = null
 /** 这次连上以后看过房间里写没写着在录 */
 let checked = false
+/** 断线前的房间信息：刚连上时还是它，等新的到了再看，不然看到的是断线前的 */
+let stale: unknown = null
 // 房间里还写着在录（刷新了页面、上次没来得及告诉房间）：这台没在录就改回来。每次连上只看一次：
 // 同一局开了两个页面、另一页真的在录时，两页一个说没录、一个说在录，会来回改个不停，玩家手机一直收
 useHost.subscribe((s) => {
-  if (s.status !== 'online' || !s.room) { checked = false; return }
+  if (s.status !== 'online' || !s.room) { checked = false; stale = s.room; return }
+  if (s.room === stale) return
   const on = useRecorder.getState().on
   if (!checked) {
     checked = true
     if (s.room.recording && !on) setRoomRecording(false)
   }
-  // 先开始录、后开的房间：告诉房间，玩家手机上要一直写着“说书人正在录音”
+  // 先开始录、后开的房间，或者断线时开始录的：告诉房间，玩家手机上要一直写着“说书人正在录音”
   if (on && !s.room.recording && !s.room.ended && s.room !== told) { told = s.room; setRoomRecording(true) }
 })

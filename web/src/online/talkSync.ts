@@ -9,6 +9,7 @@ import { addLine, cleanTranscript } from '../game/transcript'
 import { ackTalk, hostRoomAuth, sendTalkSetup, setPrivateTalk, useHost } from '../net/host'
 import { useAISettings } from '../ai/providers'
 import { talkSetup, useRecorder, stopRecording } from './recorder'
+import { toastLost } from './toastLost'
 import { showAlert } from '../ui/Alert'
 import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
@@ -75,7 +76,7 @@ useHost.subscribe((s, prev) => {
     if (s.talkError === 'badKey') showAlert({ title: t('录音转不了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。录音先存着，改好了接着转。') })
     else if (s.talkError === 'noMoney') showAlert({ title: t('录音转不了'), message: t('OpenAI 账户的余额用完了，请到 OpenAI 充值，或者在 AI 设置的“录音转文字”里改成“免费（每天限量）”。录音先存着，改好了接着转。') })
     else if (s.talkError === 'down') showToast({ id: 'talk-down', title: t('暂时转不了文字'), message: t('录音先存着，过一会儿自动再试。') })
-    else if (s.talkError === 'lost') showToast({ id: 'talk-lost', title: t('有一段录音转不出来'), message: t('试了几次都不行，这一段没有文字。') })
+    else if (s.talkError === 'lost') toastLost(false)
     else {
       stopRecording()
       showAlert({ title: t('录音停了'), message: t('今天的转文字额度用完了，明天再试') })

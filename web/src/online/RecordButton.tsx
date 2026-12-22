@@ -27,18 +27,14 @@ const Note = ({ children }: { children: React.ReactNode }) => (
   <div style={{ ...rounded(14), lineHeight: 1.45, color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'pre-wrap' }}>{children}</div>
 )
 
-/** 开始录之前：选公聊还是私聊，私聊选和几号 */
+/** 开始录之前：选公聊还是私聊，私聊选和几号。说明只留一句（2026-12-22 用户嫌一大段像免责声明）：收费在 AI 设置里写着，谁能看玩家手机上写着 */
 function StartForm() {
   const secret = useRecorder((s) => s.secret)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
       <SetSegments full options={[[0, t('公聊和提名')], [1, t('私聊')]]} value={secret ? 1 : 0} onChange={(v) => useRecorder.setState({ secret: v === 1 })} />
       {secret ? <><div style={rounded(16, 700)}>{t('谁来找你？可以多选，不选也能录')}</div><WhoWith /></> : null}
-      <Note>
-        {(secret ? t('有人来找你单独说话、用能力时录。') : t('有人来找你私聊时，点“录私聊”切过去，说完再切回来。'))
-          + t('录音会转成文字存在这一局里，给 AI 复盘参考，手机上不留录音，入夜自动停。开着房间时旁观的人马上看得到，游戏结束后玩家也看得到。\n\n录之前请告诉在场的人。开着房间时，玩家手机上会一直写着“说书人正在录音”。录的时候这一页要开着，锁屏会断。')
-          + (usesGPT() ? '\n\n' + t('AI 设置里选了用 GPT 转文字，按 OpenAI 的价格收费（大约每分钟 0.45 美分（约 3 分钱））。') : '')}
-      </Note>
+      <Note>{t('先跟在场的人说一声，录的时候别锁屏。')}</Note>
     </div>
   )
 }
@@ -85,7 +81,7 @@ const clock = (ms: number) => {
 
 /** 录着时的一行：红点、录了多久、转了几段（录私聊时写和几号，点了能改），右边切换和“停止” */
 export function RecordingBar() {
-  const { on, since, busy, done, left, secret, with: withSeats } = useRecorder()
+  const { on, since, busy, done, left, failed, unsent, secret, with: withSeats } = useRecorder()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
@@ -98,6 +94,11 @@ export function RecordingBar() {
     busy ? t('正在转文字') : done ? t('转出 {n} 段', { n: done }) : t('还没有转出文字'),
     left !== null && left < 30 ? t('今天还能转 {n} 分钟', { n: left }) : '',
   ].filter(Boolean).join('，')
+  // 丢了的段要写明，不然说书人以为都录下来了（2026-12-22 用户要的）
+  const missed = [
+    unsent ? t('连接失败，{n} 段没发出去', { n: unsent }) : '',
+    failed ? t('{n} 段没转出来', { n: failed }) : '',
+  ].filter(Boolean).join('，')
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 6px 6px', padding: '6px 6px 6px 12px', borderRadius: 12, background: `color-mix(in srgb, ${RED} 12%, var(--paper))` }}>
       <span className="rec-dot" style={{ width: 10, height: 10, borderRadius: '50%', background: RED, flexShrink: 0 }} />
@@ -109,6 +110,7 @@ export function RecordingBar() {
             <SFIcon name="pencil" size={12} />
           </button>
         ) : <div style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{status}</div>}
+        {missed ? <div style={{ ...rounded(12, 700), color: RED }}>{missed}</div> : null}
       </div>
       <button onClick={secret ? () => switchRecording(false) : askSecret} style={{ ...pill, color: 'var(--ink)' }}>{secret ? t('录公聊') : t('录私聊')}</button>
       <button onClick={stopRecording} style={{ ...pill, color: RED }}>{t('停止')}</button>
