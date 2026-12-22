@@ -5,6 +5,7 @@ import { Crown, Eye, EyeOff, Star } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { CachedImage } from '../ui/CachedImage'
 import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
@@ -379,6 +380,7 @@ function HostedGames({ list }: { list: HostedGame[] }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
   const [reviewing, setReviewing] = useState('')
+  useBackLayer(!!reviewing, () => setReviewing(''))
   const [opening, setOpening] = useState('')
   // 存档在本机（IndexedDB）里才看得了；这台设备还没同步下来的先同步一次
   const view = async (g: HostedGame) => {

@@ -19,6 +19,7 @@ import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { SettingsView } from '../settings/SettingsView'
 import { useSettings } from '../settings/store'
 import { startAnyTutorial } from '../tutorial/ask'
+import { useBackLayer } from '../ui/backLayer'
 import { useCompact } from '../ui/compact'
 import { AccentButton, HomeCard, HomeRow, HomeRows } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
@@ -52,6 +53,14 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const [archive, setArchive] = useState(startRecords)
   const [owner, setOwner] = useState(false)
   const [backstage, setBackstage] = useState(false)
+  const closeArchive = () => { setArchive(false); onRecords?.() }
+  // 滑动返回和左上角的返回一样，一次退一层
+  useBackLayer(archive, closeArchive)
+  useBackLayer(!!user && stats, () => setStats(false))
+  useBackLayer(!!user && !!friend, () => setFriend(null))
+  useBackLayer(!!user && !!badges, () => setBadges(null))
+  useBackLayer(!!user && !!play, () => setPlay(null))
+  useBackLayer(!!user && owner && backstage, () => setBackstage(false))
   const uid = user?.id
   useEffect(() => {
     setOwner(false)
@@ -95,7 +104,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
 
   return (
     <>
-      <ArchiveView open={archive} onClose={() => { setArchive(false); onRecords?.() }} onLoad={(id) => { void openGame(id) }} />
+      <ArchiveView open={archive} onClose={closeArchive} onLoad={(id) => { void openGame(id) }} />
       {user && stats ? layer(!!play || !!badges, (<>
         <BackBar title={t('我的战绩')} onBack={() => setStats(false)} />
         <div className="scroll-hidden" style={{ ...column, flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 30 }}><StatsView onOpen={setPlay} onAchievements={setBadges} /></div>
@@ -135,6 +144,7 @@ function Settings() {
   const set = useSettings((s) => s.set)
   const lang = savedLang() ?? 'zh'
   const [all, setAll] = useState(false)
+  useBackLayer(all, () => setAll(false))
   return (
     <SetGroup title={t('设置')}>
       <SetRow title={t('深色模式')} hint={appearance === 'game' ? t('入夜自动变深色，天亮变回浅色') : undefined}>

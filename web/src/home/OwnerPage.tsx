@@ -18,6 +18,7 @@ import { scriptLink } from '../net/library'
 import { listTimeText } from '../online/gameTime'
 import { SetSegments } from '../settings/SettingsKit'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { HomeCard } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { Page } from '../ui/Page'
@@ -58,6 +59,8 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<Open | null>(null)
   const [play, setPlay] = useState<{ title: string; final: FinalInfo } | null>(null)
   const [stamp, setStamp] = useState(0)
+  useBackLayer(!!open, () => setOpen(null))
+  useBackLayer(!!play, () => setPlay(null))
   const reload = () => setStamp((n) => n + 1)
 
   const openGame = (uid: string, gameId: string) => {

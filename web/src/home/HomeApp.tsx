@@ -15,6 +15,7 @@ import { AlertHost } from '../ui/Alert'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ToastHost } from '../ui/Toasts'
+import { startBackLayers, syncBackLayers, useBackLayer } from '../ui/backLayer'
 import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
 import { NavLink, SiteTopBar } from './SiteTopBar'
@@ -48,6 +49,8 @@ const rulesNow = () => location.pathname.replace(/\/$/, '') === RULES.replace(/\
 if (location.pathname.replace(/\/$/, '').endsWith('/community')) history.replaceState(null, '', PATHS.home)
 const tabNow = (): Tab => TABS.find((x) => PATHS[x.id].replace(/\/$/, '') === location.pathname.replace(/\/$/, ''))?.id ?? 'home'
 
+startBackLayers()
+
 export function HomeApp() {
   const narrow = useNarrow()
   const dark = useSettings(isDarkNow)
@@ -59,6 +62,7 @@ export function HomeApp() {
   const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, key: 0 }))
   const [image, setImage] = useState(false)
   const [records, setRecords] = useState(0)
+  useBackLayer(image, () => setImage(false))
 
   const [rules, setRules] = useState(rulesNow)
   // 在这一页里点开的才能按返回键回去；直接打开 /rules/ 的关掉时换成首页
@@ -75,9 +79,10 @@ export function HomeApp() {
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
     if (rules) { history.pushState(null, '', PATHS[next]); leaveRules() }
-    else if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.pushState(null, '', PATHS[next]) }
+    else if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
     show(next)
+    syncBackLayers()
   }
   /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
   const openLibrary = (openId = '', search = false, picking = false, starting = false) => {
@@ -85,6 +90,7 @@ export function HomeApp() {
     if (tab !== 'library' || rules) history.pushState(null, '', PATHS.library)
     if (rules) leaveRules()
     show('library')
+    syncBackLayers()
   }
   useEffect(() => {
     const back = () => { setRules(rulesNow()); if (!rulesNow()) { rulesPushed.current = false; show(tabNow()) } }

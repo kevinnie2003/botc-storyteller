@@ -15,12 +15,14 @@ import { useAccount } from '../net/account'
 import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { useCompact } from '../ui/compact'
 import { rounded, STBigButton, STChoice } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { Sheet } from '../ui/Sheet'
+import { HOME } from '../site'
 import { t } from '../i18n'
 import { LibraryCover, sky } from './LibraryCover'
 import { askLogin } from './askLogin'
@@ -39,6 +41,8 @@ const SETS: Record<ScriptSet, string> = {
 }
 /** 四类角色的颜色，字用 */
 const TEAM_INK = ['var(--townsfolk)', 'var(--outsider)', 'var(--minionInk)', 'var(--demonInk)']
+/** 主网站“剧本”一栏的网址 */
+const LIBRARY_PATH = new URL(`${HOME}library/`, location.href).pathname
 /** 一次先画这么多个，滑到底再接着画 */
 const PAGE = 60
 
@@ -60,6 +64,7 @@ export function LibraryView({ open, openId = '', picking = false, upload, onClos
   onUse: (items: Item[]) => void
   onLogin: () => void
 }) {
+  useBackLayer(open, onClose)
   return (
     <Sheet open={open} onClose={onClose}>
       {open ? <LibraryContent openId={openId} startPicking={picking} upload={upload} onClose={onClose} onUse={onUse} onLogin={onLogin} /> : null}
@@ -123,6 +128,11 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
   const [draft, setDraft] = useState<Draft | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  // 滑动返回和左上角的返回一样，一次退一层（先后按盖在上面的顺序）
+  const closeEntry = () => { clearLinkedScript(); setOpenEntry(null) }
+  useBackLayer(picking, () => setPicking(false))
+  useBackLayer(!!openEntry, closeEntry, clearLinkedScript, embedded ? LIBRARY_PATH : undefined)
+  useBackLayer(!!draft && !upload, () => setDraft(null))
 
   const load = async () => {
     setError('')
@@ -297,9 +307,9 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
       ) : picking ? <Empty text={error || t('正在读取…')}><STBigButton title={t('返回')} onClick={() => setPicking(false)} style={{ width: 200 }} /></Empty> : null}
       {openEntry ? (
         <ScriptPage
-          entry={openEntry} mine={mine.has(openEntry.id)} onBack={() => { clearLinkedScript(); setOpenEntry(null) }} onUse={(items) => { usedScript(openEntry.id); if (list) rememberShelf(list); onUse(items) }}
+          entry={openEntry} mine={mine.has(openEntry.id)} onBack={closeEntry} onUse={(items) => { usedScript(openEntry.id); if (list) rememberShelf(list); onUse(items) }}
           starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (list) rememberShelf(list); if (user) void syncFavorites().then(setStars) }}
-          onDeleted={() => { clearLinkedScript(); setOpenEntry(null); setList((l) => l?.filter((e) => e.id !== openEntry.id) ?? l); setMine((m) => new Set([...m].filter((id) => id !== openEntry.id))) }}
+          onDeleted={() => { closeEntry(); setList((l) => l?.filter((e) => e.id !== openEntry.id) ?? l); setMine((m) => new Set([...m].filter((id) => id !== openEntry.id))) }}
         />
       ) : null}
     </>
@@ -375,6 +385,8 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   const [logo, setLogo] = useState(libraryLogo(entry))
   const [feedback, setFeedback] = useState(false)
   const [sheet, setSheet] = useState(false)
+  useBackLayer(feedback, () => setFeedback(false))
+  useBackLayer(sheet, () => setSheet(false))
   useEffect(() => {
     let alive = true
     setError('')

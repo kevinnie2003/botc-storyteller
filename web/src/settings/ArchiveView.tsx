@@ -7,6 +7,7 @@ import { useAccount } from '../net/account'
 import { syncNow, useSync } from '../game/cloudSync'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
@@ -177,6 +178,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
   const [loaded, setLoaded] = useState(false)
   const [reviewing, setReviewing] = useState<ArchiveEntry | null>(null)
   const reviewUsed = useOpened(reviewing !== null)
+  useBackLayer(reviewing !== null, () => setReviewing(null))
 
   const reload = () => {
     void archiveList().then((list) => { setEntries(list); setLoaded(true) }).catch(() => setLoaded(true))

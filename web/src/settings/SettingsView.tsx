@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { SFIcon } from '../ui/SFIcon'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
@@ -75,6 +76,9 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
   const [showAccount, setShowAccount] = useState(false)
   const account = useAccount((st) => st.user)
   const [aiHint, setAIHint] = useState(aiSettingsHint)
+  const closeAISettings = () => { setShowAISettings(false); setAIHint(aiSettingsHint()) }
+  useBackLayer(showAISettings, closeAISettings)
+  useBackLayer(showAccount, () => setShowAccount(false))
   const [newTag, setNewTag] = useState('')
   const [iconCacheSize, setIconCacheSize] = useState({ bytes: 0, count: 0 })
 
@@ -236,7 +240,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           </div>
         </div>
       </div>
-      <AISettingsView open={showAISettings} onClose={() => { setShowAISettings(false); setAIHint(aiSettingsHint()) }} />
+      <AISettingsView open={showAISettings} onClose={closeAISettings} />
       {showAccount ? <AccountView open onClose={() => setShowAccount(false)} storyteller /> : null}
     </div>
   )
