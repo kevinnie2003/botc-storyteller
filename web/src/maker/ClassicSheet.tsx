@@ -1,17 +1,17 @@
 // 经典风格的剧本图（照 botc-script-sheet 的 classic 风格）：1024×1384 的一页，米色纸面、两侧深色窄条和一道红线、
 // 底部一块墨迹写“*代表非首个夜晚”，左边窄条是首个夜晚、右边是其他夜晚的唤醒顺序。
 // 正文按类型分段、两栏排，字号整体按 --s 缩放到刚好放得下。画图时永远是这一套颜色，不跟深色模式。
-// 和那边不一样的地方都是有意的：剧本库的 logo 放进标题区、两侧图标大一些、内容少时各段之间多空一些、没写作者不写“剧本作者”
+// 和那边不一样的地方是有意的：剧本库的 logo 画得大一些；那边 sheet.json 里自己写的名词解释、作者行这里没有
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { nightSteps, type Draft, type DraftJinx, type DraftRole } from './draft'
 import './sheetFonts'
-import { useTrimmedLogo } from './trimLogo'
+import { useTrimmedIcons, useTrimmedLogo } from './trimLogo'
 import { SheetTitle, titleStyleOf } from './sheetTitle'
-import { noteFontSize, RULES_LAYOUT, sectionRows } from './sheetLayout'
+import { noteFontSize, PAGE_H, RULES_LAYOUT, sectionRows, STRIP, stripIcon, stripTop } from './sheetLayout'
 
 export const SHEET_W = 1024
-export const SHEET_H = 1384
+export const SHEET_H = PAGE_H
 
 /** 配色：窄条、红线，a2 是标题用的第二个颜色（botc-script-sheet 的 THEMES） */
 export const SHEET_THEMES: Record<string, { band: string; line: string; a2: string }> = {
@@ -31,7 +31,6 @@ const SERIF = '"Noto Serif SC", "Songti SC", "STSong", "Noto Serif CJK SC", "Sim
 /** 能力这些小字用系统字体（字多，下载网页字体太慢） */
 const SANS = '"PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif'
 const MAIN = { x: 72, y: 116, w: 880, h: 1180 }
-const STRIP = { y: 236, w: 54, h: 1030 }
 
 const pairs = (bases: string[]) => bases.flatMap((b) => ['角色', '玩家', '阵营'].map((s) => b + s)) // i18n-ignore 认中文能力里的词
 /** 能力里上色的词（和 botc-script-sheet 一样：好事蓝、坏事红、说书人裁定的棕、“疯狂”连引号紫）；后面的组盖掉前面的 */
@@ -133,11 +132,10 @@ const SUN = (
 )
 
 /** 一侧的夜晚条：两列竖排的标题，下面一个个图标（月亮开头、太阳结尾），图标多了就缩小 */
-function Strip({ x, label, items }: { x: number; label: [string, string]; items: React.ReactNode[] }) {
-  const n = items.length
-  const size = Math.max(16, Math.min(44, Math.floor((STRIP.h - 60) / Math.max(1, n)) - 7))
+function Strip({ x, y, label, items }: { x: number; y: number; label: [string, string]; items: React.ReactNode[] }) {
+  const { size, gap } = stripIcon(items.length)
   return (
-    <div style={{ position: 'absolute', left: x, top: STRIP.y, width: STRIP.w, height: STRIP.h, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div style={{ position: 'absolute', left: x, top: y, width: STRIP.w, height: STRIP.h - (y - STRIP.y), display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       {label.some((l) => [...l].length > 2) ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: SANS, fontWeight: 900, fontSize: 12, lineHeight: 1.15, color: '#fff', paddingBottom: 10, whiteSpace: 'nowrap' }}>
           <span>{label[0]}</span><span>{label[1]}</span>
@@ -148,7 +146,7 @@ function Strip({ x, label, items }: { x: number; label: [string, string]; items:
           {label.map((l, i) => <span key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>{[...l].map((ch, j) => <span key={j}>{ch}</span>)}</span>)}
         </div>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: Math.min(7, size / 4) }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap }}>
         {items.map((it, i) => <div key={i} style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.6))' }}>{it}</div>)}
       </div>
     </div>
@@ -170,7 +168,7 @@ const twoParts = (s: string): [string, string] => {
 
 export function ClassicSheet({ draft, icons }: {
   draft: Draft
-  /** 角色图标网址 → 画图用的地址（存图时换成下载好的 data URL）；没有的用原网址 */
+  /** 角色图标网址 → 画图用的地址（存图时换成下载好、裁好透明边的 data URL）；没给就在这里下载、裁边 */
   icons?: Record<string, string | null>
 }) {
   const uid = 'cs' + useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -178,6 +176,8 @@ export function ClassicSheet({ draft, icons }: {
   const [badLogo, setBadLogo] = useState('')
   const src = (url: string) => (url ? (icons ? icons[url] ?? (url.startsWith('data:') ? url : '') : url) : '')
   const logo = useTrimmedLogo(src(draft.logo))
+  const trimmed = useTrimmedIcons(draft.roles.map((r) => r.image), !!icons)
+  const iconSrc = (url: string) => trimmed[url] ?? src(url)
   const main = useRef<HTMLDivElement>(null)
   const fit = useRef<HTMLDivElement>(null)
   const roles = draft.roles.filter((r) => r.name.trim())
@@ -207,9 +207,10 @@ export function ClassicSheet({ draft, icons }: {
   const first = nightSteps(roles, true), other = nightSteps(roles, false)
   const stripItems = (steps: ReturnType<typeof nightSteps>) => [
     MOON,
-    ...steps.map((st) => (st.kind === 'role' ? <Icon key={st.role.key} role={st.role} src={src(st.role.image)} size="100%" /> : <Token key={st.kind} ch={st.kind === 'minion' ? t('爪') : t('魔')} />)),
+    ...steps.map((st) => (st.kind === 'role' ? <Icon key={st.role.key} role={st.role} src={iconSrc(st.role.image)} size="100%" /> : <Token key={st.kind} ch={st.kind === 'minion' ? t('爪') : t('魔')} />)),
     SUN,
   ]
+  const nightTop = stripTop([first.length + 2, other.length + 2])
   const byName = new Map(roles.map((r) => [r.name.trim(), r]))
   const gloss = glossaryOf(roles)
   const players = (draft.sheet.players ?? '7-15').trim()
@@ -229,7 +230,7 @@ export function ClassicSheet({ draft, icons }: {
     for (const j of draft.jinxes) if (j.a === r.name.trim() && byName.has(j.b) && j.text.trim()) groups.set(j.text.trim(), [...(groups.get(j.text.trim()) ?? []), j])
     return (
       <div key={r.key} style={{ display: 'flex', gap: v(9), breakInside: 'avoid', padding: `${v(2.5)} ${v(5)} ${v(4.5)} ${v(8)}` }}>
-        <Icon role={r} src={src(r.image)} size={v(54)} style={{ marginTop: v(1) }} />
+        <Icon role={r} src={iconSrc(r.image)} size={v(54)} style={{ marginTop: v(1) }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: v(9), lineHeight: 1.2 }}>
             <span style={{ fontFamily: SERIF, fontWeight: 900, fontSize: v(18.5), letterSpacing: '.03em', color: nameColor(r.team) }}>{r.name.trim()}</span>
@@ -238,7 +239,7 @@ export function ClassicSheet({ draft, icons }: {
           <div style={{ fontWeight: 500, fontSize: v(13.5), lineHeight: 1.22, letterSpacing: '.04em', marginTop: v(1.5), textAlign: 'justify', wordBreak: 'break-all', lineBreak: 'strict' }}><Colored text={r.ability.trim()} color={color} /></div>
           {[...groups].map(([text, list]) => (
             <div key={text} style={{ display: 'flex', alignItems: 'center', gap: v(7), marginTop: v(4), padding: `${v(3.5)} ${v(10)}`, background: 'rgba(110,102,90,.26)', borderRadius: v(7), fontSize: v(10), lineHeight: 1.35, fontWeight: 700, fontStyle: 'italic', color: '#2f2a25' }}>
-              {list.map((j) => <Icon key={j.b} role={byName.get(j.b)!} src={src(byName.get(j.b)!.image)} size={v(21)} gray />)}
+              {list.map((j) => <Icon key={j.b} role={byName.get(j.b)!} src={iconSrc(byName.get(j.b)!.image)} size={v(21)} gray />)}
               <span>{t('（相克规则：{text}）', { text })}</span>
             </div>
           ))}
@@ -356,8 +357,8 @@ export function ClassicSheet({ draft, icons }: {
         </div>
       </div>
 
-      <Strip x={3} label={twoParts(t('首个夜晚'))} items={stripItems(first)} />
-      <Strip x={SHEET_W - 3 - STRIP.w} label={twoParts(t('其他夜晚'))} items={stripItems(other)} />
+      <Strip x={3} y={nightTop} label={twoParts(t('首个夜晚'))} items={stripItems(first)} />
+      <Strip x={SHEET_W - 3 - STRIP.w} y={nightTop} label={twoParts(t('其他夜晚'))} items={stripItems(other)} />
 
       <div style={{ position: 'absolute', left: fx, top: fy, transform: 'translate(-50%, -50%)', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: SANS, fontWeight: 900, fontSize: 16, lineHeight: 1.25, letterSpacing: '.04em', color: '#fff', textShadow: '0 1px 3px #000' }}>
         <div>{t('*代表')}</div><div>{t('非首个夜晚')}</div>

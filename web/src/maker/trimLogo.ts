@@ -1,6 +1,8 @@
-// 剧本图的 logo 先裁掉四周的透明边：剧本库里的 logo 常带一大圈空白，等比缩进标题那块地方后，看得见的部分只剩一小块。
+// 剧本图的 logo、角色图标先裁掉四周的透明边：剧本库里的 logo 常带一大圈空白，等比缩进标题那块地方后，看得见的部分只剩一小块；
+// 角色图标各人留的空白不一样，不裁就偏小、大小不齐（botc-script-sheet 也是先裁）。
 // 跨域取不到像素（图床不让）的照原图用
 import { useEffect, useState } from 'react'
+import { iconDataURL } from '../ui/iconData'
 
 const cache = new Map<string, Promise<string>>()
 
@@ -15,7 +17,8 @@ function load(url: string): Promise<HTMLImageElement> {
   })
 }
 
-async function trim(url: string): Promise<string> {
+/** square：裁好后放到正方形正中，四周留 4%（角色图标，和 botc-script-sheet 的 icons.trim 一样） */
+async function trim(url: string, square = false): Promise<string> {
   try {
     const img = await load(url)
     const w = img.naturalWidth, h = img.naturalHeight
@@ -38,6 +41,14 @@ async function trim(url: string): Promise<string> {
       }
     }
     if (right < 0) return url
+    if (square) {
+      const cw = right - left + 1, ch = bottom - top + 1
+      const side = Math.round(Math.max(cw, ch) * 1.08)
+      const out = document.createElement('canvas')
+      out.width = out.height = side
+      out.getContext('2d')?.drawImage(canvas, left, top, cw, ch, Math.round((side - cw) / 2), Math.round((side - ch) / 2), cw, ch)
+      return out.toDataURL('image/png')
+    }
     // 留一点边，免得描边、阴影贴着裁掉
     const pad = Math.round(Math.max(right - left, bottom - top) * 0.01)
     left = Math.max(0, left - pad); top = Math.max(0, top - pad)
@@ -71,4 +82,30 @@ export function useTrimmedLogo(url: string): string {
     return () => { alive = false }
   }, [url])
   return done.from === url ? done.to : url
+}
+
+const iconMemo = new Map<string, Promise<string>>()
+
+/** 裁好透明边的角色图标：data 是下载好的 data URL */
+export function trimIcon(data: string): Promise<string> {
+  let p = iconMemo.get(data)
+  if (!p) { p = trim(data, true); iconMemo.set(data, p) }
+  return p
+}
+
+/** 预览里用：图标网址 → 裁好的图。还没下载好、取不到的没有，先显示原图；off 时不下载（存图时已经裁好了） */
+export function useTrimmedIcons(urls: string[], off = false): Record<string, string> {
+  const [done, setDone] = useState<Record<string, string>>({})
+  const key = off ? '' : [...new Set(urls.filter(Boolean))].join('\n')
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    for (const url of key.split('\n')) {
+      void iconDataURL(url).then((data) => (data ? trimIcon(data) : null)).then((to) => {
+        if (alive && to) setDone((d) => (d[url] === to ? d : { ...d, [url]: to }))
+      })
+    }
+    return () => { alive = false }
+  }, [key])
+  return done
 }

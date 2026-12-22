@@ -28,3 +28,22 @@ export function noteFontSize(rules: { name: string; text: string }[]): number {
   const fs = Math.min(12.5, Math.sqrt(((w - 36) * (h - (rules.length === 1 ? 34 : 14))) / (1.5 * Math.max(n, 1))))
   return fs >= 8.4 ? Math.max(fs, 7.2) : 0
 }
+
+/** 整页的高，两侧夜晚条的位置 */
+export const PAGE_H = 1384
+export const STRIP = { y: 236, w: 54, h: 1030 }
+
+/** 夜晚条上 n 个图标（带月亮、太阳）各画多大、隔多远 */
+export function stripIcon(n: number): { size: number; gap: number } {
+  const size = Math.max(16, Math.min(44, Math.floor((STRIP.h - 60) / Math.max(1, n)) - 7))
+  return { size, gap: Math.min(7, size / 4) }
+}
+
+/** 两侧从哪个高度起排：两侧一样高，图标多的一侧在整页上下居中（钟楼剧本博物馆的排法），排不下就从最上面起 */
+export function stripTop(counts: number[]): number {
+  const tall = Math.max(...counts.map((c) => {
+    const n = Math.max(1, c), { size, gap } = stripIcon(n)
+    return 50 + n * size + (n - 1) * gap
+  }))
+  return STRIP.y + Math.max(0, Math.round(PAGE_H / 2 - tall / 2 - STRIP.y))
+}

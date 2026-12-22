@@ -20,7 +20,7 @@ import { ClassicSheet, SHEET_H, SHEET_THEMES, SHEET_W } from './ClassicSheet'
 import { Field } from './parts'
 import { loadSheetFonts, sheetFontCSS } from './sheetFonts'
 import { fetchLibrary, libraryLogo } from '../net/library'
-import { trimLogo } from './trimLogo'
+import { trimIcon, trimLogo } from './trimLogo'
 import { TITLE_STYLES, titleFont, titleStyleOf } from './sheetTitle'
 
 const THEME_NAMES: Record<string, string> = {
@@ -142,6 +142,11 @@ export async function renderSheet(draft: Draft): Promise<string> {
     const icons = cachedIcons(urls)
     // logo 先裁好透明边再画（屏幕外这份等不到界面里异步裁好）
     const logo = await trimLogo(draft.logo ? icons[draft.logo] ?? (draft.logo.startsWith('data:') ? draft.logo : '') : '')
+    // 角色图标也裁好；直接嵌在剧本里的图不用下载，一样裁
+    for (const u of new Set(draft.roles.map((r) => r.image).filter(Boolean))) {
+      const data = u.startsWith('data:') ? u : icons[u]
+      if (data) icons[u] = await trimIcon(data)
+    }
     root.render(<ClassicSheet draft={{ ...draft, logo }} icons={{ ...icons, ...(logo ? { [logo]: logo } : {}) }} />)
     for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
