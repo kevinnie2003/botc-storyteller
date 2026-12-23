@@ -46,7 +46,6 @@ function refresh(force: boolean) {
 function takeInbox() {
   const lines = useHost.getState().talkInbox
   if (!lines.length || !hostRoomAuth()) return
-  let mine = 0
   setGame((g) => {
     let tr = g.transcript ?? []
     for (const l of lines) {
@@ -54,11 +53,9 @@ function takeInbox() {
       // 中转重发的（上次收下没送到）不重复记
       if (!text || tr.some((x) => x.at === l.at && x.text === text && x.private?.seat === l.private?.seat)) continue
       tr = addLine(tr, { at: l.at, phase: l.phase, text, ...(l.private ? { private: l.private } : {}) })
-      if (!l.private || l.private.seat < 0) mine++
     }
     return { transcript: tr }
   })
-  if (mine && useRecorder.getState().on) useRecorder.setState((s) => ({ done: s.done + mine }))
   useRecorder.setState({ fellBack: lines[lines.length - 1].by === 'free' })
   useHost.setState({ talkInbox: [] })
   ackTalk(lines.map((l) => l.id))

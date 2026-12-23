@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
-  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkErrorCode
+  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
@@ -170,6 +170,9 @@ const TALK_CHECK_MS = 2 * 60_000
 /** 转好了、说书人还没收下的私聊最多留几段 */
 const MAX_TALK_DONE = 600
 
+/** 房间里存着的一段录音：from 是谁录的（说书人是 host，玩家是座位口令），转完告诉他（以前存的没有） */
+type StoredChunk = TalkChunk & { from?: string }
+
 /** 说书人发来的转文字设置：Key 只能是一行看得见的字符，关键词、提示限长 */
 function cleanSetup(v: unknown): TalkSetup | null {
   const g = v as Partial<TalkSetup> | null
@@ -301,7 +304,7 @@ export default {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
         const body = await request.json().catch(() => ({})) as { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown }
         const res = await stub.putTalk(token, body)
-        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '你没有坐在这个房间里' ? 403 : res === '传得太快了' || res.startsWith('还有很多') || res.startsWith('今天的转文字额度') ? 429 : 400)
+        return typeof res !== 'string' ? json({ ok: true, stat: res }) : json({ error: res }, res === '你没有坐在这个房间里' ? 403 : res === '传得太快了' || res.startsWith('还有很多') || res.startsWith('今天的转文字额度') ? 429 : 400)
       }
       if (parts[2] === 'ws') {
         if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 })
@@ -1200,7 +1203,7 @@ export class Room extends DurableObject<Env> {
 
   // ——— 录音转文字（说书人录的公聊、玩家录的私聊，都传到这里统一转）———
   // 说书人关了网页也照样转（2026-12-21 用户要的）。存储：talkIndex 等着转的编号，talk:<id> 录音，talkText 这一局转好的全部文字，
-  // talkDone 说书人那台手机还没收下的，talkSetup 说书人给的 Key 和提示（不发给任何人），talkBadKey Key 不对或余额用完、停着等换 Key，talkWait 没转成的试了几次、什么时候再试，talkQuota 免费额度用完的那天（UTC）
+  // talkDone 说书人那台手机还没收下的，talkSetup 说书人给的 Key 和提示（不发给任何人），talkBadKey Key 不对或余额用完、停着等换 Key，talkWait 没转成的试了几次、什么时候再试，talkStat 每个录音的人交了几段、转好几段，talkQuota 免费额度用完的那天（UTC）
 
   private async talkIndex(): Promise<string[]> {
     return (await this.ctx.storage.get<string[]>('talkIndex')) ?? []
@@ -1212,9 +1215,36 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.sockets()) if (this.who(ws).role === 'host') this.send(ws, { type: 'talkQueue', n })
   }
 
+  /** 这个人（说书人是 host，玩家是座位口令）录的几段怎么样了 */
+  private async talkStatOf(from: string): Promise<TalkStat> {
+    return (await this.ctx.storage.get<Record<string, TalkStat>>('talkStat'))?.[from] ?? { got: 0, done: 0, empty: 0, lost: 0 }
+  }
+
+  /** 记一段：收到了、转好了、没听到说话、转不出来 */
+  private async countTalk(from: string, what: 'got' | 'done' | 'empty' | 'lost', id = ''): Promise<TalkStat> {
+    const all = (await this.ctx.storage.get<Record<string, TalkStat>>('talkStat')) ?? {}
+    const cur = all[from] ?? { got: 0, done: 0, empty: 0, lost: 0 }
+    const stat = { ...cur, [what]: cur[what] + 1, ...(id ? { ids: [...(cur.ids ?? []), id].slice(-8) } : {}) }
+    await this.ctx.storage.put('talkStat', { ...all, [from]: stat })
+    return stat
+  }
+
+  /** 一段有结果了：不再等着转，告诉录的人（只告诉他自己，不带文字） */
+  private async endChunk(id: string, chunk: StoredChunk, what: 'done' | 'empty' | 'lost') {
+    await this.dropChunk(id)
+    const from = chunk.from
+    if (!from) return
+    const stat = await this.countTalk(from, what)
+    for (const ws of this.sockets()) {
+      const who = this.who(ws)
+      if (from === 'host' ? who.role === 'host' : who.role === 'player' && who.token === from) this.send(ws, { type: 'talkStat', stat })
+    }
+  }
+
   /** 说书人连上来：发还没收下的文字、还有几段没转、Key 是不是不对 */
   private async talkHello(ws: WebSocket) {
     this.send(ws, { type: 'talkQueue', n: (await this.talkIndex()).length })
+    this.send(ws, { type: 'talkStat', stat: await this.talkStatOf('host') })
     const done = (await this.ctx.storage.get<TalkDone[]>('talkDone')) ?? []
     if (done.length) this.send(ws, { type: 'talkDone', lines: done })
     const stuck = await this.ctx.storage.get<true | 'noMoney'>('talkBadKey')
@@ -1241,10 +1271,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回 ok。
+   * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回这个人录的几段怎么样了，不收的返回原因。
    * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
    */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; id?: unknown }): Promise<string> {
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; id?: unknown }): Promise<string | TalkStat> {
     const data = await this.load()
     if (!data) return '没有这个房间'
     const host = !!token && token === data.hostToken
@@ -1261,7 +1291,8 @@ export class Room extends DurableObject<Env> {
     // 收到过的又传来一次（上次收到了、回音没送到，手机当没传上去）：不再转一遍，免得文字重复、额度算两次
     const sent = typeof body.id === 'string' && body.id ? body.id.slice(0, 40) : ''
     const seen = sent ? (await this.ctx.storage.get<string[]>('talkSeen')) ?? [] : []
-    if (sent && seen.includes(sent)) return 'ok'
+    const from = host ? 'host' : token
+    if (sent && seen.includes(sent)) return this.talkStatOf(from)
     if (!data.talkKey && await this.quotaGone()) return '今天的转文字额度用完了，明天再试'
     const audio = typeof body.audio === 'string' ? body.audio : ''
     if (!audio || audio.length > MAX_TALK_AUDIO) return '这段录音是空的或太大，没收到'
@@ -1276,17 +1307,18 @@ export class Room extends DurableObject<Env> {
     // 私聊（玩家录的都是，说书人录的看 private）：录的人选的和几号聊（-1 是说书人），只留这个房间有的、不是自己的座位
     const secret = !host || body.private === true
     const withSeats = secret && Array.isArray(body.with) ? [-1, ...data.seats.map((_, i) => i)].filter((i) => i !== seat && (body.with as unknown[]).includes(i)) : []
-    const chunk: TalkChunk = {
-      id, seat, name: name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
+    const chunk: StoredChunk = {
+      id, from, seat, name: name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
       type: typeof body.type === 'string' ? body.type.slice(0, 60) : 'audio/webm', audio,
     }
     await this.ctx.storage.put(`talk:${id}`, chunk)
     await this.ctx.storage.put('talkIndex', [...index, id])
     if (sent) await this.ctx.storage.put('talkSeen', [...seen, sent].slice(-MAX_TALK_CHUNKS))
     if (!data.talkRetryAt) { data.talkRetryAt = now + TALK_CHECK_MS; await this.save(false) }
+    const stat = await this.countTalk(from, 'got', sent)
     await this.pushTalkQueue()
     this.kickTalk()
-    return 'ok'
+    return stat
   }
 
   private talkRunning: Promise<void> | null = null
@@ -1338,7 +1370,7 @@ export class Room extends DurableObject<Env> {
       if (!id) break
       const setup = (await this.ctx.storage.get<TalkSetup>('talkSetup')) ?? { languages: ['zh'], keywords: [], prompt: '' }
       if (setup.key && await this.ctx.storage.get('talkBadKey')) return
-      const chunk = await this.ctx.storage.get<TalkChunk>(`talk:${id}`)
+      const chunk = await this.ctx.storage.get<StoredChunk>(`talk:${id}`)
       if (!chunk) { await this.dropChunk(id); continue }
       const free = async () => whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
       let out = setup.key ? await gptTranscribe(this.env, { ...setup, key: setup.key }, chunk.audio, chunk.type, chunk.seconds) : await free()
@@ -1357,7 +1389,7 @@ export class Room extends DurableObject<Env> {
         const text = cleanTranscript(out.text).slice(0, 4000)
         if (text) added = true
         if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(by ? { by } : {}), ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
-        await this.dropChunk(id)
+        await this.endChunk(id, chunk, text ? 'done' : 'empty')
       } else if (out.error === 'badKey' || out.error === 'noMoney') {
         await this.ctx.storage.put('talkBadKey', out.error === 'badKey' ? true : 'noMoney')
         this.talkError(out.error)
@@ -1365,11 +1397,11 @@ export class Room extends DurableObject<Env> {
       } else if (out.error === 'quota') {
         await this.ctx.storage.put('talkQuota', new Date().toISOString().slice(0, 10))
         this.talkError('quota')
-        await this.dropChunk(id)
+        await this.endChunk(id, chunk, 'lost')
       } else {
         const tries = (wait[id]?.tries ?? 0) + 1
         if (tries > (out.error === 'format' ? 1 : TALK_RETRY_S.length)) {
-          await this.dropChunk(id)
+          await this.endChunk(id, chunk, 'lost')
           this.talkError('lost')
         } else {
           await this.ctx.storage.put('talkWait', { ...wait, [id]: { tries, at: Date.now() + TALK_RETRY_S[tries - 1] * 1000 } })
@@ -1439,7 +1471,8 @@ export class Room extends DurableObject<Env> {
   private async clearTalk() {
     const index = await this.talkIndex()
     if (index.length) await this.ctx.storage.delete(index.map((id) => `talk:${id}`))
-    await this.ctx.storage.delete(['talkIndex', 'talkText', 'talkDone', 'talkWait', 'talkSeen'])
+    await this.ctx.storage.delete(['talkIndex', 'talkText', 'talkDone', 'talkWait', 'talkSeen', 'talkStat'])
+    for (const ws of this.sockets()) if (this.who(ws).role === 'host') this.send(ws, { type: 'talkStat', stat: await this.talkStatOf('host') })
   }
 
   /** 旁观聊天室变了：发给说书人和旁观的人 */
@@ -1763,6 +1796,7 @@ export class Room extends DurableObject<Env> {
     this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
     // 结束以后才坐下（比如从主屏幕打开、坐回自己的座位）：录音转的文字也给他，和重新连上一样
     if (data.ended) await this.sendAllTalk(ws)
+    this.send(ws, { type: 'talkStat', stat: await this.talkStatOf(seatToken) })
     this.broadcastRoom(data)
   }
 
@@ -1847,6 +1881,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'script', script: data.script ?? null })
           this.sendPicks(ws, data, msg.seatToken)
           if (data.ended) await this.sendAllTalk(ws)
+          this.send(ws, { type: 'talkStat', stat: await this.talkStatOf(msg.seatToken) })
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
           this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, seat) })
           this.broadcastRoom(data)

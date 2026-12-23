@@ -885,6 +885,13 @@ export interface TalkChunk {
   audio: string
 }
 
+/**
+ * 我录的几段怎么样了（2026-12-23 用户要的，录音条上写出来）：中转按录音的人记，只发给本人，不带文字。
+ * got 收到的段数，done 转出文字的，empty 没听到说话的，lost 转不出来、放弃了的；剩下的还在转。
+ * ids 最近收到的几段的编号（录音的那台手机自己编的），它认得出正在传的那段是不是已经收到了
+ */
+export interface TalkStat { got: number; done: number; empty: number; lost: number; ids?: string[] }
+
 /** 中转转好的一段，等说书人那台手机收下（talkAck）再删 */
 export interface TalkDone extends TalkLine {
   id: string
@@ -1030,6 +1037,8 @@ export type ServerMessage =
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
   /** 录音转出来的文字（说书人允许看魔典的旁观、结束后的玩家和旁观收到）：reset 是整份重来，不然接在后面 */
   | { type: 'talk'; lines: TalkLine[]; reset?: true }
+  /** 我自己录的几段怎么样了（说书人、录私聊的玩家各收各的） */
+  | { type: 'talkStat'; stat: TalkStat }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
   /** 玩家录的私聊还有几段等着说书人取走去转 */

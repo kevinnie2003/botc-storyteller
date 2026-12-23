@@ -1334,6 +1334,45 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect((await host.waitFor('room', (m) => !!m.room.talkWav)).room.talkWav).toBe(true)
   })
 
+  it('录的人知道自己录了几段、转好几段、失败几段；别人收不到，重新连上还在', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    const tok = (await players[1].waitFor('seated')).seatToken
+    host.send({ type: 'talkSetup', setup: setup('bad-key-0120') })
+    host.send({ type: 'privateTalk', on: true })
+    await players[1].waitFor('room', (m) => !!m.room.privateTalk && !m.room.talkWav)
+    const clear = () => runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (o) => (o as unknown as { talkAt: Map<string, number> }).talkAt.clear())
+    const stat = (c: Client) => c.log.filter((m) => m.type === 'talkStat').at(-1)?.stat
+    // Key 不对：收到了，等着转
+    const res = await talk(code, tok, 'POST', { id: 'a', audio, seconds: 10 })
+    expect(await res.json()).toEqual({ ok: true, stat: { got: 1, done: 0, empty: 0, lost: 0, ids: ['a'] } })
+    await host.waitFor('talkError', (m) => m.code === 'badKey')
+    // 同一段又传来一次：不多算
+    await clear()
+    expect((await (await talk(code, tok, 'POST', { id: 'a', audio, seconds: 10 })).json() as { stat: unknown }).stat).toEqual({ got: 1, done: 0, empty: 0, lost: 0, ids: ['a'] })
+    // 换了 Key：转好了，告诉录的人，不带文字
+    host.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
+    expect((await players[1].waitFor('talkStat', (m) => m.stat.done === 1)).stat).toEqual({ got: 1, done: 1, empty: 0, lost: 0, ids: ['a'] })
+    expect(JSON.stringify(players[1].log)).not.toContain('转好了')
+    // 说书人录的算说书人自己的
+    expect((await talk(code, hostToken, 'POST', { id: 'b', audio, seconds: 10 })).status).toBe(200)
+    expect((await host.waitFor('talkStat', (m) => m.stat.done === 1)).stat).toEqual({ got: 1, done: 1, empty: 0, lost: 0, ids: ['b'] })
+    // 每人一份，分开记
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (_, state) => {
+      const all = (await state.storage.get<Record<string, unknown>>('talkStat'))!
+      expect(Object.keys(all).sort()).toEqual([tok, 'host'].sort())
+    })
+    await players[0].settle()
+    expect(stat(players[0])).toEqual({ got: 0, done: 0, empty: 0, lost: 0 })
+    expect(stat(players[1])).toEqual({ got: 1, done: 1, empty: 0, lost: 0, ids: ['a'] })
+    // 刷新了页面：重新连上还是这几个数
+    const back = await connect(code)
+    back.send({ type: 'hello', seatToken: tok })
+    expect((await back.waitFor('talkStat')).stat).toEqual({ got: 1, done: 1, empty: 0, lost: 0, ids: ['a'] })
+    const host2 = await connect(code)
+    host2.send({ type: 'hello', hostToken })
+    expect((await host2.waitFor('talkStat')).stat).toEqual({ got: 1, done: 1, empty: 0, lost: 0, ids: ['b'] })
+  })
+
   it('余额用完：和 Key 不对一样停着、说清楚原因，录音不丢', async () => {
     const { code, hostToken, host } = await openRoom(2)
     host.send({ type: 'talkSetup', setup: setup('broke-key-0120') })
@@ -1399,6 +1438,8 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
       await (r as unknown as { alarm(): Promise<void> }).alarm()
     })
     await host.waitFor('talkError', (m) => m.code === 'lost')
+    // 放弃了的那段算失败，说书人录音条上写得出来
+    expect((await host.waitFor('talkStat', (m) => m.stat.lost === 1)).stat).toEqual({ got: 2, done: 1, empty: 0, lost: 1 })
     await host.waitFor('talkQueue', (m) => m.n === 0)
   })
 

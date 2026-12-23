@@ -10,7 +10,8 @@ import { useAccount, accountAvailable } from '../net/account'
 import { AccountView } from './lazyParts'
 import { talkWhoAll } from '../game/talkWho'
 import { SeatPick } from './SeatPick'
-import { setTalkWith, startTalk, stopTalk, talkAllowed, useTalk } from './talkRecorder'
+import { setTalkWith, startTalk, stopTalk, talkAllowed, useMyTalkCount, useTalk } from './talkRecorder'
+import { talkPill, TalkHelp, TalkRunning, TalkStopped } from '../online/TalkStatus'
 import { showAlert } from '../ui/Alert'
 
 /** 开通知：说书人找你时，就算切到别的 app 也会弹提醒 */
@@ -152,18 +153,21 @@ function TalkWith({ note }: { note?: string }) {
     </>
   )
 }
-/** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，写录了多久，带“停止” */
+/** 点“说明”看到的：开着时数也跟着变。文字游戏中只给说书人看，玩家只看得到成没成 */
+function MyTalkHelp() {
+  return <TalkHelp count={useMyTalkCount()} where={t('游戏结束后，在复盘的“录音”里看')} />
+}
+/** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，只占一行，写录了多久、转了几段、和谁聊，右边停止；停了结果还留着 */
 export function TalkBar() {
   const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
-  const { on, since, sent, busy, lost, with: withSeats } = useTalk()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!on) return
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [on])
-  if (!on && !allowed) return null
-  const RED = '#d23a3a'
+  const seated = usePlayer((s) => s.seat >= 0)
+  const { on, closed, since, with: withSeats } = useTalk()
+  const count = useMyTalkCount()
+  // 入夜、游戏里说书人关掉时自动停的：结果照样写着
+  const stopped = !on && !closed && seated && count.total
+    ? <TalkStopped count={count} help={<MyTalkHelp />} onClose={() => useTalk.setState({ closed: true })} />
+    : null
+  if (!on && !allowed) return stopped
   if (!on) {
     const ask = () => {
       setTalkWith([])
@@ -174,26 +178,21 @@ export function TalkBar() {
       })
     }
     return (
-      <button onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
-        <SFIcon name="mic" size={15} />{t('录私聊')}
-      </button>
+      <>
+        {stopped}
+        <button onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
+          <SFIcon name="mic" size={15} />{t('录私聊')}
+        </button>
+      </>
     )
   }
-  const s = Math.max(0, Math.floor((now - since) / 1000))
   return (
-    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 12px', borderRadius: 12, background: `color-mix(in srgb, ${RED} 12%, var(--paper))`, flexShrink: 0 }}>
-      <span className="rec-dot" style={{ width: 9, height: 9, borderRadius: '50%', background: RED, flexShrink: 0 }} />
-      <button onClick={() => showAlert({ title: t('和谁私聊'), content: <TalkWith /> })} style={{ flex: 1, minWidth: 0, lineHeight: 1.25, textAlign: 'left', color: 'var(--ink)' }}>
-        <div style={{ ...rounded(14, 800), color: RED }}>{t('正在录私聊')} {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</div>
-        <div style={{ ...rounded(13, 700), display: 'flex', alignItems: 'center', gap: 4 }}>
-          <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{withSeats.length ? t('和 {who}', { who: talkWhoAll(withSeats) }) : t('选和谁私聊')}</span>
-          <SFIcon name="pencil" size={12} />
-          <span style={{ ...rounded(12, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', marginLeft: 4, whiteSpace: 'nowrap', flexShrink: 0 }}>{busy ? t('正在上传') : t('已传 {n} 段', { n: sent })}</span>
-        </div>
-        {lost ? <div style={{ ...rounded(12, 700), color: RED }}>{t('{n} 段没发出去', { n: lost })}</div> : null}
+    <TalkRunning name={t('私聊')} since={since} count={count} help={<MyTalkHelp />} onStop={stopTalk}>
+      <button onClick={() => showAlert({ title: t('和谁私聊'), content: <TalkWith /> })} style={{ ...talkPill, flex: '0 1 auto', minWidth: 0 }}>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{withSeats.length ? t('和 {who}', { who: talkWhoAll(withSeats) }) : t('选和谁私聊')}</span>
+        <SFIcon name="pencil" size={12} />
       </button>
-      <button onClick={stopTalk} style={{ ...rounded(14, 800), height: 32, padding: '0 14px', borderRadius: 16, background: 'var(--panel2)', color: RED }}>{t('停止')}</button>
-    </div>
+    </TalkRunning>
   )
 }
 

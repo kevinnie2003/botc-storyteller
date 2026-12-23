@@ -3,12 +3,13 @@ import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
-import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, WatchMessage, Whisper, WhisperKind } from './protocol'
+import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
 import { loadOutbox, saveOutbox } from './outboxStore'
 import { accountAPI, accountToken, useAccount } from './account'
+import { newerStat } from '../online/talkCount'
 import { isPlayerDemo, PLAYER_DEMO_CODE, startPlayerDemo } from './playerDemo'
 
 interface PlayerState {
@@ -54,6 +55,8 @@ interface PlayerState {
   story: LiveStory | null
   /** 录音转出来的文字（说书人允许看魔典的旁观、结束后大家看，中转转好就发过来） */
   talk: TalkLine[]
+  /** 我录的几段私聊怎么样了（中转数的，online/talkCount.ts） */
+  talkStat: TalkStat | null
   /** 我给说书人点的赞（true）、踩（false），没点是 null */
   ratePick: boolean | null
   error: string
@@ -112,7 +115,7 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, endSeat: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '', sending: [], saying: [] }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, endSeat: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], talkStat: null, error: '', sending: [], saying: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 /** 真的房间连中转；新手教程的演示房间（playerDemo.ts）在本机模拟，有一样的 send / stop */
@@ -247,6 +250,9 @@ function onMessage(msg: ServerMessage) {
       set({ talk: [...have, ...msg.lines] })
       return
     }
+    case 'talkStat':
+      set({ talkStat: msg.stat })
+      return
     case 'live':
       set({ live: fillIcons(msg.grimoire, icons), story: msg.grimoire ? fillIcons(msg.story ?? null, icons) : null })
       return
@@ -266,13 +272,13 @@ function onMessage(msg: ServerMessage) {
       }
       forgetSeat()
       // 在这个浏览器的另一个标签页里离开、换了座位：这一页也回到选座位
-      if (msg.reason === 'left') { clearOutbox(); set({ seat: -1, inbox: [], sent: [], groups: [], groupAsk: null, error: t('你在另一个页面离开了座位') }); return }
+      if (msg.reason === 'left') { clearOutbox(); set({ seat: -1, inbox: [], sent: [], groups: [], groupAsk: null, talkStat: null, error: t('你在另一个页面离开了座位') }); return }
       // 新的一局重新选座位：不给“坐回几号”，大家常换位置，要按现在坐的位置选（手机上的座位号和桌上不一样，结算、战绩就记错了）。
       // 上一局的复盘、评选、赞踩也清掉
       writeLastSeat(usePlayer.getState().code, -1)
       if (msg.reason === 'reset') { finalVersion = 0; set({ final: null, mvpPick: null, ratePick: null }) }
       clearOutbox()
-      set({ lastSeat: -1, seat: -1, inbox: [], sent: [], groups: [], groupAsk: null, error: msg.reason === 'reset' ? t('新的一局开始了，请按现在坐的位置重新选座位') : t('说书人把你移出了座位，请重新选座位') })
+      set({ lastSeat: -1, seat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, error: msg.reason === 'reset' ? t('新的一局开始了，请按现在坐的位置重新选座位') : t('说书人把你移出了座位，请重新选座位') })
       return
     }
     case 'error': {
@@ -281,7 +287,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'bad-token') {
         forgetSeat()
         clearOutbox()
-        set({ seat: -1, inbox: [], sent: [], error })
+        set({ seat: -1, talkStat: null, inbox: [], sent: [], error })
       } else if (msg.code === 'no-room' || msg.code === 'closed') {
         leaveRoom()
         set({ error })
@@ -306,7 +312,7 @@ export function joinRoom(code: string) {
   outbox.clear()
   if (!isPlayerDemo()) for (const [key, m] of loadOutbox(code, seatToken || watchToken)) outbox.set(key, m)
   syncSending()
-  set({ code, room: null, seat: -1, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
+  set({ code, room: null, seat: -1, talkStat: null, inbox: [], sent: [], script: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
   socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
     () => (seatToken ? { type: 'hello', seatToken } : watchToken ? { type: 'hello', watchToken } : { type: 'hello' }),
@@ -462,7 +468,11 @@ export async function uploadTalk(audio: string, type: string, seconds: number, p
       method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, audio, type, seconds, phase, ago: Date.now() - at, ...(withSeats.length ? { with: withSeats } : {}) }), signal: AbortSignal.timeout(60_000),
     })
-    if (res.ok) return { error: '', status: 200 }
+    if (res.ok) {
+      const { stat } = await res.json().catch(() => ({})) as { stat?: TalkStat }
+      usePlayer.setState((s) => ({ talkStat: newerStat(s.talkStat, stat) }))
+      return { error: '', status: 200 }
+    }
     const body = await res.json().catch(() => null) as { error?: string } | null
     return { error: body?.error || '没传上去', status: res.status } // i18n-ignore
   } catch {
@@ -556,7 +566,7 @@ export function changeSeat() {
   writeSaved(null)
   writeLastSeat(usePlayer.getState().code, -1)
   clearOutbox()
-  set({ seat: -1, lastSeat: -1, inbox: [], sent: [], groups: [], groupAsk: null, mvpPick: null, ratePick: null, error: '' })
+  set({ seat: -1, lastSeat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, mvpPick: null, ratePick: null, error: '' })
   return true
 }
 
@@ -593,5 +603,5 @@ export function leaveRoom(freeSeat = false) {
   writeWatch(null)
   writeLastSeat('', -1)
   clearOutbox()
-  set({ code: '', error: '', status: 'off', room: null, seat: -1, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
+  set({ code: '', error: '', status: 'off', room: null, seat: -1, talkStat: null, inbox: [], sent: [], script: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
 }

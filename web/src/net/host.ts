@@ -19,7 +19,7 @@ import type { Character, EndSummary, GameLogEntry, OrderInfo, SentKind } from '.
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
+import type { ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -64,6 +64,8 @@ interface HostState {
   openWatch: boolean
   /** 录音（公聊、私聊）还有几段等着中转转 */
   talkQueue: number
+  /** 我录的几段怎么样了（中转数的，online/talkCount.ts） */
+  talkStat: TalkStat | null
   /** 中转转好、还没记进这一局的（online/talkSync.ts 记进去再告诉中转收下了） */
   talkInbox: TalkDone[]
   /** 中转转不了：badKey 说书人给的 GPT Key 不对（停着等换），quota 今天的免费额度用完了 */
@@ -80,7 +82,7 @@ const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [],
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [],
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -455,6 +457,9 @@ function onMessage(msg: ServerMessage) {
       return
     case 'talkQueue':
       set({ talkQueue: msg.n })
+      return
+    case 'talkStat':
+      set({ talkStat: msg.stat })
       return
     case 'talkDone':
       useHost.setState((s) => ({ talkInbox: [...s.talkInbox.filter((l) => !msg.lines.some((m) => m.id === l.id)), ...msg.lines] }))
@@ -836,7 +841,7 @@ export function stopHost() {
   unsubGame = null
   window.clearTimeout(liveTimer)
   liveTimer = 0
-  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', watchChat: [], openWatch: false, chatSeat: -1, chatList: false, talkQueue: 0, talkInbox: [], talkError: '' })
+  set({ status: 'off', room: null, messages: [], whispers: [], code: '', groups: [], groupAsks: [], openGroup: '', watchChat: [], openWatch: false, chatSeat: -1, chatList: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '' })
 }
 
 /** 关掉房间：所有玩家都会被请出去 */
@@ -893,7 +898,7 @@ export function setPrivateTalk(on: boolean): boolean {
 
 /** 把转文字设置交给中转（有 Key 用 GPT，没有用免费额度） */
 export function sendTalkSetup(setup: TalkSetup): boolean {
-  if (setup.key) useHost.setState((s) => (s.talkError === 'badKey' || s.talkError === 'noMoney' ? { talkError: '' } : {}))
+  useHost.setState((s) => (s.talkError === 'badKey' || s.talkError === 'noMoney' ? { talkError: '' } : {}))
   return !!socket?.send({ type: 'talkSetup', setup })
 }
 

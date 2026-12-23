@@ -17,7 +17,8 @@ import { ConversationLogView } from './ConversationLog'
 import { logsOfSeat } from '../game/logSeat'
 import { renderToPng, saveImages, timestampName } from './exportImage'
 import { useHost } from '../net/host'
-import { useRecorder } from '../online/recorder'
+import { RecordStatus } from '../online/RecordButton'
+import { useRecorder, useTalkCount } from '../online/recorder'
 import { TranscriptView } from '../ai/TranscriptView'
 import { SetSegments } from '../settings/SettingsKit'
 import type { TranscriptLine } from '../game/transcript'
@@ -74,6 +75,7 @@ const NONE: TranscriptLine[] = []
 /** 录下来转成的文字：打开时在最后一段，来了新的接着往下滚；往上翻着看以前的时不动 */
 function TalkPage({ compact }: { compact: boolean }) {
   const lines = useGame((s) => s.transcript) ?? NONE
+  const { count } = useTalkCount()
   const scroller = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
   useLayoutEffect(() => {
@@ -87,6 +89,7 @@ function TalkPage({ compact }: { compact: boolean }) {
       onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}
       style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '12px 12px calc(20px + env(safe-area-inset-bottom))' : '14px 22px 20px' }}
     >
+      {count.total ? <div style={{ marginBottom: 10, padding: '2px 6px 2px 12px', borderRadius: 12, background: 'var(--paper)' }}><RecordStatus /></div> : null}
       {lines.length ? <TranscriptView lines={lines} note="" /> : (
         <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0', lineHeight: 1.5 }}>
           {t('正在录音，转好的文字会出现在这里，大约半分钟一段。')}
@@ -110,8 +113,10 @@ function ConversationView() {
   const [seat, setSeat] = useState(-1)
   const hasTalk = useGame((s) => !!s.transcript?.length)
   const recording = useRecorder((s) => s.on)
-  const [tab, setTab] = useState<'log' | 'talk'>('log')
-  const showTalk = hasTalk || recording
+  const [tab, setTab] = useState<'log' | 'talk'>(() => (useRecorder.getState().read ? 'talk' : 'log'))
+  useEffect(() => () => useRecorder.setState({ read: false }), [])
+  const recorded = useTalkCount().count.total > 0
+  const showTalk = hasTalk || recording || recorded
   const talk = showTalk && tab === 'talk'
   const only = useMemo(() => (seat >= 0 ? logsOfSeat(allLogs, seat) : undefined), [allLogs, seat])
   const close = () => setGame({ showConversation: false })

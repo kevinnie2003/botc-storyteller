@@ -17,10 +17,11 @@ import { relayURL } from '../net/relay'
 import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
 import { toastLost } from './toastLost'
+import { countTalk, gotTalk, newerStat, type TalkCount } from './talkCount'
 import { uuid } from '../game/uuid'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
 import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
-import type { TalkSetup } from '../net/protocol'
+import type { TalkSetup, TalkStat } from '../net/protocol'
 
 export { canRecord }
 
@@ -37,17 +38,27 @@ export const usesGPT = () => VoiceSettings.usesGPT
 
 interface RecorderState {
   on: boolean
+  /** 停了以后录音条留一行结果（转好几段、失败几段），说书人点了 ✕ 就收起，再录时又有（RecordButton.tsx） */
+  closed: boolean
+  /** 从录音条点“看文字”打开的“记录”：直接翻到“录音”那一页（overlays/Conversation.tsx） */
+  read: boolean
+  /** 下面几个数是哪一局的：换了一局从 0 数 */
+  game: string
   /** 开始录的时刻 */
   since: number
-  /** 正在传、正在转的段数 */
+  /** 还在这台手机上的段数：正在传，没开房间时是正在转 */
   busy: number
-  /** 这次转出了几段文字 */
+  /** 其中正在往房间传的几段的编号 */
+  ids: string[]
+  /** 这一局这台手机转出了几段文字（开着房间的由中转数，useHost 的 talkStat；两边合起来看 useTalkCount） */
   done: number
+  /** 这一局转过了、没听到说话的段数 */
+  empty: number
   /** 全站今天还能转几分钟（中转回的） */
   left: number | null
-  /** 这次有几段没转出来 */
+  /** 这一局有几段没转出来 */
   failed: number
-  /** 这次有几段因为网络没发出去（试了几次都不行，丢了） */
+  /** 这一局有几段因为网络没发出去（试了几次都不行，丢了） */
   unsent: number
   /** 选了 GPT，但上一段 GPT 没转出来、是免费的转的 */
   fellBack: boolean
@@ -57,16 +68,29 @@ interface RecorderState {
   with: number[]
 }
 
-export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, unsent: 0, fellBack: false, secret: false, with: [] }))
+export const useRecorder = create<RecorderState>(() => ({ on: false, closed: false, read: false, game: '', since: 0, busy: 0, ids: [], done: 0, empty: 0, left: null, failed: 0, unsent: 0, fellBack: false, secret: false, with: [] }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
 
 /** 丢了一段：录着时写在录音条上；已经停了（手上最后那一段）录音条没了，弹通知条 */
-function lost(offline: boolean) {
-  setRec((s) => (offline ? { unsent: s.unsent + 1 } : { failed: s.failed + 1 }))
+function lost(offline: boolean, id: string) {
+  add(offline ? 'unsent' : 'failed', id)
   if (!useRecorder.getState().on) toastLost(offline)
 }
 
+/** 记一段；转的时候换了一局的不算进新的一局 */
+const add = (key: 'done' | 'empty' | 'failed' | 'unsent', id: string) => setRec((s) => (s.game === id ? { [key]: s[key] + 1 } : {}))
+
 let gameID = ''
+
+/** 这一局录了几段、转好几段、失败几段；stuck 是说书人的 Key 不对、没余额，中转停着等 */
+export function useTalkCount(): { count: TalkCount; stuck: boolean } {
+  const id = useGame((s) => s.gameID)
+  const r = useRecorder()
+  const stat = useHost((s) => s.talkStat)
+  const stuck = useHost((s) => s.talkError === 'badKey' || s.talkError === 'noMoney')
+  const mine = r.game === id ? { busy: r.busy, ids: r.ids, done: r.done, empty: r.empty, failed: r.failed + r.unsent } : { busy: 0 }
+  return { count: countTalk(stat, mine), stuck }
+}
 
 /** 这一次私聊是和谁：一段录完时才看，录到一半改了，手上这一段也按改过的算；录公聊时是 null */
 type Secret = { with: number[] } | null
@@ -111,7 +135,7 @@ export async function startRecording(secret = false): Promise<void> {
     return
   }
   gameID = s.gameID
-  setRec({ on: true, since: Date.now(), done: 0, failed: 0, unsent: 0, fellBack: false, secret })
+  setRec((r) => ({ on: true, closed: false, since: Date.now(), secret, ...(r.game === s.gameID ? {} : { game: s.gameID, done: 0, empty: 0, failed: 0, unsent: 0, fellBack: false }) }))
   setRoomRecording(true)
 }
 
@@ -243,11 +267,9 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
 }
 
 /** 开着房间：传到房间，中转转好了发回来（talkSync.ts 记进这一局、数“转出几段”） */
-async function toRoom(room: string, token: string, blob: Blob, seconds: number, phase: string, at: number, secret: number[] | null) {
+async function toRoom(id: string, game: string, room: string, token: string, blob: Blob, seconds: number, phase: string, at: number, secret: number[] | null) {
   const file = useHost.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
   const audio = await blobToBase64(file)
-  // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
-  const id = uuid()
   let offline = false
   for (let attempt = 0; attempt < 4; attempt++) {
     let status = 0, error = ''
@@ -257,21 +279,25 @@ async function toRoom(room: string, token: string, blob: Blob, seconds: number, 
         // 开始录的那一刻是第几天：入夜、结束时手上那段是之后才传上去的
         body: JSON.stringify({ id, audio, type: file.type, seconds: Math.round(seconds), phase, ago: Date.now() - at, ...(secret ? { private: true, with: secret } : {}) }),
       })
-      if (res.ok) return
+      if (res.ok) {
+        const { stat } = (await res.json().catch(() => ({}))) as { stat?: TalkStat }
+        useHost.setState((s) => ({ talkStat: newerStat(s.talkStat, stat) }))
+        return
+      }
       status = res.status
       error = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? ''
     } catch { /* 断网 */ }
     offline = status === 0
     // 断网、传得太快、还有很多没转完：过一会再传
-    if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); continue } // i18n-ignore 中转的错误文字
+    if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(useHost.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
     // 额度用完、不是说书人、结束了：停下来说一声（已经停了的是手上最后那一段，不用再说）
-    setRec((s) => ({ failed: s.failed + 1 }))
+    add('failed', game)
     if (!useRecorder.getState().on) return
     stopRecording()
     showAlert({ title: t('录音停了'), message: error ? t(error) : t('这一段没转出来') })
     return
   }
-  lost(offline)
+  lost(offline, game)
 }
 
 /** secret：私聊的和几号（没选是空的），公聊是 null */
@@ -280,25 +306,34 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
   setRec((s) => ({ busy: s.busy + 1 }))
   try {
     const room = hostRoomAuth()
-    if (room) { await toRoom(room.room, room.token, blob, seconds, phase, at, secret); return }
+    if (room) {
+      // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
+      const chunk = uuid()
+      setRec((s) => ({ ids: [...s.ids, chunk] }))
+      try { await toRoom(chunk, id, room.room, room.token, blob, seconds, phase, at, secret) } finally { setRec((s) => ({ ids: s.ids.filter((x) => x !== chunk) })) }
+      return
+    }
     const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
     if ('error' in r) {
       if (r.code === 'key') {
+        add('failed', id)
         stopRecording()
         showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声
       if (r.status === 429 || r.status === 401) {
+        add('failed', id)
         stopRecording()
         showAlert({ title: t('录音停了'), message: r.error ? t(r.error) : t('这一段没转出来') })
         return
       }
-      lost(r.status === 0)
+      lost(r.status === 0, id)
       return
     }
     const text = cleanTranscript(r.text)
-    setRec((s) => ({ left: r.left ?? s.left, ...(text ? { done: s.done + 1 } : {}) }))
+    setRec((s) => ({ left: r.left ?? s.left }))
+    add(text ? 'done' : 'empty', id)
     if (!text || game().gameID !== id) return
     setGame((s) => ({ transcript: addLine(s.transcript, { at, phase, text, ...(secret ? { private: { seat: -1, name: '', ...(secret.length ? { with: secret } : {}) } } : {}) }) }))
   } finally {

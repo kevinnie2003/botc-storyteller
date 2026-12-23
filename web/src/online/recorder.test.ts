@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({ sent: [] as boolean[] }))
 vi.mock('../net/host', async () => {
   const { create } = await import('zustand')
   return {
-    useHost: create(() => ({ status: 'off', room: null })),
+    useHost: create(() => ({ status: 'off', room: null, talkStat: null, talkError: '' })),
     hostRoomAuth: () => null,
     setRoomRecording: (on: boolean) => { h.sent.push(on); return true },
   }
