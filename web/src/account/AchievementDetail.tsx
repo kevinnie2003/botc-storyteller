@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Star } from 'lucide-react'
 import { rounded } from '../ui/kit'
+import { useBackLayer } from '../ui/backLayer'
 import { t } from '../i18n'
 import { badgeFace } from './badgeLook'
 import { isRare, type Achievement, type BadgeInfo, type TierBadge } from './achievements'
@@ -77,6 +78,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
   tiers: readonly BadgeInfo[]
   onClose: () => void
 }) {
+  useBackLayer(true, onClose)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)

@@ -9,6 +9,9 @@ import type { GroupInfo } from '../net/protocol'
 import { rounded } from '../ui/kit'
 import { bigButton, page, field } from './styles'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { useBackLayer } from '../ui/backLayer'
+import { SendingBubbles } from '../online/SendingBubbles'
+import { useDraft } from './drafts'
 import { SFIcon } from '../ui/SFIcon'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { OffTableNote } from './messages'
@@ -74,6 +77,7 @@ export function GroupButton({ onClick }: { onClick: () => void }) {
 }
 /** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到 */
 export function GroupAskPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [flash, setFlash] = useState('')
@@ -130,6 +134,7 @@ export function AskGroupButton({ onClick }: { onClick: () => void }) {
 }
 /** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换。右上角可以申请拉群 */
 export function GroupPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
   const seats = usePlayer((s) => s.room?.seats)
@@ -139,8 +144,9 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
   const [version, setVersion] = useState(0)
   const unread = useGroupUnread(version)
   const g = groups.find((x) => x.id === current) ?? groups[0]
-  const [text, setText] = useState('')
-  const [flash, setFlash] = useState('')
+  const [text, setText] = useDraft(g?.id ?? '')
+  const saying = usePlayer((s) => s.saying)
+  const sending = saying.filter((m) => m.group === g?.id)
   const scroller = useRef<HTMLDivElement>(null)
   const last = g?.messages.at(-1)?.at ?? 0
   // 打开着就算看过了；新消息来了滑到最下面
@@ -150,7 +156,7 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
     setVersion((v) => v + 1)
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [g?.id, last]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [g?.id, last, sending.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // 没被拉进群：和有群的人一样能打开，只是空的
   if (!g) {
     return (
@@ -179,9 +185,9 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
   const send = () => {
     const body = text.trim()
     if (!body) return
-    // 没连上也先记着，连上后自动发出
+    // 没连上也先记着，连上后自动发出（气泡下面写“发送中”）
     setText('')
-    setFlash(sayInGroup(g.id, body) ? '' : t('网不好，连上后会自动发出'))
+    sayInGroup(g.id, body)
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 10 }}>
@@ -206,7 +212,7 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
       </div>
       <OffTableNote />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {g.messages.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {g.messages.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {g.messages.map((m, i) => {
           const me = m.from === seat
           // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次；和我同座位的人发的也写名字
@@ -227,10 +233,10 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
             </Fragment>
           )
         })}
+        <SendingBubbles list={sending} />
       </div>
-      {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <PlainTextArea key={g.id} value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
       {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}

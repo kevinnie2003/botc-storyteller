@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # 查上一次发布成功的是哪个提交
+  actions: read
   pages: write
   id-token: write
 
@@ -33,8 +35,12 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # 和上一次全部发布成功的那个提交比，不是和这次推送之前比：上次中转没部署成功（或者排队时被后来的顶掉）的话，
+          # 只改网页的这一次也要先把中转补上，不然新网页配旧中转。查不到就全部部署
+          BEFORE=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)
+          echo "上一次发布成功的提交：$BEFORE"
           if [ "$GITHUB_EVENT_NAME" != push ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             echo "web=true" >> "$GITHUB_OUTPUT"; echo "relay=true" >> "$GITHUB_OUTPUT"; echo "old=true" >> "$GITHUB_OUTPUT"; exit 0
           fi

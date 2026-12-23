@@ -61,7 +61,8 @@ export function GoogleButton({ bind = false, onDone }: { bind?: boolean; onDone?
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
-      <div ref={box} style={{ minHeight: 44, opacity: busy ? 0.4 : 1 }} />
+      {/* 按钮是 Google 的 iframe，里面是浅色的：外面也标成浅色，不然深色下浏览器会给它垫一块白底 */}
+      <div ref={box} style={{ minHeight: 44, opacity: busy ? 0.4 : 1, colorScheme: 'light' }} />
       {busy ? <div style={{ ...rounded(14, 700) }}>{bind ? t('请稍等…') : t('正在登录…')}</div> : null}
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
     </div>

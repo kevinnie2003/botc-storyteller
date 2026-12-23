@@ -6,7 +6,7 @@
 import { createRoot } from 'react-dom/client'
 import type { IconType } from 'react-icons'
 import {
-  GiCastle, GiCompass, GiCrossbow, GiDevilMask, GiFangs, GiFarmer, GiFlame, GiGrimReaper, GiHouse, GiLantern,
+  GiCandles, GiCastle, GiCompass, GiCrossbow, GiDevilMask, GiFangs, GiFarmer, GiFlame, GiGrimReaper, GiHouse, GiLantern,
   GiArcheryTarget, GiBrokenShield, GiHand, GiLaurelsTrophy, GiWindsock, GiMoon, GiMoonClaws, GiNightSleep, GiPointing, GiQuillInk, GiSprout, GiSun, GiSunrise, GiSunset,
 } from 'react-icons/gi'
 import type { AccountUser } from '../net/protocol'
@@ -40,7 +40,7 @@ const SERIF = 'ui-serif, "Songti SC", STSong, "Noto Serif SC", "Source Han Serif
 
 /** 每个年度称号 token 上画的图（game-icons 的剪影） */
 const TITLE_ICONS: Record<string, IconType> = {
-  storyteller: GiQuillInk, mvp: GiLaurelsTrophy, hunter: GiCrossbow, shadow: GiMoonClaws, guardian: GiLantern,
+  storyteller: GiQuillInk, teller: GiCandles, mvp: GiLaurelsTrophy, hunter: GiCrossbow, shadow: GiMoonClaws, guardian: GiLantern,
   demon: GiDevilMask, nominator: GiPointing, prey: GiFangs, gallows: GiGrimReaper, survivor: GiHouse,
   collector: GiCompass, regular: GiCastle, streak: GiFlame,
   raiser: GiHand, vane: GiWindsock, target: GiArcheryTarget, undaunted: GiBrokenShield, none: GiNightSleep, newcomer: GiSprout, villager: GiFarmer,

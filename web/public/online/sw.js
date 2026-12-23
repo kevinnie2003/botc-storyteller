@@ -43,7 +43,7 @@ function cacheable(url) {
 }
 
 /** 存一份最新的页面和它引用的文件；发了新版本（入口脚本换了）就把旧版本的 assets 清掉 */
-async function cachePage(res) {
+async function cachePage(res, keepOld = false) {
   const cache = await caches.open(SHELL_CACHE)
   const fresh = res ?? await fetch(new Request(SCOPE, { cache: 'reload' }))
   if (!fresh.ok || fresh.type !== 'basic') return
@@ -54,7 +54,8 @@ async function cachePage(res) {
   // 先把要的文件存齐再换上新页面：网差时页面下来了、文件没下来，换了就断网打不开（有一个没下来就出错，下次再存）
   await Promise.all(files.filter((f) => f.startsWith(ASSETS)).map(async (f) => { if (!(await cache.match(f, MATCH))) await cache.add(f) }))
   await cache.put(SCOPE, fresh)
-  if (oldFiles.length && files.some((f) => f.startsWith(ASSETS) && !oldFiles.includes(f))) {
+  // 现在开着的是旧页面（新的到晚了），它还要用旧的脚本，等下一次发新版再清
+  if (!keepOld && oldFiles.length && files.some((f) => f.startsWith(ASSETS) && !oldFiles.includes(f))) {
     for (const req of await cache.keys()) {
       if (req.url.startsWith(ASSETS) && !files.includes(req.url)) await cache.delete(req)
     }
@@ -99,11 +100,14 @@ self.addEventListener('fetch', (event) => {
 
 /** 页面：先上网取最新的，取不到再用存下的（网址里的 ?room= 不影响，页面自己读） */
 async function page(event, req) {
+  const net = fetch(req)
+  let late = false
+  // 过了 4 秒才到的这次用不上，也存下来，下次打开就是新的（以前不存，网一直慢就一直停在旧版，2026-12-22）
+  event.waitUntil(net.then((res) => (res.ok ? cachePage(res.clone(), late) : undefined)).catch(() => {}))
   try {
-    const res = await withTimeout(fetch(req), 4000)
-    if (res.ok) event.waitUntil(cachePage(res.clone()).catch(() => {}))
-    return res
+    return await withTimeout(net, 4000)
   } catch {
+    late = true
     const cache = await caches.open(SHELL_CACHE)
     return (await cache.match(SCOPE, MATCH)) || Response.error()
   }

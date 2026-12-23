@@ -1,5 +1,4 @@
-// 给座位换角色、选恶魔伪装的弹出页
-// currentSelectedPlayerID 小于座位数是给座位换角色，大于 20 是恶魔伪装（第 currentSelectedPlayerID - 21 个）
+// 给座位换角色的弹出页（currentSelectedPlayerID 是座位）。恶魔伪装在 BluffPage.tsx
 import { useState } from 'react'
 import type { Character } from '../game/types'
 import { game, setGame, useGame } from '../game/store'
@@ -23,43 +22,31 @@ const sameCharacter = (a: Character, b: Character) =>
 function assignWithUndo(character: Character) {
   const s = game()
   const slot = s.currentSelectedPlayerID
-  const previous: Character | null = slot < s.playersAssignedCharacters.length
-    ? s.playersAssignedCharacters[slot]
-    : (slot > 20 && slot - 21 < s.notPresentedGoodCharacters.length ? s.notPresentedGoodCharacters[slot - 21] : null)
-
-  // assignCharacter
+  const previous: Character | undefined = s.playersAssignedCharacters[slot]
+  if (!previous) { setGame({ selectNewCharacter: false }); return }
+  const same = sameCharacter(previous, character)
   const players = [...s.playersAssignedCharacters]
-  const bluffs = [...s.notPresentedGoodCharacters]
-  if (slot < players.length) players[slot] = character
-  if (slot > 20) bluffs[slot - 21] = character
+  players[slot] = character
 
   // 不是配版阶段才记录；选回原来那个角色不记（战绩会算成换了角色）
   let added: string | null = null
   const logs = [...s.allLogs]
-  if (s.gameState !== 0 && !(previous && sameCharacter(previous, character))) {
-    const entry = slot <= 20
-      ? makeLog({ message: `获得角色：${character.name}`, messager: slot + 1, source: '说书人', type: 0, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
-      : makeLog({ message: '', messager: 0, source: '说书人', type: 13, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
+  if (s.gameState !== 0 && !same) {
+    const entry = makeLog({ message: `获得角色：${character.name}`, messager: slot + 1, source: '说书人', type: 0, playerCharacters: [character.name], playerTeams: [team2Int(character.team)] }) // i18n-ignore 记录的字段是数据
     logs.push(entry)
     added = entry.id
   }
-  setGame({ playersAssignedCharacters: players, notPresentedGoodCharacters: bluffs, allLogs: logs, selectNewCharacter: false })
-  if (slot < players.length && character.team === 'traveler' && !(previous && sameCharacter(previous, character))) askTravelerTeam(slot, character.name)
+  setGame({ playersAssignedCharacters: players, allLogs: logs, selectNewCharacter: false })
+  if (same) return
+  if (character.team === 'traveler') askTravelerTeam(slot, character.name)
 
-  if (!previous || sameCharacter(previous, character)) return
-  const old = previous
-  const undoLabel = slot > 20 ? t('已把恶魔伪装换成 {name}', { name: character.name }) : t('已把 {n}号 换成 {name}', { n: slot + 1, name: character.name })
-  registerUndo(undoLabel, () => {
+  registerUndo(t('已把 {n}号 换成 {name}', { n: slot + 1, name: character.name }), () => {
     setGame((st) => {
       const next: Partial<typeof st> = {}
       if (slot < st.playersAssignedCharacters.length) {
         const p = [...st.playersAssignedCharacters]
-        p[slot] = old
+        p[slot] = previous
         next.playersAssignedCharacters = p
-      } else if (slot > 20 && slot - 21 < st.notPresentedGoodCharacters.length) {
-        const b = [...st.notPresentedGoodCharacters]
-        b[slot - 21] = old
-        next.notPresentedGoodCharacters = b
       }
       if (added) next.allLogs = st.allLogs.filter((l) => l.id !== added)
       return next
@@ -118,7 +105,7 @@ function CharacterPage() {
   const icon = compact ? 50 : 60
   return (
     <Page
-      title={slot > 20 ? t('恶魔伪装 {n}', { n: slot - 20 }) : t('为{n}号选角色', { n: slot + 1 })}
+      title={t('为{n}号选角色', { n: slot + 1 })}
       zIndex={111}
       width={820}
       onClose={() => setGame({ selectNewCharacter: false })}

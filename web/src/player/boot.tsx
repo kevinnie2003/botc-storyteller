@@ -5,10 +5,12 @@ import { CrashScreen } from '../ui/CrashScreen'
 import { PlayerApp } from './PlayerApp'
 import { refreshAccount } from '../net/account'
 import { cachePage } from '../offline'
+import { startBackLayers } from '../ui/backLayer'
 import { ONLINE } from '../site'
 
 void refreshAccount()
 cachePage(ONLINE)
+startBackLayers()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1184,13 +1184,15 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
   const setup = (key?: string) => ({ ...(key ? { key } : {}), languages: ['zh'], keywords: ['厨师'], prompt: '' })
   const audio = btoa('0120'.repeat(50))
 
-  it('没给 Key 用免费额度转（要 WAV）；说书人录的是公聊；旁观的人马上看到，玩家结束后才看到', async () => {
+  it('没给 Key 用免费额度转（要 WAV）；说书人录的是公聊；允许看魔典的旁观马上看到，玩家结束后才看到', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     expect(host.room()?.talkWav).toBe(true)
     const s = await connect(code)
     s.send({ type: 'hello' })
     s.send({ type: 'watch', name: '路人' })
     await s.waitFor('watching')
+    host.send({ type: 'watchGrimoire', allow: true })
+    await s.waitFor('room', (m) => !!m.room.watchGrimoire)
     // 没坐在房间里的传不上来
     expect((await talk(code, 'nobody', 'POST', { audio })).status).toBe(403)
     expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 30 })).status).toBe(200)
@@ -1216,6 +1218,46 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav' })).status).toBe(400)
   })
 
+  it('没允许看魔典时旁观收不到录音的文字；允许了补发前面的，不允许了收回，结束后都看得到', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    const s = await connect(code)
+    s.send({ type: 'hello' })
+    s.send({ type: 'watch', name: '路人' })
+    const w = await s.waitFor('watching')
+    const clear = () => runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (o) => (o as unknown as { talkAt: Map<string, number> }).talkAt.clear())
+    const say = async (seconds: number) => {
+      await clear()
+      expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds })).status).toBe(200)
+      await host.waitFor('talkDone', (m) => m.lines.some((l) => l.text === `转好了 ${seconds} 秒`))
+    }
+    const texts = (c: Client) => c.log.flatMap((m) => (m.type === 'talk' ? m.lines.map((l) => l.text) : []))
+    await say(11)
+    await s.settle()
+    expect(texts(s)).toEqual([])
+    // 重新连上也不给
+    const s2 = await connect(code)
+    s2.send({ type: 'hello', watchToken: w.watchToken })
+    await s2.waitFor('watching')
+    await s2.settle()
+    expect(texts(s2)).toEqual([])
+    s2.close()
+    // 允许了：前面的一起给，后面的接着给
+    host.send({ type: 'watchGrimoire', allow: true })
+    expect((await s.waitFor('talk', (m) => m.lines.length > 0))).toMatchObject({ reset: true, lines: [{ text: '转好了 11 秒' }] })
+    await say(12)
+    await s.waitFor('talk', (m) => m.lines.some((l) => l.text === '转好了 12 秒'))
+    // 不允许了：收回，新的也不给
+    const n = s.log.length
+    host.send({ type: 'watchGrimoire', allow: false })
+    expect((await s.waitFor('talk', () => true, n))).toMatchObject({ reset: true, lines: [] })
+    await say(13)
+    await s.settle()
+    expect(s.log.slice(n).some((m) => m.type === 'talk' && m.lines.length)).toBe(false)
+    // 结束了：全都看得到
+    await endGame(code, hostToken, 2)
+    expect((await s.waitFor('talk', (m) => m.lines.length > 0, n)).lines.map((l) => l.text).sort()).toEqual(['转好了 11 秒', '转好了 12 秒', '转好了 13 秒'])
+  })
+
   it('私聊要说书人允许；给了 Key 用 GPT 转；说书人关了网页也照样转，收下才删；旁观的人看得到私聊', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     const tok = (await players[1].waitFor('seated')).seatToken
@@ -1224,6 +1266,8 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     s.send({ type: 'hello' })
     s.send({ type: 'watch', name: '路人' })
     await s.waitFor('watching')
+    host.send({ type: 'watchGrimoire', allow: true })
+    await s.waitFor('room', (m) => !!m.room.watchGrimoire)
     // 说书人没允许：传不上来
     expect((await talk(code, tok, 'POST', { audio, type: 'audio/webm', seconds: 30 })).status).toBe(400)
     host.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
@@ -1456,6 +1500,46 @@ describe('2026-12-22 检查出来的', () => {
     expect(r.room.ended?.mvp?.winners).toBeUndefined()
     players[0].send({ type: 'mvpVote', seat: 0 })
     await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1, host.log.length)
+  })
+
+  it('结束后换手机坐回来、换座位：投过的票和评价还算，不能再投一次；结束后才坐下的不能投', async () => {
+    const { code, hostToken, host, players } = await openRoom(4, 3)
+    await endGame(code, hostToken, 4)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    players[0].send({ type: 'rateHost', up: true })
+    players[0].send({ type: 'achievements', list: [{ id: 'games', level: 0, change: 'new' }] })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1 && !!m.room.ended.achievements?.[0]?.length)
+    // 1号换了一台手机，昵称一样，坐回自己的座位：手机上知道投过了，再投不算
+    players[0].close()
+    await host.waitFor('room', (m) => !m.room.seats[0].online)
+    const phone = await connect(code)
+    phone.send({ type: 'hello' })
+    phone.send({ type: 'claim', seat: 0, name: '玩家1' })
+    expect(await phone.waitFor('mvpPick')).toEqual({ type: 'mvpPick', seat: 1, endSeat: 0 })
+    expect((await phone.waitFor('ratePick')).up).toBe(true)
+    phone.send({ type: 'mvpVote', seat: 0 })
+    await host.settle()
+    expect(host.room()?.ended).toMatchObject({ mvp: { voted: 1, total: 3 }, rating: { up: 1, down: 0 } })
+    expect(host.room()?.ended?.achievements?.[0]).toHaveLength(1)
+    // 2号换到空着的 4号：还是按 2号 投
+    const n = players[1].log.length
+    players[1].send({ type: 'claim', seat: 3, name: '玩家2' })
+    expect(await players[1].waitFor('mvpPick', () => true, n)).toEqual({ type: 'mvpPick', seat: null, endSeat: 1 })
+    players[1].send({ type: 'mvpVote', seat: 1 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 2)
+    // 空出来的 2号 坐了个没打这局的人：不能投、不能评
+    const late = await connect(code)
+    late.send({ type: 'hello' })
+    late.send({ type: 'claim', seat: 1, name: '后来的' })
+    expect(await late.waitFor('mvpPick')).toEqual({ type: 'mvpPick', seat: null, endSeat: -1 })
+    late.send({ type: 'mvpVote', seat: 0 })
+    late.send({ type: 'rateHost', up: false })
+    await host.settle()
+    expect(host.room()?.ended).toMatchObject({ mvp: { voted: 2, total: 3 }, rating: { up: 1, down: 0 } })
+    // 剩下的 3号 投完就公布，票数是对的
+    players[2].send({ type: 'mvpVote', seat: 0 })
+    expect((await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp).toMatchObject({ voted: 3, counts: [1, 2, 0, 0], winners: [1] })
   })
 
   it('结束后有人自己离开座位：他那份成就还在；被移出的不留', async () => {

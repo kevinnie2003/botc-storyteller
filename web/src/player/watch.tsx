@@ -19,6 +19,9 @@ import { page, headerButton, field } from './styles'
 import type { WatchMessage } from '../net/protocol'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { useBackLayer } from '../ui/backLayer'
+import { SendingBubbles } from '../online/SendingBubbles'
+import { useDraft } from './drafts'
 import { CloseButton } from './groups'
 import { showAlert } from '../ui/Alert'
 import { TranscriptView } from '../ai/TranscriptView'
@@ -34,7 +37,8 @@ export function WatchScreen() {
   const [showScript, setShowScript] = useState(false)
   const [showChat, setShowChat] = useState(false)
   const [showTalk, setShowTalk] = useState(false)
-  const hasTalk = usePlayer((s) => s.talk.length > 0 || !!s.room?.recording)
+  // 录音的文字跟着“允许旁观的人看魔典”，没允许的中转不发，按钮也不放（2026-12-22）
+  const hasTalk = usePlayer((s) => s.talk.length > 0 || (!!s.room?.recording && !!s.room.watchGrimoire))
   // 说书人允许后：魔典、夜晚顺序、记录（和说书人看到的一样）
   const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
   const scroller = useRef<HTMLDivElement>(null)
@@ -84,7 +88,7 @@ export function WatchScreen() {
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2px dashed color-mix(in srgb, var(--ink) 40%, transparent)', flexShrink: 0 }}>
               <SFIcon name="eye" size={24} />
-              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序和记录')}</span>
+              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序、记录和录音的文字')}</span>
             </div>
             <PlayersList />
           </div>
@@ -98,8 +102,9 @@ export function WatchScreen() {
   )
 }
 
-/** 旁观的人看录音转出来的文字：公聊和玩家录的私聊，中转转好就发过来（2026-12-21 用户要的） */
+/** 旁观的人看录音转出来的文字：公聊和玩家录的私聊，中转转好就发过来（2026-12-21 用户要的），说书人允许看魔典才有 */
 function WatchTalkPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const talk = usePlayer((s) => s.talk)
   const scroller = useRef<HTMLDivElement>(null)
   // 新的一段来了滑到最下面
@@ -196,11 +201,13 @@ export function Watchers({ onClick }: { onClick?: () => void }) {
 }
 /** 旁观聊天室：上面是还有谁在旁观，下面和说书人、其他旁观的人聊 */
 export function WatchChatPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const code = usePlayer((s) => s.code)
   const me = usePlayer((s) => s.watchId)
   const chat = usePlayer((s) => s.watchChat)
-  const [text, setText] = useState('')
-  const [flash, setFlash] = useState('')
+  const [text, setText] = useDraft('watch')
+  const saying = usePlayer((s) => s.saying)
+  const sending = saying.filter((m) => !m.group)
   const scroller = useRef<HTMLDivElement>(null)
   const last = chat.at(-1)?.at ?? 0
   // 打开着就算看过了；新消息来了滑到最下面
@@ -208,14 +215,15 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
     markWatchSeen(code, last)
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [code, last])
+  }, [code, last, sending.length])
   const who = (m: WatchMessage) => (m.from === 'host' ? t('说书人') : m.name || t('旁观的人'))
   const stamps = chatStamps(chat.map((m) => m.at))
   const send = () => {
     const body = text.trim()
     if (!body) return
+    // 没连上也先记着，连上后自动发出（气泡下面写“发送中”）
     setText('')
-    setFlash(sayToWatchers(body) ? '' : t('网不好，连上后会自动发出'))
+    sayToWatchers(body)
   }
   return (
     <div style={{ ...page, zIndex: 40, gap: 10 }}>
@@ -228,7 +236,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
       </div>
       <Watchers />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {chat.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {chat.map((m, i) => {
           const mine = m.from === me
           const stamp = stamps[i]
@@ -246,8 +254,8 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
             </Fragment>
           )
         })}
+        <SendingBubbles list={sending} />
       </div>
-      {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>

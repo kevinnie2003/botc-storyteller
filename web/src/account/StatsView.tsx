@@ -10,6 +10,7 @@ import { CachedImage } from '../ui/CachedImage'
 import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { LoadState } from '../ui/LoadState'
 import { teamColor, inkOf as colorInk } from '../game/teams'
 import { isEnglish, locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
@@ -87,6 +88,7 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
   const [plays, setPlays] = useState<PlayRecord[] | null>(null)
   const [hosted, setHosted] = useState<HostedGame[] | null>(null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
     const load = () => {
@@ -98,12 +100,11 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
     // 设了不计入战绩、恢复计入：重新读
     window.addEventListener('plays-changed', load)
     return () => { alive = false; window.removeEventListener('plays-changed', load) }
-  }, [])
+  }, [tries])
   const box = (body: React.ReactNode) => (
     <Section title={t('我的战绩')} action={hide}><div style={card}>{body}</div></Section>
   )
-  if (error) return box(<div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>)
-  if (!plays || !hosted) return box(<div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>)
+  if (!plays || !hosted) return box(<LoadState compact error={plays ? '' : error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />)
   return (
     <StatsBody
       plays={plays} hosted={hosted} title={t('我的战绩')} onOpen={onOpen} onAchievements={onAchievements}

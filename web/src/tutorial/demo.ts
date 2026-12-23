@@ -1,11 +1,12 @@
 // 新手教程的演示小镇
 import { game, setGame, useGame } from '../game/store'
 import { makeLog } from '../game/log'
+import { bluffTrio } from '../game/bluffs'
 import { defaultCharacter, type Character } from '../game/types'
 import { team2Int } from '../game/loadScript'
 import { dayState, noDraft } from '../game/voting'
 import { fillSetupBag, setSetupStep, useSetupFlow, type SetupStep } from '../setup/flowState'
-import { openSetup as openSetupPage } from '../setup/aiSetup'
+import { openSetup as openSetupPage } from '../setup/setupDraft'
 import { useSettings } from '../settings/store'
 import type { TourStep } from './TourOverlay'
 import { isCompact } from '../ui/compact'
@@ -63,7 +64,7 @@ export function setupDemo() {
     playersIsAlive: Array(count).fill(true),
     playersHasDeathVote: Array(count).fill(true),
     playersStates: Array.from({ length: count }, () => []),
-    notPresentedGoodCharacters: [],
+    notPresentedGoodCharacters: bluffTrio([]),
     gameState: 0,
     gameID: 'demo',
   })
@@ -192,7 +193,7 @@ function scrollTown(to: 'top' | 'setup') {
 
 function closePanels(menu = false, scroll: 'top' | 'setup' = 'top') {
   scrollTown(scroll)
-  setGame({ showMenu: menu, selectNewReminder: false, showNotepad: false, showConversation: false, showAllCharacterInfos: false })
+  setGame({ showMenu: menu, selectNewReminder: false, selectNewCharacter: false, showBluffs: false, showNotepad: false, showConversation: false, showAllCharacterInfos: false })
   // 点错打开的私信、私信列表、群聊，夜晚顺序里的“让他选”“发到手机”设置页也关掉，不然盖着下一步
   useHost.setState({ showPanel: false, chatSeat: -1, chatList: false, openGroup: '' })
   closeOrderSheets()
@@ -245,8 +246,8 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('开始新的一局时，在首页点“开始说书”，从剧本库中搜索，或导入自己的剧本 JSON，也可以用“图片生成”让 AI 识别剧本图片。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.gear', 'gear.players'], title: t('先定人数'), lines: [
-      t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
-      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
+      t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。配版前也可以用“配版”上面的 + −。'),
+      t('演示局已设为 8 人。面板中还有隐藏阵营颜色、说书记录和设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配版'), lines: [
       t('点玩家卡片下方的“配版”，选好本局使用的角色，再让玩家抽取。'),
@@ -275,7 +276,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
       t('首夜展示给恶魔的三个不在场的善良角色。'),
-      t('点一个格子，在列表中选择角色。使用 AI 补完配版时，AI 会一并选好。'),
+      t('点一下打开选择页，选三个后点“确定”。使用 AI 补完配版时，AI 会一并选好。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['setup.start'], title: t('开始游戏'), lines: [
       t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。右上角的齿轮菜单里也有这个按钮。'),
@@ -601,8 +602,8 @@ function applyPhone(steps: TourStep[]) {
       t('标有“照着做”的步骤，请在圈出的位置操作，也可以点“帮我做”跳过。说明卡片挡住内容时可以拖开，点“上一步”可以回看。'),
     ] },
     [t('先定人数')]: { lines: [
-      t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。'),
-      t('演示局已设为 8 人。面板中还有随机分配角色、隐藏阵营颜色、说书记录和设置。'),
+      t('点右上角的齿轮打开面板（再点一次收起），用 + − 调整玩家人数。配版前也可以用“配版”上面的 + −。'),
+      t('演示局已设为 8 人。面板中还有隐藏阵营颜色、说书记录和设置。'),
     ] },
     [t('开始配版')]: { lines: [
       t('点卡片下方的“配版”，选好本局使用的角色，再让玩家抽取。也可以点配版页右上角的“AI 配版”，让 AI 选好，需要先填写 AI Key。角色全部分好后，会多出“AI 补完配版”，安排醉酒、干扰项和恶魔伪装。'),
@@ -626,7 +627,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('恶魔伪装')]: { lines: [
       t('底部“信息”页中有恶魔伪装：首夜展示给恶魔的三个不在场的善良角色。'),
-      t('点一个格子选择角色。使用 AI 补完配版时，AI 会一并选好。'),
+      t('点一下打开选择页，选三个后点“确定”。使用 AI 补完配版时，AI 会一并选好。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
       t('所有座位都分到角色后，卡片下方会出现“开始游戏”，点击后进入第一夜。右上角的齿轮菜单里也有这个按钮。'),

@@ -100,8 +100,6 @@ export default {
   '剧本旅行者': 'Script Travellers',
   '官方旅行者': 'Official Travellers',
   "已把 {n}号 换成 {name}": 'Changed #{n} to {name}',
-  "已把恶魔伪装换成 {name}": 'Changed a Demon bluff to {name}',
-  '恶魔伪装 {n}': 'Demon bluff {n}',
   '为{n}号选角色': 'Character for #{n}',
 
   // 选标签

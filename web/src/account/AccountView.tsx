@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
+import { useBackLayer } from '../ui/backLayer'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, setAvatar, useAccount } from '../net/account'
@@ -65,6 +66,10 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
   const [achList, setAchList] = useState<Achievement[] | null>(null)
   // 点开的好友：也盖在账号页上；好友的全部成就再盖在它上面
   const [friend, setFriend] = useState<FriendInfo | null>(null)
+  // 先开的好友在下面，再是他的成就、一局的详情：滑动返回一层层退
+  useBackLayer(!!friend, () => setFriend(null))
+  useBackLayer(!!achList, () => setAchList(null))
+  useBackLayer(!!openPlay, () => setOpenPlay(null))
   const covered = !!openPlay || !!achList || !!friend
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>

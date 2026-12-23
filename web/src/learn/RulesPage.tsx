@@ -51,14 +51,14 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
   const go = (id: string) => {
     if (id === open) return
     // 从目录进一章加一条历史（返回键回目录）；章节之间换着看不加
-    if (!open && id) { history.pushState(null, '', `#${id}`); pushed.current = true }
+    if (!open && id) { history.pushState(history.state, '', `#${id}`); pushed.current = true }
     else if (open && !id && pushed.current) { pushed.current = false; history.back(); return }
-    else history.replaceState(null, '', id ? `#${id}` : location.pathname + location.search)
+    else history.replaceState(history.state, '', id ? `#${id}` : location.pathname + location.search)
     setOpen(id)
   }
   const index = list.findIndex((c) => c.id === open)
   const chapter = index >= 0 ? list[index] : null
-  const close = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); onClose() }
+  const close = () => { if (location.hash) history.replaceState(history.state, '', location.pathname + location.search); onClose() }
 
   const toc = <Toc list={list} read={read} open={open} onOpen={go} />
   const body = chapter ? <ChapterView key={chapter.id} c={chapter} n={index + 1} roles={roles} prev={list[index - 1]} next={list[index + 1]} onGo={go} onDone={() => go('')} /> : null

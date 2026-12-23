@@ -717,8 +717,8 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names }))
     await this.save()
     this.broadcastRoom(data)
-    // 结束了：玩家也看得到录音转的文字
-    if (first) for (const ws of this.sockets()) if (this.who(ws).role === 'player') await this.sendAllTalk(ws)
+    // 结束了：玩家、没被允许看魔典的旁观也看得到录音转的文字
+    if (first) for (const ws of this.sockets()) if (this.who(ws).role === 'player' || (this.who(ws).role === 'spectator' && !data.watchGrimoire)) await this.sendAllTalk(ws)
     if (first) data.seats.forEach((_, seat) => this.notify(data, seat, 'ended'))
     await this.recordPlays(data, final, results)
     return 'ok'
@@ -987,6 +987,33 @@ export class Room extends DurableObject<Env> {
     return (data.endSeats?.seats ?? data.seats).flatMap(peopleOf).flatMap((s) => (s.token ? [s.token] : []))
   }
 
+  /** 这个人在结束名单里坐几号；没打这局（结束后才坐下）是 -1，以前的房间没有名单是 undefined */
+  private endSeatOf(data: RoomData, token: string | null | undefined): number | undefined {
+    return data.ended && data.endSeats ? data.endSeats.seats.findIndex((s) => peopleOf(s).some((p) => p.token === token)) : undefined
+  }
+
+  /** 投了谁、给说书人评了什么、结束时坐几号（结束后换了座位、才坐下的人和现在坐的不一样）发给这条连接 */
+  private sendPicks(ws: WebSocket, data: RoomData, token: string) {
+    const endSeat = this.endSeatOf(data, token)
+    this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[token] ?? null, ...(endSeat === undefined ? {} : { endSeat }) })
+    this.send(ws, { type: 'ratePick', up: data.rating?.[token] ?? null })
+  }
+
+  /**
+   * 结束后同一个人换了座位口令（从 Safari 换到主屏幕坐回来、换座位、离开又坐下）：结束名单、投过的票、给的赞踩、新成就都换成新口令。
+   * 以前没换，投过的票不算、换来的手机上又能投一次，结束后再登录也记不进这局（2026-12-22）
+   */
+  private renamePerson(data: RoomData, from: string | null | undefined, to: string) {
+    if (!data.ended || !from) return
+    const p = data.endSeats?.seats.flatMap(peopleOf).find((x) => x.token === from)
+    if (data.endSeats && !p) return
+    if (p) p.token = to
+    const move = (rec: Record<string, unknown> | undefined) => { if (rec && rec[from] !== undefined) { rec[to] = rec[from]; delete rec[from] } }
+    move(data.mvp?.votes)
+    move(data.rating)
+    move(data.achievements)
+  }
+
   private dropVotes(data: RoomData, s: SeatData | undefined) {
     for (const p of peopleOf(s)) {
       if (!p.token) continue
@@ -1168,7 +1195,7 @@ export class Room extends DurableObject<Env> {
     this.send(ws, { type: 'script', script: data.script ?? null })
     this.send(ws, this.liveMsg(data, await this.loadLive()))
     this.send(ws, { type: 'watchChat', messages: data.watchChat ?? [] })
-    await this.sendAllTalk(ws)
+    if (this.hearsTalk(ws, data)) await this.sendAllTalk(ws)
   }
 
   // ——— 录音转文字（说书人录的公聊、玩家录的私聊，都传到这里统一转）———
@@ -1194,10 +1221,13 @@ export class Room extends DurableObject<Env> {
     if (stuck) this.send(ws, { type: 'talkError', code: stuck === 'noMoney' ? 'noMoney' : 'badKey' })
   }
 
-  /** 看得到转好的文字的人：旁观的人一直看得到（私聊也是），玩家结束后看得到 */
+  /**
+   * 看得到转好的文字的人：旁观的人要说书人允许看魔典（私聊也在里面，不然玩家拿另一台手机旁观就能偷看，2026-12-22 用户定的），
+   * 结束后玩家、旁观都看得到
+   */
   private hearsTalk(ws: WebSocket, data: RoomData): boolean {
     const role = this.who(ws).role
-    return role === 'spectator' || (role === 'player' && !!data.ended)
+    return (role === 'spectator' && (!!data.watchGrimoire || !!data.ended)) || (role === 'player' && !!data.ended)
   }
 
   /** 把这一局转好的全部文字整份发给一个人（旁观开始、结束后玩家连上） */
@@ -1660,6 +1690,67 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /**
+   * 入座。单独一段、重新看这条连接现在是谁：前面把以前的座位空出来时要等账号那边，等的时候同一条连接可能又发来一次（连点了两个座位），
+   * 还按进来时的身份算就会一个人占两个座位
+   */
+  private async claim(ws: WebSocket, data: RoomData, msg: Extract<ClientMessage, { type: 'claim' }>) {
+    const who = this.who(ws)
+    if (who.role === 'host') return
+    const seat = Math.floor(msg.seat)
+    if (!(seat >= 0 && seat < data.seats.length)) {
+      this.send(ws, { type: 'error', code: 'bad-seat', message: '没有这个座位' })
+      return
+    }
+    // 坐回自己的座位：昵称一样、原来那台手机已经不在线（比如 iPhone 从 Safari 换到主屏幕）
+    const name = String(msg.name ?? '').trim().slice(0, 20)
+    const target = data.seats[seat]
+    const people = peopleOf(target)
+    const online = (p: SeatData) => this.sockets(ws).some((x) => this.isPerson(data, this.who(x), seat, p.token))
+    const back = name !== '' ? people.find((p) => p.name.trim() === name && !online(p)) : undefined
+    // 和坐着的人一起坐：说书人开了，还没坐满，不是自己已经坐着的座位
+    const share = !back && people.length > 0 && msg.share === true && !!data.shareSeats && people.length < MAX_PER_SEAT && !(who.role === 'player' && who.seat === seat)
+    if (people.length && !back && !share) {
+      const full = msg.share === true && !!data.shareSeats
+      this.send(ws, { type: 'error', code: 'seat-taken', message: full ? `${seat + 1}号已经坐满了` : `${seat + 1}号已经有人了` })
+      this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
+      return
+    }
+    // 换座位：先让出原来的（一起坐的人留着）；旁观的人入座了就不再旁观
+    const moved = who.role === 'player' ? this.personOf(data, who) : (data.leavers ?? []).find((l) => l.token === msg.left)
+    const at = back?.at ?? moved?.at ?? Date.now()
+    const mine = who.role === 'player' ? this.personOf(data, who) : undefined
+    if (who.role === 'player' && mine) {
+      this.dropTabs(data, ws, who.seat, mine.token)
+      this.removePerson(data, who.seat, mine.token)
+    }
+    if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
+    // “不旁观了”没送到的（网不好），入座时按口令再清一次
+    else if (msg.watchToken) data.spectators = (data.spectators ?? []).filter((s) => s.token !== msg.watchToken)
+    const seatToken = crypto.randomUUID()
+    const nick = String(msg.name ?? '').slice(0, 20)
+    // 坐下了就不算中途退出的；别人坐了这个座位，原来退出的那个人也不算了（坐回自己座位的不影响一起坐过的人）
+    if (data.leavers) data.leavers = data.leavers.filter((l) => l.token !== msg.left && (back || l.seat !== seat) && (l.userId || l.name !== nick))
+    const cur = data.seats[seat]
+    const again = back ? peopleOf(cur).find((p) => p.token === back.token) : undefined
+    if (again === cur) data.seats[seat] = { token: seatToken, name: nick, at, ...(cur.mates?.length ? { mates: cur.mates } : {}) }
+    else if (again) cur.mates = cur.mates!.map((m) => (m === again ? { token: seatToken, name: nick, at } : m))
+    else if (cur.token === null) data.seats[seat] = { token: seatToken, name: nick, at }
+    else cur.mates = [...(cur.mates ?? []), { token: seatToken, name: nick, at }]
+    // 结束后换手机坐回来、换座位、离开又坐下：还是打了这局的那个人，票和名单跟着走
+    this.renamePerson(data, back?.token ?? mine?.token ?? msg.left, seatToken)
+    ws.serializeAttachment({ role: 'player', seat, token: seatToken } satisfies Who)
+    await this.save()
+    this.send(ws, { type: 'seated', seat, name: nick, seatToken })
+    if (data.ended) this.sendPicks(ws, data, seatToken)
+    this.send(ws, this.inboxMsg(data, seat))
+    this.send(ws, { type: 'script', script: data.script ?? null })
+    this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
+    // 结束以后才坐下（比如从主屏幕打开、坐回自己的座位）：录音转的文字也给他，和重新连上一样
+    if (data.ended) await this.sendAllTalk(ws)
+    this.broadcastRoom(data)
+  }
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string' || raw.length > 64_000) return
     let msg: ClientMessage
@@ -1739,8 +1830,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'seated', seat, name: me.name, seatToken: msg.seatToken })
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
-          this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[msg.seatToken] ?? null })
-          this.send(ws, { type: 'ratePick', up: data.rating?.[msg.seatToken] ?? null })
+          this.sendPicks(ws, data, msg.seatToken)
           if (data.ended) await this.sendAllTalk(ws)
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
           this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, seat) })
@@ -1754,6 +1844,8 @@ export class Room extends DurableObject<Env> {
       case 'watch': {
         if (who.role !== 'guest') return
         await this.dropLeft(data, msg.left)
+        // 等的时候可能已经坐下了
+        if (this.who(ws).role !== 'guest') return
         const list = data.spectators ?? (data.spectators = [])
         const name = String(msg.name ?? '').trim().slice(0, 20)
         // 这台设备一直用同一个口令，编号从口令算：不旁观了再回来还是同一个人，名单里不会有两个我，聊天里以前说的话也认得出。
@@ -1783,56 +1875,8 @@ export class Room extends DurableObject<Env> {
 
       case 'claim': {
         if (who.role === 'host') return
-        const seat = Math.floor(msg.seat)
-        if (!(seat >= 0 && seat < data.seats.length)) {
-          this.send(ws, { type: 'error', code: 'bad-seat', message: '没有这个座位' })
-          return
-        }
         if (who.role === 'guest') await this.dropLeft(data, msg.left)
-        // 坐回自己的座位：昵称一样、原来那台手机已经不在线（比如 iPhone 从 Safari 换到主屏幕）
-        const name = String(msg.name ?? '').trim().slice(0, 20)
-        const target = data.seats[seat]
-        const people = peopleOf(target)
-        const online = (p: SeatData) => this.sockets(ws).some((x) => this.isPerson(data, this.who(x), seat, p.token))
-        const back = name !== '' ? people.find((p) => p.name.trim() === name && !online(p)) : undefined
-        // 和坐着的人一起坐：说书人开了，还没坐满，不是自己已经坐着的座位
-        const share = !back && people.length > 0 && msg.share === true && !!data.shareSeats && people.length < MAX_PER_SEAT && !(who.role === 'player' && who.seat === seat)
-        if (people.length && !back && !share) {
-          const full = msg.share === true && !!data.shareSeats
-          this.send(ws, { type: 'error', code: 'seat-taken', message: full ? `${seat + 1}号已经坐满了` : `${seat + 1}号已经有人了` })
-          this.send(ws, { type: 'room', room: this.publicRoom(data, false) })
-          return
-        }
-        // 换座位：先让出原来的（一起坐的人留着）；旁观的人入座了就不再旁观
-        const moved = who.role === 'player' ? this.personOf(data, who) : (data.leavers ?? []).find((l) => l.token === msg.left)
-        const at = back?.at ?? moved?.at ?? Date.now()
-        const mine = who.role === 'player' ? this.personOf(data, who) : undefined
-        if (who.role === 'player' && mine) {
-          this.dropTabs(data, ws, who.seat, mine.token)
-          this.removePerson(data, who.seat, mine.token)
-        }
-        if (who.role === 'spectator') data.spectators = (data.spectators ?? []).filter((s) => s.id !== who.id)
-        // “不旁观了”没送到的（网不好），入座时按口令再清一次
-        else if (msg.watchToken) data.spectators = (data.spectators ?? []).filter((s) => s.token !== msg.watchToken)
-        const seatToken = crypto.randomUUID()
-        const nick = String(msg.name ?? '').slice(0, 20)
-        // 坐下了就不算中途退出的；别人坐了这个座位，原来退出的那个人也不算了（坐回自己座位的不影响一起坐过的人）
-        if (data.leavers) data.leavers = data.leavers.filter((l) => l.token !== msg.left && (back || l.seat !== seat) && (l.userId || l.name !== nick))
-        const cur = data.seats[seat]
-        const again = back ? peopleOf(cur).find((p) => p.token === back.token) : undefined
-        if (again === cur) data.seats[seat] = { token: seatToken, name: nick, at, ...(cur.mates?.length ? { mates: cur.mates } : {}) }
-        else if (again) cur.mates = cur.mates!.map((m) => (m === again ? { token: seatToken, name: nick, at } : m))
-        else if (cur.token === null) data.seats[seat] = { token: seatToken, name: nick, at }
-        else cur.mates = [...(cur.mates ?? []), { token: seatToken, name: nick, at }]
-        await this.save()
-        ws.serializeAttachment({ role: 'player', seat, token: seatToken } satisfies Who)
-        this.send(ws, { type: 'seated', seat, name: nick, seatToken })
-        this.send(ws, this.inboxMsg(data, seat))
-        this.send(ws, { type: 'script', script: data.script ?? null })
-        this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
-        // 结束以后才坐下（比如从主屏幕打开、坐回自己的座位）：录音转的文字也给他，和重新连上一样
-        if (data.ended) await this.sendAllTalk(ws)
-        this.broadcastRoom(data)
+        await this.claim(ws, data, msg)
         return
       }
 
@@ -1961,14 +2005,15 @@ export class Room extends DurableObject<Env> {
         await this.presence(user?.id, data.code, 'player')
         this.send(ws, { type: 'account', username: user?.username ?? null })
         // 游戏结束以后才登录：这一局也记进去。只记结束时就坐在这个座位上的人（同一个座位口令），结束后才坐下的人没打这局
-        const atEnd = peopleOf(data.endSeats?.seats[seat]).find((p) => p.token === me.token)
+        const endSeat = this.endSeatOf(data, me.token) ?? seat
+        const atEnd = peopleOf(data.endSeats?.seats[endSeat]).find((p) => p.token === me.token)
         if (user && data.ended && (!data.endSeats || atEnd)) {
           if (atEnd) { atEnd.userId = user.id; await this.save(false) }
           const raw = await this.ctx.storage.get<string>('final')
           if (raw) {
             try {
               const final = JSON.parse(raw) as FinalInfo
-              await this.recordPlays(data, final, data.ended.results, seat)
+              await this.recordPlays(data, final, data.ended.results, endSeat)
             } catch { /* 复盘坏了就不记 */ }
           }
         }
@@ -1979,6 +2024,8 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player' || !data.ended || data.mvp?.result) return
         const token = this.personOf(data, who)?.token
         if (!token) return
+        // 结束后才坐下的人没打这局，不能投（回一句，手机上不显示投票）
+        if (!this.playedEnd(data)(token)) { this.sendPicks(ws, data, token); return }
         const votes = { ...(data.mvp?.votes ?? {}) }
         // 投了就不能改（2026-12-12 用户定的：玩家点“确认”才投，投完锁住），再发来的只回他投的是谁
         if (votes[token] !== undefined) { this.send(ws, { type: 'mvpPick', seat: votes[token] }); return }
@@ -2012,6 +2059,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player' || !data.ended || data.ratingClosed) return
         const token = this.personOf(data, who)?.token
         if (!token) return
+        if (!this.playedEnd(data)(token)) { this.sendPicks(ws, data, token); return }
         const rating = { ...(data.rating ?? {}) }
         // 评过就不能改（和 MVP 一样，点“确认”才发）
         if (rating[token] !== undefined) { this.send(ws, { type: 'ratePick', up: rating[token] }); return }
@@ -2029,7 +2077,7 @@ export class Room extends DurableObject<Env> {
       case 'achievements': {
         if (who.role !== 'player' || !data.ended) return
         const token = this.personOf(data, who)?.token
-        if (!token || !Array.isArray(msg.list)) return
+        if (!token || !Array.isArray(msg.list) || !this.playedEnd(data)(token)) return
         const list = cleanNotes(msg.list)
         data.achievements = { ...(data.achievements ?? {}), [token]: list }
         await this.save(false)
@@ -2204,11 +2252,20 @@ export class Room extends DurableObject<Env> {
 
       case 'watchGrimoire': {
         if (who.role !== 'host') return
+        const changed = !!data.watchGrimoire !== !!msg.allow
         data.watchGrimoire = !!msg.allow
         delete data.live
         if (!data.watchGrimoire) await this.saveLive(null)
         await this.save()
         await this.pushLive(data)
+        // 录音转的文字跟着：允许了把前面的整份发过去，不允许了收回（结束后不收）
+        if (changed && !data.ended) {
+          for (const x of this.sockets()) {
+            if (this.who(x).role !== 'spectator') continue
+            if (data.watchGrimoire) await this.sendAllTalk(x)
+            else this.send(x, { type: 'talk', lines: [], reset: true })
+          }
+        }
         this.broadcastRoom(data)
         return
       }
@@ -2248,7 +2305,6 @@ export class Room extends DurableObject<Env> {
         const me = this.personOf(data, who)
         // 已经不是这个座位上的人了（在另一个标签页离开过、座位换了人）：只改这条连接，不动现在坐着的人
         if (!me) { ws.serializeAttachment({ role: 'guest' } satisfies Who); return }
-        await this.presence(me.userId, data.code, 'noPlayer')
         this.noteLeaver(data, who.seat, me)
         this.dropTabs(data, ws, who.seat, me.token)
         this.removePerson(data, who.seat, me.token)
@@ -2258,6 +2314,9 @@ export class Room extends DurableObject<Env> {
         await this.save()
         this.broadcastRoom(data)
         this.pushGroupAsks(data)
+        // 好友列表里的“在哪个房间”最后再改：等账号那边的时候，同一条连接可能已经发来“坐另一个座位”，
+        // 以前先等它、再改座位，改的就是刚坐下的那个，手机上写着坐下了、中转却当他没入座（2026-12-22）
+        await this.presence(me.userId, data.code, 'noPlayer')
         return
       }
 
@@ -2266,14 +2325,12 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host') return
         const count = Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count)))
         const changed = count !== data.seats.length
-        for (let i = count; i < data.seats.length; i++) {
-          if (!data.seats[i].token) continue
-          this.unseat(i)
-          for (const p of peopleOf(data.seats[i])) await this.presence(p.userId, data.code, 'noPlayer')
-        }
+        const out = data.seats.slice(count).flatMap(peopleOf)
+        for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) this.unseat(i)
         data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
         await this.save(changed)
         this.broadcastRoom(data)
+        for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
         return
       }
 
@@ -2426,8 +2483,8 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host') return
         const seat = Math.floor(msg.seat)
         if (!(seat >= 0 && seat < data.seats.length)) return
+        const out = peopleOf(data.seats[seat])
         this.unseat(seat)
-        for (const p of peopleOf(data.seats[seat])) await this.presence(p.userId, data.code, 'noPlayer')
         this.dropVotes(data, data.seats[seat])
         data.seats[seat] = { token: null, name: '' }
         this.dropAsks(data, seat)
@@ -2436,6 +2493,7 @@ export class Room extends DurableObject<Env> {
         await this.save()
         this.broadcastRoom(data)
         this.pushGroupAsks(data)
+        for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
         return
       }
 

@@ -1,7 +1,7 @@
 // 白天录公聊、转成文字（2026-12-20 用户要的）：说书人在提名投票面板上点麦克风，入夜、结束游戏自动停。
 // 有人来找说书人单独说话时（2026-12-21 用户要的，比如来用能力）切到“录私聊”，选和几号，说完切回公聊；一台手机同时只录一种。
 // 开着房间时（2026-12-21 统一的）：每 30 秒一段传到房间（POST /rooms/<房间号>/talk），和玩家录的私聊一样由中转转（有 GPT Key 用 GPT，
-// 没有用免费额度，这时先换成 WAV），转好的发回来（online/talkSync.ts 记进这一局），旁观的人也马上看得到。下面说的是没开房间时：
+// 没有用免费额度，这时先换成 WAV），转好的发回来（online/talkSync.ts 记进这一局），允许看魔典的旁观也马上看得到。下面说的是没开房间时：
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
 // 太安静的段不传（省额度，Whisper 听到安静时还会编话）。认不出浏览器录的格式时换成 16k 的 WAV 再传一次，之后都用 WAV。
 // 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮（分段录音在 micChunks.ts，玩家录私聊也用它）。
@@ -82,7 +82,11 @@ const mic = micChunks<{ phase: string; secret: Secret }>({
   chunkMs: CHUNK_MS, minVoiced: MIN_VOICED, bitrate: 32_000,
   meta: () => ({ phase: phaseLabel(game().gameState, game().allLogs), secret: session }),
   onChunk: (blob, at, seconds, m) => { void upload(blob, at, m.phase, seconds, m.secret?.with ?? null) },
-  onLost: () => stopRecording(),
+  onLost: () => {
+    if (!useRecorder.getState().on) return
+    stopRecording()
+    showAlert({ title: t('录音停了'), message: t('麦克风断开了，重新拿不到。检查麦克风后再点一次录音。') })
+  },
 })
 
 /** 认谁：开着房间用房间号和说书人口令，没开用登录口令 */

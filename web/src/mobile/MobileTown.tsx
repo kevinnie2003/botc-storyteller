@@ -16,15 +16,10 @@ import { useBlockText, VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
 import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
-import { phaseLabel, phaseText } from '../game/phase'
+import { townPhase } from '../game/phase'
 import { awakeSeat, tonight } from '../game/nightOrder'
 import { openWhisperList, useHost } from '../net/host'
 import { t } from '../i18n'
-
-/** 第几天、第几夜 */
-function usePhaseLabel() {
-  return phaseText(useGame((s) => phaseLabel(s.gameState, s.allLogs)))
-}
 
 function IconButton({ icon, onClick, label, tour }: {
   icon: string
@@ -183,7 +178,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
   const aliveCount = useGame((s) => s.aliveCount)
   const playerCount = useGame((s) => s.playerCount)
   const demo = useGame((s) => s.gameID === 'demo')
-  const phase = usePhaseLabel()
+  const phase = useGame(townPhase)
   const night = gameState === 1 || gameState === 3
   const expanded = useMobileUI((s) => s.sheetExpanded)
   const info = useMobileUI((s) => s.info)
@@ -248,7 +243,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
 
       <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: overMenu ? 11 : 9 /* 齿轮面板是 10：在面板里加减人后盖在它上面，能直接点撤销；别的撤销条不挡面板 */ }}>
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ pointerEvents: 'auto' }}><UndoToast /></div>
+          <div style={{ pointerEvents: 'auto' }}>{info ? null /* “信息”页盖着，撤销条在那一页自己的底下 */ : <UndoToast />}</div>
         </div>
       </div>
 

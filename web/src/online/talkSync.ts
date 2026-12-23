@@ -72,7 +72,9 @@ useHost.subscribe((s, prev) => {
   // 房间信息刚到（连上、换了房间）
   if (s.room && s.room.code !== prev.room?.code) refresh(true)
   if (s.talkInbox !== prev.talkInbox) takeInbox()
-  if (s.talkError && s.talkError !== prev.talkError) {
+  // 又丢了一段、又转不了：同一种也要再说（Key 不对、没余额的每次连上都会发来，只说一次）
+  const again = s.talkErrors !== prev.talkErrors && s.talkError !== 'badKey' && s.talkError !== 'noMoney'
+  if (s.talkError && (s.talkError !== prev.talkError || again)) {
     if (s.talkError === 'badKey') showAlert({ title: t('录音转不了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。录音先存着，改好了接着转。') })
     else if (s.talkError === 'noMoney') showAlert({ title: t('录音转不了'), message: t('OpenAI 账户的余额用完了，请到 OpenAI 充值，或者在 AI 设置的“录音转文字”里改成“免费（每天限量）”。录音先存着，改好了接着转。') })
     else if (s.talkError === 'down') showToast({ id: 'talk-down', title: t('暂时转不了文字'), message: t('录音先存着，过一会儿自动再试。') })

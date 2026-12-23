@@ -7,6 +7,7 @@ import { usePlayer } from '../net/player'
 import type { ScriptCharacter } from '../net/protocol'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
+import { useBackLayer } from '../ui/backLayer'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useKeyboardInset } from '../ui/keyboard'
@@ -82,6 +83,7 @@ export function SeatNotes() {
   const script = usePlayer((s) => s.script)
   const [notes, setNotes] = useState(() => read(code))
   const [editing, setEditing] = useState(-1)
+  useBackLayer(editing >= 0, () => setEditing(-1))
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
@@ -214,7 +216,8 @@ export function SeatNotes() {
           seat={editing}
           name={seats[editing].name}
           note={notes[editing] ?? {}}
-          script={[...(script?.characters ?? []), ...(script?.travelers ?? [])]}
+          // characters 里已经有剧本的旅行者，合起来去掉重名的
+          script={[...(script?.characters ?? []), ...(script?.travelers ?? [])].filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i)}
           onChange={(v) => update(editing, v)}
           onClose={() => setEditing(-1)}
         />

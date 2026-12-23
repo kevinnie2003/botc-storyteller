@@ -5,7 +5,7 @@ import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
 import { getImageURL, openCharacterSelection, openTagPicker, requestToggleAlive } from '../game/actions'
-import { phaseLabel, phaseText } from '../game/phase'
+import { townPhase } from '../game/phase'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -139,7 +139,8 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
 /** 圈中间：没选座位时写第几夜、几人存活；选了就是这个座位的标签和能力 */
 function Middle({ seat, width, onClose }: { seat: number | null; width: number; onClose: () => void }) {
   const gameState = useGame((s) => s.gameState)
-  const phase = phaseText(useGame((s) => phaseLabel(s.gameState, s.allLogs)))
+  const phase = useGame(townPhase)
+  const ended = useGame((s) => !!s.gameWinner)
   const aliveCount = useGame((s) => s.aliveCount)
   const count = useGame((s) => s.playersAssignedCharacters.length)
   const character = useGame((s) => (seat === null ? undefined : s.playersAssignedCharacters[seat]))
@@ -177,7 +178,7 @@ function Middle({ seat, width, onClose }: { seat: number | null; width: number; 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, pointerEvents: 'none' }}>
       <div style={{ ...rounded(18, 900), display: 'flex', alignItems: 'center', gap: 6 }}>
-        {gameState !== 0 ? <SFIcon name={night ? 'moon.fill' : 'sun.max.fill'} size={18} /> : null}{phase}
+        {gameState !== 0 ? <SFIcon name={ended ? 'flag.fill' : night ? 'moon.fill' : 'sun.max.fill'} size={18} /> : null}{phase}
       </div>
       <div style={{ ...rounded(13, 700), color: 'var(--muted)' }}>{t('{n} 人存活', { n: gameState === 0 ? count : aliveCount })}</div>
     </div>

@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { rounded } from '../ui/kit'
+import { useBackLayer } from '../ui/backLayer'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { closeTutorialPicker, openHost, openPlayerDemo, openRules, useTutorialPicker, type PickerKind } from './ask'
@@ -12,10 +13,11 @@ import { closeTutorialPicker, openHost, openPlayerDemo, openRules, useTutorialPi
 interface Option { art: React.ReactNode; crop: string; title: string; desc: string; meta?: string; badge?: string; go: () => void }
 
 const pick = (go: () => void) => () => { closeTutorialPicker(); go() }
+// openPlayerDemo、openHost 是去别的网页，不先关弹框：关掉时会退一条历史（ui/backLayer.ts），正好撞上跳转可能就去不成了
 
 function content(kind: PickerKind): { title: string; sub?: string; options: Option[] } {
   const rules: Option = { art: <RulesArt />, crop: '44 30 140 100', title: t('血染钟楼新手规则'), desc: t('一章一章讲清规则，配能动手点的小例子，最后有小测验。'), meta: t('第一次玩看这个，大约 10 分钟'), go: pick(openRules) }
-  const demo: Option = { art: <DemoArt />, crop: '78 8 138 118', title: t('怎么用三叉戟联机'), desc: t('在模拟的房间里走一遍：入座、收角色、夜里选人、私信说书人。'), meta: t('会玩了看这个，大约 3 分钟'), go: pick(openPlayerDemo) }
+  const demo: Option = { art: <DemoArt />, crop: '78 8 138 118', title: t('怎么用三叉戟联机'), desc: t('在模拟的房间里走一遍：入座、收角色、夜里选人、私信说书人。'), meta: t('会玩了看这个，大约 3 分钟'), go: openPlayerDemo }
   if (kind === 'player') return { title: t('新手教程'), options: [rules, demo] }
   if (kind === 'any') return {
     title: t('新手教程'),
@@ -28,8 +30,8 @@ function content(kind: PickerKind): { title: string; sub?: string; options: Opti
     title: t('你想怎么带局？'),
     sub: t('两种都是大家坐在一起玩，区别在夜里怎么给玩家信息。'),
     options: [
-      { art: <PhoneRouteArt />, crop: '0 0 240 132', title: t('玩家用手机接收信息'), desc: t('信息直接发到玩家手机上，选人也在手机上点，不用睁眼闭眼。'), badge: t('推荐'), meta: t('大家都要连上网'), go: pick(() => openHost('phone')) },
-      { art: <HoldArt />, crop: '0 0 240 132', title: t('举设备给玩家看'), desc: t('入夜后一个一个唤醒，把信息写成大字，举起手机或平板给他看。'), meta: t('不用网络'), go: pick(() => openHost('hold')) },
+      { art: <PhoneRouteArt />, crop: '0 0 240 132', title: t('玩家用手机接收信息'), desc: t('信息直接发到玩家手机上，选人也在手机上点，不用睁眼闭眼。'), badge: t('推荐'), meta: t('大家都要连上网'), go: () => openHost('phone') },
+      { art: <HoldArt />, crop: '0 0 240 132', title: t('举设备给玩家看'), desc: t('入夜后一个一个唤醒，把信息写成大字，举起手机或平板给他看。'), meta: t('不用网络'), go: () => openHost('hold') },
     ],
   }
 }
@@ -37,6 +39,7 @@ function content(kind: PickerKind): { title: string; sub?: string; options: Opti
 export function TutorialPicker() {
   const kind = useTutorialPicker((s) => s.kind)
   const compact = useCompact()
+  useBackLayer(!!kind, closeTutorialPicker)
   useEffect(() => {
     if (!kind) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTutorialPicker() }

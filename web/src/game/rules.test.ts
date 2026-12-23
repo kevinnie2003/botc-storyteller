@@ -220,6 +220,22 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
     })
   })
 
+  describe('拿着罂粟种植者、魔术师的牌，其实是酒鬼、提线木偶', () => {
+    it('没有能力：恶魔、爪牙照常互相知道，名单里也没有多出来的人', () => {
+      for (const real of ['酒鬼', '提线木偶']) {
+        const t = table([[罂粟种植者, mark(real, `是${real}`)], 小恶魔, 投毒者, [魔术师, mark(real, `是${real}`)], 洗衣妇])
+        const minion = firstNightInfo('minion', t)
+        expect(minion.poppy).toBe(false)
+        expect(textsBySeat(minion)[3]).toContain('恶魔是 2号')
+        expect(textsBySeat(minion)[3]).not.toContain('4号')
+        expect(textsBySeat(firstNightInfo('demon', t))[2]).toContain('3号')
+      }
+    })
+    it('“是酒鬼”倒置了（暂不生效）就照旧算在场', () => {
+      expect(firstNightInfo('minion', table([[罂粟种植者, { ...mark('酒鬼', '是酒鬼'), isReversed: true }], 小恶魔, 投毒者])).poppy).toBe(true)
+    })
+  })
+
   describe('魔术师', () => {
     // 5 号是魔术师
     const t = table([洗衣妇, 小恶魔, 投毒者, 间谍, 魔术师])

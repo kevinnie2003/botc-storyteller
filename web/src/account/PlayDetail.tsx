@@ -12,6 +12,7 @@ import { GameAchievementGrid, type OpenPlay } from './StatsView'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { LoadState } from '../ui/LoadState'
 import { locale, t } from '../i18n'
 
 /** 同一局点开过的先画上次的，同时再下载一次：AI 复盘、MVP 常常是后来才有的 */
@@ -25,13 +26,14 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
   const got = useMemo(() => (hideStats ? [] : gameAchievements(plays, hosted, play.gameId)), [plays, hosted, play.gameId, hideStats])
   const [final, setFinal] = useState<FinalInfo | null>(() => cache.get(play.gameId) ?? null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
     fetchPlayDetail(play.gameId)
       .then((f) => { cache.set(play.gameId, f); if (alive) setFinal(f) })
       .catch((e: Error) => { if (alive && !cache.has(play.gameId)) setError(e.message) })
     return () => { alive = false }
-  }, [play.gameId])
+  }, [play.gameId, tries])
 
   const color = play.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
   const date = new Date(play.endedAt).toLocaleDateString(locale, { year: 'numeric', month: 'numeric', day: 'numeric' })
@@ -64,7 +66,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       <PerfCard mine={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} final={final} seat={play.seat} names={final?.names} />
       <GameAchievementGrid list={got} />
       {error ? (
-        <div style={{ ...rounded(15, 700), color: 'var(--warningRed)', textAlign: 'center' }}>{error}</div>
+        <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} style={{ padding: '6px 2px' }} />
       ) : !final ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
       ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}

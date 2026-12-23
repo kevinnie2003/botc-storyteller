@@ -524,22 +524,6 @@
     "team": 3
    },
    {
-    "effect": "负票",
-    "from": "窃贼",
-    "isGlobal": false,
-    "isReversed": false,
-    "playerId": -1,
-    "team": 4
-   },
-   {
-    "effect": "3票",
-    "from": "官员",
-    "isGlobal": false,
-    "isReversed": false,
-    "playerId": -1,
-    "team": 4
-   },
-   {
     "effect": "提名善良方",
     "from": "主教",
     "isGlobal": false,

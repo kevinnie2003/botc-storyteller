@@ -76,14 +76,14 @@ async function vapid(endpoint: string, publicKey: string, privateJwk: string): P
   return `vapid t=${head}.${claims}.${b64u(sig)}, k=${publicKey}`
 }
 
-/** 发一条推送。返回 true 表示这个订阅已经失效（该删了） */
-export async function sendPush(sub: PushSub, message: { title: string; body: string; url?: string; tag?: string }, publicKey: string, privateJwk: string): Promise<boolean> {
+/** 发一条推送。返回 true 表示这个订阅已经失效（该删了）。ttl：手机没连网时推送服务替我们留多少秒，过了就不送了（叫人看手机的留太久没意义） */
+export async function sendPush(sub: PushSub, message: { title: string; body: string; url?: string; tag?: string }, publicKey: string, privateJwk: string, ttl = 600): Promise<boolean> {
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(message)))
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: {
       Authorization: await vapid(sub.endpoint, publicKey, privateJwk),
-      TTL: '600',
+      TTL: String(ttl),
       Urgency: 'high',
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',

@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { removeGlobalReminder, removePlayerReminder, reverseGlobalReminder, reversePlayerReminder, type ReminderTarget } from '../game/actions'
 import { game, setGame } from '../game/store'
 import type { Character } from '../game/types'
+import { registerUndo } from '../game/undo'
 import { showAlert } from '../ui/Alert'
 import { usePress } from '../ui/gestures'
 import { t } from '../i18n'
@@ -47,7 +48,14 @@ export function useChipPress(target: ReminderTarget, index: number) {
 
 /** 点一下已选的传奇角色：看能力，或者移除 */
 export function useFabledPress(character: Character) {
-  const remove = () => setGame((s) => ({ selectedFabledCharacters: s.selectedFabledCharacters.filter((c) => c.id !== character.id) }))
+  const remove = () => {
+    const at = game().selectedFabledCharacters.findIndex((c) => c.id === character.id)
+    if (at < 0) return
+    setGame((s) => ({ selectedFabledCharacters: s.selectedFabledCharacters.filter((c) => c.id !== character.id) }))
+    registerUndo(t('已移除 {name}', { name: character.name }), () => setGame((s) => (
+      s.selectedFabledCharacters.some((c) => c.id === character.id) ? {} : { selectedFabledCharacters: [...s.selectedFabledCharacters.slice(0, at), character, ...s.selectedFabledCharacters.slice(at)] }
+    )))
+  }
   return usePress({
     onTap: () => showAlert({
       title: character.name,

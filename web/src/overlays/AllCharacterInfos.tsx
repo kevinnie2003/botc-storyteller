@@ -12,6 +12,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { HeaderButton } from '../mobile/MobilePage'
 import { Page } from '../ui/Page'
+import { useBackLayer } from '../ui/backLayer'
 import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 
@@ -33,7 +34,7 @@ export interface LayoutData {
 type Images = Record<string, string> | undefined
 
 function Icon({ url, size, images }: { url: string; size: number; images: Images }) {
-  if (!images) return <CachedImage url={url} size={size} />
+  if (!images) return <CachedImage url={url} size={size} disc />
   const src = images[url]
   return src
     ? <img src={src} alt="" style={{ width: size, height: size, objectFit: 'contain', flexShrink: 0, display: 'block' }} />
@@ -144,6 +145,7 @@ export function CharacterInfosPage({ data, name, author, onClose }: {
 }) {
   const compact = useCompact()
   const [sheet, setSheet] = useState(false)
+  useBackLayer(sheet, () => setSheet(false))
   return (
     <>
       <Page

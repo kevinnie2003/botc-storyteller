@@ -7,11 +7,10 @@ import { isNight } from './rules'
 import { game, setGame, type GameState } from './store'
 import { makeLog } from './log'
 import { aliveLog, deathVotesAfterToggle, tagLog, type ReminderTarget } from './seatLogs'
-import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, randomDeal, restoreLastSeat } from './seats'
+import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, restoreLastSeat } from './seats'
 import { clearUndo, registerUndo } from './undo'
 import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
-import { cancelAIJob, clearAIJob } from '../ai/jobs'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { offerSourceTags } from '../overlays/SourceTags'
@@ -115,7 +114,7 @@ export function openTagPicker(playerIndex: number) {
   setGame({ currentSelectedPlayerIDForReminder: playerIndex, selectNewReminder: true, selectedReminderIndex: -1 })
 }
 
-/** 打开角色选择：座位号；恶魔伪装是 21、22、23 */
+/** 打开角色选择：给几号座位换（恶魔伪装在 overlays/BluffPage.tsx） */
 export function openCharacterSelection(playerIndex: number) {
   setGame({ currentSelectedPlayerID: playerIndex, selectNewCharacter: true })
 }
@@ -148,7 +147,7 @@ export function goDay() {
   })
 }
 
-// MARK: 更多面板：加减人、随机分配、开始游戏（规则在 seats.ts）
+// MARK: 更多面板：加减人、开始游戏（规则在 seats.ts）
 
 /** 能不能减少玩家：配版阶段随时可以；游戏开始后只能去掉最后一个、还没分配角色的玩家（比如中途误加的人） */
 export function canRemoveLastPlayer(s = game()): boolean {
@@ -180,25 +179,10 @@ export function addPlayer() {
   }, true)
 }
 
-export function randomAssign() {
-  const s = game()
-  if (s.playerCount < 5) return
-  const { seats, bluffs } = randomDeal(s.playableCharacters, s.playerCount)
-  // 标记是上一套角色的，跟着清掉；AI 没应用的方案也不能再套上来
-  setGame({ playersAssignedCharacters: seats, notPresentedGoodCharacters: bluffs, playersStates: s.playersStates.map(() => []), globalStates: [], aiSetupNotes: '' })
-  cancelAIJob('postDraw')
-  clearAIJob('postDraw')
-  // 已经配好的版会被换掉，点错了能撤销（中间加减过人就不退了）
-  registerUndo(t('已随机分配角色'), () => {
-    if (game().playersAssignedCharacters !== seats) return
-    setGame({ playersAssignedCharacters: s.playersAssignedCharacters, notPresentedGoodCharacters: s.notPresentedGoodCharacters, playersStates: s.playersStates, globalStates: s.globalStates, aiSetupNotes: s.aiSetupNotes })
-  })
-}
-
 export function startGame() {
   const s = game()
   if (s.playersAssignedCharacters.length < 5) return
-  // “已随机分配角色 · 撤销”还亮着的话收掉：开始了再撤销，发好的角色就全空了
+  // 配版时的“撤销”还亮着的话收掉：开始了再撤销，发好的角色会空掉
   clearUndo()
   const logs = [...s.allLogs, ...openingLogs(s.playersAssignedCharacters, s.playersStates, s.notPresentedGoodCharacters)]
   setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false, startedAt: s.startedAt || Date.now() })
@@ -233,24 +217,36 @@ export function getImageURL(name: string, characters: Character[]): string {
   return characters.find((c) => c.name === name)?.imageURL ?? ''
 }
 
-/** 夜晚顺序里唤醒一行：标成正在唤醒的人，记进记录。今晚已经唤醒过他的（回头再点）只是移过去，不再记一条 */
-export function wake(info: OrderInfo) {
+/**
+ * 夜晚顺序里唤醒一行：标成正在唤醒的人，记进记录。今晚已经唤醒过他的（回头再点）只是移过去，不再记一条。
+ * 第二夜以后翻到“首夜”那一栏看（或者反过来）时点了不算唤醒，不然今晚真正要叫的那一行会被当成叫过了。
+ * undoable：直接点某一行的，点错了能撤销；点“下一个”按顺序叫的不弹
+ */
+export function wake(info: OrderInfo, undoable = false) {
   const s = game()
+  if (isNight(s.gameState) && s.firstNightOrder !== (s.gameState === 1)) return
   if (tonight(s.allLogs).woken.has(nightRowKey(info))) {
     setGame({ currentlyAwakePlayerIndex: info.playerID })
     return
   }
-  setGame({
-    allLogs: [...s.allLogs, makeLog({
-      message: info.reminder, messager: info.playerID + 1, source: '', type: 2,
-      characterName: info.characterName, playerTeams: [team2Int(info.team)],
-    })],
-    currentlyAwakePlayerIndex: info.playerID,
+  const log = makeLog({
+    message: info.reminder, messager: info.playerID + 1, source: '', type: 2,
+    characterName: info.characterName, playerTeams: [team2Int(info.team)],
+  })
+  setGame({ allLogs: [...s.allLogs, log], currentlyAwakePlayerIndex: info.playerID })
+  if (!undoable) return
+  const who = `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : ''}${info.characterName}`
+  registerUndo(t('已唤醒 {who}', { who }), () => {
+    setGame((st) => ({
+      allLogs: st.allLogs.filter((l) => l.id !== log.id),
+      // 之后又叫了别人就不动
+      ...(st.currentlyAwakePlayerIndex === info.playerID ? { currentlyAwakePlayerIndex: s.currentlyAwakePlayerIndex } : {}),
+    }))
   })
 }
 
 /**
- * 从夜晚顺序的某一行“让他选”：夜里、看的是今晚的顺序，就顺便算唤醒了这一行（以前常常先发了才回头点唤醒，
+ * 从夜晚顺序的某一行“让他选”、发信息、发魔典：夜里、看的是今晚的顺序，就顺便算唤醒了这一行（以前常常先发了才回头点唤醒，
  * “下一个”跟不上，2026-12-13 用户要的）。白天、看的不是今晚那张时不动
  */
 export function wakeIfTonight(info: OrderInfo) {

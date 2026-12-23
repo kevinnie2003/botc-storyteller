@@ -15,7 +15,7 @@ import { ExtraCareView } from '../panels/ExtraCareView'
 import { OrderView } from '../panels/OrderView'
 import { VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
-import { phaseLabel, phaseText } from '../game/phase'
+import { townPhase } from '../game/phase'
 import { openWhisperList, useHost } from '../net/host'
 import { OfflineBar } from '../online/OfflineBar'
 import { t } from '../i18n'
@@ -52,7 +52,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
   const aliveCount = useGame((s) => s.aliveCount)
   const playerCount = useGame((s) => s.playerCount)
   const showMenu = useGame((s) => s.showMenu)
-  const phase = phaseText(useGame((s) => phaseLabel(s.gameState, s.allLogs)))
+  const phase = useGame(townPhase)
   const night = gameState === 1 || gameState === 3
   // 开着联机房间时“记事本”换成“私信”（带未读数）
   const online = useHost((s) => !!s.code)

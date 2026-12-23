@@ -15,7 +15,7 @@ import { chooseStatus, chooseWhat, isTextChoose, type ChooseSettings } from './c
 import { awakeSeat, nightOrder, tonight } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { withoutGroups } from '../game/groupChat'
-import type { Character, EndSummary, GameLogEntry, SentKind } from '../game/types'
+import type { Character, EndSummary, GameLogEntry, OrderInfo, SentKind } from '../game/types'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
@@ -48,6 +48,8 @@ interface HostState {
   chatSeat: number
   /** 私信是在联机面板里点开的：关掉私信回到面板。从别处（通知条、夜晚顺序、记录）点开的，关掉私信连面板一起关 */
   chatInPanel: boolean
+  /** 从夜晚顺序的哪一行点开的私信：这时发出去的一句算唤醒了这一行 */
+  chatRow?: OrderInfo
   /** 私信列表开着（底栏、左边菜单的“私信”）：每个座位一行，点进去私信 */
   chatList: boolean
   /** 拉的群（全部） */
@@ -66,13 +68,19 @@ interface HostState {
   talkInbox: TalkDone[]
   /** 中转转不了：badKey 说书人给的 GPT Key 不对（停着等换），quota 今天的免费额度用完了 */
   talkError: '' | TalkErrorCode
+  /** 收到过几次“转不了”：同一种错又来一次也看得出来（online/talkSync.ts） */
+  talkErrors: number
+  /** 发给座位的文字里还没等到中转回音的（私信里显示“发送中”） */
+  sending: { id: string; seat: number; text: string }[]
+  /** 在群里（group 是群的编号）、旁观聊天室（group 是空的）发的，还没等到回音 */
+  saying: { id: string; group: string; text: string }[]
 }
 
 const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkInbox: [], talkError: '',
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [],
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -199,11 +207,11 @@ export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { lab
 
 /**
  * 打开和某个座位的私信：上面是这一局的往来，下面直接写、直接发。
- * 给玩家手机发文字只走这里（记事本只是给玩家看的大字板，不发东西）；inPanel 是在联机面板里点开的
+ * 给玩家手机发文字只走这里（记事本只是给玩家看的大字板，不发东西）；inPanel 是在联机面板里点开的，row 是从夜晚顺序的哪一行点开的
  */
-export function openWhisper(seat: number, inPanel = false) {
+export function openWhisper(seat: number, inPanel = false, row?: OrderInfo) {
   if (seat < 0) { openWhisperList(); return }
-  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, openGroup: '', openWatch: false })
+  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, chatRow: row, openGroup: '', openWatch: false })
 }
 
 /** 关掉私信：从面板或私信列表点开的回到那里，从别处点开的连面板一起关 */
@@ -346,7 +354,33 @@ export function openWatchChat() {
 
 /** 在旁观聊天室发言 */
 export function sayToWatchers(text: string): boolean {
-  return userSend({ type: 'watchSay', id: uuid(), text })
+  return say({ type: 'watchSay', id: uuid(), text })
+}
+
+/**
+ * 群聊、旁观聊天里发的：先显示成“发送中”，中转发回来的聊天里有了才算送到。网络假死时发出去其实丢了，
+ * 重新连上后还没有的自动再发一次（中转按编号认，不会多出一条）
+ */
+type Say = Extract<ClientMessage, { type: 'groupSay' | 'watchSay' }>
+let said: { msg: Say; connection: number }[] = []
+const setSaid = (list: typeof said) => {
+  said = list
+  set({ saying: list.map(({ msg }) => ({ id: msg.id, group: msg.type === 'groupSay' ? msg.group : '', text: msg.text })) })
+}
+function say(msg: Say): boolean {
+  setSaid([...said, { msg, connection }])
+  if (!userSend(msg)) { setSaid(said.filter((x) => x.msg !== msg)); return false }
+  socket?.expectReply?.()
+  return true
+}
+/** 收到群聊（type 是 groupSay）或旁观聊天的全部消息：送到了的去掉，上次连接里发的、没送到的再发一次 */
+function settleSaid(type: Say['type'], arrived: (msg: Say) => boolean) {
+  if (!said.some((x) => x.msg.type === type)) return
+  const left = said.filter((x) => x.msg.type !== type || !arrived(x.msg))
+  const lost = left.filter((x) => x.msg.type === type && x.connection < connection)
+  for (const x of lost) x.connection = connection
+  setSaid(left)
+  for (const x of lost) socket?.send(x.msg)
 }
 
 /** 同意（建群）或不同意玩家的拉群申请 */
@@ -410,6 +444,10 @@ function onMessage(msg: ServerMessage) {
     case 'groups':
       announceGroups(msg.groups)
       set({ groups: msg.groups })
+      settleSaid('groupSay', (m) => {
+        const g = msg.groups.find((x) => m.type === 'groupSay' && x.id === m.group)
+        return !g || g.messages.some((x) => x.id === m.id)
+      })
       return
     case 'groupAsks':
       announceAsks(msg.asks)
@@ -422,11 +460,12 @@ function onMessage(msg: ServerMessage) {
       useHost.setState((s) => ({ talkInbox: [...s.talkInbox.filter((l) => !msg.lines.some((m) => m.id === l.id)), ...msg.lines] }))
       return
     case 'talkError':
-      set({ talkError: msg.code })
+      useHost.setState((s) => ({ talkError: msg.code, talkErrors: s.talkErrors + 1 }))
       return
     case 'watchChat':
       announceWatch(msg.messages)
       set({ watchChat: msg.messages })
+      settleSaid('watchSay', (m) => msg.messages.some((x) => x.id === m.id))
       return
     case 'host': {
       sendHostAccount()
@@ -610,7 +649,8 @@ function connect(code: string, hostToken: string, demo = false) {
   groupsPrimed = false
   asksPrimed = false
   lastLive = ''
-  pending = []
+  setPending([])
+  setSaid([])
   set({ code, error: '', dealt: readDealt(code) })
   const push = watchGame()
   const onStatus = (status: SocketStatus) => {
@@ -788,7 +828,8 @@ function movedAway(title: string) {
 export function stopHost() {
   // 刚发出去、还没等到回音就离开了小镇：多半送到了，记上
   for (const p of pending) if (p.connection === connection && p.gameID === game().gameID) p.confirm()
-  pending = []
+  setPending([])
+  setSaid([])
   socket?.stop()
   socket = null
   unsubGame?.()
@@ -832,7 +873,7 @@ export function deleteGroup(id: string) {
 }
 
 export function sayInGroup(group: string, text: string): boolean {
-  return userSend({ type: 'groupSay', group, id: uuid(), text })
+  return say({ type: 'groupSay', group, id: uuid(), text })
 }
 
 /** 允许两个人坐同一个座位（存在房间里） */
@@ -939,8 +980,14 @@ type Outgoing = Omit<RoomMessage, 'sentAt' | 'readAt' | 'picks' | 'rolePicks' | 
  * 发出去了、还没等到中转回音的：网络假死时页面以为连着，发出去其实丢了（最长要 35 秒才发现）。
  * 中转收到后会把带这条的消息列表发回来，那时才写进记录；断线重连以后列表里没有的就是没送到，弹通知条让说书人重发
  */
-interface Pending { ids: string[]; seats: number[]; connection: number; gameID: string; confirm: () => void; resend: () => void }
+interface Pending { ids: string[]; seats: number[]; texts: HostState['sending']; connection: number; gameID: string; confirm: () => void; resend: () => void }
 let pending: Pending[] = []
+/** 改等着回音的这些，私信里的“发送中”跟着变 */
+function setPending(list: Pending[]) {
+  pending = list
+  const texts = list.flatMap((p) => p.texts)
+  if (texts.length || useHost.getState().sending.length) set({ sending: texts })
+}
 /** 第几次连上（重连一次加一） */
 let connection = 0
 
@@ -948,14 +995,15 @@ function settlePending(messages: RoomMessage[]) {
   if (!pending.length) return
   const have = new Set(messages.map((m) => m.id))
   const list = pending
-  pending = []
-  const lost: Pending[] = []
+  const left: Pending[] = [], lost: Pending[] = []
+  const arrived = list.filter((p) => p.gameID === game().gameID && p.ids.some((id) => have.has(id)))
   for (const p of list) {
-    if (p.gameID !== game().gameID) continue
-    if (p.ids.some((id) => have.has(id))) p.confirm()
-    else if (p.connection < connection) lost.push(p)
-    else pending.push(p)
+    if (p.gameID !== game().gameID || arrived.includes(p)) continue
+    if (p.connection < connection) lost.push(p)
+    else left.push(p)
   }
+  setPending(left)
+  for (const p of arrived) p.confirm()
   if (!lost.length) return
   const seats = [...new Set(lost.flatMap((p) => p.seats))].sort((a, b) => a - b)
   showToast({
@@ -971,10 +1019,13 @@ function settlePending(messages: RoomMessage[]) {
 function sendStep(targets: Outgoing | Outgoing[], confirm: () => void, resend: () => void, tag = ''): boolean {
   const step = `${tag}${uuid()}`
   const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((x) => ({ ...x, step }))
-  const p: Pending = { ids: list.map((x) => x.id), seats: list.map((x) => x.seat), connection, gameID: game().gameID, confirm, resend }
+  const p: Pending = {
+    ids: list.map((x) => x.id), seats: list.map((x) => x.seat), texts: list.filter((x) => x.kind === 'text').map((x) => ({ id: x.id, seat: x.seat, text: x.text })),
+    connection, gameID: game().gameID, confirm, resend,
+  }
   // 先记着再发：演示房间一发就回
-  pending.push(p)
-  if (!userSend({ type: 'send', messages: list })) { pending = pending.filter((x) => x !== p); return false }
+  setPending([...pending, p])
+  if (!userSend({ type: 'send', messages: list })) { setPending(pending.filter((x) => x !== p)); return false }
   socket?.expectReply?.()
   return true
 }
@@ -1101,12 +1152,13 @@ export function messageStatus(m: RoomMessage): string {
 
 /**
  * 某个座位最近一条说书人发的。给了 phase（比如“第2夜”）就只看这个阶段发的：
- * 新的一晚不显示上一晚的“已读”“选了谁”，免得和今晚的行动搞混。发角色那条不算：刚发完角色就入夜，每行都写着“已读”，像是信息发过了
+ * 新的一晚不显示上一晚的“已读”“选了谁”，免得和今晚的行动搞混。发角色那条不算：刚发完角色就入夜，每行都写着“已读”，像是信息发过了；
+ * 首夜的爪牙信息、恶魔信息也不算，它们写在自己那两行上（投毒者那一行写着“已读”，像是问过他毒谁了，2026-12-22）
  */
 export function lastMessageFor(messages: RoomMessage[], seat: number, phase?: string): RoomMessage | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
-    if (phase !== undefined && (m.phase !== phase || m.kind === 'role')) continue
+    if (phase !== undefined && (m.phase !== phase || m.kind === 'role' || /^(minion|demon)-/.test(m.step ?? ''))) continue
     if (m.seat === seat && !m.cancelled) return m
   }
   return undefined

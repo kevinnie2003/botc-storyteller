@@ -106,15 +106,27 @@ export function nightSteps(roles: DraftRole[], first: boolean): NightStep[] {
 
 /**
  * 把一个角色移到夜晚顺序第 index 项的位置（index 是移走它以后的顺序）。
- * 位置取前后两项的中间；首夜“所有爪牙”“恶魔”两步不动
+ * 位置取前后两项的中间；首夜“所有爪牙”“恶魔”两步不动。
+ * 前后两项的位置一样时（从角色库加进来的，几份剧本取的中位数会碰上）中间放不下，把位置一样的这几个连同它一起排开，别的角色不动
  */
 export function moveInNight(roles: DraftRole[], key: string, index: number, first: boolean): DraftRole[] {
   const rest = nightSteps(roles.filter((r) => r.key !== key), first)
   const lo = 0, hi = first ? 3 : 1
   const before = index > 0 ? rest[index - 1]?.at ?? hi : lo
   const after = rest[index]?.at ?? hi
+  const field = first ? 'firstAt' : 'otherAt'
   const at = (before + after) / 2
-  return roles.map((r) => (r.key === key ? { ...r, [first ? 'firstAt' : 'otherAt']: at } : r))
+  if (at !== before && at !== after) return roles.map((r) => (r.key === key ? { ...r, [field]: at } : r))
+  // 位置一样的一段：[from, to)，固定的那两步不算在里面，从它后面排起
+  let from = index, to = index
+  while (from > 0 && rest[from - 1].at === before && rest[from - 1].kind === 'role') from--
+  while (to < rest.length && rest[to].at === after && rest[to].kind === 'role') to++
+  const low = rest[from - 1]?.at ?? lo
+  const high = Math.max(rest[to]?.at ?? hi, before + 1e-3)
+  const keys = rest.slice(from, to).flatMap((s) => (s.kind === 'role' ? [s.role.key] : []))
+  keys.splice(index - from, 0, key)
+  const put = new Map(keys.map((k, i) => [k, low + ((high - low) * (i + 1)) / (keys.length + 1)]))
+  return roles.map((r) => (put.has(r.key) ? { ...r, [field]: put.get(r.key)! } : r))
 }
 
 /** 新加一个要唤醒的角色时放哪：首夜放在最后，其他夜晚也放在最后 */

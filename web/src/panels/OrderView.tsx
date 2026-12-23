@@ -51,7 +51,7 @@ function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] 
   quiet?: boolean
 }) {
   const compact = useCompact()
-  const press = usePress({ onTap: () => wake(info) })
+  const press = usePress({ onTap: () => wake(info, true) })
   const faded = !awake && (done || quiet)
   return (
     <div
@@ -103,6 +103,7 @@ export function OrderView() {
   const alive = useGame((s) => s.playersIsAlive)
   const firstNight = useGame((s) => s.firstNightOrder)
   const gameState = useGame((s) => s.gameState)
+  const ended = useGame((s) => !!s.gameWinner)
   const awakeID = useGame((s) => s.currentlyAwakePlayerIndex)
   const allLogs = useGame((s) => s.allLogs)
   const set = useGame((s) => s.set)
@@ -184,7 +185,9 @@ export function OrderView() {
       </div>
       {gameState === 1 || gameState === 3 ? (
         <div style={{ flexShrink: 0, display: 'flex', padding: '8px 8px 10px', borderTop: '1px solid var(--line)' }}>
-          {!isTonight ? (
+          {ended ? (
+            <button style={bar} onClick={() => set({ showEndReview: true })}>{t('看复盘')}</button>
+          ) : !isTonight ? (
             <button style={bar} onClick={() => set({ firstNightOrder: gameState === 1 })}>{t('回到今晚的顺序')}</button>
           ) : next ? (
             <button data-tour="order.next" style={bar} onClick={() => wake(next)}>

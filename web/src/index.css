@@ -21,3 +21,7 @@ html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 /* 图标直接放在页面底色上时（夜晚顺序、发角色页），深色下垫一个浅色圆底，图标缩小一点放进去 */
 :root[data-theme="dark"] .icon-disc { background: var(--disc); }
 :root[data-theme="dark"] .icon-disc > img { transform: scale(.84); }
+
+/* 角色图标还没下载完时垫的圆底（ui/CachedImage.tsx）：过一小会儿才淡淡出来，存过的图标不会闪 */
+@keyframes icon-wait { to { background-color: color-mix(in srgb, var(--ink) 10%, transparent) } }
+.icon-wait { border-radius: 50%; animation: icon-wait .3s ease-out .25s forwards }

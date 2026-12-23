@@ -33,6 +33,16 @@ describe('读剧本', () => {
     expect(loricAsFabled(now).fabled).toBe(now.fabled)
   })
 
+  it('剧本里自己写了标记的旅行者，不再补一份官方的；没写的照样补', () => {
+    const own = loadGameData([
+      { id: 'imp', name: '小恶魔', team: 'demon', ability: '' },
+      { id: 'scapegoat', name: '替罪羊', team: 'traveler', ability: '', reminders: ['已被处决'] },
+      { id: 'thief', name: '窃贼', team: 'traveler', ability: '', reminders: ['负票数'] },
+    ])
+    expect(own.allReminders?.filter((r) => r.from === '窃贼')).toHaveLength(1)
+    expect(own.allReminders?.some((r) => r.from === '官员')).toBe(true)
+  })
+
   it('相克规则不当成角色，带的标记还在；写了夜晚顺序的留在夜晚顺序里', () => {
     const s = loadGameData([
       role('洗衣妇', 'townsfolk', 32),

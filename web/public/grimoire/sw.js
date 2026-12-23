@@ -9,7 +9,7 @@ const SCOPE = new URL('./', self.location.href).href
 const INDEX_URL = SCOPE
 
 // 开局要用的固定文件
-const SHELL_FILES = ['', 'demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
+const SHELL_FILES = ['demo-trouble-brewing.json', 'demo-trouble-brewing-en.json']
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -17,10 +17,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE)
     await Promise.all(SHELL_FILES.map((f) => cache.add(new Request(SCOPE + f, { cache: 'reload' })).catch(() => {})))
-    // 顺着首页找到打包出来的 js 和 css
+    // 页面和它要的 js、css：和平时打开一样，文件存齐了才换上新页面（storePage）
     try {
-      const res = await cache.match(INDEX_URL)
-      const html = res ? await res.text() : ''
+      const res = await fetch(new Request(INDEX_URL, { cache: 'reload' }))
+      if (!res.ok) return
+      const html = await res.clone().text()
+      await storePage(cache, res)
       const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
         .map((m) => new URL(m[1], SCOPE))
         .filter((u) => u.origin === self.location.origin)
@@ -168,12 +170,17 @@ async function storePage(cache, res) {
 }
 
 async function pageNetworkFirst(event, req) {
-  const cache = await caches.open(SHELL_CACHE)
+  const net = fetch(req)
+  // 过了 4 秒才到的这次用不上，也存下来，下次打开就是新的（以前不存，网一直慢就一直停在旧版，2026-12-22）
+  event.waitUntil(net.then(async (res) => {
+    if (!res.ok) return
+    const copy = res.clone()
+    await storePage(await caches.open(SHELL_CACHE), copy)
+  }).catch(() => {}))
   try {
-    const res = await withTimeout(fetch(req), 4000)
-    if (res.ok) event.waitUntil(storePage(cache, res.clone()).catch(() => {}))
-    return res
+    return await withTimeout(net, 4000)
   } catch {
+    const cache = await caches.open(SHELL_CACHE)
     return (await cache.match(INDEX_URL)) || Response.error()
   }
 }

@@ -2,11 +2,13 @@
 // 处决台上的人还活着、有人挂着“死亡”标签还活着时，确认框多一个“顺便让他死”的选项（不自动做，说书人自己选）；
 // 天亮时这样点死的，身上的“死亡”标签用完了，一起移除（规矩上天亮宣布死讯后就拿掉，留着下一夜挂到别人身上会问“移到”）。
 // 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）；今晚还有谁没唤醒也写。
+// 白天有一次提名投到一半、票还没记下时，入夜的确认框也写（入夜后那几票就没了，2026-12-22）。
 // 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
 import { goDay, goNight, toggleAlive } from '../game/actions'
 import { game, setGame } from '../game/store'
 import { markedDead, waitingExecution, withoutDeathTags } from '../game/phasePrompts'
 import { notWoken } from '../game/nightOrder'
+import { STORYTELLER_SEAT } from '../game/deathRules'
 import { registerUndo } from '../game/undo'
 import { useNav } from '../nav'
 import { unansweredChoose } from '../net/host'
@@ -21,13 +23,20 @@ export function askGoNight() {
   const seat = waitingExecution(s.allLogs, s.playersIsAlive, s.aliveCount)
   // 新手教程里普通的确认不问；有人要处决时照样提醒，教程里也要教这个
   if (seat < 0 && useNav.getState().demo) { goNight(); return }
+  const { from, to } = s.voteDraft
+  const who = (i: number) => (i === STORYTELLER_SEAT ? t('说书人') : seatList([i]))
+  const unsaved = from >= 0 && to >= 0 ? t('{from} 提名 {to} 的票还没有记下，入夜后会丢失。', { from: who(from), to: who(to) }) : ''
   if (seat < 0) {
-    showAlert({ title: t('确定入夜？'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('入夜'), action: goNight }] })
+    showAlert({
+      title: t('确定入夜？'),
+      message: unsaved || undefined,
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: unsaved ? t('仍然入夜') : t('入夜'), action: goNight }],
+    })
     return
   }
   showAlert({
     title: t('确定入夜？'),
-    message: t('处决台上是 {who}，还没有处决。', { who: seatList([seat]) }),
+    message: [t('处决台上是 {who}，还没有处决。', { who: seatList([seat]) }), unsaved].filter(Boolean).join('\n'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('处决 {who} 并入夜', { who: seatList([seat]) }), role: 'destructive', action: () => { toggleAlive(seat); goNight() } },

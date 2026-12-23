@@ -23,6 +23,12 @@ export function phaseText(label: string): string {
   return m[2] === '天' ? t('第{n}天', { n: m[1] }) : t('第{n}夜', { n: m[1] }) // i18n-ignore 同上
 }
 
+/** 小镇顶上写的阶段：结束了写哪边赢，不再写停在第几天（2026-12-22） */
+export function townPhase(s: { gameState: number; allLogs: GameLogEntry[]; gameWinner: string }): string {
+  if (s.gameWinner) return s.gameWinner === 'evil' ? t('已结束 · 邪恶胜利') : t('已结束 · 善良胜利')
+  return phaseText(phaseLabel(s.gameState, s.allLogs))
+}
+
 /** 阶段名（phaseLabel 给的）是第几夜还是第几天；配版、认不出的是 null */
 export function phaseOrder(label: string): { night: boolean; n: number } | null {
   if (label === '第一夜') return { night: true, n: 1 } // i18n-ignore 比较的是数据

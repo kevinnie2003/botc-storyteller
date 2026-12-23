@@ -45,7 +45,8 @@ export function openTown() {
     return
   }
   const loaded = loadGameData(nav.playJSON)
-  const count = settings().defaultPlayerCount
+  // 没在设置里定几人，就和上一局一样多（2026-12-22，以前是 0 人，每局都要从头加）
+  const count = settings().defaultPlayerCount || (nav.demo ? 0 : Math.min(20, loadLastGame()?.playersAssignedCharacters?.length ?? 0))
   // 新手教程的演示小镇用固定的 gameID，saveGame 看到它就不存，不会盖掉上一局
   setGame({ ...base, ...loaded, ...(count > 0 ? emptySeats(count) : {}), gameID: nav.demo ? 'demo' : uuid() })
   if (loaded.alertMessage) errorAlert(loaded.alertMessage)

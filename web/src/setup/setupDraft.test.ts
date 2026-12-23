@@ -10,7 +10,7 @@ import { bagOf, setFlow, useSetupFlow } from './flowState'
 import {
   chosenBy, clearPicks, dealCards, dropCard, goToBag, keepEdits, loadSetupDraft, newBag, openSetup, receiveBag, setAISetup, setupKey,
   startAISetup, swapCard, toggleAISetup, undoClear, useAISetup, type AIBag,
-} from './aiSetup'
+} from './setupDraft'
 
 // nav.ts 一加载就看网址，选到一半的牌存在 localStorage，测试里都没有
 const store = vi.hoisted(() => {

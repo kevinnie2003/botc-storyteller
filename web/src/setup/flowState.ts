@@ -76,7 +76,7 @@ const KEYS = ['id', 'name', 'ability', 'firstNightOrder', 'otherNightOrder', 'fi
 /** 角色所有字段都一样才算同一个 */
 export const sameCharacter = (a: Character, b: Character) => KEYS.every((k) => a[k] === b[k])
 
-/** 打开配版时：洗牌，清空选择（上次选到一半的由 aiSetup.ts 的 resume 放回去） */
+/** 打开配版时：洗牌，清空选择（上次选到一半的由 setupDraft.ts 的 resume 放回去） */
 export function startSetupFlow() {
   const { playableCharacters, playerCount } = game()
   const deck = shuffled(playableCharacters)

@@ -6,6 +6,7 @@ import { useAccount } from '../net/account'
 import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
 import { showAlert } from '../ui/Alert'
+import { useBackLayer } from '../ui/backLayer'
 import { t } from '../i18n'
 import { shareFiles } from '../ui/shareFiles'
 import type { PlayStats } from './stats'
@@ -28,6 +29,7 @@ export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achie
   const user = useAccount((x) => x.user)
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
+  useBackLayer(!!image, () => setImage(null))
   const make = async () => {
     if (!user || busy) return
     setBusy(true)

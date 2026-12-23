@@ -169,7 +169,7 @@ export function TalkBar() {
       setTalkWith([])
       showAlert({
         title: t('录私聊'),
-        content: <TalkWith note={t('说书人和旁观的人马上能看，游戏结束后大家都能看。先跟一起聊的人说一声，录的时候别锁屏。')} />,
+        content: <TalkWith note={t('说书人和他允许看魔典的旁观马上能看，游戏结束后大家都能看。先跟一起聊的人说一声，录的时候别锁屏。')} />,
         buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
       })
     }

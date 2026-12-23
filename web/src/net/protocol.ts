@@ -854,7 +854,7 @@ export interface ScriptJinx {
   type: number
 }
 
-/** 转出来的一段文字：说书人录的公聊，或者说书人、玩家录的私聊（private 写着是谁的手机录的，seat -1 是说书人）。旁观的人随时看得到，玩家结束后看得到 */
+/** 转出来的一段文字：说书人录的公聊，或者说书人、玩家录的私聊（private 写着是谁的手机录的，seat -1 是说书人）。旁观的人要说书人允许看魔典，玩家结束后看得到 */
 export interface TalkLine {
   at: number
   /** 第几天（中文阶段名，是数据不翻译） */
@@ -1009,8 +1009,11 @@ export type ServerMessage =
   | { type: 'kicked'; reason?: 'reset' | 'unwatch' | 'left' }
   /** 这个座位的战绩记到哪个账号（null 是不记） */
   | { type: 'account'; username: string | null }
-  /** 我投了谁（MVP 评选），重新连上时也发 */
-  | { type: 'mvpPick'; seat: number | null }
+  /**
+   * 我投了谁（MVP 评选），重新连上时也发。endSeat：结束时我坐几号，结束后换了座位的和现在不一样；-1 是没打这局（结束后才坐下的），
+   * 不能投票、给说书人评价。没写就按现在坐的
+   */
+  | { type: 'mvpPick'; seat: number | null; endSeat?: number }
   /** 我给说书人点的赞（true）、踩（false），没点是 null，重新连上时也发 */
   | { type: 'ratePick'; up: boolean | null }
   /** 我所在的群（说书人收到全部） */
@@ -1023,7 +1026,7 @@ export type ServerMessage =
   | { type: 'watchChat'; messages: WatchMessage[] }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
-  /** 公聊转出来的文字（旁观的人收到）：reset 是整份重来，不然接在后面 */
+  /** 录音转出来的文字（说书人允许看魔典的旁观、结束后的玩家和旁观收到）：reset 是整份重来，不然接在后面 */
   | { type: 'talk'; lines: TalkLine[]; reset?: true }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }

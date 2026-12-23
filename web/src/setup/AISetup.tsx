@@ -12,7 +12,7 @@ import { AIBusy, AIErrorText, AITextField, faint, teamInk, toggleWish, useAIRead
 import { AISettingsView } from '../ai/AISettingsView'
 import { cancelAIJob } from '../ai/jobs'
 import { changeBag, fillBag, reviewBag } from '../ai/setupJob'
-import { bagText, chosenBy, dropCard, goToBag, newBag, setAISetup, swapCard, useAISetup, useSetupJob, type AIAsking, type AIBag, type AIReview } from './aiSetup'
+import { bagText, chosenBy, dropCard, goToBag, newBag, setAISetup, swapCard, useAISetup, useSetupJob, type AIAsking, type AIBag, type AIReview } from './setupDraft'
 import { askBlindPick, bagCount, bagOf, cardsShort, TEAM_ORDER, useSetupFlow } from './flowState'
 import { barButton, phoneHint } from './styles'
 import { t } from '../i18n'

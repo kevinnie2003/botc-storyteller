@@ -5,6 +5,7 @@ import { page, field, bigButton } from './styles'
 import { OffTableNote } from './messages'
 import { CloseButton } from './groups'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { useBackLayer } from '../ui/backLayer'
 import { rounded, STChoice } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
@@ -20,14 +21,16 @@ import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { CharacterInfosPage, SeatNotes } from './lazyParts'
 import { showAlert } from '../ui/Alert'
 import { noteEdited } from './roleLock'
+import { useDraft } from './drafts'
 
 export const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊'), text: '' }
 /** 私信说书人：和说书人的全部往来（以前单独的“记录”页也并进来了），下面写 */
 export function WhisperPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const sent = usePlayer((s) => s.sent)
   const sending = usePlayer((s) => s.sending)
   const myName = usePlayer((s) => s.name)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraft('whisper')
   const inbox = usePlayer((s) => s.inbox)
   const scroller = useRef<HTMLDivElement>(null)
   // 和说书人的往来排在一起：我发的、他发来的文字、他让我选人、打字回答的问题和我的回答。发角色、看魔典只在中间写一行，不写是什么角色
@@ -116,6 +119,7 @@ export const statBox: React.CSSProperties = {
   background: 'color-mix(in srgb, var(--ink) 8%, transparent)',
 }
 export function PlayersPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   return (
     <div data-tour="players-page" style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -194,6 +198,7 @@ export function PlayersList() {
 }
 /** 这一局剧本的全部角色能力和夜晚顺序：和说书人手机上的“全部角色能力”是同一页 */
 export function ScriptPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const script = usePlayer((s) => s.script)
   const data = useMemo<LayoutData>(() => {
     const toChars = (list: ScriptCharacter[] | undefined) => (list ?? []).map((c) => makeCharacter({
@@ -217,6 +222,7 @@ export function FirstHint() {
 }
 export const OPEN_PLAYER_RULES = 'trident-player-rules'
 export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules: () => void }) {
+  useBackLayer(true, onClose)
   const rows: [string, string, string][] = [
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
     ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就藏起来。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
@@ -263,6 +269,7 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
 export const NOTES_KEY = 'RoomPlayerNotes'
 export const NOTES_TAB_KEY = 'RoomNotesTab'
 export function NotesPage({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const [tab, setTabState] = useState<'circle' | 'text'>(() => { try { return localStorage.getItem(NOTES_TAB_KEY) === 'text' ? 'text' : 'circle' } catch { return 'circle' } })
   const setTab = (v: 'circle' | 'text') => {
     setTabState(v)

@@ -8,6 +8,7 @@ import { DemoTour } from '../tutorial/DemoTour'
 import { MoreMenu } from '../town/MoreMenu'
 import { UndoToast } from '../town/UndoToast'
 import { CharacterSelection } from '../overlays/CharacterSelection'
+import { BluffPage } from '../overlays/BluffPage'
 import { TagPicker } from '../overlays/TagPicker'
 import { Notepad } from '../overlays/Notepad'
 import { Conversation } from '../overlays/Conversation'
@@ -66,6 +67,7 @@ export function TownScreen() {
 
       {/* 点开的页面：各自决定画在哪（手机整页、大屏居中的面板），开着才挂上 */}
       <CharacterSelection />
+      <BluffPage />
       <TagPicker />
       <Notepad />
       <Conversation />

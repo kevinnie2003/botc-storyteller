@@ -13,11 +13,17 @@ import { rounded } from '../ui/kit'
 import { AccountLine } from './bars'
 import { PerfFromFinal, PerfCard, EndAchievements, FinalReview, PlayerRecapMaker } from './lazyParts'
 
+/** 断网时点了没发出去：说一声。选的还留着，连上后再点一次。发出去了返回 true，按钮上写“发送中…” */
+const sent = (ok: boolean) => {
+  if (!ok) showAlert({ title: t('连接失败'), message: t('没有发出去。连上房间后再点一次确认。'), buttons: [{ label: t('好') }] })
+  return ok
+}
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
 /** 游戏结束：赢了放礼炮、显示胜利，输了显示失败；下面是复盘（时间线和 AI 复盘） */
 export function EndView() {
   const ended = usePlayer((s) => s.room?.ended)
-  const seat = usePlayer((s) => s.seat)
+  // 按结束时坐的算：结束后换了座位的还是原来那个，结束后才坐下的没打这局，只看结果，不投票、不写输赢
+  const seat = usePlayer((s) => (s.seat < 0 ? -1 : s.endSeat ?? s.seat))
   const final = usePlayer((s) => s.final)
   const code = usePlayer((s) => s.code)
   const linked = usePlayer((s) => s.accountName)
@@ -63,7 +69,7 @@ export function EndView() {
           seats={names.map((nick, i) => ({ nick, role: final?.roles?.[i] }))}
           mine={mine}
           me={seat}
-          onPick={seat >= 0 && !ended.mvp.winners ? (i) => { voteMvp(i) } : undefined}
+          onPick={seat >= 0 && !ended.mvp.winners ? (i) => sent(voteMvp(i)) : undefined}
         />
       </div>) : null}
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
@@ -133,7 +139,7 @@ function RateHost() {
         : <div style={{ ...rounded(14, 700), opacity: 0.65, marginTop: -4 }}>{t('匿名的，确认后不能再改')}</div>}
       <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div>
       {!closed && !done ? (
-        <ConfirmButton disabled={draft === null} onClick={() => { if (draft !== null) rateHost(draft) }}>
+        <ConfirmButton disabled={draft === null} onClick={() => (draft !== null ? sent(rateHost(draft)) : false)}>
           {draft === null ? t('先选赞或踩') : draft ? t('确认点赞') : t('确认点踩')}
         </ConfirmButton>
       ) : null}

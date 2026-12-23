@@ -8,6 +8,7 @@ import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
+import { LoadState } from '../ui/LoadState'
 import { Section, StatsBody } from './StatsView'
 import { Avatar } from './avatars'
 import type { Achievement } from './achievements'
@@ -91,6 +92,7 @@ function FriendRow({ f, first, sub, onOpen, right }: { f: FriendInfo; first: boo
 export function InviteFriends({ code }: { code: string }) {
   const [list, setList] = useState<FriendInfo[] | null>(null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
     let loaded = false
@@ -102,17 +104,16 @@ export function InviteFriends({ code }: { code: string }) {
     const onVisible = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', onVisible)
     return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
-  }, [])
+  }, [tries])
   const here = (f: FriendInfo) => f.room?.code === code
   // 能邀请的（不在任何房间里）排前面，再按名字
   const rank = (f: FriendInfo) => (here(f) ? 2 : f.room ? 1 : 0)
   const sorted = list ? [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) : []
   return (
     <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
-      {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
-        : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
-          : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩完一局、都登录了的人会自动成为好友。')}</div>
-            : sorted.map((f, i) => (
+      {!list ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />
+        : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩完一局、都登录了的人会自动成为好友。')}</div>
+          : sorted.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i}
                 sub={here(f) ? t('已经在这个房间里') : f.room ? roomLine(f) : undefined}
                 right={here(f) || f.room ? null : <InviteButton friend={f} code={code} />} />
@@ -162,15 +163,17 @@ function FriendRequests() {
 export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: FriendInfo) => void; onJoin: (code: string) => void; inviteCode?: string }) {
   const [list, setList] = useState<FriendInfo[] | null>(null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
+    // 每分钟再取一次的失败了，照旧显示上次的列表
     const load = () => fetchFriends().then((l) => { if (alive) { setList(l); setError('') } }).catch((e: Error) => { if (alive) setError(e.message) })
     void load()
     window.addEventListener('friends-changed', load)
     // 好友进出房间：开着账号页时过一会儿再看一次
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
     return () => { alive = false; window.removeEventListener('friends-changed', load); window.clearInterval(timer) }
-  }, [])
+  }, [tries])
   // 在房间里的排前面，再按名字
   const sorted = list ? [...list].sort((a, b) => Number(!!b.room) - Number(!!a.room) || a.name.localeCompare(b.name)) : []
   // 默认只列前几个（在房间里的排在前面），免得好友多了把下面的战绩挤到很远；点“全部好友”展开
@@ -183,9 +186,8 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
     <Section title={list?.length ? t('好友 {n}', { n: list.length }) : t('好友')} action={add}>
       <FriendRequests />
       <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
-        {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div>
-          : !list ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
-            : !sorted.length ? (
+        {!list ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />
+          : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
                 {t('一起玩完一局、都登录了的人会自动成为好友。也可以点“加好友”把好友链接发给别人。')}
               </div>
@@ -243,12 +245,13 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
   const compact = useCompact()
   const [stats, setStats] = useState<FriendStats | null>(null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     if (friend.privateStats) return
     let alive = true
     fetchFriendStats(friend.id).then((s) => { if (alive) setStats(s) }).catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [friend.id, friend.privateStats])
+  }, [friend.id, friend.privateStats, tries])
   const remove = () => showAlert({
     title: t('删除好友 {name}？', { name: friend.name }),
     message: t('双方都会从好友里删除，之后一起玩也不会再自动加回来。想再加可以发好友链接。'),
@@ -291,7 +294,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
           </div>
         ) : null}
         {friend.privateStats ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, t('对方没有公开战绩'))
-          : error ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, error)
+          : error ? <div style={card}><LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} /></div>
             : !stats ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
               : (
                 <StatsBody

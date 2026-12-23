@@ -25,8 +25,10 @@ module.exports = async ({ page, tap, tour }) => {
   await tap('其余随机发', { button: true, wait: 1500 })
   await tap('开始游戏', { button: true, wait: 1500 })
   await tap(tour('mobile.info'), { wait: 1200 })
-  // 恶魔伪装选三个
-  for (const n of ['厨师', '猎手', '圣徒']) { await tap('选恶魔伪装', { button: true, wait: 900 }); await tap(n, { button: true, wait: 900 }) }
+  // 恶魔伪装：打开一次，选三个，点确定
+  await tap('选恶魔伪装', { button: true, wait: 900 })
+  for (const n of ['厨师', '猎手', '圣徒']) await tap(n, { button: true, wait: 400 })
+  await tap('确定', { button: true, last: true, wait: 900 })
   await tap('加传奇角色', { button: true, wait: 900 })
   await tap('佛教徒', { exact: false, button: true, wait: 1200 })
   // 相克和提示：有内容的分类点一遍（没内容的点不了）

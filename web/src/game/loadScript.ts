@@ -227,6 +227,8 @@ export function loadGameData(rawJSON: Record<string, unknown>[]): LoadedScript {
   const addedTravelers = moreTravelers.characters.filter((c) => !have.has(c.name))
   playableCharacters.push(...addedTravelers)
   characters.push(...addedTravelers, ...moreFabled.characters.filter((c) => !haveFabled.has(c.name)))
-  allReminders.push(translated(goodReminder), translated(evilReminder), ...moreTravelers.reminders, ...moreFabled.reminders)
+  // 剧本里已经写了标记的角色不再补官方的：同一枚标记有两份的话，换人时就不问“移到”了
+  const marked = new Set(allReminders.map((r) => r.from))
+  allReminders.push(translated(goodReminder), translated(evilReminder), ...[...moreTravelers.reminders, ...moreFabled.reminders].filter((r) => !marked.has(r.from)))
   return out
 }

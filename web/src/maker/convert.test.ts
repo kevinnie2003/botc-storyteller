@@ -65,6 +65,24 @@ describe('剧本工坊：草稿和剧本 JSON', () => {
     expect(endOfNight(d.roles, false)).toBeGreaterThan(0.6)
   })
 
+  it('几个角色位置一样时也拖得到位，“所有爪牙”“恶魔”不动，别的角色不改', () => {
+    const at = (name: string, firstAt: number): DraftRole => ({ ...blankRole('townsfolk', []), key: name, name, firstAt })
+    const roles = [at('甲', 0.5), at('乙', 1.4), at('丙', 1.4), at('丁', 1.4), at('戊', 2.5), at('己', 2.5)]
+    const order = (list: DraftRole[]) => nightSteps(list, true).map((s) => (s.kind === 'role' ? s.role.name : s.kind))
+    const start = order(roles)
+    expect(start).toEqual(['甲', 'minion', '乙', '丙', '丁', 'demon', '戊', '己'])
+    // 每一个拖到每一个位置，都要正好落在那里
+    for (const r of roles) {
+      for (let to = 0; to < start.length; to++) {
+        const want = start.filter((n) => n !== r.name)
+        want.splice(to, 0, r.name)
+        expect(order(moveInNight(roles, r.key, to, true))).toEqual(want)
+      }
+    }
+    const moved = moveInNight(roles, '甲', 3, true)
+    expect(moved.find((r) => r.name === '戊')!.firstAt).toBe(2.5)
+  })
+
   it('_meta.bootlegger 里的私货规则读得进来，和 status 重复的只留一条', () => {
     const d = scriptToDraft([
       { id: '_meta', name: '有私货的剧本', status: [{ name: '夜半', skill: '第一条私货' }], bootlegger: ['第一条私货', ' 第二条私货 ', ''] },

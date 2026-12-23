@@ -38,7 +38,6 @@ export default {
   // 旁观
   '旁观': 'Spectate',
   '允许旁观的人看魔典': 'Let spectators see the Grimoire',
-  "允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁和记录。": "Once allowed, spectators see what you see: the full grimoire, night order, who’s awake and the log.",
   '允许': 'Allow',
   '不允许': 'Don’t allow',
   '还没有人旁观': 'No spectators yet',
@@ -55,7 +54,6 @@ export default {
   '入座': 'Take a seat',
   '不旁观了？': 'Stop watching?',
   '退出房间会回到首页；入座就去选座位，参加这一局。': 'Leave the room to go back to the home page, or take a seat to join this game.',
-  '说书人允许后，这里会显示魔典、夜晚顺序和记录': 'The Grimoire, night order and log show here once the Storyteller allows it',
 
   // 通知设置
   '已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。': "On. You'll get a notification when the Storyteller needs you or a friend invites you to a room, even in another app.",
@@ -499,4 +497,6 @@ export default {
   '带的一局有至少两个平安夜': 'Run a game with at least two nights without a death',
   '百变魔典': 'Ever-changing Grimoire',
   '带的一局至少有 5 个人中途换了角色': 'Run a game where at least 5 players change character',
+  '允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁、记录，还有录音转的文字。': 'Once allowed, spectators see what you see: the full Grimoire, night order, who’s awake, the log and the recording transcripts.',
+  '说书人允许后，这里会显示魔典、夜晚顺序、记录和录音的文字': 'The Grimoire, night order, log and recording transcripts show here once the Storyteller allows it',
 }

@@ -97,5 +97,8 @@ describe('年度称号', () => {
   it('说书人带得比玩得多是“钟楼之主”', () => {
     const hosted = Array.from({ length: 12 }, (_, i): HostedGame => ({ id: `s${i}`, savedAt: at(4, 1), playName: '暗流涌动', players: 8, winner: 'evil', days: 3, nights: 3 }))
     expect(yearReview([play({})], hosted).title.id).toBe('storyteller')
+    // 只带了几局、没怎么玩：不说成“初来乍到”
+    expect(yearReview([], hosted.slice(0, 6)).title).toMatchObject({ id: 'teller', why: '带了 6 局' })
+    expect(yearReview([play({}), play({})], hosted.slice(0, 1)).title.id).toBe('newcomer')
   })
 })

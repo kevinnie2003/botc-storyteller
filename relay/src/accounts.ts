@@ -135,6 +135,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 interface YearPushState { year: number; after: string; sent: number; gone: number; done: boolean }
 /** 一次 alarm 发几台（免费版一次调用最多 50 个子请求） */
 const YEAR_PUSH_BATCH = 40
+/** 年度总结的推送留三天：跨年夜手机不在手边、没连网的，之后连上也收得到（平时叫人看手机的只留 10 分钟） */
+const YEAR_PUSH_TTL = 3 * 24 * 60 * 60
 
 export class Accounts extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -418,7 +420,7 @@ export class Accounts extends DurableObject<object> {
       if (!pub || !priv) continue
       try {
         const sub = JSON.parse(r.sub) as PushSub
-        const gone = await sendPush(sub, yearPushMessage(sub, state.year), pub, priv)
+        const gone = await sendPush(sub, yearPushMessage(sub, state.year), pub, priv, YEAR_PUSH_TTL)
         if (gone) { this.sql.exec('DELETE FROM push_subs WHERE endpoint = ?', r.endpoint); state.gone++ } else state.sent++
       } catch { /* 这一台发不出去就跳过 */ }
     }

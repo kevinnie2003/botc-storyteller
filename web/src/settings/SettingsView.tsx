@@ -1,5 +1,5 @@
 // 设置页（2026-12-19 改版）：分组列表，一组一块，开关用拨动开关，几个选项用分段按钮
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
@@ -77,7 +77,6 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
   const account = useAccount((st) => st.user)
   const [aiHint, setAIHint] = useState(aiSettingsHint)
   const closeAISettings = () => { setShowAISettings(false); setAIHint(aiSettingsHint()) }
-  useBackLayer(showAISettings, closeAISettings)
   useBackLayer(showAccount, () => setShowAccount(false))
   const [newTag, setNewTag] = useState('')
   const [iconCacheSize, setIconCacheSize] = useState({ bytes: 0, count: 0 })
@@ -171,7 +170,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
             <SetRow title={t('新开一局预设几人')} right={
               <SetStepper
-                text={n ? t('{n} 人', { n }) : t('不预设')}
+                text={n ? t('{n} 人', { n }) : t('和上一局一样')}
                 minusOff={n === 0} plusOff={n >= 15}
                 onMinus={() => set('defaultPlayerCount', n <= 5 ? 0 : n - 1)}
                 onPlus={() => set('defaultPlayerCount', n === 0 ? 5 : Math.min(15, n + 1))}
@@ -248,30 +247,12 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
 /** 本店规矩的多行输入框，随内容变高，最矮 110 */
 function HouseRulesEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.max(110, el.scrollHeight + 4)}px`
-  }, [value])
   return (
-    <div style={{ position: 'relative' }}>
-      <textarea
-        ref={ref}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{
-          ...rounded(15), display: 'block', width: '100%', minHeight: 110, resize: 'none', overflow: 'hidden', outline: 'none',
-          padding: '12px 11px', lineHeight: 1.35, background: 'var(--mainbg)', borderRadius: 10, border: 'none',
-        }}
-      />
-      {value === '' ? (
-        <div style={{
-          ...rounded(15), lineHeight: 1.35, position: 'absolute', left: 0, top: 0, padding: '12px 11px', pointerEvents: 'none',
-          color: 'color-mix(in srgb, var(--ink) 35%, transparent)',
-        }}>{t('比如：邪恶玩家伪装成某个角色来问信息，说书人照样给。')}</div>
-      ) : null}
-    </div>
+    <PlainTextArea
+      value={value}
+      onChange={onChange}
+      placeholder={t('比如：邪恶玩家伪装成某个角色来问信息，说书人照样给。')}
+      style={{ ...rounded(15), width: '100%', minHeight: 110, outline: 'none', padding: '12px 11px', lineHeight: 1.35, background: 'var(--mainbg)', borderRadius: 10 }}
+    />
   )
 }

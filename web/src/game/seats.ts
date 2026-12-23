@@ -1,8 +1,7 @@
 // 座位的几种整体操作，写成纯函数（输入这一局的状态，返回要改的字段），game/actions.ts 再加上撤销、弹框：
-// 加一个座位、去掉最后一个座位、随机发角色、开始游戏时写进记录的那几条
+// 加一个座位、去掉最后一个座位、开始游戏时写进记录的那几条
 import type { Character, GameLogEntry, Reminder } from './types'
 import { defaultCharacter } from './types'
-import { teamCounts } from './builtins'
 import { team2Int } from './loadScript'
 import { makeLog } from './log'
 import { tagLog } from './seatLogs'
@@ -17,16 +16,6 @@ export interface SeatColumns {
   playersIsAlive: boolean[]
   playersHasDeathVote: boolean[]
   allLogs: GameLogEntry[]
-}
-
-/** 打乱顺序（rand 可以换成固定的，测试用） */
-export function shuffle<T>(list: T[], rand = Math.random): T[] {
-  const out = [...list]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
 }
 
 /** 最后加一个空座位（活着、有死人票）。游戏开始后加的人记一条“进入游戏” */
@@ -97,27 +86,6 @@ export function restoreLastSeat(s: SeatColumns, removed: ReturnType<typeof dropL
     playersHasDeathVote: [...s.playersHasDeathVote, removed.deathVote],
     allLogs: logs,
   }
-}
-
-const DEAL_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler']
-
-/**
- * 按人数的默认配置随机发角色：每类从剧本里随机挑（不够就重复），打乱后发给座位；
- * 再从没发出去的镇民、外来者里挑三个当恶魔伪装
- */
-export function randomDeal(playable: Character[], playerCount: number, rand = Math.random): { seats: Character[]; bluffs: Character[] } {
-  const counts = teamCounts[playerCount] ?? [0, 0, 0, 0, 0]
-  const picked = DEAL_TEAMS.flatMap((team, k) => {
-    const n = counts[k] ?? 0
-    const pool = playable.filter((c) => c.team === team)
-    if (pool.length === 0) return Array.from({ length: n }, () => defaultCharacter)
-    if (pool.length >= n) return shuffle(pool, rand).slice(0, n)
-    return Array.from({ length: n }, () => pool[Math.floor(rand() * pool.length)])
-  })
-  const seats = shuffle(picked, rand)
-  const dealt = new Set(seats.map((c) => c.name))
-  const spare = playable.filter((c) => (c.team === 'townsfolk' || c.team === 'outsider') && !dealt.has(c.name))
-  return { seats, bluffs: shuffle(spare, rand).slice(0, 3) }
 }
 
 /**

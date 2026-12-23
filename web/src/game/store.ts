@@ -55,6 +55,8 @@ export interface GameState {
 
   // 弹出的面板
   selectNewCharacter: boolean
+  /** 选恶魔伪装的页面 */
+  showBluffs: boolean
   currentSelectedPlayerID: number
   selectNewReminder: boolean
   currentSelectedPlayerIDForReminder: number
@@ -114,6 +116,7 @@ export const initialGameState: Omit<GameState, 'set'> = {
   transcript: [],
   groupChats: [],
   selectNewCharacter: false,
+  showBluffs: false,
   currentSelectedPlayerID: 0,
   selectNewReminder: false,
   currentSelectedPlayerIDForReminder: 0,

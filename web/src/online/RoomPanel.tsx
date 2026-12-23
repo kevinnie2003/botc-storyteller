@@ -2,7 +2,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
+import { SendingBubbles } from './SendingBubbles'
 import { createPortal } from 'react-dom'
+import { wakeIfTonight } from '../game/actions'
 import { useGame } from '../game/store'
 import { NUMBER_WORDS, useSettings } from '../settings/store'
 import { Sheet } from '../ui/Sheet'
@@ -135,7 +137,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : elsewhere ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
-            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先点右上角的齿轮，定好玩家人数')}</div> : null}
+            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先在“配版”上面定好玩家人数')}</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
               <div style={{ ...rounded(14), opacity: 0.6 }}>{t('第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。')}</div>
@@ -487,13 +489,16 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const scroller = useRef<HTMLDivElement>(null)
   const character = players[seat]?.name ?? ''
   const lines = historyFor(seat, messages, whispers)
+  // 发出去了、还没等到回音的：先写在最下面，免得以为没发、再发一遍
+  const waiting = useHost((s) => s.sending)
+  const sending = waiting.filter((m) => m.seat === seat)
   // 打开着就算看过了：他发来的私信标成已读
   const unread = whispers.filter((w) => w.seat === seat && !w.readAt).map((w) => w.id).join(',')
   useEffect(() => { if (unread) markWhispersRead(unread.split(',')) }, [unread])
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [lines.length, seat])
+  }, [lines.length, sending.length, seat])
   // 按阶段分段（第一夜、第1天……），顺序跟着时间走
   // 和群聊一样写时间：第一条、隔了 5 分钟以上的写一行（2026-12-12 用户要的）；每段第一条的时间写在阶段后面
   const stamps = chatStamps(lines.map((l) => l.at))
@@ -512,13 +517,19 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
     [t('不在场的角色'), absentNames(playable, assigned)],
     [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
   ] as [string, string[]][]).filter(([, g]) => g.length)
-  const send = () => { if (text.trim() && sendText(seat, text.trim())) setText('') }
+  const send = () => {
+    if (!text.trim()) return
+    // 从夜晚顺序那一行点开的：发了就算唤醒了他，和“让他选”一样
+    const row = useHost.getState().chatRow
+    if (row?.playerID === seat) wakeIfTonight(row)
+    if (sendText(seat, text.trim())) setText('')
+  }
   return (
     <div data-tour="room.chat" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 5 }}>
       <STPageHeader title={t('私信 · {who}', { who: seatLabel(seat, nickname) })} onClose={onClose} />
       <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{character ? `${character} · ` : ''}{t('发出的消息也记进整局记录')}</div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {groups.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
+        {groups.length === 0 && !sending.length ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
           <div key={gi} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <PhaseDivider phase={g.phase} at={g.at} />
@@ -535,6 +546,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
             ))}
           </div>
         ))}
+        {sending.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: groups.length ? -8 : 0 }}><SendingBubbles list={sending} /></div> : null}
       </div>
       {/* 词块那一栏的顶上：收起、展开 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 8, flexShrink: 0 }}>
@@ -845,7 +857,9 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
   const roomSeats = useHost((s) => s.room?.seats)
   const [text, setText] = useDraft(`group${id}`)
   const scroller = useRef<HTMLDivElement>(null)
-  const count = g?.messages.length ?? 0
+  const saying = useHost((s) => s.saying)
+  const sending = saying.filter((m) => m.group === id)
+  const count = (g?.messages.length ?? 0) + sending.length
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
@@ -863,7 +877,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('编辑')}</button>
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {g.messages.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {count === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {g.messages.map((m, i) => {
           const me = m.from < 0
           // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次
@@ -883,6 +897,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
             </Fragment>
           )
         })}
+        <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
@@ -896,12 +911,14 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
 function WatchChat({ onClose }: { onClose: () => void }) {
   const chat = useHost((s) => s.watchChat)
   const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraft('watch')
+  const saying = useHost((s) => s.saying)
+  const sending = saying.filter((m) => !m.group)
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [chat.length])
+  }, [chat.length, sending.length])
   const send = () => { if (text.trim() && sayToWatchers(text.trim())) setText('') }
   const stamps = chatStamps(chat.map((m) => m.at))
   return (
@@ -911,7 +928,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
         {spectators.length ? t('旁观的人：{names}。玩家看不到这里。', { names: spectators.map((x) => x.name || t('（没填昵称）')).join(t('、')) }) : t('现在没有人旁观。玩家看不到这里。')}
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {chat.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
         {chat.map((m, i) => {
           const me = m.from === 'host'
           const stamp = stamps[i]
@@ -929,6 +946,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
             </Fragment>
           )
         })}
+        <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
@@ -974,7 +992,7 @@ function PrivateTalk() {
       <STRow title={t('允许玩家录私聊')} hint={(VoiceSettings.usesGPT
         ? t('用你的 OpenAI Key 转，大约每分钟 0.45 美分（约 3 分钱）。Key 只存在这个房间里，不给任何人。')
         : t('不用 Key，网站免费转，全站所有人每天一共 200 分钟，用完了第二天再录。')) + ' ' +
-        t('玩家在自己手机上点“录私聊”才录。你关了这一页也照样转，旁观的人马上看得到，结束后大家在复盘的“录音”里看，AI 复盘也会参考。')}>
+        t('玩家在自己手机上点“录私聊”才录。你关了这一页也照样转，允许看魔典的旁观马上看得到，结束后大家在复盘的“录音”里看，AI 复盘也会参考。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!on} onClick={() => allowPrivateTalk(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
@@ -994,7 +1012,7 @@ function Spectators() {
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>
-      <STRow title={t('允许旁观的人看魔典')} hint={t('允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁和记录。')}>
+      <STRow title={t('允许旁观的人看魔典')} hint={t('允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁、记录，还有录音转的文字。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>

@@ -69,7 +69,6 @@ export default {
 
   // 齿轮面板
   '玩家': 'Players',
-  '随机分配角色': 'Random characters',
   '邪恶胜利 · 看复盘': 'Evil wins · Recap',
   '善良胜利 · 看复盘': 'Good wins · Recap',
   '显示阵营颜色': 'Show team colors',
@@ -96,7 +95,6 @@ export default {
   '倒置（暂不生效）': 'Flip (inactive)',
   '恢复生效': 'Unflip (active)',
   '{on}，来自 {from}': '{on}, from {from}',
-  '已随机分配角色': 'Characters dealt at random',
   '收起不在场的角色': 'Hide characters not in play',
   '不在场的 {n} 个角色': '{n:character|characters} not in play',
   '回到今晚的顺序': 'Back to tonight\'s order',
@@ -125,7 +123,7 @@ export default {
 
   // 手机布局
   '信息': 'Info',
-  '选恶魔伪装': 'Pick a demon bluff',
+  '选恶魔伪装': 'Pick Demon bluffs',
   '加传奇角色': 'Add Fabled',
   '还没有传奇角色': 'No Fabled yet',
   '相克和提示': 'Jinxes and hints',
@@ -214,4 +212,21 @@ export default {
   "今晚还没唤醒：{who}。": "Not woken yet tonight: {who}.",
   '清空上次的标记和恶魔伪装？': 'Clear the old reminders and Demon bluffs?',
   '重新抽牌后角色都换了，上次的多半用不上。': "Everyone gets a new character, so the old ones probably don't fit.",
+  '已唤醒 {who}': 'Woke {who}',
+  '已移除 {name}': 'Removed {name}',
+  '{from} 提名 {to} 的票还没有记下，入夜后会丢失。': 'The vote for {from} nominating {to} hasn’t been recorded. It will be lost when night falls.',
+  '仍然入夜': 'Night anyway',
+  '看复盘': 'See the recap',
+  '已结束 · 善良胜利': 'Ended · Good wins',
+  '已结束 · 邪恶胜利': 'Ended · Evil wins',
+  '玩家人数': 'Players',
+  '减少一人': 'One player fewer',
+  '增加一人': 'One player more',
+  '先定好玩家人数': 'Set the player count first',
+  '恶魔伪装：{name}': 'Demon bluffs: {name}',
+  '已换恶魔伪装': 'Demon bluffs changed',
+  '已经在场，一般不选': 'In play, usually not picked',
+  '移除 {name}': 'Remove {name}',
+  '没选': 'Not picked',
+  '还差 {n} 个': '{n} more',
 } satisfies Record<string, string>

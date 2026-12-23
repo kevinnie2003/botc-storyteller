@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAccount, fetchHosted, fetchPlays } from '../net/account'
 import { LoginOptions } from './EmailLogin'
 import { Sheet } from '../ui/Sheet'
+import { LoadState } from '../ui/LoadState'
 import { rounded, STPageHeader } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { locale, t } from '../i18n'
@@ -92,30 +93,35 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
   const user = useAccount((s) => s.user)
   const [image, setImage] = useState<Blob | null>(null)
   const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
+  // 只看是不是换了账号：账号信息刷新一次（换头像、同步存档）不用重画
+  const userId = user?.id
   useEffect(() => {
-    if (!user) return
+    const me = useAccount.getState().user
+    if (!userId || !me) return
     let alive = true
     setError('')
-    Promise.all([fetchPlays(), fetchHosted().catch(() => [])])
+    // 带的局没取到也算没取到：以前当成没带过，说书人的图就少了一半
+    Promise.all([fetchPlays(), fetchHosted()])
       .then(async ([plays, hosted]) => {
         const r = yearReview(plays, hosted)
-        const blob = await renderYearPoster(user, r)
+        const blob = await renderYearPoster(me, r)
         if (!alive) return
         if (blob) setImage(blob)
         else setError(t('没有画出来，请再试一次。'))
       })
       .catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [user])
+  }, [userId, tries])
   if (user && image) {
     return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onClose={onClose} />
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 16px' : '28px 28px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <STPageHeader title={title} onClose={onClose} />
-      <div style={{ ...rounded(17, 700), lineHeight: 1.5, color: error ? 'var(--warningRed)' : undefined }}>
-        {!user ? t('登录后才有你的年度总结') : error || t('正在生成你的年度总结…')}
-      </div>
+      {user && error ? <LoadState error={error} onRetry={() => setTries((n) => n + 1)} /> : (
+        <div style={{ ...rounded(17, 700), lineHeight: 1.5 }}>{!user ? t('登录后才有你的年度总结') : t('正在生成你的年度总结…')}</div>
+      )}
       {user ? null : <LoginOptions />}
     </div>
   )

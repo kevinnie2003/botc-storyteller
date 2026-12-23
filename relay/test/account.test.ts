@@ -512,18 +512,20 @@ describe('玩家战绩', () => {
     await st.waitFor('room', (m) => m.room.seats.length === 2 && !m.room.seats[0].taken)
     ps[1].send({ type: 'claim', seat: 0, name: '玩家2' })
     await st.waitFor('room', (m) => m.room.seats[0].taken && !m.room.seats[1].taken)
-    ps[0].send({ type: 'claim', seat: 1, name: '玩家1' })
+    // 离开座位后再坐下：网页会带上原来的座位口令
+    ps[0].send({ type: 'claim', seat: 1, name: '玩家1', left: (ps[0].log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken })
     await st.waitFor('room', (m) => m.room.seats[1].taken)
     const accounts = (p: Client) => p.log.filter((m) => m.type === 'account').length
     ps[1].send({ type: 'account', token: users[1].token })
     ps[0].send({ type: 'account', token: users[0].token })
     for (let i = 0; i < 100 && (accounts(ps[0]) < 2 || accounts(ps[1]) < 2); i++) await new Promise((r) => setTimeout(r, 20))
-    // 换了座位以后投的 MVP 不算（他们现在的座位口令不是结束时的），公布时一票都没有
+    // 换了座位还是打了这局的人，投的 MVP 照样算（2026-12-22，以前不算）
     ps[0].send({ type: 'mvpVote', seat: 1 })
+    await ps[0].waitFor('mvpPick', (m) => m.seat === 1)
     await post()
     st.send({ type: 'mvpReveal' })
     await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
-    expect((await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.voted).toBe(0)
+    expect((await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.voted).toBe(1)
     for (let seat = 0; seat < 3; seat++) {
       let plays: PlayRecord[] = []
       for (let i = 0; i < 50 && plays[0]?.peerMvp === undefined; i++) {
@@ -531,8 +533,28 @@ describe('玩家战绩', () => {
         if (plays[0]?.peerMvp === undefined) await new Promise((r) => setTimeout(r, 20))
       }
       expect(plays).toHaveLength(1)
-      expect(plays[0]).toMatchObject({ gameId: 'shift-1', seat, playerCount: 3, nickname: `玩家${seat + 1}`, role: final.roles[seat].name, win: final.results[seat] })
+      expect(plays[0]).toMatchObject({ gameId: 'shift-1', seat, playerCount: 3, nickname: `玩家${seat + 1}`, role: final.roles[seat].name, win: final.results[seat], peerMvp: seat === 1 })
     }
+  })
+
+  it('连着发“离开座位”和“坐另一个座位”：坐下的座位留着，不会写着坐下了、其实没入座', async () => {
+    const user = await register()
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code } = (await res.json()) as { code: string }
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 0, name: '玩家1' })
+    const first = await p.waitFor('seated')
+    p.send({ type: 'account', token: user.token })
+    await p.waitFor('account')
+    const n = p.log.length
+    p.send({ type: 'leave' })
+    p.send({ type: 'claim', seat: 2, name: '玩家1', left: first.seatToken })
+    p.send({ type: 'whisper', id: 'w-0120', kind: 'text', text: '我换到 3号 了' })
+    await p.waitFor('seated', (m) => m.seat === 2, n)
+    expect((await p.waitFor('inbox', (m) => !!m.sent?.length, n)).sent).toMatchObject([{ seat: 2, text: '我换到 3号 了' }])
+    const room = p.log.filter((m) => m.type === 'room').at(-1) as Extract<ServerMessage, { type: 'room' }>
+    expect(room.room.seats.map((s) => s.taken)).toEqual([false, false, true])
   })
 
   describe('结算前中途退出的人', () => {

@@ -23,6 +23,8 @@ interface PlayerState {
   sent: Whisper[]
   /** 发了还没确认送到的私信（网不好时），显示“发送中” */
   sending: { id: string; kind: WhisperKind; text: string }[]
+  /** 群聊里（group 是群的编号）、旁观聊天里（group 是空的）发的，还没确认送到 */
+  saying: { id: string; group: string; text: string }[]
   /** 这一局的剧本（看全部角色能力） */
   script: ScriptInfo | null
   /** 游戏结束后的复盘（整局记录和 AI 复盘） */
@@ -33,6 +35,8 @@ interface PlayerState {
   accountName: string | null
   /** MVP 评选我投了谁（座位从 0 开始），没投是 null */
   mvpPick: number | null
+  /** 结束时我坐几号（结束后换了座位的和现在不一样，-1 是没打这局、结束后才坐下的）；null 就是现在坐的 */
+  endSeat: number | null
   /** 说书人开新的一局、让大家重新选座位时，上一局坐的座位（选座位页给个“坐回去”按钮），没有是 -1 */
   lastSeat: number
   /** 我在的群（说书人拉的） */
@@ -48,7 +52,7 @@ interface PlayerState {
   live: GrimoireInfo | null
   /** 说书人那边的夜晚顺序和记录（和魔典一起，说书人允许时才有） */
   story: LiveStory | null
-  /** 公聊转出来的文字（旁观的人看，说书人那边转好就发过来） */
+  /** 录音转出来的文字（说书人允许看魔典的旁观、结束后大家看，中转转好就发过来） */
   talk: TalkLine[]
   /** 我给说书人点的赞（true）、踩（false），没点是 null */
   ratePick: boolean | null
@@ -108,7 +112,7 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '', sending: [] }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, endSeat: null, ratePick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '', sending: [], saying: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 /** 真的房间连中转；新手教程的演示房间（playerDemo.ts）在本机模拟，有一样的 send / stop */
@@ -183,7 +187,7 @@ export async function uploadRecap(recap?: unknown): Promise<string> {
 function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'room':
-      set({ room: msg.room, ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null) })
+      set({ room: msg.room, ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null), ...(msg.room.ended ? null : { endSeat: null }) })
       noteRoom(msg.room.code, !!msg.room.ended)
       if (msg.room.icons) void loadIcons(msg.room.code, msg.room.icons)
       // 演示房间没有复盘可取
@@ -202,7 +206,7 @@ function onMessage(msg: ServerMessage) {
       writeWatch(null)
       writeSaved({ code: usePlayer.getState().code, seatToken })
       writeLastSeat('', -1)
-      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, ratePick: null, lastSeat: -1, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
+      set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, endSeat: null, ratePick: null, lastSeat: -1, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
       sendVisible()
       void syncPush()
       sendAccount()
@@ -213,7 +217,7 @@ function onMessage(msg: ServerMessage) {
       set({ accountName: msg.username })
       return
     case 'mvpPick':
-      set({ mvpPick: msg.seat })
+      set({ mvpPick: msg.seat, endSeat: msg.endSeat ?? null })
       return
     case 'ratePick':
       set({ ratePick: msg.up })
@@ -236,6 +240,7 @@ function onMessage(msg: ServerMessage) {
       for (const [key, m] of outbox) if (m.type === 'watchSay' && msg.messages.some((x) => x.id === m.id)) outbox.delete(key)
       keepOutbox()
       set({ watchChat: msg.messages })
+      syncSending()
       return
     case 'talk': {
       const have = msg.reset ? [] : usePlayer.getState().talk
@@ -425,7 +430,9 @@ export async function syncAccountPush(): Promise<void> {
 /** 游戏结束后投全场 MVP（公布前可以改） */
 /** 游戏结束后给说书人点赞、点踩（null 撤回），匿名 */
 export function rateHost(up: boolean | null): boolean {
-  return !!socket?.send({ type: 'rateHost', up })
+  const ok = !!socket?.send({ type: 'rateHost', up })
+  if (ok) socket?.expectReply?.()
+  return ok
 }
 
 /** 申请拉群（seats 是要拉进来的其他座位），说书人同意了才建；再申请一次就换掉原来的 */
@@ -464,7 +471,9 @@ export async function uploadTalk(audio: string, type: string, seconds: number, p
 }
 
 export function voteMvp(seat: number): boolean {
-  return !!socket?.send({ type: 'mvpVote', seat })
+  const ok = !!socket?.send({ type: 'mvpVote', seat })
+  if (ok) socket?.expectReply?.()
+  return ok
 }
 
 /** 发私信：返回 true 是已经发出去了，false 是现在没连上，记着等连上再发 */
@@ -490,13 +499,17 @@ export function respondMessage(id: string, picks: number[], extra: { roles?: str
  */
 const outbox = new Map<string, ClientMessage>()
 function syncSending() {
-  set({ sending: [...outbox.values()].flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text }] : [])) })
+  const all = [...outbox.values()]
+  set({
+    sending: all.flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text }] : [])),
+    saying: all.flatMap((m) => (m.type === 'groupSay' ? [{ id: m.id, group: m.group, text: m.text }] : m.type === 'watchSay' ? [{ id: m.id, group: '', text: m.text }] : [])),
+  })
 }
 const keepOutbox = () => { if (!isPlayerDemo()) saveOutbox(usePlayer.getState().code, seatToken || watchToken, outbox) }
 function sendSure(key: string, msg: ClientMessage): boolean {
   outbox.set(key, msg)
   keepOutbox()
-  if (msg.type === 'whisper') syncSending()
+  if (msg.type === 'whisper' || msg.type === 'groupSay' || msg.type === 'watchSay') syncSending()
   const ok = !!socket?.send(msg)
   if (ok) socket?.expectReply?.()
   return ok
@@ -528,6 +541,7 @@ function confirmGroups(groups: GroupInfo[]) {
     if (!g || g.messages.some((x) => x.id === m.id)) outbox.delete(key)
   }
   keepOutbox()
+  syncSending()
 }
 
 /** 离开房间：让出座位、断开 */

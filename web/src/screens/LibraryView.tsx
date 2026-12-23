@@ -147,15 +147,19 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
       return null
     }
   }
+  /** 取回目录后打开链接里的那一份；没取到的话点“再试一次”再来 */
+  const loadLinked = async () => {
+    const l = await load()
+    if (!openId || !l) return
+    const entry = l.find((e) => e.id === openId)
+    if (entry) setOpenEntry(entry)
+    else { clearLinkedScript(); showAlert({ title: t('剧本库里没有这个剧本了'), buttons: [{ label: t('好') }] }) }
+  }
   useEffect(() => {
-    void load().then(async (l) => {
-      if (upload) await startDraft(upload, '')
+    void (async () => {
+      if (upload) { await load(); await startDraft(upload, '') } else await loadLinked()
       setLinking(false)
-      if (!openId || !l) return
-      const entry = l.find((e) => e.id === openId)
-      if (entry) setOpenEntry(entry)
-      else { clearLinkedScript(); showAlert({ title: t('剧本库里没有这个剧本了'), buttons: [{ label: t('好') }] }) }
-    })
+    })()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // 选好了，点通知上的“查看”
   useEffect(() => {
@@ -276,7 +280,7 @@ export function LibraryContent({ openId, startPicking, upload, embedded = false,
         >
           {!tag && !only && !query.trim() ? head : null}
           {error && !list ? (
-            <LoadState error={error} onRetry={() => { void load() }} />
+            <LoadState error={error} onRetry={() => { void loadLinked() }} />
           ) : !list || linking ? <LoadState /> : !found.length ? (
             <Empty text={tag === 'star' && !query ? t('还没有收藏。打开一份剧本，点底下的星星收藏。') : t('没有找到')} />
           ) : (<>

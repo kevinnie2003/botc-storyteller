@@ -1,6 +1,6 @@
 // 玩家评选 MVP 的卡片（和 AI 复盘的 MVP 分开）：玩家结算页上投票，说书人在复盘页、联机面板里看进度、公布。
 // 只管画，不连中转（玩家页和说书人页都用）。规则见 net/protocol.ts 的 MvpInfo
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { MvpInfo, SeatRole } from '../net/protocol'
 import { CachedImage } from '../ui/CachedImage'
@@ -30,7 +30,8 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
   seats: MvpSeat[]
   mine?: number | null
   me?: number
-  onPick?: (seat: number) => void
+  /** 返回 true 是发出去了，等中转回音 */
+  onPick?: (seat: number) => boolean | void
   onReveal?: () => void
 }) {
   const revealed = !!mvp.winners
@@ -52,7 +53,7 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
                 {seats.map((s, i) => <SeatChip key={i} i={i} s={s} selected={draft === i} onClick={() => setDraft(draft === i ? null : i)} />)}
               </div>
-              <ConfirmButton disabled={draft === null} onClick={() => { if (draft !== null) onPick(draft) }}>
+              <ConfirmButton disabled={draft === null} onClick={() => (draft !== null ? onPick(draft) : false)}>
                 {draft === null ? t('先选一名玩家') : t('确认投给 {seat}', { seat: seatName(draft, seats[draft]) })}
               </ConfirmButton>
             </>
@@ -69,14 +70,23 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
   )
 }
 
-/** 大的“确认”按钮：MVP 投票、给说书人打分都用 */
-export function ConfirmButton({ disabled, onClick, children }: { disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+/**
+ * 大的“确认”按钮：MVP 投票、给说书人打分都用。onClick 返回 true（发出去了）时写“发送中…”，中转回了这个按钮就不显示了；
+ * 6 秒还没回（网卡住，页面以为连着）变回原样，可以再点一次，重复的中转不会算两次
+ */
+export function ConfirmButton({ disabled, onClick, children }: { disabled?: boolean; onClick: () => boolean | void; children: React.ReactNode }) {
+  const [sending, setSending] = useState(false)
+  useEffect(() => {
+    if (!sending) return
+    const timer = window.setTimeout(() => setSending(false), 6000)
+    return () => window.clearTimeout(timer)
+  }, [sending])
   return (
-    <button disabled={disabled} onClick={onClick} style={{
+    <button disabled={disabled || sending} onClick={() => { if (onClick() === true) setSending(true) }} style={{
       ...rounded(17, 900), width: '100%', minHeight: 50, padding: '10px 14px', borderRadius: 14, border: '1px solid var(--line)',
-      background: disabled ? 'var(--panel2)' : 'var(--ink)', color: disabled ? dim(45) : 'var(--paper)',
-      borderColor: disabled ? dim(30) : 'var(--ink)',
-    }}>{children}</button>
+      background: disabled || sending ? 'var(--panel2)' : 'var(--ink)', color: disabled || sending ? dim(sending ? 70 : 45) : 'var(--paper)',
+      borderColor: disabled || sending ? dim(30) : 'var(--ink)',
+    }}>{sending ? t('发送中…') : children}</button>
   )
 }
 

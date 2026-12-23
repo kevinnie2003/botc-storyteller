@@ -173,7 +173,8 @@ export function VotingView() {
   const aliveCount = useGame((s) => s.aliveCount)
   const playersIsAlive = useGame((s) => s.playersIsAlive)
   const playersHasDeathVote = useGame((s) => s.playersHasDeathVote)
-  const votingPhase = useGame((s) => s.votingPhase)
+  // 结束了就停在“处决”那一页：没有下一个提名了，底下是“看复盘”
+  const votingPhase = useGame((s) => (s.gameWinner ? 2 : s.votingPhase))
   const draft = useGame((s) => s.voteDraft)
   const set = useGame((s) => s.set)
   const hideTeamColors = useSettings((s) => s.hideTeamColors)
@@ -311,7 +312,10 @@ export function VotingView() {
           })}
         </Scroll>
         <Footer>
-          <button style={barButton(!executed || ended)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>
+          {/* 结束了：下一步是看复盘，不再叫人提名（记录要改还是在“记录”里） */}
+          {ended
+            ? <button style={barButton(true)} onClick={() => set({ showEndReview: true })}>{t('看复盘')}</button>
+            : <button style={barButton(!executed)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>}
           {nightButton}
         </Footer>
       </>
@@ -393,9 +397,9 @@ export function VotingView() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
-      <div style={{ flexShrink: 0, padding: '4px 6px 6px', display: 'flex', alignItems: 'center', gap: 6 }}>
-        {/* 录公聊转文字（online/recorder.ts）：结束了的局不录 */}
-        {ended ? null : <RecordButton />}
+      {/* 录公聊转文字（online/recorder.ts）和“提名、处决”两页的切换：结束了的局都用不上 */}
+      {ended ? null : <div style={{ flexShrink: 0, padding: '4px 6px 6px', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <RecordButton />
         <div style={{ flex: 1, minWidth: 0 }}>
           <SetSegments
             full
@@ -404,7 +408,7 @@ export function VotingView() {
             onChange={(v) => set({ votingPhase: v === 2 ? 2 : second && draft.to >= 0 ? 1 : 0 })}
           />
         </div>
-      </div>
+      </div>}
       <RecordingBar />
       {body}
     </div>

@@ -3,12 +3,13 @@
 import { useEffect } from 'react'
 import { setGame, useGame } from '../game/store'
 import { useAIJobBusy } from '../ai/jobs'
-import { draftIsMine, loadSetupDraft, openSetup } from '../setup/aiSetup'
+import { draftIsMine, loadSetupDraft, openSetup } from '../setup/setupDraft'
 import { bagCount, cardsNeeded, useSetupFlow } from '../setup/flowState'
 import { useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { allDealt, beginGame } from './beginGame'
+import { PlayerCount } from './PlayerCount'
 import { t } from '../i18n'
 
 const ink = (pct: number) => `color-mix(in srgb, currentColor ${pct}%, transparent)`
@@ -20,14 +21,15 @@ const pill: React.CSSProperties = {
 }
 
 /** 带一句说明的大按钮：左边图标，右边名字和它做什么 */
-function Tile({ icon, title, hint, main, onClick }: { icon: string; title: string; hint: string; main?: boolean; onClick: () => void }) {
+function Tile({ icon, title, hint, main, disabled, onClick }: { icon: string; title: string; hint: string; main?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       style={{
         flex: '1 1 0', minWidth: 0, minHeight: 68, padding: '10px 12px', borderRadius: 18, textAlign: 'left', lineHeight: 1.25,
         display: 'flex', alignItems: 'center', gap: 10,
-        background: main ? 'var(--accent)' : 'var(--paper)', color: main ? 'var(--accentInk)' : 'var(--ink)',
+        background: main ? 'var(--accent)' : 'var(--paper)', color: main ? 'var(--accentInk)' : 'var(--ink)', opacity: disabled ? 0.4 : 1,
       }}
     >
       <span style={{ display: 'flex', flexShrink: 0 }}><SFIcon name={icon} size={26} weight="semibold" /></span>
@@ -49,7 +51,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
   // 刷新网页回来，上次选到一半的牌还在
   useEffect(loadSetupDraft, [id])
   // 选到一半回小镇：写着还在，免得以为没了
-  const hint = busy ? t('AI 正在配版…') : count && draftIsMine() ? t('已选 {n} / {total} 张，点开接着配', { n: count, total: cardsNeeded(players) }) : t('自己选角色，或者让 AI 选')
+  const hint = !players ? t('先定好玩家人数') : busy ? t('AI 正在配版…') : count && draftIsMine() ? t('已选 {n} / {total} 张，点开接着配', { n: count, total: cardsNeeded(players) }) : t('自己选角色，或者让 AI 选')
   const small: React.CSSProperties = {
     ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--panel2)', border: 'none',
   }
@@ -73,9 +75,13 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
           </div>
         </>
       ) : (
-        <div data-tour="setup.buttons" style={row}>
-          <Tile main icon="person.2.crop.square.stack" title={t('配版')} hint={hint} onClick={() => openSetup()} />
-        </div>
+        <>
+          {/* 人数在这里就能改，不用先打开右上角的“更多”（2026-12-22） */}
+          <PlayerCount label={t('玩家人数')} style={{ background: 'var(--paper)', borderRadius: 18 }} />
+          <div data-tour="setup.buttons" style={row}>
+            <Tile main disabled={!players} icon="person.2.crop.square.stack" title={t('配版')} hint={hint} onClick={() => openSetup()} />
+          </div>
+        </>
       )}
     </div>
   )

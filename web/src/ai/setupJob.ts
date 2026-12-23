@@ -1,4 +1,4 @@
-// AI 配版的几种问法：生成（补齐说书人选剩下的）、按要求改、点评。结果直接选在配版页的牌上（setup/aiSetup.ts）
+// AI 配版的几种问法：生成（补齐说书人选剩下的）、按要求改、点评。结果直接选在配版页的牌上（setup/setupDraft.ts）
 import type { Character } from '../game/types'
 import { game } from '../game/store'
 import { runAIJob } from './jobs'
@@ -6,7 +6,7 @@ import { AIError } from './client'
 import { setupReviewSystem, setupSystem, setupUser, withHouseRules, type SetupAsk } from './prompts'
 import { aiRequestJSON, isObject, str, strings } from './common'
 import { bagOf, TEAM_ORDER, useSetupFlow } from '../setup/flowState'
-import { bagText, chosenBy, joinWish, openSetup, receiveBag, receiveReview, setAISetup, setupKey, useAISetup, type AIAsking, type AIBag, type AIReview } from '../setup/aiSetup'
+import { bagText, chosenBy, joinWish, openSetup, receiveBag, receiveReview, setAISetup, setupKey, useAISetup, type AIAsking, type AIBag, type AIReview } from '../setup/setupDraft'
 import { t } from '../i18n'
 
 /** 剧本里能进抽卡堆的 */

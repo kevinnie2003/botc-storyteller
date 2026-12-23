@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Character, Reminder } from './types'
 import { defaultCharacter } from './types'
-import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, randomDeal, restoreLastSeat, shuffle, type SeatColumns } from './seats'
+import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, restoreLastSeat, type SeatColumns } from './seats'
 
 const ch = (name: string, team: string): Character => ({ ...defaultCharacter, name, team })
-const tf = (n: number) => Array.from({ length: n }, (_, i) => ch(`镇民${i}`, 'townsfolk'))
-const script = [...tf(13), ch('外A', 'outsider'), ch('外B', 'outsider'), ch('外C', 'outsider'), ch('外D', 'outsider'),
-  ch('爪A', 'minion'), ch('爪B', 'minion'), ch('爪C', 'minion'), ch('爪D', 'minion'), ch('小恶魔', 'demon')]
-
-function seeded(seed: number) {
-  let x = seed
-  return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648 }
-}
 
 function cols(n: number, gameState = 0): SeatColumns {
   return {
@@ -59,34 +51,6 @@ describe('加减座位', () => {
     expect(removed.log?.[0]).toBe(0)
     const back = { ...s1, ...next, ...restoreLastSeat({ ...s1, ...next } as SeatColumns, removed) }
     expect(back).toEqual(s1)
-  })
-})
-
-describe('随机发角色', () => {
-  it('按人数的默认配置发，伪装是没发出去的善良角色', () => {
-    for (const n of [5, 7, 10, 15]) {
-      const { seats, bluffs } = randomDeal(script, n, seeded(n))
-      expect(seats).toHaveLength(n)
-      const count = (team: string) => seats.filter((c) => c.team === team).length
-      expect(count('demon')).toBe(1)
-      expect(count('minion')).toBe(n >= 13 ? 3 : n >= 10 ? 2 : 1)
-      expect(new Set(seats.map((c) => c.name)).size).toBe(n)
-      expect(bluffs).toHaveLength(3)
-      for (const b of bluffs) {
-        expect(['townsfolk', 'outsider']).toContain(b.team)
-        expect(seats.some((c) => c.name === b.name)).toBe(false)
-      }
-    }
-  })
-  it('剧本里某类不够时重复，没有时发空牌', () => {
-    const small = [...tf(3), ch('小恶魔', 'demon')]
-    const { seats } = randomDeal(small, 7, seeded(1))
-    expect(seats.filter((c) => c.team === 'townsfolk')).toHaveLength(5)
-    expect(seats.filter((c) => c.name === '')).toHaveLength(1) // 没有爪牙
-  })
-  it('打乱不丢不重', () => {
-    const a = [1, 2, 3, 4, 5, 6, 7, 8]
-    expect(shuffle(a, seeded(3)).sort()).toEqual(a)
   })
 })
 

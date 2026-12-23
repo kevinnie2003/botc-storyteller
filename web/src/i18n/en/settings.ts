@@ -41,7 +41,6 @@ export default {
   '不用': 'Off',
   '显示': 'Show',
   '带局习惯': 'Storytelling',
-  '不预设': 'None',
   '记事本常用词': 'Notepad quick words',
   '删除{tag}': 'Remove {tag}',
   '加一个常用词': 'Add a quick word',
@@ -137,4 +136,5 @@ export default {
   "定好张数，把设备递给玩家点背面的牌，选完还给你": 'Set the number, then hand the phone to a player to tap face-down cards',
   '选好了': 'Done',
   "已抽": "Taken",
+  '和上一局一样': 'Same as last game',
 } satisfies Record<string, string>

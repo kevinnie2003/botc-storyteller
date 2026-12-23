@@ -1,12 +1,13 @@
 // 手机版的“信息”页：大屏右边和中间那几块（局势、恶魔伪装、传奇角色、相克和提名提示）放到一页里
 import { setGame, useGame } from '../game/store'
 import { defaultCharacter, type Character } from '../game/types'
-import { openCharacterSelection } from '../game/actions'
+import { namesInPlay } from '../game/bluffs'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { useFabledPress } from '../town/chipMenu'
 import { rounded } from '../ui/kit'
 import { TableInfo } from '../town/TableInfo'
+import { UndoToast } from '../town/UndoToast'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { MobilePage } from './MobilePage'
 import { t } from '../i18n'
@@ -14,20 +15,22 @@ import { t } from '../i18n'
 const box: React.CSSProperties = { background: 'var(--paper)', borderRadius: 16, overflow: 'hidden' }
 const heading: React.CSSProperties = { ...rounded(15, 800), color: 'var(--muted)', lineHeight: 1.2, padding: '0 4px' }
 
-/** 恶魔伪装三格。plain：不带外框（大屏右栏自己有卡片） */
+/** 恶魔伪装三格，点哪一格都打开选三个的那一页（overlays/BluffPage.tsx）。plain：不带外框（大屏右栏自己有卡片） */
 export function Bluffs({ size = 54, plain = false }: { size?: number; plain?: boolean } = {}) {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   const assigned = useGame((s) => s.playersAssignedCharacters)
-  const names = new Set(assigned.map((c) => c.name))
+  const tags = useGame((s) => s.playersStates)
+  const all = useGame((s) => s.playableCharacters)
+  const names = namesInPlay(assigned, tags, all)
   return (
     <div data-tour="bluffs" style={{ ...(plain ? null : box), display: 'flex', justifyContent: 'space-around', padding: plain ? '2px 0' : '12px 6px' }}>
       {[0, 1, 2].map((index) => {
-        const c = index < bluffs.length ? bluffs[index] : defaultCharacter
+        const c = bluffs[index] ?? defaultCharacter
         return (
           <button
             key={index}
-            onClick={() => openCharacterSelection(index + 21)}
-            aria-label={c.name ? undefined : t('选恶魔伪装')}
+            onClick={() => setGame({ showBluffs: true })}
+            aria-label={c.name ? t('恶魔伪装：{name}', { name: c.name }) : t('选恶魔伪装')}
             style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: plain ? 1 : 4, padding: plain ? 3 : 6, borderRadius: 10, width: '30%', color: 'var(--ink)',
               // 伪装的角色在场上有人拿着：红框提醒
@@ -107,6 +110,11 @@ export function InfoPage({ onClose }: { onClose: () => void }) {
         <span style={{ ...rounded(17, 800), flex: 1, textAlign: 'left' }}>{t('全部角色能力')}</span>
         <SFIcon name="chevron.right" size={20} weight="bold" />
       </button>
+
+      {/* 在这一页移除传奇角色、换恶魔伪装也能撤销（小镇底下那条被这一页盖住了） */}
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(20px + env(safe-area-inset-bottom))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <div style={{ pointerEvents: 'auto' }}><UndoToast /></div>
+      </div>
     </MobilePage>
   )
 }

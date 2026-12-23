@@ -24,7 +24,7 @@ export function DemoTour() {
     clearToasts()
     useHost.setState({ showPanel: false })
     useSettings.getState().set('tutorialSeen', true)
-    setGame({ showSetup: false, showNotepad: false, showConversation: false, selectNewReminder: false, selectNewCharacter: false, showMenu: false })
+    setGame({ showSetup: false, showNotepad: false, showConversation: false, selectNewReminder: false, selectNewCharacter: false, showBluffs: false, showMenu: false })
     useNav.setState({ viewNumber: 0, demo: false })
   }
   return <TourOverlay steps={steps} onFinish={finish} capture={captureDemo} />

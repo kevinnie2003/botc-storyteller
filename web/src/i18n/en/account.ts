@@ -462,6 +462,8 @@ export default {
   '停不下来': 'Unstoppable',
   '明年见': 'See You Next Year',
   '初来乍到': 'Newcomer',
+  '点灯的人': 'Lamplighter',
+  '入夜时，你会叫醒每一个人。': 'When night falls, you wake everyone in turn.',
   '普通村民（真的吗？）': 'Just a Villager (Really?)',
   '你知道每个人的真实身份。每一局，由你决定谁会得知什么。': 'You know everyone\'s true character. Each game, you decide who learns what.',
   '游戏结束时，大家会把票投给你。': 'When the game ends, everyone votes for you.',

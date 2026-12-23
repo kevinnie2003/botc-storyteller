@@ -3,6 +3,7 @@
 import { forgetDeleted, noteDeleted, wasDeleted } from './deletedGames'
 import { createStore, del, entries, get, set } from 'idb-keyval'
 import type { GameSaveData } from './types'
+import { bluffTrio } from './bluffs'
 import { useGame, type GameState } from './store'
 import { uuid } from './uuid'
 import { dayState, noDraft } from './voting'
@@ -83,7 +84,7 @@ export function applySaveData(d: GameSaveData) {
     playableCharacters: roles.playableCharacters,
     travelers: d.travelers,
     fabled: roles.fabled,
-    notPresentedGoodCharacters: d.notPresentedGoodCharacters,
+    notPresentedGoodCharacters: bluffTrio(d.notPresentedGoodCharacters),
     jinxList: d.jinxList,
     infoOrder,
     allReminders,

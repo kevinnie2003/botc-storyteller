@@ -1,13 +1,13 @@
-// 顶栏“更多”弹下来的菜单：玩家人数，配版时的随机分配、开始游戏（开始后换成结束游戏、结束后是看复盘），
+// 顶栏“更多”弹下来的菜单：玩家人数，配版时的开始游戏（开始后换成结束游戏、结束后是看复盘），
 // 隐藏阵营颜色、联机房间、说书记录、设置。手机和大屏一样
 import { setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'
-import { addPlayer, canRemoveLastPlayer, randomAssign, removeLastPlayer } from '../game/actions'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { changedRoleSeats, useHost } from '../net/host'
 import { beginGame } from './beginGame'
+import { PlayerCount } from './PlayerCount'
 import { confirmEndGame } from '../online/endGame'
 import { t } from '../i18n'
 
@@ -45,24 +45,6 @@ function Item({ icon, label, onClick, tone = 'plain', disabled, tour }: {
 
 const line = <div style={{ height: 1, background: 'var(--line)', flexShrink: 0 }} />
 
-/** 玩家人数：− 数字 + */
-function PlayerCount() {
-  const count = useGame((s) => s.playerCount)
-  const canRemove = useGame((s) => canRemoveLastPlayer(s))
-  const step = (off: boolean): React.CSSProperties => ({
-    width: 56, height: 46, borderRadius: 12, color: 'var(--ink)', background: 'var(--panel2)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1,
-  })
-  return (
-    <div data-tour="gear.players" style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '8px 8px 8px 14px' }}>
-      <span style={{ ...rounded(18, 700), flex: 1 }}>{t('玩家')}</span>
-      <button onClick={removeLastPlayer} disabled={!canRemove} style={step(!canRemove)}><SFIcon name="minus" size={22} weight="bold" /></button>
-      <span style={{ ...rounded(24, 900), minWidth: 44, textAlign: 'center' }}>{count}</span>
-      <button onClick={addPlayer} disabled={count >= 20} style={step(count >= 20)}><SFIcon name="plus" size={22} weight="bold" /></button>
-    </div>
-  )
-}
-
 /** 联机房间那一行：没开写“开联机房间”，开着写房间号、未读私信、有几个人的角色变了还没发 */
 function useRoomLabel(): string {
   const code = useHost((s) => s.code)
@@ -98,13 +80,10 @@ export function MoreMenu() {
         overflowX: 'hidden', overflowY: 'auto', overscrollBehavior: 'contain',
         transformOrigin: 'top right', animation: 'st-submenu-in .2s ease-in-out',
       }}>
-        <PlayerCount />
+        <PlayerCount label={t('玩家')} tour="gear.players" />
         {line}
         {gameState === 0 ? (
-          <>
-            <Item icon="shuffle" label={t('随机分配角色')} onClick={() => { randomAssign(); close() }} />
-            <Item icon="play.fill" label={t('开始游戏')} tone="primary" tour="gear.start" disabled={seatCount < 5} onClick={beginGame} />
-          </>
+          <Item icon="play.fill" label={t('开始游戏')} tone="primary" tour="gear.start" disabled={seatCount < 5} onClick={beginGame} />
         ) : winner ? (
           <Item icon="flag.fill" label={winner === 'evil' ? t('邪恶胜利 · 看复盘') : t('善良胜利 · 看复盘')} onClick={() => setGame({ showMenu: false, showEndReview: true })} />
         ) : (

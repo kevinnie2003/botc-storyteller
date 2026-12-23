@@ -10,7 +10,9 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded, STChoice, STSection } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { AlertHost, showAlert } from '../ui/Alert'
+import { ToastHost } from '../ui/Toasts'
 import { UpdateBanner } from '../ui/UpdateBanner'
+import { useBackLayer } from '../ui/backLayer'
 import { phaseText } from '../game/phase'
 import { PhaseBanner } from './PhaseBanner'
 import { isEnglish, t } from '../i18n'
@@ -122,6 +124,7 @@ export function PlayerApp() {
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
       <YearReviewHost />
       <AlertHost />
+      <ToastHost />
       <UpdateBanner />
     </>
   )
@@ -279,6 +282,8 @@ function SeatedScreen() {
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
+  useBackLayer(showAccount, () => setShowAccount(false))
+  useBackLayer(showRules, () => setShowRules(false))
   usePrefetchIcons()
   // 每局开始游戏时自动锁一次身份，清空上一局的笔记
   useEffect(() => { if (room) { autoLock(room, SETUP_PHASE); autoClearNotes(room, SETUP_PHASE) } }, [room])
@@ -291,8 +296,9 @@ function SeatedScreen() {
   const parkedMessages = waiting.filter((m) => parked.includes(m.id))
   const role = useMemo(() => [...inbox].reverse().find((m) => m.kind === 'role' && !m.cancelled)?.role, [inbox])
   // 说书人发来新东西、游戏结束：关掉私信页、玩家列表这些，免得挡住
-  const pendingId = pending?.id ?? (ended ? 'ended' : '')
-  const pendingIsText = pending?.kind === 'text'
+  // 结束时手上还有没点的信息，也按结束算：不然这些页面不会关，盖着结算
+  const pendingId = ended ? 'ended' : pending?.id ?? ''
+  const pendingIsText = !ended && pending?.kind === 'text'
   useEffect(() => {
     if (!pendingId) return
     // 开着私信页时说书人发来文字：直接显示在聊天里，不用关掉
@@ -352,7 +358,7 @@ function SeatedScreen() {
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {!ended ? <RecordingNotice /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <TalkBar /> : null}
-      {!pending ? <NextRoomBar /> : null}
+      {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
       </div>

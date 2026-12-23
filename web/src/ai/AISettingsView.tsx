@@ -5,6 +5,7 @@ import './ai.css'
 import { Sheet } from '../ui/Sheet'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
+import { useBackLayer } from '../ui/backLayer'
 import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { AISettings, aiProviders, openAIProvider, useAISettings, VoiceSettings, type AIConfig, type AIProvider, type VoiceEngine } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
@@ -13,6 +14,7 @@ import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 
 export function AISettingsView({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useBackLayer(open, onClose)
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)" height="min(calc(100vh - 48px), 720px)">
       {open ? <AISettingsBody onClose={onClose} /> : null}

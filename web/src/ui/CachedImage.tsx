@@ -15,6 +15,8 @@ export function CachedImage({ url, size, style, grayscale, disc }: {
   // 记的是哪个网址取不到：换了角色就重新试
   const [noThumb, setNoThumb] = useState('')
   const [failed, setFailed] = useState('')
+  // 还没下载完：垫一个浅色圆底，看得出这里有个图标（图床慢时以前是空的）。先等一小会儿，存过的图标不会闪一下
+  const [loaded, setLoaded] = useState('')
   const src = noThumb === url ? iconFull(url) : iconFor(url, size)
   const box: React.CSSProperties = { width: size, height: size, flexShrink: 0, ...style }
   if (!url || failed === url) {
@@ -32,8 +34,10 @@ export function CachedImage({ url, size, style, grayscale, disc }: {
       draggable={false}
       referrerPolicy="no-referrer"
       loading="lazy"
+      onLoad={() => setLoaded(url)}
       onError={() => { if (src !== iconFull(url)) setNoThumb(url); else setFailed(url) }}
       // 块级显示：放在普通 div 里时不会因为基线在下面多出几像素
+      className={loaded === url ? undefined : 'icon-wait'}
       style={{ display: 'block', ...box, objectFit: 'contain', filter: grayscale ? 'grayscale(1)' : undefined, pointerEvents: 'none' }}
     />
   )

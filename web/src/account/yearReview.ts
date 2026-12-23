@@ -162,6 +162,8 @@ export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): Year
   const best = list.filter((x) => x.score >= 1).sort((a, b) => b.score - a.score)[0]
   if (best) return { id: best.id, name: best.name, why: best.why, ability: best.ability }
   if (r.games + host === 0) return { id: 'none', name: t('明年见'), why: t('今年还没有记下对局'), ability: t('你今年还没有入座。明年，你会坐下。') }
+  // 带的局比玩的多、还不到“钟楼之主”：按说书人给，不说成新来的（2026-12-22）
+  if (host > r.games) return { id: 'teller', name: t('点灯的人'), why: t('带了 {n} 局', { n: host }), ability: t('入夜时，你会叫醒每一个人。') }
   if (r.games < 5) return { id: 'newcomer', name: t('初来乍到'), why: t('今年来了 {n} 局', { n: r.games + host }), ability: t('首夜，你得知这个游戏有多好玩。') }
   return { id: 'villager', name: t('普通村民（真的吗？）'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('你声称自己只是个普通村民。') }
 }
