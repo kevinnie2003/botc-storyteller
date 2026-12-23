@@ -18,7 +18,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { RoleBody, RoleSection } from './RoleBody'
-import { findRole, jinxesOf, listed, loadRoles, loadScripts, roleKey, searchRoles, useRoles } from './roleData'
+import { findRole, jinxesOf, listed, loadRoles, loadScripts, roleKey, sameName, searchRoles, useRoles } from './roleData'
 
 /** 一次先列这么多，滑到底再接着列 */
 const PAGE = 60
@@ -153,7 +153,7 @@ function RolePage({ role, onBack, onRole, onScript, onScripts }: { role: Catalog
   // 相克里有生僻的角色：常见的那份里没有他的图标，取全部的
   const rare = have === 'common' && jinxesOf(jinxes, role.name).some((j) => !findRole(roles, j.name))
   useEffect(() => { if (rare) void loadRoles(true) }, [rare])
-  const using = useMemo(() => sortLibrary((scripts ?? []).filter((e) => e.roles.includes(role.name)), 'default'), [scripts, role.name])
+  const using = useMemo(() => sortLibrary((scripts ?? []).filter((e) => e.roles.some((x) => sameName(x, role.name))), 'default'), [scripts, role.name])
   const round: React.CSSProperties = { width: 40, height: 40, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

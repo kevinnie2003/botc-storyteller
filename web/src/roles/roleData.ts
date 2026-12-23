@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { fabledCharactersGlobal, fabledRemindersGlobal, travelerCharactersGlobal } from '../game/builtins'
 import type { CatalogRole, RoleCatalog } from '../game/roleCatalog'
 import { roleSet } from '../game/librarySets'
-import type { LibraryEntry } from '../game/scriptLibrary'
+import { dashed, type LibraryEntry } from '../game/scriptLibrary'
 import { fetchCommonRoles, fetchLibrary, fetchRoleCatalog } from '../net/library'
 import { isEnglish } from '../i18n'
 
@@ -64,7 +64,7 @@ export async function loadScripts() {
   fetching = false
 }
 
-const norm = (s: string) => s.normalize('NFKC').toLowerCase()
+const norm = (s: string) => dashed(s.normalize('NFKC').toLowerCase())
 /** 搜名字和能力，名字对上的排前面：一样的、开头的、中间有的 */
 export function searchRoles(roles: CatalogRole[], query: string, team: string, set: string): CatalogRole[] {
   const words = norm(query).split(/\s+/).filter(Boolean)
@@ -77,10 +77,12 @@ export function searchRoles(roles: CatalogRole[], query: string, team: string, s
   return list.map((r) => [r, rank(r)] as const).filter(([, n]) => n < 9).sort((a, b) => a[1] - b[1]).map(([r]) => r)
 }
 
+/** 圆点、短横线写得不一样的也算同一个 */
+export const sameName = (a: string, b: string) => a === b || dashed(a) === dashed(b)
 /** 按名字找，同名的取用得最多的那个（总表已经按用得多少排好） */
 export const findRole = (roles: CatalogRole[], name: string, team?: string) =>
-  roles.find((r) => r.name === name && r.team === team) ?? roles.find((r) => r.name === name)
+  roles.find((r) => sameName(r.name, name) && r.team === team) ?? roles.find((r) => sameName(r.name, name))
 
 /** 和这个角色有关的相克：另一个角色的名字、规则、几份剧本写过，写得多的在前 */
 export const jinxesOf = (jinxes: RoleCatalog['jinxes'], name: string) =>
-  jinxes.flatMap((j) => (j.a === name ? [{ name: j.b, text: j.text, uses: j.uses }] : j.b === name ? [{ name: j.a, text: j.text, uses: j.uses }] : [])).sort((a, b) => b.uses - a.uses)
+  jinxes.flatMap((j) => (sameName(j.a, name) ? [{ name: j.b, text: j.text, uses: j.uses }] : sameName(j.b, name) ? [{ name: j.a, text: j.text, uses: j.uses }] : [])).sort((a, b) => b.uses - a.uses)

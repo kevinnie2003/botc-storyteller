@@ -2,6 +2,7 @@
 // 中转（relay/src/library.ts 的 /library/roles）算好存着，剧本库变了再重算。测试在 roleCatalog.test.ts
 // 网页和中转共用，只能引用不碰界面的文件
 import { roleSet } from './librarySets'
+import { dashed } from './scriptLibrary'
 
 /** 总表里的一个角色 */
 export interface CatalogRole {
@@ -107,7 +108,7 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
   // 一份剧本里同一条相克常写两遍（两种写法都写、两个角色各写一次），只算一份
   let wrote = new Set<string>()
   const addJinx = (a: string, b: string, text: string) => {
-    const k = [a, b].sort().join('\n')
+    const k = [dashed(a), dashed(b)].sort().join('\n')
     if (wrote.has(k)) return
     wrote.add(k)
     const j = jinx.get(k) ?? { a, b, texts: [] }
@@ -129,7 +130,7 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
       names.add(name)
       const raw = str(x.image)
       const image = /^https?:\/\//i.test(raw) ? raw : raw.startsWith('data:image/') ? `@${id}/${i}` : ''
-      const k = `${team}\n${name}`
+      const k = `${team}\n${dashed(name)}`
       const list = byRole.get(k) ?? []
       const fi = firsts.findIndex(([y]) => y === x), oi = others.findIndex(([y]) => y === x)
       list.push({ item: x, image, first: fi >= 0 ? fz[fi] : undefined, other: oi >= 0 ? oz[oi] : undefined })
@@ -147,6 +148,8 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
     }
   }
   const roles: CatalogRole[] = []
+  // 名字只差圆点、短横线的合成一个，用写得最多的那种；相克里的名字跟着换
+  const spelled = new Map<string, string>()
   for (const seen of byRole.values()) {
     const pick = most(seen, (s) => str(s.item.ability).replace(/\s/g, ''))!
     const x = pick.item
@@ -159,7 +162,7 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
     const open = urls.filter((u) => !dead.has(u))
     const image = most(open.filter((u) => !FLAKY_HOSTS.test(u)), (u) => u) || most(open, (u) => u) || seen.find((s) => s.image.startsWith('@'))?.image || most(urls, (u) => u) || ''
     const reminders = strings(x.reminders), remindersGlobal = strings(x.remindersGlobal)
-    const r: CatalogRole = { name: str(x.name), team: str(x.team), ability: str(x.ability), uses: seen.length }
+    const r: CatalogRole = { name: str(most(seen, (s) => str(s.item.name))!.item.name), team: str(x.team), ability: str(x.ability), uses: seen.length }
     if (image) r.image = image
     if (reminders.length) r.reminders = reminders
     if (remindersGlobal.length) r.remindersGlobal = remindersGlobal
@@ -171,6 +174,8 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
     roles.push(r)
   }
   roles.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name, 'zh'))
+  for (const r of roles) if (!spelled.has(dashed(r.name))) spelled.set(dashed(r.name), r.name)
+  const nameOf = (name: string) => spelled.get(dashed(name)) ?? name
   // 一张打得开的图标都没有：别的类型里有同名的角色就用他的
   const opens = (r: CatalogRole) => !!r.image && !dead.has(r.image)
   const byName = new Map<string, string>()
@@ -178,7 +183,7 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
   for (const r of roles) if (!opens(r)) { const same = byName.get(r.name); if (same) r.image = same }
   const jinxes = [...jinx.values()].map((j) => {
     const text = most(j.texts, (s) => s.replace(/\s/g, ''))!
-    return { a: j.a, b: j.b, text, uses: j.texts.length }
+    return { a: nameOf(j.a), b: nameOf(j.b), text, uses: j.texts.length }
   }).sort((a, b) => b.uses - a.uses)
   return { roles, jinxes }
 }

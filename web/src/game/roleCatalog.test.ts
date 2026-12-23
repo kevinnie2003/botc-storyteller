@@ -35,6 +35,16 @@ describe('角色总表', () => {
     expect(roles[0].image).toBe('@k/1')
   })
 
+  it('名字只差圆点、短横线的合成一个，相克也是', () => {
+    const one = (name: string, jinx: string) => [{ id: 'x', name, team: 'demon', ability: '能力' }, { id: 'j', name: jinx, team: 'a jinxed', ability: '规则' }]
+    const { roles, jinxes } = buildRoleCatalog([
+      { id: 'a', items: one('诺·达鲺', '诺·达鲺 & 甲') },
+      { id: 'b', items: one('诺-达鲺', '诺-达鲺 & 甲') },
+      { id: 'c', items: one('诺-达鲺', '甲 & 诺-达鲺') },
+    ])
+    expect(roles.map((r) => [r.name, r.uses])).toEqual([['诺-达鲺', 3]])
+    expect(jinxes).toEqual([{ a: '诺-达鲺', b: '甲', text: '规则', uses: 3 }])
+  })
   it('图标取打得开的里面用得最多的，常失效的图床排在后面', () => {
     const role = (image: string) => [{ id: 'x', name: '僵怖', team: 'demon', ability: '能力', image }]
     const dead = new Set(['https://dead.com/1.png'])

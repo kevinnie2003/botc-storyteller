@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { libraryOrder, scriptSet, setOf, sortLibrary } from './librarySets'
+import { libraryOrder, roleSet, scriptSet, setOf, sortLibrary } from './librarySets'
 import type { LibraryEntry } from './scriptLibrary'
 
 const entry = (name: string, more: Partial<LibraryEntry> = {}): LibraryEntry => ({ id: name, name, author: '', roles: ['洗衣妇', '小恶魔'], counts: [0, 0, 0, 0], demonIcons: [], tags: [], at: 0, ...more })
@@ -14,6 +14,12 @@ describe('用了哪一套角色', () => {
     expect(scriptSet([...base, '钦天监', '巡察'])).toBe('storm')
     // 改过名字的也认
     expect(scriptSet([...base, '侍女▲', '旅店老板（改）', '蛊雕·旧'])).toBe('storm')
+  })
+
+  it('一个角色是哪一套的：写法不一样、作者改过能力的都算原来那一套', () => {
+    expect(['诺-达鲺', '诺·达鲺', '占卜师↧', '寡妇※', '【魔术师】', '炼金术师'].map(roleSet)).toEqual(Array(6).fill('official'))
+    expect(roleSet('西西弗斯*')).toBe(roleSet('西西弗斯'))
+    expect(roleSet('自创甲')).toBe('custom')
   })
 
   it('万象星启要有三个以上，只有一两个多半是别人原创的重名', () => {

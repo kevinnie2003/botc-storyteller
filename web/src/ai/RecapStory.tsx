@@ -18,10 +18,10 @@ export const STORY_WIDTH = 750
 const SIDE = 40
 
 const NIGHT = '#1e191a', DAY = '#efe8e6', PAPER = '#fbf7f6', INK = '#2a1f21', PALE = '#f2e9e6'
-const GOOD_INK = '#1f63b5', EVIL_INK = '#9a1c37'
+const GOOD_INK = '#1f63b5', EVIL_INK = '#741031'
 /** 阵营色：[浅底上的, 黑底上的] */
 const TEAM: Record<string, [string, string]> = {
-  townsfolk: ['#1f63b5', '#7db2ec'], outsider: ['#1d7887', '#7fc0cb'], minion: ['#b8401f', '#f08a6e'], demon: ['#9a1c37', '#ee6f84'], traveler: ['#6a2fa0', '#bb93e6'],
+  townsfolk: ['#1f63b5', '#7db2ec'], outsider: ['#1d7887', '#7fc0cb'], minion: ['#c04a12', '#f5a26e'], demon: ['#741031', '#ee6480'], traveler: ['#6a2fa0', '#bb93e6'],
 }
 const txt = (size: number, weight: number | string, lineHeight: number): React.CSSProperties => ({ ...rounded(size, weight), lineHeight, wordBreak: 'break-word', textWrap: 'pretty' })
 /** 小标题、卡片里的句子结尾不要句号 */

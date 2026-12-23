@@ -11,8 +11,8 @@
   /* 写在卡片、面板上的阵营色（角色名、标签、圈），比上面那套整块填色的亮一点、分得清（2026-12-19） */
   --inkTownsfolk: #1f63b5;
   --inkOutsider: #1d7887;
-  --inkMinion: #b8401f;
-  --inkDemon: #9a1c37;
+  --inkMinion: #c04a12;
+  --inkDemon: #741031;
   --inkTraveler: #6a2fa0;
   --inkFabled: #b0701a;
   --disc: #f4eeec;           /* 角色图标的底 */
@@ -49,8 +49,8 @@
   --ink: #f2e9e6;
   --inkTownsfolk: #62a0e4;
   --inkOutsider: #6db1bd;
-  --inkMinion: #e46c4e;
-  --inkDemon: #dc4b62;
+  --inkMinion: #f0905a;
+  --inkDemon: #e5456b;
   --inkTraveler: #b18ae6;
   --inkFabled: #e3ad62;
   /* 深色底上原来的深红看不清（“离开座位”这类），换亮一点 */

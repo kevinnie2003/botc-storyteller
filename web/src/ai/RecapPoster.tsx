@@ -30,7 +30,7 @@ const posterTeamColor = (team: string) => {
 const GOOD = '#fbf7f6'
 // 2026-12-19 改版：胜方、转折的天数、善良方邪恶方都是浅浅的阵营色底配阵营色字，不再是整块饱和色
 const TOWN_INK = '#1f63b5'
-const DEMON_INK = '#9a1c37'
+const DEMON_INK = '#741031'
 const tint = (ink: string) => `color-mix(in srgb, ${ink} 14%, ${GOOD})`
 const FABLED = '#ffa648'
 const black = (a: number) => `rgba(0,0,0,${a})`

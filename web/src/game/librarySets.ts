@@ -2,6 +2,7 @@
 // 名单：官方角色、华灯初上、山雨欲来照钟楼百科（山雨欲来加上测试过、后来去掉的几个）；万象星启照剧本大全里的角色大全，加上体验剧本里常见的；
 // 奥德赛照太一的定版（2026-10-30，115 个），加上定版前用过、后来换掉的几个；群星没有完整的名单，是从剧本 JSON 里 edition 写着“群星”的角色认的。名单里是角色的数据，不翻译
 import { OFFICIAL_IDS } from './officialIds'
+import { roleKey } from './roleNames'
 import { hasTag, type LibraryEntry } from './scriptLibrary'
 
 const names = (s: string) => new Set(s.split(' '))
@@ -23,8 +24,8 @@ export const isOfficialRole = (name: string) => OFFICIAL.has(plain(name)) || isO
 export const SCRIPT_SETS = ['official', 'lanterns', 'storm', 'stars', 'odyssey', 'cluster', 'partial', 'custom'] as const
 export type ScriptSet = (typeof SCRIPT_SETS)[number]
 
-/** “侍女▲”“刺客★”“旅店老板（改）”“蛊雕·旧”都算原来那个角色 */
-const plain = (name: string) => name.trim().replace(/^[▲★]+|[▲★]+$/g, '').replace(/[（(](?:改|旧|魔改)[）)]$|·旧$/, '') // i18n-ignore
+/** “侍女▲”“刺客★”“占卜师↧”“旅店老板（改）”“蛊雕·旧”都算原来那个角色，别的译名也认（“诺·达鲺”） */
+const plain = (name: string) => roleKey(name.trim().replace(/^[▲★【]+|[▲★】↥↧↑↓※§¶♦◆□⁂*\s]+$/g, '').replace(/[（(](?:改|旧|魔改)[）)]$|·旧$/, '')) // i18n-ignore
 
 /**
  * 用的是哪一套：有五个以上奥德赛角色的是奥德赛（“猎人”“画家”这类名字别人也用，少于五个多半是碰巧重名），三个以上群星角色的是群星；

@@ -129,7 +129,7 @@ const PAPER = '#f4efe6'
 const DARK = '#0d1226'
 const SEAT = '#1d2950'
 const LINE = 'rgba(255,255,255,.86)'
-const TEAM = { town: '#62a0e4', out: '#6db1bd', minion: '#e46c4e', demon: '#dc4b62' }
+const TEAM = { town: '#62a0e4', out: '#6db1bd', minion: '#f0905a', demon: '#e5456b' }
 
 const STAR_AT = [[14, 16, 0.9], [38, 34, 0.6], [62, 12, 0.7], [180, 22, 0.6], [206, 10, 0.9], [226, 40, 0.5], [22, 62, 0.4], [214, 74, 0.45], [96, 8, 0.5], [148, 14, 0.55]]
 const Stars = () => <g fill="#fff">{STAR_AT.map(([x, y, o]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={o > 0.7 ? 1.3 : 0.9} opacity={o} />)}</g>
@@ -167,7 +167,7 @@ function RulesArt() {
       <path d="M120 50C138 40 166 40 186 48V108C166 100 138 100 120 110Z" fill="#e9e1d2" />
       <path d="M120 50V110" stroke="#c9bda8" strokeWidth="1.5" />
       <circle cx="87" cy="74" r="16" fill="#efe4cf" stroke={GOLD} strokeWidth="3" />
-      <path d="M87 63V85M80 68V74C80 78 83 80 87 80C91 80 94 78 94 74V68" stroke="#9a1c37" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M87 63V85M80 68V74C80 78 83 80 87 80C91 80 94 78 94 74V68" stroke="#741031" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       <g stroke="#a99c86" strokeWidth="3" strokeLinecap="round">
         <path d="M134 62H172M134 72H168M134 82H172M134 92H158" />
       </g>

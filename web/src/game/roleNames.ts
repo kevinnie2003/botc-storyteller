@@ -149,6 +149,7 @@ const ALIASES: Record<string, string[]> = {
   炼金术士: ['炼金术师'], // i18n-ignore
   镜像双子: ['邪恶双子'], // i18n-ignore
   交际花: ['流莺'], // i18n-ignore
+  '诺-达鲺': ['诺·达鲺'], // i18n-ignore
 }
 
 /** 这个角色的各种叫法：中文名，加上英文名和别的译名 */

@@ -123,7 +123,9 @@ export function scriptKey(items: unknown[]): string {
   return items.flatMap((x) => (isObj(x) && PLAYER_TEAMS.includes(String(x.team)) ? [`${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}`] : [])).sort().join('\n')
 }
 
-const norm = (s: string) => s.normalize('NFKC').toLowerCase()
+/** 名字中间的圆点、短横线各写各的（“诺·达鲺”“诺-达鲺”），比较名字前换成一样的 */
+export const dashed = (name: string): string => name.replace(/[·•・‧‐–—－]/g, '-')
+const norm = (s: string) => dashed(s.normalize('NFKC').toLowerCase())
 
 /** 搜剧本名、作者、角色名，空格隔开的几个词要都有。剧本名对上的排前面，其次作者，再是角色 */
 export function searchLibrary(list: LibraryEntry[], query: string): LibraryEntry[] {
