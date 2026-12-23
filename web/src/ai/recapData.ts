@@ -22,7 +22,6 @@ export interface RecapPhase { night: boolean; n: number; title: string; text: st
  */
 export interface RecapDuel { day: number; from: number; to: number; attack: string; defense: string; truth: string; speech?: true }
 export interface RecapLiar { seat: number; said: string; caught: string }
-export interface RecapAlmost { if: string; then: string }
 export interface RecapPlayer { seat: number; line: string }
 
 export interface RecapData {
@@ -40,7 +39,6 @@ export interface RecapData {
   phases: RecapPhase[]
   duels: RecapDuel[]
   liars: RecapLiar[]
-  almost: RecapAlmost[]
   players: RecapPlayer[]
   // 旧格式
   turningPoints: RecapTurningPoint[]
@@ -61,7 +59,7 @@ const TEXTS = ['winner', 'headline', 'evil', 'good', 'opening', 'mvpWinPlayer', 
 export function emptyRecap(): RecapData {
   return {
     winner: '', headline: '', evil: '', good: '', mvpWinPlayer: '', mvpWinReason: '', mvpLosePlayer: '', mvpLoseReason: '',
-    opening: '', phases: [], duels: [], liars: [], almost: [], players: [],
+    opening: '', phases: [], duels: [], liars: [], players: [],
     turningPoints: [], keyInfo: [], mvpPlayer: '', mvpReason: '',
   }
 }
@@ -105,7 +103,6 @@ const chats = (v: unknown): RecapChat[] => list(v)
 const story = (o: Obj) => ({
   duels: list(o.duels).map((x) => ({ day: dayOf(x.day), from: seatOf(x.from), to: seatOf(x.to), attack: s(x.attack), defense: s(x.defense), truth: s(x.truth), ...(x.speech === true ? { speech: true as const } : {}) })).filter((x) => x.day && x.from && x.to),
   liars: list(o.liars).map((x) => ({ seat: seatOf(x.seat), said: s(x.said), caught: s(x.caught) })).filter((x) => x.seat && x.said),
-  almost: list(o.almost).map((x) => ({ if: s(x.if), then: s(x.then) })).filter((x) => x.if && x.then),
   players: list(o.players).map((x) => ({ seat: seatOf(x.seat), line: s(x.line) })).filter((x, i, all) => x.seat && x.line && all.findIndex((y) => y.seat === x.seat) === i).sort((a, b) => a.seat - b.seat),
 })
 const inOrder = (p: RecapPhase[]) => p.sort((a, b) => a.n - b.n || Number(b.night) - Number(a.night))

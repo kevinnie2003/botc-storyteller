@@ -254,6 +254,9 @@ export default {
   '{from} 当场被处决': '{from} executed on the spot',
   '{n} 票，被流放': '{n:vote|votes}, exiled',
   '{n} 票，没有死': '{n:vote|votes}, survived',
+  '{n} 票，不是最高票': '{n:vote|votes}, not the most',
+  '{n} 票，平票': '{n:vote|votes}, tied',
+  '没有投票，当场死亡': 'No vote, died at once',
   '{n} 票，差 {more} 票': '{n:vote|votes}, {more} short',
   '流放要 {n} 票': '{n:vote|votes} needed to exile',
   '要 {n} 票': '{n:vote|votes} needed',
@@ -267,7 +270,6 @@ export default {
   '其他提名：': 'Other nominations: ',
   '提名：': 'Nominations: ',
   '谁在骗人': 'Who was lying',
-  '就差一点': 'So close',
   '玩家点评': 'Player notes',
 
   // 复盘时间线（ReviewTimeline.tsx）

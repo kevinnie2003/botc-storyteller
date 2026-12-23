@@ -1,5 +1,5 @@
 // AI 复盘长图（2026-12-21 重新设计，用户定的样子）：按夜晚、白天从上往下讲。夜里是黑底、带钟面的月亮，写玩家当时不知道的事；
-// 白天是浅底、太阳，写桌上怎么说的，下面是私聊、群聊（夜里也有）、一次次提名（两个人的原话、谁投了票）；最后是谁在骗人、就差一点、双方、MVP、玩家点评。
+// 白天是浅底、太阳，写桌上怎么说的，下面是私聊、群聊（夜里也有）、一次次提名（两个人的原话、谁投了票）；最后是谁在骗人、双方、MVP、玩家点评。
 // 票数、谁被处决从整局记录里算（recapVotes.ts），原话对过录音才有（recapData.ts）。颜色全写死成浅色主题的，不跟深色模式。
 // 750 宽：手机上看时字比以前 900 宽的大一圈
 import type { GameSaveData } from '../game/types'
@@ -104,8 +104,11 @@ function voteTitle(v: RecapVote, seats: number): string {
 
 function voteEnd(v: RecapVote): string {
   if (v.virgin) return t('{from} 当场被处决', { from: seatName(v.from) })
+  if (v.instant) return t('没有投票，当场死亡')
   if (v.end === 'executed') return t('{n} 票，被处决', { n: v.votes })
   if (v.end === 'exiled') return t('{n} 票，被流放', { n: v.votes })
+  if (v.lost === 'beaten') return t('{n} 票，不是最高票', { n: v.votes })
+  if (v.lost === 'tie') return t('{n} 票，平票', { n: v.votes })
   if (v.end === 'alive') return t('{n} 票，没有死', { n: v.votes })
   return v.votes <= 0 ? t('没有人投') : t('{n} 票，差 {more} 票', { n: v.votes, more: v.need - v.votes })
 }
@@ -128,7 +131,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
   const evil = (n: number) => !!seats[n - 1]?.evil
   const shown = seats.map((_, i) => i + 1).filter((n) => !vote.dead.includes(n) || vote.voters.includes(n))
   const ghost = vote.voters.some((n) => vote.dead.includes(n))
-  const gone = vote.end === 'executed' || vote.end === 'exiled'
+  const gone = vote.end === 'executed' || vote.end === 'exiled' || !!vote.instant
   const speech = duel.speech && !gone // 只是想说两句，结果真被处决了的，照样写票数
   const notes = [
     vote.exile ? t('流放要 {n} 票', { n: vote.need }) : t('要 {n} 票', { n: vote.need }),
@@ -150,7 +153,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
       </div>
       {duel.attack ? <Bubble table={table} seat={vote.from} words={duel.attack} /> : null}
       {duel.defense ? <Bubble table={table} seat={vote.to} words={duel.defense} right /> : null}
-      {speech || vote.virgin ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {speech || vote.virgin || vote.instant ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
           {shown.map((n) => {
             const on = vote.voters.includes(n), dead = on && vote.dead.includes(n)
@@ -210,7 +213,7 @@ function splitVotes(votes: RecapVote[], duels: RecapDuel[]) {
   for (const vote of votes) {
     const i = left.findIndex((d) => d.from === vote.from && d.to === vote.to)
     if (i >= 0) cards.push({ vote, duel: left.splice(i, 1)[0] })
-    else if (vote.end === 'executed' || vote.end === 'exiled') cards.push({ vote, duel: { day: 0, from: vote.from, to: vote.to, attack: '', defense: '', truth: '' } })
+    else if (vote.end === 'executed' || vote.end === 'exiled' || vote.instant) cards.push({ vote, duel: { day: 0, from: vote.from, to: vote.to, attack: '', defense: '', truth: '' } })
     else rest.push(vote)
   }
   return { cards, rest }
@@ -323,15 +326,6 @@ export function RecapStory({ game, recap, icons, names }: Omit<Table, 'cards'> &
                     {l.caught ? <div style={{ ...txt(20, 700, 1.5), color: EVIL_INK, marginTop: 2 }}>{l.caught}</div> : null}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {recap.almost.length ? (
-          <div><H>{t('就差一点')}</H>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {recap.almost.map((a, i) => (
-                <div key={i} style={txt(21, 700, 1.55)}>{bare(a.if)}{t('，')}<span style={{ color: '#7f6f6d', fontWeight: 600 }}>{a.then}</span></div>
               ))}
             </div>
           </div>

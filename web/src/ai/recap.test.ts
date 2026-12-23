@@ -38,6 +38,22 @@ describe('复盘里的提名从记录里算', () => {
     expect(days[1][0].dead).toEqual([1, 4])
     expect(nightsOf(logs)).toBe(2)
   })
+  it('没投票就当场死的（敲钟人）也画，票够了没死的写明为什么', () => {
+    // 《逆流而下》那局：第2天 8号提名2号，2号当场被处决；第3天 6号有 2 票，过半了，但 3号有 5 票
+    const logs = [
+      log(9), log(10), ...nominate(2, 3, [2], { alive: 6 }), log(4, 8, { playerNumbers: [8, 2], playerCharacters: ['甲', '乙'] }), log(6, 2), log(11),
+      log(10), ...nominate(8, 3, [4, 6, 8, 2, 3], { alive: 4 }), ...nominate(3, 6, [7, 3], { alive: 4 }), log(6, 3), log(11),
+      log(10), ...nominate(1, 4, [1, 4], { alive: 4 }), ...nominate(4, 1, [6, 8], { alive: 4 }), log(11),
+      log(10), ...nominate(1, 4, [1, 4], { alive: 4 }), log(4, 5, { playerNumbers: [5, 6], playerCharacters: ['甲', '乙'] }),
+    ]
+    const days = votesByDay(logs, 4, 8)
+    expect(days.map((d) => d.map((v) => [v.from, v.to, v.end, v.instant ?? v.lost ?? '']))).toEqual([
+      [[2, 3, 'short', ''], [8, 2, 'alive', true]],
+      [[8, 3, 'executed', ''], [3, 6, 'alive', 'beaten']],
+      [[1, 4, 'alive', 'tie'], [4, 1, 'alive', 'tie']],
+      [[1, 4, 'alive', '']],
+    ])
+  })
   it('以前的记录没写投票时活着几个，从结束时往回推', () => {
     const logs = [log(9), log(10), ...nominate(1, 2, [1, 2, 3, 4]), log(6, 2), log(11), log(6, 3), log(10)]
     expect(votesByDay(logs, 5, 7)[0][0]).toMatchObject({ need: 4, end: 'executed' })
@@ -237,6 +253,8 @@ describe('模型返回的复盘', () => {
   it('存了再读一样，以前的复盘 phases 是空的', () => {
     const r = recapFrom(raw, lines)
     expect(normalizeRecap(JSON.parse(JSON.stringify(r)))).toEqual(r)
+    // “就差一点”2026-12-23 删了：以前存下的里有也读不出来，长图上就不画
+    expect(normalizeRecap({ ...r, almost: [{ if: '如果没人被处决', then: '邪恶就赢了' }] })).toEqual(r)
     const old = normalizeRecap({ winner: '邪恶', headline: '旧', turningPoints: [{ when: '第1夜', text: '刀' }], keyInfo: [{ player: '1号', info: 'x', effect: 'y', inferred: true }], mvpWinPlayer: '1号' })!
     expect(old.phases).toEqual([])
     expect(old.turningPoints).toHaveLength(1)
