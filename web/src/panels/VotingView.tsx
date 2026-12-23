@@ -1,7 +1,7 @@
 // 白天的提名、投票、处决记录
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTravelerSeat } from '../game/traveler'
 import { recordVote } from '../game/voteRecord'
 import { dayState, draftCount, draftExtra, noDraft, type DayState, type DayVote } from '../game/voting'
@@ -19,6 +19,7 @@ import './panels.css'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { RecordButton, RecordingBar } from '../online/RecordButton'
+import { setMobileUI } from '../mobile/uiStore'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
@@ -34,9 +35,22 @@ function inkColor(team: string, hideTeamColors: boolean) {
 /** 圆圈底色：阵营色淡淡铺一层，外面一道阵营色的细圈 */
 const tint = (ink: string) => `color-mix(in srgb, ${ink} 16%, var(--paper))`
 
+/** 座位号六个一排、排得紧，十几个人也一屏看得全（2026-12-23 用户要的，以前五个一排，最后几个和死人票被挡在下面） */
+const PER_ROW = 6
 const gridStyle: React.CSSProperties = {
-  display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', columnGap: 10, rowGap: 16,
-  width: '100%', padding: '6px 5px',
+  display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, columnGap: 4, rowGap: 9, width: '100%', padding: '4px 0', alignItems: 'center',
+}
+
+/** 一组座位号，组名写在最左边那一格，不另占一行（名字要短，四个字以内） */
+function SeatGroup({ name, count, children }: { name?: string; count: number; children: React.ReactNode }) {
+  return (
+    <div style={gridStyle}>
+      {name ? (
+        <div style={{ ...rounded(13, 800), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', gridColumn: 1, gridRow: `1 / span ${Math.ceil(count / (PER_ROW - 1))}`, textAlign: 'center', textWrap: 'balance' }}>{name}</div>
+      ) : null}
+      {children}
+    </div>
+  )
 }
 
 /** 一个座位号的圆点：阵营色的字、浅底、细圈；选中的放大，没选的淡一点。
@@ -74,10 +88,35 @@ function SeatDot({ label, ink, scale = 1, opacity = 1, pulse, onTap }: {
   )
 }
 
+/**
+ * 手机上投票时，面板至少要多高才看得到所有人：标题栏 52，面板里固定的几块（分段按钮、录音条、底下的按钮），加上座位号这一段。
+ * 量好交给 mobile/MobileTown.tsx 的 PhaseSheet 拉高，投完票归零
+ */
+function useSheetNeed(on: boolean) {
+  const seats = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = seats.current
+    const box = el?.closest<HTMLElement>('[data-vote-scroll]')
+    if (!on || !el || !box?.parentElement) return
+    const measure = () => {
+      let fixed = 52
+      for (const x of box.parentElement!.children) if (x !== box) fixed += (x as HTMLElement).offsetHeight
+      setMobileUI({ sheetNeed: Math.ceil(fixed + el.offsetHeight + 6) })
+    }
+    measure()
+    // 录音条出来、收起，字体换大小，都会让这两块变高变矮
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    watch.observe(box)
+    return () => { watch.disconnect(); setMobileUI({ sheetNeed: 0 }) }
+  }, [on])
+  return seats
+}
+
 /** 能上下滑的一列，内容横向居中 */
 function Scroll({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', ...style }}>
+    <div data-vote-scroll className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', ...style }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>{children}</div>
     </div>
   )
@@ -115,7 +154,7 @@ function verdict(n: number, need: number, exile: boolean, d: DayState): string {
 }
 
 const title: React.CSSProperties = { ...rounded(22, 900), paddingTop: 8, textAlign: 'center', textWrap: 'balance' }
-const hint: React.CSSProperties = { ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', textAlign: 'center' }
+const hint: React.CSSProperties = { ...rounded(13.5, 700), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', textAlign: 'center' }
 const groupTitle: React.CSSProperties = { ...rounded(14, 800), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', alignSelf: 'flex-start', padding: '4px 10px 0' }
 
 /** 投票记录里的票：座位号、说书人票“说”，加票、减票合成一个“+3”“−1” */
@@ -182,6 +221,7 @@ export function VotingView() {
   const ended = useGame((s) => !!s.gameWinner)
   // 加减票平时收着，大多数局用不到；这次投票已经加减过就展开
   const [extraOpen, setExtraOpen] = useState(false)
+  const seatsBox = useSheetNeed(!ended && votingPhase !== 2 && draft.from >= 0 && draft.to >= 0)
   // 被提名的是旅行者（牌是旅行者，或者挂着“是某某（旅行者）”标记的）就是流放
   const exile = useGame((s) => s.voteDraft.to >= 0 && s.voteDraft.to < s.playerCount && isTravelerSeat(s, s.voteDraft.to))
 
@@ -204,8 +244,8 @@ export function VotingView() {
 
   // ——— 提名：第一步点提名者，第二步点被提名者，点了就到下一步 ———
   const second = draft.from >= 0
-  const nominationGrid = (indices: number[]) => (
-    <div style={gridStyle}>
+  const nominationGrid = (indices: number[], name?: string) => (
+    <SeatGroup name={name} count={indices.length}>
       {indices.map((index) => {
         const tap = () => (second ? startVote(index) : pickNominee(index))
         if (index === STORYTELLER) return <SeatDot key={index} label={t('说')} onTap={tap} />
@@ -217,7 +257,7 @@ export function VotingView() {
           <SeatDot key={index} label={`${index + 1}`} ink={ink} opacity={playersIsAlive[index] ? 1 : 0.5} pulse={!!care} onTap={tap} />
         )
       })}
-    </div>
+    </SeatGroup>
   )
 
   // ——— 投票 ———
@@ -328,23 +368,23 @@ export function VotingView() {
     const order = draft.to < playerCount ? seats.map((k) => (draft.to + 1 + k) % playerCount) : seats
     const groups: [string, number[]][] = exile ? [['', order]] : [
       ['', order.filter((i) => playersIsAlive[i])],
-      [t('死了，还有一票'), order.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i])],
-      [t('死了，票用掉了'), order.filter((i) => !playersIsAlive[i] && !playersHasDeathVote[i])],
+      [t('有死人票'), order.filter((i) => !playersIsAlive[i] && playersHasDeathVote[i])],
+      [t('票已用'), order.filter((i) => !playersIsAlive[i] && !playersHasDeathVote[i])],
     ]
     body = (
       <>
         <Scroll>
-          <div style={title}>{voteTitle(draft.from, draft.to, exile)}</div>
-          {draft.to < playerCount ? (
-            // 投票从被提名者顺时针的下一位开始
-            <div style={hint}>{t('从 {n}号 开始，点举手的人', { n: (draft.to + 1) % playerCount + 1 })}</div>
-          ) : null}
-          {groups.map(([name, list]) => (list.length ? (
-            <div key={name} style={{ display: 'contents' }}>
-              {name ? <div style={groupTitle}>{name}</div> : null}
-              <div style={gridStyle}>{list.map(voteSeat)}</div>
+          <div ref={seatsBox} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+            {/* 标题和提示放得下就在同一行 */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'center', columnGap: 10, padding: '4px 6px 2px' }}>
+              <div style={{ ...title, ...rounded(19, 900), paddingTop: 0 }}>{voteTitle(draft.from, draft.to, exile)}</div>
+              {draft.to < playerCount ? (
+                // 投票从被提名者顺时针的下一位开始
+                <div style={hint}>{t('从 {n}号 开始，点举手的人', { n: (draft.to + 1) % playerCount + 1 })}</div>
+              ) : null}
             </div>
-          ) : null))}
+            {groups.map(([name, list]) => (list.length ? <SeatGroup key={name} name={name} count={list.length}>{list.map(voteSeat)}</SeatGroup> : null))}
+          </div>
           {exile ? null : !extraOpen && !draft.votes.includes(STORYTELLER) && !extra.plus && !extra.minus ? (
             <button
               onClick={(e) => {
@@ -383,10 +423,7 @@ export function VotingView() {
           <div style={title}>{second ? t('{who} 提名谁？', { who: seatName(draft.from) }) : t('谁提名？')}</div>
           {nominationGrid([...seats.filter((i) => !done.includes(i)), STORYTELLER])}
           {used.length ? (
-            <>
-              <div style={groupTitle}>{second ? t('今天被提名过') : t('今天提名过')}</div>
-              {nominationGrid(used)}
-            </>
+            nominationGrid(used, second ? t('被提名过') : t('提名过了'))
           ) : null}
           <div style={{ height: 8, flexShrink: 0 }} />
         </Scroll>

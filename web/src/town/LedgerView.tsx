@@ -26,6 +26,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
   return (
     <div
       data-tour={first ? 'card' : undefined}
+      data-seat={index}
       style={{
         display: 'flex', alignItems: 'stretch', minHeight: 54, borderRadius: 13, overflow: 'hidden',
         background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : 'var(--paper)',

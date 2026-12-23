@@ -63,7 +63,7 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
     background: 'var(--mainbg)', color: 'var(--ink)',
   }
   const label = (part: 'players' | 'roles', text: string) => (
-    <div ref={part === 'players' ? playersRef : rolesRef} style={{ ...rounded(16, 900), marginTop: 4, color: nudged === part && missing === part ? 'var(--minion)' : undefined }}>{text}</div>
+    <div ref={part === 'players' ? playersRef : rolesRef} style={{ ...rounded(16, 900), marginTop: 4, color: nudged === part && missing === part ? 'var(--warningRed)' : undefined }}>{text}</div>
   )
   // 人和角色都不选：只打字回答（以前的“要他发动”）
   if (isTextChoose(m)) {

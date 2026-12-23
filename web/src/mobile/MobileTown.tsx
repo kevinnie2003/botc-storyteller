@@ -7,6 +7,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { SetupButtons } from '../town/SetupButtons'
 import { PlayersView } from '../town/PlayersView'
+import { useFollowAwake } from '../town/followAwake'
 import { TimerView } from '../town/TimerView'
 import { UndoToast } from '../town/UndoToast'
 import { useUndo } from '../game/undo'
@@ -68,6 +69,12 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const drag = useRef<{ y: number; h: number; moved: boolean } | null>(null)
   const [dragHeight, setDragHeight] = useState<number | null>(null)
   const [share, setShare] = useState(savedSheetShare)
+  // 投票时人多放不下，自动拉高到所有人都看得到（panels/VotingView.tsx 量的），记完票回到原来的高度；
+  // 这次投票里自己拖过就照拖的，不再拉
+  const need = useMobileUI((s) => s.sheetNeed)
+  const [dragged, setDragged] = useState(false)
+  if (dragged && !need) setDragged(false)
+  const height = need && !dragged ? `min(${SHEET_MAX * 100}%, max(${share * 100}%, ${need}px))` : `${share * 100}%`
   const room = () => sheet.current?.parentElement?.getBoundingClientRect().height ?? 600
   const onPointerDown = (e: React.PointerEvent) => {
     if (!sheet.current || (e.pointerType === 'mouse' && e.button !== 0)) return
@@ -92,6 +99,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
     else {
       const v = Math.max(h / room(), SHEET_MIN)
       setShare(v)
+      setDragged(!!need)
       try { localStorage.setItem('MobileSheetHeight', String(Math.round(v * 1000) / 1000)) } catch { /* 存不了就只管这一次 */ }
       setExpanded(true)
     }
@@ -105,7 +113,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
       style={{
         flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)',
         borderRadius: '22px 22px 0 0', marginTop: -6,
-        height: dragHeight ?? (expanded ? `${share * 100}%` : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
+        height: dragHeight ?? (expanded ? height : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
         boxShadow: '0 -8px 24px rgba(0,0,0,0.14)', position: 'relative', zIndex: 2,
       }}
     >
@@ -184,6 +192,8 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
   const info = useMobileUI((s) => s.info)
   const setExpanded = (v: boolean) => setMobileUI({ sheetExpanded: v })
   const setInfo = (v: boolean) => setMobileUI({ info: v })
+  const seats = useRef<HTMLDivElement>(null)
+  useFollowAwake(seats, demo)
   // 进小镇时：开局后流程面板拉起来，信息页关着
   useEffect(() => { setMobileUI({ sheetExpanded: useGame.getState().gameState !== 0, info: false }) }, [])
 
@@ -232,6 +242,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
 
       {/* 卡片 */}
       <div
+        ref={seats}
         className="scroll-hidden"
         style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '4px 10px 16px' }}
       >

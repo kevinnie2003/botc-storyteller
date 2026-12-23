@@ -1,5 +1,6 @@
 // 大屏（iPad、电脑）的小镇（2026-12-19 改版）：顶上一条和手机一样的顶栏（退出、剧本和第几天、昼夜、存活、计时，右边是常用的几个按钮），
 // 左边是座位，右边一栏是局势、恶魔伪装、传奇角色、相克提示和这一阶段的面板（配版调整、夜晚顺序、提名投票）
+import { useRef } from 'react'
 import { setGame, useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { useNav } from '../nav'
@@ -7,6 +8,7 @@ import { askGoDay, askGoNight } from './phaseSwitch'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { PlayersView } from './PlayersView'
+import { useFollowAwake } from './followAwake'
 import { SetupButtons } from './SetupButtons'
 import { TimerView } from './TimerView'
 import { TableInfo } from './TableInfo'
@@ -131,12 +133,14 @@ export function BigTown({ onExit, safeTop, safeBottom }: { onExit: () => void; s
   const gameState = useGame((s) => s.gameState)
   const cardsPerRow = useSettings((s) => s.cardsPerRow)
   const demo = useNav((s) => s.demo)
+  const seats = useRef<HTMLDivElement>(null)
+  useFollowAwake(seats, demo)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: `${safeTop}px 12px ${safeBottom}px` }}>
       <TopBar onExit={onExit} />
       <OfflineBar />
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 12 }}>
-        <div className="scroll-hidden" style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 12 }}>
+        <div ref={seats} className="scroll-hidden" style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {/* 新手教程的演示小镇固定用每行 3 张的卡片，方便圈出卡片 */}
             <PlayersView numCols={demo ? 3 : cardsPerRow} forceGrid={demo} />

@@ -719,7 +719,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
           const sub = [taken ? room?.seats[i]?.name : '', other ? t('真实：{name}', { name: c.name }) : ''].filter(Boolean).join(' · ')
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: taken ? 1 : 0.45 }}>
-              <span style={{ ...rounded(17, 900), width: 34, flexShrink: 0 }}>{t('{n}号', { n: i + 1 })}</span>
+              <span style={{ ...rounded(17, 900), width: 40, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('{n}号', { n: i + 1 })}</span>
               {r.imageURL ? <CachedImage url={r.imageURL} size={34} disc /> : <span style={{ width: 34, flexShrink: 0 }} />}
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, lineHeight: 1.2 }}>
                 <button

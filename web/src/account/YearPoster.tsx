@@ -231,7 +231,7 @@ function YearBadge({ a }: { a: Achievement }) {
 
 function RoleIcon({ r, src }: { r: NonNullable<YearReview['topRole']>; src: string | null }) {
   if (src) return <img src={src} alt="" style={{ width: 132, height: 132, objectFit: 'contain', display: 'block', flexShrink: 0 }} />
-  const color = r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)'
+  const color = r.team ? teamColor(r.team) : r.evil ? 'var(--demon)' : 'var(--townsfolk)'
   return (
     <span style={{ width: 116, height: 116, margin: 8, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: LIGHT, ...rounded(52, 900) }}>
       {[...r.role][0] ?? '?'}

@@ -163,32 +163,35 @@ export function PlayersList() {
           </div>
         ) : null}
       </div>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* 一人一矮行、不加框，十二三个人一屏看得全（2026-12-23 用户要的，以前一人一个粗框，只看得到九个） */}
+      <div className="scroll-hidden" style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 16 }}>
         {seats.map((s, i) => {
           const dead = room?.alive?.[i] === false
           const vote = room?.deadVote?.[i] !== false
           const cause = deathCauseText(room?.deaths?.find((d) => d.seat === i))
           return (
             <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', borderRadius: 14,
-              border: i === mySeat ? '3px solid var(--ink)' : '2px solid color-mix(in srgb, var(--ink) 35%, transparent)', opacity: dead ? 0.6 : 1,
+              display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px',
+              borderTop: i ? '1px solid var(--line)' : undefined,
             }}>
               {/* 没人坐的座位（没人用手机）：号码空心虚线圈，名字处淡淡写“空座位”，和真的昵称分开 */}
               <span style={{
-                width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-                ...(s.taken ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: '2.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
-                ...rounded(19, 900),
+                width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+                // 自己的号码是黑底，一眼找得到；死了的变淡、号码划掉
+                opacity: dead ? 0.5 : 1, textDecoration: dead ? 'line-through' : undefined,
+                ...(s.taken ? i === mySeat ? { background: 'var(--ink)', color: 'var(--paper)' } : { background: 'var(--panel2)', color: 'var(--ink)' } : { border: '1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent)', color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }),
+                ...rounded(16, 900),
               }}>{i + 1}</span>
               {/* 登录了、挑了头像的人，名字前面放他的头像 */}
-              {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={30} /> : null}
+              {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={28} /> : null}
               {s.taken ? (
-                <span style={{ ...rounded(18, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ ...rounded(16.5, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: dead ? 'color-mix(in srgb, var(--ink) 50%, transparent)' : undefined }}>
                   {s.name || t('（没填昵称）')}{i === mySeat ? t('（我）') : ''}
                 </span>
               ) : (
                 <span style={{ ...rounded(15, 600), flex: 1, minWidth: 0, color: 'color-mix(in srgb, var(--ink) 50%, transparent)', whiteSpace: 'nowrap' }}>{t('空座位')}</span>
               )}
-              {dead ? <span style={{ ...rounded(14, 800), flexShrink: 0 }}>{vote ? t('{cause} · 有死人票', { cause }) : t('{cause} · 票已用', { cause })}</span> : null}
+              {dead ? <span style={{ ...rounded(13.5, 700), flexShrink: 0, color: 'var(--muted)' }}>{vote ? t('{cause} · 有死人票', { cause }) : t('{cause} · 票已用', { cause })}</span> : null}
             </div>
           )
         })}

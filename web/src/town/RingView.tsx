@@ -286,7 +286,7 @@ export function RingView() {
             )
           })}
           {positions.map((p, i) => (
-            <div key={i} style={{ position: 'absolute', left: p.x, top: p.y - size / 2 - 5, transform: 'translateX(-50%)', zIndex: 2 }}>
+            <div key={i} data-seat={i} style={{ position: 'absolute', left: p.x, top: p.y - size / 2 - 5, transform: 'translateX(-50%)', zIndex: 2 }}>
               <RingSeat index={i} size={size} selected={selected === i} onSelect={() => setSelected(selected === i ? null : i)} />
             </div>
           ))}

@@ -20,14 +20,14 @@
   --evilTextBg: #f6f1e2;
   --townsfolk: #0e7fcf;
   --outsider: #3988a0;
-  --minion: #8f1701;
-  --demon: #2b0303;
+  --minion: #c04a12;         /* 爪牙橙、恶魔酒红：和上面写字用的一样（2026-12-23，以前这两个漏改，结算、战绩里还是分不清的两种暗红） */
+  --demon: #741031;
   --traveler: #670eab;
   --fabled: #ffa648;
   --warningRed: #94100c;
   --neutralTeam: rgb(77, 77, 82);
-  --minionInk: #8f1701;
-  --demonInk: #2b0303;
+  --minionInk: var(--inkMinion);
+  --demonInk: var(--inkDemon);
   --dot: #000000;
   --alertbg: rgba(248, 247, 244, 0.93);   /* 系统弹窗的毛玻璃 */
   --sheetdim: rgba(0, 0, 0, 0.2);          /* 弹窗背后压暗：深色模式下 iOS 压得更暗（模拟器量的） */
@@ -56,10 +56,8 @@
   /* 深色底上原来的深红看不清（“离开座位”这类），换亮一点 */
   --warningRed: #e8574d;
   --disc: #f2e9e4;
-  --minion: #b02c0a;
-  --demon: #540a1a;
-  --minionInk: rgb(245, 128, 77);
-  --demonInk: rgb(230, 92, 122);
+  --minion: #b8501c;
+  --demon: #8c1f42;
   --dot: rgb(110, 104, 95);
   --alertbg: rgba(44, 44, 46, 0.93);
   --sheetdim: rgba(0, 0, 0, 0.48);

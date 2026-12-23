@@ -106,7 +106,7 @@ export function OffTableNote() {
   return (
     <div style={{
       ...rounded(13, 800), lineHeight: 1.4, textAlign: 'center', padding: '7px 12px', borderRadius: 12, flexShrink: 0,
-      border: '2px dashed var(--minionInk)', color: 'var(--minionInk)',
+      border: '2px dashed var(--warningRed)', color: 'var(--warningRed)',
     }}>
       {t('请勿截图，也不要把屏幕或聊天记录展示给其他玩家，这属于场外信息。')}
     </div>

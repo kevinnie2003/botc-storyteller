@@ -72,8 +72,8 @@ function writeTurn(code: string, turn: number) {
 
 const TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler'] as const
 const teamName: Record<string, string> = { townsfolk: t('镇民'), outsider: t('外来者'), minion: t('爪牙'), demon: t('恶魔'), traveler: t('旅行者') }
-// 像邪恶用爪牙的红：恶魔的深红做圈太暗，和黑色分不清
-const sideColor: Record<Side, string> = { good: 'var(--townsfolk)', evil: 'var(--minion)', unsure: 'var(--ink)' }
+// 像邪恶用恶魔的酒红（写字用的那个，深色下会变亮）：橙色是爪牙，不能拿来当邪恶
+const sideColor: Record<Side, string> = { good: 'var(--townsfolk)', evil: 'var(--inkDemon)', unsure: 'var(--ink)' }
 const sideName: Record<Side, string> = { good: t('像善良'), evil: t('像邪恶'), unsure: t('看不出') }
 
 export function SeatNotes() {

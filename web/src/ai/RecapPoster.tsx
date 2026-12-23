@@ -20,8 +20,8 @@ const posterTeamColor = (team: string) => {
   switch (team) {
     case 'townsfolk': return '#0e7fcf'
     case 'outsider': return '#3988a0'
-    case 'minion': return '#8f1701'
-    case 'demon': return '#2b0303'
+    case 'minion': return '#c04a12'
+    case 'demon': return '#741031'
     case 'traveler': return '#670eab'
     default: return '#ffa648'
   }

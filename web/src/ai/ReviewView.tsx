@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
 import { archiveLoad, loadLastGame, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
-import { teamColor } from '../game/teams'
+import { teamInk } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
 import { useGame } from '../game/store'
 import { Sheet } from '../ui/Sheet'
@@ -387,7 +387,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
                       <CachedImage url={c.imageURL} size={38} style={{ opacity: isAlive ? 1 : 0.4 }} />
                       <div style={rounded(13, 900)}>{i + 1}</div>
                       <div style={{
-                        ...rounded(12, 600), color: teamColor(c.team), maxWidth: '100%',
+                        ...rounded(12, 600), color: teamInk(c.team), maxWidth: '100%',
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                       }}>{c.name}</div>
                       {!isAlive ? (

@@ -5,6 +5,6 @@ export const lightVars = {
   '--accent': '#2a1f21', '--accentInk': '#fbf7f6', '--ink': '#2a1f21', '--disc': '#f4eeec',
   '--inkTownsfolk': '#1f63b5', '--inkOutsider': '#1d7887', '--inkMinion': '#c04a12', '--inkDemon': '#741031', '--inkTraveler': '#6a2fa0', '--inkFabled': '#b0701a',
   '--goodTextBg': '#f6f1e2', '--evilTextBg': '#f6f1e2',
-  '--townsfolk': '#0e7fcf', '--outsider': '#3988a0', '--minion': '#8f1701', '--demon': '#2b0303', '--traveler': '#670eab',
-  '--fabled': '#ffa648', '--warningRed': '#94100c', '--minionInk': '#8f1701', '--demonInk': '#2b0303', colorScheme: 'light',
+  '--townsfolk': '#0e7fcf', '--outsider': '#3988a0', '--minion': '#c04a12', '--demon': '#741031', '--traveler': '#670eab',
+  '--fabled': '#ffa648', '--warningRed': '#94100c', '--minionInk': '#c04a12', '--demonInk': '#741031', colorScheme: 'light',
 } as React.CSSProperties

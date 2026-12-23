@@ -82,7 +82,7 @@ export function PlayersView({ numCols: columns, forceGrid = false }: { numCols: 
       display: 'grid', gridTemplateColumns: `repeat(${compact ? 2 : columns}, minmax(0, 1fr))`,
       alignItems: compact ? 'start' : 'stretch', gap: compact ? 8 : 10,
     }}>
-      {Array.from({ length: count }, (_, i) => <div key={i} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={i} /></div>)}
+      {Array.from({ length: count }, (_, i) => <div key={i} data-seat={i} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={i} /></div>)}
     </div>
   )
   return (

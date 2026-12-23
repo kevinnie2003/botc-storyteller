@@ -256,7 +256,7 @@ function Sides({ s }: { s: PlayStats }) {
   return (
     <div style={card}>
       {side(t('善良'), s.good, 'var(--townsfolk)')}
-      {side(t('邪恶'), s.evil, 'var(--minion)')}
+      {side(t('邪恶'), s.evil, 'var(--demonInk)')}
       {teams.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {teams.map((k) => (
@@ -273,7 +273,7 @@ function Sides({ s }: { s: PlayStats }) {
 /** 角色图标：没记图标的（以前的战绩）用名字第一个字 */
 function RoleIcon({ role, size }: { role: Pick<RoleTally, 'role' | 'icon' | 'team' | 'evil'>; size: number }) {
   if (role.icon) return <CachedImage url={role.icon} size={size} style={{ flexShrink: 0 }} />
-  const ink = colorInk(role.team ? teamColor(role.team) : role.evil ? 'var(--minion)' : 'var(--townsfolk)')
+  const ink = colorInk(role.team ? teamColor(role.team) : role.evil ? 'var(--demon)' : 'var(--townsfolk)')
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -734,7 +734,7 @@ function Perf({ s }: { s: PlayStats }) {
   const deaths = [
     { key: 'alive', name: t('活到最后'), n: P.death.alive, color: 'var(--townsfolk)' },
     { key: 'night', name: t('夜里死'), n: P.death.night, color: 'var(--traveler)' },
-    { key: 'executed', name: t('被处决'), n: P.death.executed, color: 'var(--minion)' },
+    { key: 'executed', name: t('被处决'), n: P.death.executed, color: 'var(--demonInk)' },
     { key: 'day', name: t('白天其他死因'), n: P.death.day, color: 'var(--outsider)' },
   ].filter((d) => d.n > 0)
   return (
@@ -839,11 +839,11 @@ function Hosted({ h }: { h: HostedStats }) {
             <div style={{ display: 'flex', ...rounded(14, 900) }}>
               <span style={{ color: 'var(--townsfolk)' }}>{t('善良胜 {n}', { n: h.goodWins })}</span>
               <span style={{ flex: 1 }} />
-              <span style={{ color: 'var(--minionInk)' }}>{t('邪恶胜 {n}', { n: h.evilWins })}</span>
+              <span style={{ color: 'var(--demonInk)' }}>{t('邪恶胜 {n}', { n: h.evilWins })}</span>
             </div>
             <div style={{ display: 'flex', height: 12, borderRadius: 12, overflow: 'hidden', gap: 2 }}>
               {h.goodWins ? <div style={{ flex: h.goodWins, background: 'var(--townsfolk)' }} /> : null}
-              {h.evilWins ? <div style={{ flex: h.evilWins, background: 'var(--minion)' }} /> : null}
+              {h.evilWins ? <div style={{ flex: h.evilWins, background: 'var(--demonInk)' }} /> : null}
             </div>
           </div>
         ) : null}

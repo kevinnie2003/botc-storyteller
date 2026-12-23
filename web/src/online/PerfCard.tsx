@@ -231,7 +231,7 @@ function Diamond({ color, size = 9 }: { color: string; size?: number }) {
 /** 这件事之后是哪边：转阵营、换成另一边的角色 */
 const sideAfter = (e: SeatEvent, side: 'good' | 'evil') => (e.k === 'turned' ? e.side : e.k === 'role' && e.side ? e.side : side)
 
-const sideColor = (side: 'good' | 'evil') => (side === 'evil' ? 'var(--minionInk)' : 'var(--townsfolk)')
+const sideColor = (side: 'good' | 'evil') => (side === 'evil' ? 'var(--demonInk)' : 'var(--townsfolk)')
 
 /** 一段生命线：活着是阵营色的粗线，死了是淡虚线 */
 function Track({ alive, side, from, to }: { alive: boolean; side: 'good' | 'evil'; from: string; to: string }) {

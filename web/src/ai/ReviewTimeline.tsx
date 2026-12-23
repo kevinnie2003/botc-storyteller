@@ -2,7 +2,7 @@
 // 说书人的复盘页（手机布局）和三叉戟联机玩家结束游戏后看到的是同一个
 import type { GameLogEntry, GameSaveData } from '../game/types'
 import { deathKinds, isExile, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
-import { teamColor } from '../game/teams'
+import { teamInk } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { CachedImage } from '../ui/CachedImage'
@@ -117,7 +117,7 @@ export function ReviewTimeline({ game, names }: { game: GameSaveData; names?: st
                 <CachedImage url={c.imageURL} size={34} style={{ opacity: isAlive ? 1 : 0.4 }} />
                 <div style={rounded(13, 900)}>{i + 1}</div>
                 <div style={{
-                  ...rounded(13, 600), color: teamColor(c.team), maxWidth: '100%',
+                  ...rounded(13, 600), color: teamInk(c.team), maxWidth: '100%',
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 }}>{c.name}</div>
                 {names?.[i] ? (

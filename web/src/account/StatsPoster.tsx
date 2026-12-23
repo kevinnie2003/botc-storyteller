@@ -64,7 +64,7 @@ function Ring({ s, size = 180 }: { s: PlayStats; size?: number }) {
 function RoleIcon({ r, icons }: { r: RoleTally; icons: Record<string, string | null> }) {
   const src = r.icon ? icons[r.icon] : null
   if (src) return <img src={src} alt="" style={{ width: 92, height: 92, objectFit: 'contain', display: 'block' }} />
-  const color = inkOf(r.team ? teamColor(r.team) : r.evil ? 'var(--minion)' : 'var(--townsfolk)')
+  const color = inkOf(r.team ? teamColor(r.team) : r.evil ? 'var(--demon)' : 'var(--townsfolk)')
   return (
     <span style={{ width: 80, height: 80, margin: 6, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `color-mix(in srgb, ${color} 15%, #fbf7f6)`, color, ...rounded(36, 900) }}>
       {[...r.role][0] ?? '?'}
@@ -176,7 +176,7 @@ export function StatsPoster({ user, s, badges, icons }: { user: AccountUser; s: 
       <div style={{ display: 'flex', gap: 22, alignItems: 'stretch' }}>
         <div style={{ ...card, flex: 1, justifyContent: 'center', gap: 22 }}>
           {side(t('善良'), s.good, 'var(--townsfolk)')}
-          {side(t('邪恶'), s.evil, 'var(--minion)')}
+          {side(t('邪恶'), s.evil, 'var(--demon)')}
         </div>
         {peer.games || aiMvps ? (
           <div style={{ ...card, flex: 1, background: '#2a1f21', color: '#fbf7f6', justifyContent: 'center', gap: 10 }}>
