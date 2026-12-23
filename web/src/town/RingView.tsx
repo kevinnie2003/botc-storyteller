@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, requestToggleAlive } from '../game/actions'
+import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
 import { townPhase } from '../game/phase'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -12,7 +12,7 @@ import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
 import { ringShape, wideRingHeight } from './ringLayout'
-import { PlusButton, ReminderChip, showAbility } from './PlayerCard'
+import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
 import { t } from '../i18n'
@@ -47,12 +47,12 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
         >
           <CachedImage url={character.imageURL} size={Math.round(size * 0.8)} grayscale={hide || !alive} />
         </div>
-        {/* 号码：点一下切死活 */}
+        {/* 号码：点一下看能力、改死活 */}
         <button
-          onClick={() => requestToggleAlive(index)}
+          onClick={() => showSeat(index, nickname)}
           data-tour={first ? 'card.number' : undefined}
           style={{
-            ...rounded(12, 900), position: 'absolute', left: -6, top: -5, width: 22, height: 22, borderRadius: '50%',
+            ...rounded(14, 900), position: 'absolute', left: -12, top: -5, width: 28, height: 28, borderRadius: '50%',
             background: awake ? 'var(--accent)' : 'var(--mainbg)', color: awake ? 'var(--accentInk)' : 'var(--ink)',
             boxShadow: awake ? undefined : 'inset 0 0 0 1.5px var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             textDecoration: alive ? undefined : 'line-through',
@@ -136,7 +136,7 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
   )
 }
 
-/** 圈中间：没选座位时写第几夜、几人存活；选了就是这个座位的标签和能力 */
+/** 圈中间：没选座位时写第几夜、几人存活；选了就是这个座位的标签、能力和“死亡 / 复活” */
 function Middle({ seat, width, onClose }: { seat: number | null; width: number; onClose: () => void }) {
   const gameState = useGame((s) => s.gameState)
   const phase = useGame(townPhase)
@@ -145,6 +145,8 @@ function Middle({ seat, width, onClose }: { seat: number | null; width: number; 
   const count = useGame((s) => s.playersAssignedCharacters.length)
   const character = useGame((s) => (seat === null ? undefined : s.playersAssignedCharacters[seat]))
   const reminders = useGame((s) => (seat === null ? undefined : s.playersStates[seat])) ?? []
+  // 配版时没有死活可改
+  const alive = useGame((s) => (seat === null || s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
   const nickname = useSeatNickname(seat ?? -1)
   const fontScale = useSettings((s) => s.cardFontScale)
   const hide = useSettings((s) => s.hideTeamColors)
@@ -156,7 +158,7 @@ function Middle({ seat, width, onClose }: { seat: number | null; width: number; 
         display: 'flex', flexDirection: 'column', gap: 8, animation: 'st-fade .15s ease-out',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button onClick={() => showAbility(seat, nickname, character.name, character.ability)} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: ink }}>
+          <button onClick={() => showSeat(seat, nickname)} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: ink }}>
             <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}</div>
             {nickname ? <div style={{ ...rounded(11, 600), color: 'var(--muted)' }}>{nickname}</div> : null}
           </button>
@@ -164,13 +166,20 @@ function Middle({ seat, width, onClose }: { seat: number | null; width: number; 
             <SFIcon name="xmark" size={14} weight="bold" />
           </button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+        {/* 标签太多放不下时这一块自己滑动，底下的按钮一直露着 */}
+        <div className="scroll-hidden" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 32, overflowY: 'auto' }}>
           {reminders.map((r, i) => <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={seat} reminderIndex={i} reminder={r} fontScale={fontScale} compact />)}
           <PlusButton index={seat} />
         </div>
         {character.ability ? (
-          <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto' }}>{character.ability}</div>
+          <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto', flexShrink: 0 }}>{character.ability}</div>
         ) : null}
+        {/* 和点号码弹的窗口里那个一样（2026-12-23 用户要的：圆桌点角色名以前只看得到能力） */}
+        {alive === undefined ? null : (
+          <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), minHeight: 40, flexShrink: 0, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
+            {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
+          </button>
+        )}
       </div>
     )
   }

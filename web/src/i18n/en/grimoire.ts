@@ -3,9 +3,10 @@ export default {
   // 撤销、确认死亡
   "{n}号已复活": '#{n} revived',
   "{n}号已死亡": '#{n} died',
+  "{n}号死亡": 'Kill #{n}',
+  "{n}号复活": 'Revive #{n}',
   '{who} 已死亡': '{who} died',
   "让 {n}号死亡吗？": 'Mark #{n} as dead?',
-  "让 {n}号复活吗？": 'Revive #{n}?',
   "已移除 {n}号 的标记“{effect}”": 'Removed "{effect}" from #{n}',
   "已移除全局标记“{effect}”": 'Removed global reminder "{effect}"',
   '已倒置“{effect}”': 'Flipped "{effect}"',

@@ -123,6 +123,21 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
     >
       <div style={{ position: 'absolute', left: 12, right: 12, top: 0, height: 3, borderRadius: '0 0 3px 3px', background: ink, opacity: dead ? 0.4 : 1 }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: token }}>
+        {/* 号码是最左边的一个大按钮（弹出能力和“死亡 / 复活”），点得到的地方一直到卡片边上（2026-12-22，以前是一个小灰字，说书人点不到、也看不出能点） */}
+        {onNumber ? (
+          <button
+            aria-label={t('{n}号', { n: index + 1 })}
+            onClick={onNumber}
+            data-tour={first ? 'card.number' : undefined}
+            style={{ flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', margin: big ? '-11px -4px -4px -10px' : '-6px -3px -3px -7px', padding: big ? '11px 4px 4px 10px' : '6px 3px 3px 7px' }}
+          >
+            <span style={{
+              ...rounded(big ? 21 : 17, 900), width: big ? 40 : 30, height: token, borderRadius: big ? 12 : 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: dead ? 'transparent' : 'var(--panel2)', boxShadow: dead ? 'inset 0 0 0 1.5px var(--line)' : undefined,
+              color: dead ? 'var(--muted)' : 'var(--ink)', textDecoration: dead ? 'line-through' : undefined,
+            }}>{index + 1}</span>
+          </button>
+        ) : null}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, opacity: !aliveKnown ? 0 : dead ? 0.45 : 1, transition: 'opacity .3s ease-in-out' }}>
         <div
           onClick={onIcon}
@@ -135,12 +150,7 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
           <CachedImage url={imageURL} size={Math.round(token * 0.83)} grayscale={hide || dead} />
         </div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
-          {/* 号码单独能点（切死活），点角色名看能力 */}
-          <div
-            onClick={onNumber}
-            data-tour={first ? 'card.number' : undefined}
-            style={{ ...rounded(big ? 19 : 15, 800), color: 'var(--muted)', alignSelf: 'stretch', display: 'flex', alignItems: 'center', padding: '0 5px 0 2px', minWidth: 20, cursor: onNumber ? 'pointer' : undefined, textDecoration: dead ? 'line-through' : undefined }}
-          >{index + 1}</div>
+          {onNumber ? null : <div style={{ ...rounded(big ? 19 : 15, 800), color: 'var(--muted)', padding: '0 5px 0 2px', minWidth: 20, textDecoration: dead ? 'line-through' : undefined }}>{index + 1}</div>}
           <div
             data-tour={first ? 'card.name' : undefined}
             onClick={onName}
@@ -153,8 +163,10 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
               style={{ ...rounded(Math.round((big ? 20 : 16) * fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
             />
             {nickname || dead ? (
-              <div style={{ ...rounded(big ? 13 : 11, 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {[nickname, dead ? t('已死亡') : ''].filter(Boolean).join('　')}
+              // 放不下时截昵称，“已死亡”一直写全
+              <div style={{ ...rounded(big ? 13 : 11, 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', display: 'flex', gap: 4 }}>
+                {nickname ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</span> : null}
+                {dead ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
               </div>
             ) : null}
             {below}

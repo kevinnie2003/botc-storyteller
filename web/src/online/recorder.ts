@@ -3,7 +3,7 @@
 // 开着房间时（2026-12-21 统一的）：每 30 秒一段传到房间（POST /rooms/<房间号>/talk），和玩家录的私聊一样由中转转（有 GPT Key 用 GPT，
 // 没有用免费额度，这时先换成 WAV），转好的发回来（online/talkSync.ts 记进这一局），允许看魔典的旁观也马上看得到。下面说的是没开房间时：
 // 手机上不留录音：每 30 秒一段传给中转（relay/src/transcribe.ts，用 Cloudflare 的 Whisper 转），转好的文字存进这一局（game/transcript.ts），音频扔掉。
-// 太安静的段不传（省额度，Whisper 听到安静时还会编话）。认不出浏览器录的格式时换成 16k 的 WAV 再传一次，之后都用 WAV。
+// 每一段都传，不看声音大小。交出去的都是放大过的 16k WAV（micChunks.ts）；手机读不出声音时才是浏览器录的原样，认不出再换 WAV 试一次。
 // 页面要开着：锁屏、切到别的 app 时录音会断，回来自动接上；开着时屏幕常亮（分段录音在 micChunks.ts，玩家录私聊也用它）。
 // 说书人在 AI 设置的“录公聊转文字”里选了 GPT、填了 OpenAI 的 Key 时，改用 GPT（gpt-transcribe，OpenAI 现在推荐的转文字模型）在手机上直接转，不经过中转、不占全站的额度（2026-12-21 用户要的）；
 // 连不上 OpenAI、额度用完这类转不了的，这一段退回中转用 Cloudflare 转。Key 不对就停下来说一声。
@@ -26,8 +26,6 @@ export { canRecord }
 
 /** 一段多长 */
 const CHUNK_MS = 30_000
-/** 一段里有声音的时间不到这么多就不传 */
-const MIN_VOICED = 0.08
 /** 认不出格式、换成 WAV 以后记着，下次直接用 WAV */
 const WAV_KEY = 'RecorderWav'
 /** OpenAI 的转文字模型 */
@@ -51,13 +49,15 @@ interface RecorderState {
   failed: number
   /** 这次有几段因为网络没发出去（试了几次都不行，丢了） */
   unsent: number
+  /** 选了 GPT，但上一段 GPT 没转出来、是免费的转的 */
+  fellBack: boolean
   /** 录的是私聊（不是公聊） */
   secret: boolean
   /** 和几号私聊（从 0 开始，可以不选，录着时也能改） */
   with: number[]
 }
 
-export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, unsent: 0, secret: false, with: [] }))
+export const useRecorder = create<RecorderState>(() => ({ on: false, since: 0, busy: 0, done: 0, left: null, failed: 0, unsent: 0, fellBack: false, secret: false, with: [] }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
 
 /** 丢了一段：录着时写在录音条上；已经停了（手上最后那一段）录音条没了，弹通知条 */
@@ -79,7 +79,7 @@ export function setRecordWith(seats: number[]) {
 }
 
 const mic = micChunks<{ phase: string; secret: Secret }>({
-  chunkMs: CHUNK_MS, minVoiced: MIN_VOICED, bitrate: 32_000,
+  chunkMs: CHUNK_MS, bitrate: 32_000,
   meta: () => ({ phase: phaseLabel(game().gameState, game().allLogs), secret: session }),
   onChunk: (blob, at, seconds, m) => { void upload(blob, at, m.phase, seconds, m.secret?.with ?? null) },
   onLost: () => {
@@ -111,7 +111,7 @@ export async function startRecording(secret = false): Promise<void> {
     return
   }
   gameID = s.gameID
-  setRec({ on: true, since: Date.now(), done: 0, failed: 0, unsent: 0, secret })
+  setRec({ on: true, since: Date.now(), done: 0, failed: 0, unsent: 0, fellBack: false, secret })
   setRoomRecording(true)
 }
 
@@ -134,9 +134,14 @@ export function stopRecording() {
 
 const wavOnly = () => { try { return localStorage.getItem(WAV_KEY) === '1' } catch { return false } }
 
-/** 给 Whisper 的提示：这局的角色名，认得准一些 */
+/** 桌上常说的词，不给的话会听成同音字（“提名”听成“弃名”、“跳身份”听成“想过身份”） */
+const TERMS = ['提名', '处决', '投票', '弃票', '死人票', '过半', '平票', '上处决台', '跳身份', '对跳', '镇民', '外来者', '爪牙', '恶魔', '旅行者', '中毒', '醉酒', '首夜', '刀口', '平安夜', '好人', '邪恶', '说书人', '信息', '私聊'] // i18n-ignore 给转文字的提示，要和录音同一种语言
+/** 给转文字的提示词：常说的词、这局的角色名，最多 100 个 */
+const words = () => [...new Set([...(lang === 'en' ? [] : TERMS), ...roleNames()])].slice(0, 100)
+
+/** 给 Whisper 的提示：角色名和常说的词，认得准一些 */
 function promptWords(): string {
-  return roleNames().join('、').slice(0, 400)
+  return words().join('、').slice(0, 400)
 }
 
 /** 这局的角色名，去掉 GPT 不收的字符 */
@@ -149,7 +154,7 @@ function roleNames(): string[] {
 export function talkSetup(): TalkSetup {
   const key = VoiceSettings.usesGPT ? AISettings.apiKey(openAI()).trim() : ''
   return {
-    ...(key ? { key } : {}), languages: [lang === 'en' ? 'en' : 'zh'], keywords: roleNames().slice(0, 100),
+    ...(key ? { key } : {}), languages: [lang === 'en' ? 'en' : 'zh'], keywords: words(),
     prompt: lang === 'en' ? '' : '这是一局《血染钟楼》桌游的发言，玩家在讨论身份、交换信息、商量提名和投票。', // i18n-ignore 给 GPT 的提示，要和录音同一种语言
   }
 }
@@ -167,7 +172,7 @@ async function sendGPT(blob: Blob): Promise<Sent> {
   form.append('response_format', 'json')
   form.append('languages[]', lang === 'en' ? 'en' : 'zh')
   // 这局的角色名当关键词，认得准一些（不能带尖括号、换行，不然整个请求被拒）
-  for (const w of roleNames()) form.append('keywords[]', w)
+  for (const w of words()) form.append('keywords[]', w)
   if (lang !== 'en') form.append('prompt', '这是一局《血染钟楼》桌游白天的发言，玩家在讨论身份、提名和投票。') // i18n-ignore 给 GPT 的提示，要和录音同一种语言
   try {
     const res = await fetch(`${AISettings.baseURL(p).replace(/\/+$/, '')}/audio/transcriptions`, {
@@ -194,8 +199,11 @@ async function gptTranscribe(blob: Blob): Promise<Sent> {
 /** 先用 GPT 转；Key 不对原样返回（停下来）；别的转不了的退回中转 */
 async function viaGPT(blob: Blob, seconds: number): Promise<Sent> {
   const r = await gptTranscribe(blob)
+  if (!('error' in r)) setRec({ fellBack: false })
   if (!('error' in r) || r.code === 'key' || !auth() || !relayURL()) return r
-  return viaRelay(blob, seconds)
+  const free = await viaRelay(blob, seconds)
+  if (!('error' in free)) setRec({ fellBack: true })
+  return free
 }
 
 /** 交给中转用 Cloudflare 转 */

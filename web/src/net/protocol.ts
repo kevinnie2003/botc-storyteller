@@ -888,6 +888,8 @@ export interface TalkChunk {
 /** 中转转好的一段，等说书人那台手机收下（talkAck）再删 */
 export interface TalkDone extends TalkLine {
   id: string
+  /** 说书人选了 GPT，但 GPT 没转出来，这一段是免费的转的 */
+  by?: 'free'
 }
 
 /**

@@ -566,6 +566,7 @@ export default {
   "连接失败，{n} 段没发出去": "Connection failed, {n:clip|clips} not sent",
   "{n} 段没发出去": "{n:clip|clips} not sent",
   "{n} 段没转出来": "{n:clip|clips} could not be transcribed",
+  "GPT 转不了，改用免费的": "GPT failed, using the free service",
   "有一段录音没发出去": "A clip was not sent",
   "网络连接失败，试了几次都不行，这一段没有文字。": "The connection failed after several tries, so this clip has no text.",
   "正在录音，转好的文字会出现在这里，大约半分钟一段。": "Recording. The text appears here, about one clip every 30 seconds.",

@@ -53,6 +53,16 @@ describe('夜晚顺序“下一个”', () => {
     // 守鸦人只在死的那晚叫（那晚算今晚刚死的，本来就不跳）
     expect(restsWhenDead('If you die at night, you are woken to choose a player.', [])).toBe(true)
   })
+  it('“即使你当天死于处决”只管死的那天晚上：以前的晚上死的化妆师不再叫（2026-12-23）', () => {
+    const makeup = '如果你被非镇民玩家提名，当晚恶魔要选择并变成不在场的角色，即使你当天死于处决。'
+    expect(restsWhenDead(makeup, [], true)).toBe(false)
+    expect(restsWhenDead(makeup, [])).toBe(true)
+    expect(restsWhenDead('你一直有能力，即使你已死亡。', [])).toBe(false)
+    // 天亮前记的死算夜里死的，白天死的才算今天；点错又点活的不算
+    const dayOut = [log(9), log(10), log(6, 1, '', [1]), log(11)]
+    expect([...tonight(dayOut).today]).toEqual([0])
+    expect([...tonight([...dayOut, log(6, 2, '', [2]), log(10), log(6, 3, '', [3]), log(12, 3, '', [3]), log(11)]).today]).toEqual([])
+  })
 })
 
 describe('今晚刚死的人还叫不叫', () => {

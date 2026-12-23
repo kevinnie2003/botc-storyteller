@@ -1314,6 +1314,13 @@ export class Room extends DurableObject<Env> {
     await this.save(false)
   }
 
+  /** GPT 转不了的原因记进站长后台的“出错”（同样的合成一条记次数） */
+  private async noteTalkFail(type: string, why: string) {
+    try {
+      await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('global')).addClientError({ page: '录音转文字', msg: `OpenAI ${why}`, stack: '', ua: type, ver: '' })
+    } catch (e) { console.error('noteTalkFail', String(e)) }
+  }
+
   /** 告诉说书人转不了 */
   private talkError(code: TalkErrorCode) {
     for (const ws of this.sockets()) if (this.who(ws).role === 'host') this.send(ws, { type: 'talkError', code })
@@ -1333,15 +1340,23 @@ export class Room extends DurableObject<Env> {
       if (setup.key && await this.ctx.storage.get('talkBadKey')) return
       const chunk = await this.ctx.storage.get<TalkChunk>(`talk:${id}`)
       if (!chunk) { await this.dropChunk(id); continue }
-      const out = setup.key
-        ? await gptTranscribe(this.env, { ...setup, key: setup.key }, chunk.audio, chunk.type, chunk.seconds)
-        : await whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
+      const free = async () => whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
+      let out = setup.key ? await gptTranscribe(this.env, { ...setup, key: setup.key }, chunk.audio, chunk.type, chunk.seconds) : await free()
+      let by: 'free' | undefined
+      if (setup.key && 'error' in out && (out.error === 'format' || out.error === 'other')) {
+        await this.noteTalkFail(chunk.type, out.why ?? out.error)
+        // GPT 说这段录音不行，或者连不上、过一会再试还是不行：这一段改用免费的转，别让说书人一段都拿不到（2026-12-22，那晚用 GPT 一段都没转出来）
+        if (chunk.type.includes('wav') && (out.error === 'format' || (wait[id]?.tries ?? 0) >= 1)) {
+          const second = await free()
+          if ('text' in second) { out = second; by = 'free' }
+        }
+      }
       // 转的时候新的一局了（录音被清掉了），结果不要
       if (!(await this.talkIndex()).includes(id)) continue
       if ('text' in out) {
         const text = cleanTranscript(out.text).slice(0, 4000)
         if (text) added = true
-        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
+        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(by ? { by } : {}), ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
         await this.dropChunk(id)
       } else if (out.error === 'badKey' || out.error === 'noMoney') {
         await this.ctx.storage.put('talkBadKey', out.error === 'badKey' ? true : 'noMoney')
@@ -1382,7 +1397,7 @@ export class Room extends DurableObject<Env> {
 
   /** 转好一段：存起来，发给说书人（等他收下）、旁观的人、结束后的玩家 */
   private async addTalk(line: TalkDone) {
-    const { id: _id, ...pub } = line
+    const { id: _id, by: _by, ...pub } = line
     const text = [...((await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []), pub].sort((a, b) => a.at - b.at).slice(-MAX_TALK_LINES)
     await this.ctx.storage.put('talkText', text)
     const done = [...((await this.ctx.storage.get<TalkDone[]>('talkDone')) ?? []), line].slice(-MAX_TALK_DONE)

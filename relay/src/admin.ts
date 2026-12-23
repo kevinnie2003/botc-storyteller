@@ -23,6 +23,7 @@
 //                                                    （他们自己的那条被别的局盖掉了时用；已经有这一局的账号不动）
 //   POST   /admin/plays/<gameId>/names {names}       补上结束前就离开座位的人的昵称：names 是 { 座位（从 0 开始）: 昵称 }，
 //                                                    只填空着的；同桌名单按现在记了这一局的账号重算（rebuild 补了人以后用）
+//   POST   /admin/plays/<gameId>/logs {logs}         换掉整局记录、按它重算每个人的表现：logs 是说书人存档里改好的整份 allLogs（漏记了一次提名时用）
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
@@ -33,7 +34,7 @@ import { backupDays, runDaily } from './daily'
 import { communityOf } from './community'
 import { libraryOf } from './library'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
-import { playIcon } from '../../web/src/net/playDetail'
+import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 
 const headers = { 'Content-Type': 'application/json' }
@@ -337,6 +338,29 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       out.push({ username: f.username, seat: play.seat, nickname: play.nickname, names })
     }
     return json({ changed: out })
+  }
+
+  // 补上漏记的记录（2026-12-23，当场处决的那次提名没记下来）：{ logs: 说书人存档里改好的整份 allLogs }
+  // 只能补，不能少：原来有的每一条都要还在。每个账号存的复盘换成它，各人的表现重算；改生产数据，先问用户
+  if (parts[3] === 'logs' && method === 'POST') {
+    const b = (await request.json().catch(() => null)) as { logs?: unknown } | null
+    const logs = Array.isArray(b?.logs) ? b.logs as { id?: unknown; type?: unknown }[] : []
+    if (!logs.length || !logs.every((l) => l && typeof l === 'object' && typeof l.type === 'number' && typeof l.id === 'string')) return json({ error: '要 logs，整份记录' }, 400)
+    const ids = new Set(logs.map((l) => l.id))
+    // 先全部算好、都没问题了才写，不会改了一半停下
+    const fixed: { f: Found; play: PlayRecord; final: FinalInfo; added: number }[] = []
+    for (const f of found) {
+      const raw = await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(gameId)
+      if (!raw) return json({ error: `${f.username} 的账号里没有这一局的复盘` }, 400)
+      const old = JSON.parse(raw) as FinalInfo
+      const game = (old.game ?? {}) as { allLogs?: { id?: unknown }[] }
+      const had = game.allLogs ?? []
+      if (had.some((l) => !ids.has(l.id))) return json({ error: `${f.username} 的复盘里有这份记录没有的内容，不是同一局的整份记录` }, 400)
+      const final = slimFinal({ ...old, game: { ...game, allLogs: logs } })
+      fixed.push({ f, play: { ...f.play, ...seatFields(final, f.play.seat, f.play.perf?.minutes) }, final, added: logs.length - had.length })
+    }
+    for (const x of fixed) await env.USERDATA.get(env.USERDATA.idFromName(x.f.userId)).replacePlay(x.play, JSON.stringify(x.final))
+    return json({ changed: fixed.map(({ f, play, added }) => ({ username: f.username, seat: play.seat, added, nominations: play.perf?.nominations, nominated: play.perf?.nominated })) })
   }
 
   // 改某几个座位的真实身份（结束时认错了的，比如拿着镇民牌的双生花，2026-12-13）：{ roles: { "<座位，从 0 开始>": { name, team, icon?, evil? } } }

@@ -113,7 +113,7 @@ export function OrderView() {
   const [showIdle, setShowIdle] = useState(false)
 
   const { night, idle } = nightOrder(seats, playable, firstNight)
-  const { woken, died } = tonight(allLogs)
+  const { woken, died, today } = tonight(allLogs)
   // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
   const isTonight = firstNight === (gameState === 1)
   const isAwake = (r: OrderInfo) => (isTonight ? isAwakeRow(r, awakeID, woken) : r.playerID === awakeID)
@@ -125,7 +125,7 @@ export function OrderView() {
   const idleRows = idlePresent.filter((r) => showIdle || isAwake(r))
   const idleAbsent = showAbsent ? idle.filter(absent) : []
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
-  const table: NightTable = { seats, states, alive, died }
+  const table: NightTable = { seats, states, alive, died, today }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
   const dying = (id: number) => isTonight && isDying(id, table)
   const next = isTonight ? nextToWake(rows, awakeID, woken, (r) => skipsTonight(r, table)) : undefined

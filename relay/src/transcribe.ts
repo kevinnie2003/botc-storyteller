@@ -58,8 +58,9 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
     else if (!env.AI) throw new Error('没有 AI 绑定')
     else out = await env.AI.run(ASR_MODEL, {
       audio, language: lang, initial_prompt: prompt,
-      // 先过一遍人声检测，安静的地方不转；不接着上一段的文字写，免得一句幻觉一直重复下去
-      vad_filter: true, condition_on_previous_text: false,
+      // 不过人声检测：离得远、小声的人会被它当成没人说话（2026-12-23）。听到安静时编的话由 cleanTranscript 删。
+      // 不接着上一段的文字写，免得一句幻觉一直重复下去
+      vad_filter: false, condition_on_previous_text: false,
     }) as { text?: string }
     return json({ text: String(out.text ?? '').trim(), left: Math.floor(left / 60) })
   } catch (e) {
@@ -78,7 +79,8 @@ export const GPT_MODEL = 'gpt-transcribe'
 const GPT_TIMEOUT_MS = 90_000
 
 /** badKey Key 不对，noMoney OpenAI 的余额用完了，quota 今天的免费额度用完了，format 这段录音它认不出来，other 别的（连不上、太忙），过一会儿再试 */
-export type TalkResult = { text: string } | { error: 'badKey' | 'noMoney' | 'quota' | 'format' | 'other' }
+/** why 是 OpenAI 的原话（Key 打了码），记进站长后台的“出错”，不然只知道“没转出来”，查不出为什么 */
+export type TalkResult = { text: string } | { error: 'badKey' | 'noMoney' | 'quota' | 'format' | 'other'; why?: string }
 
 /** OpenAI 回的错是哪一种 */
 export function gptError(status: number, body: string): 'badKey' | 'noMoney' | 'format' | 'other' {
@@ -92,7 +94,7 @@ export function gptError(status: number, body: string): 'badKey' | 'noMoney' | '
 export async function gptTranscribe(env: Env, gpt: { key: string; languages: string[]; keywords: string[]; prompt: string }, audio: string, type: string, seconds: number): Promise<TalkResult> {
   if (env.ASR_FAKE) {
     const fake = ({ bad: 'badKey', broke: 'noMoney', down: 'other', fmt: 'format' } as const)[gpt.key.split('-')[0]]
-    return fake ? { error: fake } : { text: `GPT 转好了 ${seconds} 秒` }
+    return fake ? { error: fake, why: '400 假的错' } : { text: `GPT 转好了 ${seconds} 秒` }
   }
   let bin: Uint8Array
   try { bin = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)) } catch { return { error: 'format' } }
@@ -109,13 +111,14 @@ export async function gptTranscribe(env: Env, gpt: { key: string; languages: str
     if (!res.ok) {
       const text = await res.text()
       console.error('talk gpt', res.status, text.slice(0, 300))
-      return { error: gptError(res.status, text) }
+      const said = /"message":\s*"((?:[^"\\]|\\.)*)"/.exec(text)?.[1] ?? text
+      return { error: gptError(res.status, text), why: `${res.status} ${said.replace(/sk-[\w*-]+/g, 'sk-***').slice(0, 200)}` }
     }
     const out = await res.json() as { text?: unknown }
     return { text: String(out.text ?? '').trim() }
   } catch (e) {
     console.error('talk gpt', String(e))
-    return { error: 'other' }
+    return { error: 'other', why: String(e).replace(/sk-[\w*-]+/g, 'sk-***').slice(0, 200) }
   }
 }
 
@@ -137,7 +140,8 @@ export async function whisperTranscribe(env: Env, key: string, setup: { language
     if (!env.AI) throw new Error('没有 AI 绑定')
     const out = await env.AI.run(ASR_MODEL, {
       audio, language: lang, initial_prompt: promptOf(lang, setup.keywords.join('、').slice(0, 400)),
-      vad_filter: true, condition_on_previous_text: false,
+      // 同上，不过人声检测
+      vad_filter: false, condition_on_previous_text: false,
     }) as { text?: string }
     return { text: String(out.text ?? '').trim() }
   } catch (e) {

@@ -59,6 +59,7 @@ function takeInbox() {
     return { transcript: tr }
   })
   if (mine && useRecorder.getState().on) useRecorder.setState((s) => ({ done: s.done + mine }))
+  useRecorder.setState({ fellBack: lines[lines.length - 1].by === 'free' })
   useHost.setState({ talkInbox: [] })
   ackTalk(lines.map((l) => l.id))
 }

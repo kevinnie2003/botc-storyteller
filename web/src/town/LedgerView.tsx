@@ -2,12 +2,12 @@
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamInk, teamShortName } from '../game/teams'
-import { openCharacterSelection, requestToggleAlive } from '../game/actions'
+import { openCharacterSelection } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { FitText } from './FitText'
-import { PlusButton, ReminderChip, showAbility } from './PlayerCard'
+import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import { t } from '../i18n'
 
 function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
@@ -32,9 +32,9 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
         boxShadow: awake ? '0 0 0 2.5px var(--accent)' : undefined, opacity: aliveKnown ? 1 : 0,
       }}
     >
-      {/* 号码：点一下切死活 */}
+      {/* 号码：点一下看能力、改死活 */}
       <button
-        onClick={() => requestToggleAlive(index)}
+        onClick={() => showSeat(index, nickname)}
         data-tour={first ? 'card.number' : undefined}
         style={{
           ...rounded(20, 800), width: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -55,7 +55,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
             <CachedImage url={character.imageURL} size={30} grayscale={hide || dead} />
           </div>
           <div
-            onClick={() => showAbility(index, nickname, character.name, character.ability)}
+            onClick={() => showSeat(index, nickname)}
             data-tour={first ? 'card.name' : undefined}
             style={{ flex: 1, minWidth: 0, cursor: character.name ? 'pointer' : undefined }}
           >

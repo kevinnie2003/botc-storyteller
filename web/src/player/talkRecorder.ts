@@ -45,7 +45,7 @@ export function setTalkWith(seats: number[]) {
 export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
 
 const mic = micChunks<{ phase: string; session: { with: number[] } }>({
-  chunkMs: 30_000, minVoiced: 0.08, bitrate: 24_000,
+  chunkMs: 30_000, bitrate: 24_000,
   meta: () => ({ phase: usePlayer.getState().room?.phase ?? '', session }),
   onChunk: (blob, at, seconds, m) => { void send(blob, seconds, m.phase, at, m.session.with) },
   onLost: () => {
@@ -78,7 +78,7 @@ export function stopTalk() {
 async function send(blob: Blob, seconds: number, phase: string, at: number, withSeats: number[]) {
   useTalk.setState((s) => ({ busy: s.busy + 1 }))
   try {
-    // 用免费额度转（说书人没给 GPT Key）：Cloudflare 的 Whisper 只认得 WAV
+    // 交出来的一般已经是 WAV（micChunks.ts）；是浏览器录的原样、又要用免费额度转时再换一次
     const file = usePlayer.getState().room?.talkWav && blob.type !== 'audio/wav' ? await toWav(blob).catch(() => blob) : blob
     const audio = await blobToBase64(file)
     // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍

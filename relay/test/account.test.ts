@@ -1056,6 +1056,38 @@ describe('同一个存档里接着玩的第二局', () => {
     expect((await call<{ id: string; name: string }[]>('/admin/users', { token: admin })).body).toContainEqual({ id: bob.user.id, name: bob.username })
     expect((await call('/admin/users', { token: alice.token })).status).toBe(404)
   })
+
+  it('补上漏记的提名：每个人的复盘都换、表现重算，胜负昵称不动；少了原来的记录不收', async () => {
+    const alice = await register(uniq('爱丽丝'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 0, name: '小红' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: alice.token })
+    await p.waitFor('account')
+    const gameId = `logs-${uniq()}`
+    const log = (id: string, type: number, messager: number, playerNumbers: number[] = []) => ({ id, type, messager, playerNumbers, playerCharacters: [], playerTeams: [], message: '', characterName: '', logText: '' })
+    const logs = [log('a', 8, 0), log('b', 9, 0), log('c', 10, 0), log('d', 6, 2, [2])]
+    const final = {
+      winner: 'good', results: [true, true, false], recap: null,
+      game: { gameID: gameId, playName: '归乡邀约', playersIsAlive: [true, false, true], playersAssignedCharacters: [{ name: '刀客', team: 'townsfolk' }, { name: '敲钟人', team: 'townsfolk' }, { name: '小恶魔', team: 'demon' }], allLogs: logs },
+      roles: [{ name: '刀客', evil: false, team: 'townsfolk' }, { name: '敲钟人', evil: false, team: 'townsfolk' }, { name: '小恶魔', evil: true, team: 'demon' }],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    const mine = async () => (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body.find((x) => x.gameId === gameId)!
+    expect((await mine()).perf?.nominations).toBe(0)
+    const url = `/admin/plays/${gameId}/logs`
+    expect((await call(url, { token: alice.token, body: { logs } })).status).toBe(404)
+    expect((await call(url, { token: admin, body: {} })).status).toBe(400)
+    expect((await call(url, { token: admin, body: { logs: logs.slice(1) } })).status).toBe(400)
+    const fixed = await call<{ changed: unknown[] }>(url, { token: admin, body: { logs: [...logs.slice(0, 3), log('new', 4, 1, [1, 2]), logs[3]] } })
+    expect(fixed.body.changed).toEqual([{ username: alice.username, seat: 0, added: 1, nominations: 1, nominated: 0 }])
+    expect(await mine()).toMatchObject({ nickname: '小红', role: '刀客', win: true, alive: true, perf: { nominations: 1 } })
+    const raw = await call<{ game: { allLogs: { id: string }[] } }>(`/admin/plays/${gameId}/detail?user=${alice.user.id}&raw=1`, { token: admin })
+    expect(raw.body.game.allLogs.map((l) => l.id)).toEqual(['a', 'b', 'c', 'new', 'd'])
+  })
 })
 
 describe('登录口令过期、退出所有设备', () => {

@@ -11,7 +11,7 @@ import { useSettings } from '../settings/store'
 import { mono, rounded } from '../ui/kit'
 import { barButton } from '../setup/styles'
 import { askGoNight } from '../town/phaseSwitch'
-import { requestToggleAlive } from '../game/actions'
+import { requestExecute } from '../game/actions'
 import { needsCareForBeingNominated, needsCareForNomination } from './care'
 import { SetSegments } from '../settings/SettingsKit'
 import { t } from '../i18n'
@@ -297,10 +297,10 @@ export function VotingView() {
                     ))}
                   </div>
                 ) : null}
-                {/* 台上的人还活着：点这里处决（和点小镇上的号码一样，按设置先确认）。处决了也不死的情况（茶艺师这类）就不点 */}
+                {/* 台上的人还活着：点这里处决（按设置先确认）。处决了也不死的情况（茶艺师这类）就不点 */}
                 {on && v.to !== STORYTELLER && v.to < playersIsAlive.length && playersIsAlive[v.to] && !ended ? (
                   <button
-                    onClick={() => requestToggleAlive(v.to)}
+                    onClick={() => requestExecute(v.to)}
                     style={{
                       ...rounded(16, 900), alignSelf: 'stretch', minHeight: 42, borderRadius: 12, background: 'var(--mainbg)', color: 'var(--ink)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,

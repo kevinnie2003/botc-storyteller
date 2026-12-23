@@ -1402,6 +1402,18 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     await host.waitFor('talkQueue', (m) => m.n === 0)
   })
 
+  it('GPT 说这段录音不行：WAV 的当场改用免费的转，标着是免费转的，原因记进站长后台', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    host.send({ type: 'talkSetup', setup: setup('fmt-key-0120') })
+    await host.waitFor('room', (m) => !m.room.talkWav)
+    expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 17 })).status).toBe(200)
+    expect((await host.waitFor('talkDone')).lines[0]).toMatchObject({ text: '转好了 17 秒', by: 'free' })
+    await host.waitFor('talkQueue', (m) => m.n === 0)
+    expect(host.log.some((m) => m.type === 'talkError')).toBe(false)
+    const errors = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).clientErrors()
+    expect(errors.find((e) => e.page === '录音转文字' && e.ua === 'audio/wav')?.msg).toMatch(/^OpenAI 400/)
+  })
+
   it('同一段录音传了两次（回音没送到，手机又传）：只转一次', async () => {
     const { code, hostToken, host } = await openRoom(2)
     const once = { audio, type: 'audio/wav', seconds: 7, id: 'chunk-0120' }

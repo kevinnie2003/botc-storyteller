@@ -81,7 +81,7 @@ const clock = (ms: number) => {
 
 /** 录着时的一行：红点、录了多久、转了几段（录私聊时写和几号，点了能改），右边切换和“停止” */
 export function RecordingBar() {
-  const { on, since, busy, done, left, failed, unsent, secret, with: withSeats } = useRecorder()
+  const { on, since, busy, done, left, failed, unsent, fellBack, secret, with: withSeats } = useRecorder()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
@@ -90,7 +90,7 @@ export function RecordingBar() {
   }, [on])
   if (!on) return null
   const status = [
-    usesGPT() ? t('GPT 转文字') : '',
+    usesGPT() ? (fellBack ? t('GPT 转不了，改用免费的') : t('GPT 转文字')) : '',
     busy ? t('正在转文字') : done ? t('转出 {n} 段', { n: done }) : t('还没有转出文字'),
     left !== null && left < 30 ? t('今天还能转 {n} 分钟', { n: left }) : '',
   ].filter(Boolean).join('，')

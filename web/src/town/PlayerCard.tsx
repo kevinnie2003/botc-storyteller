@@ -1,9 +1,9 @@
 // 玩家卡片：手机和大屏都是 SeatCardView 的 CompactSeatCard，大屏大一号、写着能力
-import { useGame } from '../game/store'
+import { game, useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
 import { teamIdColor } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, requestToggleAlive } from '../game/actions'
+import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
 import { SFIcon } from '../ui/SFIcon'
 import { useChipPress } from './chipMenu'
 import { CompactSeatCard, ReminderChipView } from './SeatCardView'
@@ -51,9 +51,22 @@ export function PlusButton({ index, size = 26 }: { index: number; size?: number 
   )
 }
 
-/** 点角色名：看能力 */
-export function showAbility(index: number, nickname: string, name: string, ability: string) {
-  if (name) showAlert({ title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${name}`, message: ability || t('这个角色没有能力描述'), buttons: [{ label: t('知道了') }] })
+/** 点号码、点角色名都弹这个：能力，开局后加上“3号死亡 / 复活”（2026-12-23 用户定的，两处一样） */
+export function showSeat(index: number, nickname: string) {
+  const s = game()
+  const character = s.playersAssignedCharacters[index]
+  const life = s.gameState !== 0 && index < s.playersIsAlive.length
+  // 还没有角色的座位：开局后照样能改死活，配版时没什么可看
+  if (!character || (!character.name && !life)) return
+  const alive = s.playersIsAlive[index]
+  showAlert({
+    title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name || t('未分配')}`,
+    message: character.name ? character.ability || t('这个角色没有能力描述') : undefined,
+    buttons: [
+      ...(life ? [{ label: alive ? t('{n}号死亡', { n: index + 1 }) : t('{n}号复活', { n: index + 1 }), role: 'destructive' as const, action: () => toggleAlive(index) }] : []),
+      { label: t('知道了'), role: 'cancel' },
+    ],
+  })
 }
 
 export function PlayerCard({ index }: { index: number }) {
@@ -64,7 +77,7 @@ export function PlayerCard({ index }: { index: number }) {
 
 /**
  * 手机版卡片：一行座位号、角色名、图标、⊕，有标签才多一行，夜里底下拉着夜晚顺序也看得到大半个魔典。
- * 点座位号切换死活，点角色名看能力，点图标换角色，点 ⊕ 加标签
+ * 点号码、点角色名都是看能力、改死活，点图标换角色，点 ⊕ 加标签
  */
 function CompactPlayerCard({ index }: { index: number }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
@@ -80,8 +93,8 @@ function CompactPlayerCard({ index }: { index: number }) {
     <CompactSeatCard
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
       alive={!!alive} aliveKnown={aliveKnown} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
-      onNumber={() => requestToggleAlive(index)}
-      onName={() => showAbility(index, nickname, character.name, character.ability)}
+      onNumber={() => showSeat(index, nickname)}
+      onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
       extra={<PlusButton index={index} />}
       chips={(reminders ?? []).map((r, i) => (
@@ -107,8 +120,8 @@ function FullPlayerCard({ index }: { index: number }) {
       big ability={character.ability}
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
       alive={!!alive} aliveKnown={aliveKnown} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
-      onNumber={() => requestToggleAlive(index)}
-      onName={() => showAbility(index, nickname, character.name, character.ability)}
+      onNumber={() => showSeat(index, nickname)}
+      onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
       extra={<PlusButton index={index} size={32} />}
       chips={(reminders ?? []).map((r, i) => (

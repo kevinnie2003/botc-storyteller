@@ -338,7 +338,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     }, interactive: true, done: () => game().votingPhase === 2 },
     { targets: ['rightPanel'], title: t('处决'), lines: [
       t('“处决”页最上方显示现在处决台上是谁，下面是今天的提名和票数，记错的可以撤销。再有人提名时点“下一个提名”。'),
-      t('处决台那一栏下方有“处决”按钮，效果与点小镇上的座位号相同。请点这个按钮。'),
+      t('处决台那一栏下方有“处决”按钮，请点这个按钮。'),
       t('如果入夜前忘了处决，点“入夜”时会再提醒一次。'),
     ], prepare: () => { goDay(); closePanels(); ensureBlock(); setGame({ votingPhase: 2 }) }, interactive: true,
     done: () => dayState(game().allLogs, game().aliveCount, players().length).executed >= 0 },
@@ -358,7 +358,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['menu.sun'], title: t('夜里有人死了'), lines: () => [
       t('从第二夜起，恶魔每晚杀死一名玩家。恶魔选择后，给被杀的玩家加上“死亡”标记，演示中已经给{n}号加好。', { n: victimSeat() + 1 }),
       t('点太阳天亮时，确认框会列出挂着“死亡”标记的玩家，选“天亮，{n}号 死亡”即可。', { n: victimSeat() + 1 }),
-      t('被僧侣保护、士兵这类情况下玩家不会死亡，此时选“只天亮”。也可以随时点座位号，让玩家死亡或复活。'),
+      t('被僧侣保护、士兵这类情况下玩家不会死亡，此时选“只天亮”。也可以随时点卡片上的号码或角色名，在弹出的窗口里选择死亡或复活。'),
     ], prepare: () => { goNight(); closePanels(); ensureKillTag() }, interactive: true,
     // 选“只天亮”也算做完（被保护没死），不然天亮后卡在这一步
     done: () => game().gameState === 2 },

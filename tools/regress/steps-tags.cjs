@@ -24,11 +24,12 @@ module.exports = async ({ page, tap, tour, plus, board }) => {
   await tap(chip('保护'), { wait: 700 }); await tap('倒置（暂不生效）', { button: true, wait: 700 })
   await tap(chip('保护'), { wait: 700 }); await tap('移除', { button: true, wait: 700 })
   await tap('撤销', { button: true, wait: 700 })
-  // 点号码：1号死亡、撤销；再死亡、复活
-  await tap(tour('card.number'), { wait: 900 })
+  // 点号码，在弹框里选：1号死亡、撤销；再死亡、复活
+  const life = async (label) => { await tap(tour('card.number'), { wait: 500 }); await tap(label, { button: true, wait: 900 }) }
+  await life('1号死亡')
   await tap('撤销', { button: true, wait: 700 })
-  await tap(tour('card.number'), { wait: 900 })
-  await tap(tour('card.number'), { wait: 900 })
+  await life('1号死亡')
+  await life('1号复活')
   // 中途加一个人、再减掉，再加一个人
   const step = (k) => tour('gear.players').locator('button').nth(k)
   await tap(tour('menu.gear'), { wait: 900 })

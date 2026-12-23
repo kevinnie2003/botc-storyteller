@@ -62,13 +62,13 @@ function setTags(target: ReminderTarget, list: Reminder[]) {
   else setGame((s) => ({ playersStates: s.playersStates.map((l, i) => (i === target ? list : l)) }))
 }
 
-/** 点号码切换死亡/复活：配版阶段不行；按设置先确认 */
-export function requestToggleAlive(index: number) {
+/** 处决页的“处决 3号”：按设置先确认。小镇上点号码走 town/PlayerCard.tsx 的 showSeat */
+export function requestExecute(index: number) {
   const s = game()
-  if (s.gameState === 0 || index >= s.playersIsAlive.length) return
+  if (s.gameState === 0 || !s.playersIsAlive[index]) return
   if (!settings().confirmDeath) return toggleAlive(index)
   showAlert({
-    title: s.playersIsAlive[index] ? t('让 {n}号死亡吗？', { n: index + 1 }) : t('让 {n}号复活吗？', { n: index + 1 }),
+    title: t('让 {n}号死亡吗？', { n: index + 1 }),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('确定'), role: 'destructive', action: () => toggleAlive(index) },
