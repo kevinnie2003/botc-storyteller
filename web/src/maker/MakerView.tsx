@@ -148,7 +148,3 @@ export function copyDraft(d: Draft): string {
   return addDraft((fresh) => ({ ...structuredClone(d), id: fresh.id, name: t('{name} 副本', { name: d.name.trim() || t('未命名剧本') }), createdAt: fresh.createdAt, updatedAt: fresh.updatedAt }))
 }
 
-export const teamTitle = (team: string) => ({
-  townsfolk: t('镇民'), outsider: t('外来者'), minion: t('爪牙'), demon: t('恶魔'), traveler: t('旅行者'), fabled: t('传奇角色'), loric: t('奇遇角色'),
-} as Record<string, string>)[team] ?? team
-

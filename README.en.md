@@ -98,6 +98,10 @@ Over a thousand scripts: official, tournament and community uploads. Search by n
 
 ![Script library](docs/images/en/library.jpg)
 
+### Role guide
+
+Look up a role to see its ability, night reminders, jinxes and the scripts that use it. During a game, tap any role in the list of all abilities to see the same page.
+
 ### Script Maker
 
 No JSON needed: pick from the catalogue of every character in the library or write your own, and drag to arrange the night order. Start a game, export JSON or upload to the library when you're done.

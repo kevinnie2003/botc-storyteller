@@ -1,4 +1,4 @@
-// 主网站：首页、剧本（剧本库）、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
+// 主网站：首页、剧本（剧本库）、角色（角色大全）、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
 // 全站只有这一个首页：说书人从这里选剧本开局、看说书记录，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -28,6 +28,7 @@ import { TutorialPicker } from '../tutorial/TutorialPicker'
 
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
+const RolesView = lazy(() => import('../roles/RolesView').then((m) => ({ default: m.RolesView })))
 const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
 export type { Tab } from './SiteTopBar'
@@ -37,6 +38,7 @@ import { PATHS } from './SiteTopBar'
 const TABS: { id: Tab; icon: string; title: string }[] = [
   { id: 'home', icon: 'house', title: t('首页') },
   { id: 'library', icon: 'books.vertical', title: t('剧本##导航') },
+  { id: 'roles', icon: 'person.2.crop.square.stack', title: t('角色##导航') },
   { id: 'me', icon: 'person.crop.circle', title: t('我的') },
 ]
 /** 竖着的 iPad 也用手机的排法：顶栏和两栏的夜空放不下 */
@@ -59,7 +61,9 @@ export function HomeApp() {
   // 打开过的留着（剧本库停在原来的位置）；再点一下当前这一栏回到它的第一页（换 key 重新来）
   const [seen, setSeen] = useState<Tab[]>(() => [tabNow()])
   const [round, setRound] = useState(0)
-  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, key: 0 }))
+  // 角色大全切走再回来停在原来的位置，再点一下“角色”才回到开头
+  const [rolesRound, setRolesRound] = useState(0)
+  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', key: 0 }))
   const [image, setImage] = useState(false)
   const [records, setRecords] = useState(0)
   useBackLayer(image, () => setImage(false))
@@ -79,14 +83,14 @@ export function HomeApp() {
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
     if (rules) { history.pushState(null, '', PATHS[next]); leaveRules() }
-    else if (next === tab) { setRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
+    else if (next === tab) { setRound((n) => n + 1); if (next === 'roles') setRolesRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, query: '', key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
     show(next)
     syncBackLayers()
   }
   /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
-  const openLibrary = (openId = '', search = false, picking = false, starting = false) => {
-    if (openId || search || picking || starting) setLibrary((l) => ({ openId, picking, search, starting, key: l.key + 1 }))
+  const openLibrary = (openId = '', search = false, picking = false, starting = false, query = '') => {
+    if (openId || search || picking || starting || query) setLibrary((l) => ({ openId, picking, search, starting, query, key: l.key + 1 }))
     if (tab !== 'library' || rules) history.pushState(null, '', PATHS.library)
     if (rules) leaveRules()
     show('library')
@@ -136,10 +140,15 @@ export function HomeApp() {
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
-            key={library.key} embedded openId={library.openId} startPicking={library.picking} focusSearch={library.search}
+            key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} focusSearch={library.search}
             title={library.starting ? t('选剧本开局') : undefined} head={<OwnScripts onImage={() => setImage(true)} />}
             onClose={() => go('home')} onUse={(items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
           />
+        </div>
+      ))}
+      {page('roles', (
+        <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+          <RolesView key={rolesRound} onScript={(id) => openLibrary(id)} onScripts={(role) => openLibrary('', false, false, false, role)} />
         </div>
       ))}
       {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}

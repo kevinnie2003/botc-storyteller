@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { charactersToScript } from '../maker/convert'
 import type { Character, Jinx, OrderInfo } from '../game/types'
+import type { CatalogRole } from '../game/roleCatalog'
 import { setGame, useGame } from '../game/store'
 import { demonInfo, minionInfo } from '../game/builtins'
 import { defaultInfoOrder } from '../game/nightOrder'
@@ -82,16 +83,17 @@ function nightOrders(playable: Character[], infoOrder = defaultInfoOrder(playabl
   }
 }
 
-/** 一行：图标、名字、说明 */
-function Entry({ icon, name, text, color, images }: { icon?: string; name: string; text: string; color?: string; images: Images }) {
+/** 一行：图标、名字、说明。有 onClick 的能点开看这个角色的资料 */
+function Entry({ icon, name, text, color, images, onClick }: { icon?: string; name: string; text: string; color?: string; images: Images; onClick?: () => void }) {
+  const Row = onClick ? 'button' : 'div'
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', breakInside: 'avoid' }}>
+    <Row onClick={onClick} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', breakInside: 'avoid', textAlign: 'left', color: 'inherit' }}>
       {icon ? <Icon url={icon} size={40} images={images} /> : <div style={{ width: 40, flexShrink: 0 }} />}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div style={{ ...rounded(17, 800), color, lineHeight: 1.25 }}>{name}</div>
         <div style={{ ...rounded(15, 600), lineHeight: 1.45, wordBreak: 'break-word', whiteSpace: 'pre-line' }}>{text}</div>
       </div>
-    </div>
+    </Row>
   )
 }
 
@@ -104,8 +106,18 @@ function Group({ title, color, columns, children }: { title: string; color?: str
   )
 }
 
-/** 全部角色能力的内容。columns：角色排几栏；images：存图时传先下载好的图标 */
+/** 点开一个角色看的资料（和角色大全里的一样），点了才下载 */
+const RoleSheet = lazyPart(() => import('../roles/RoleSheet').then((m) => m.RoleSheet))
+
+/** 换成角色大全的格式：能力、夜晚提示照这份剧本写的 */
+const asRole = (c: Character): CatalogRole => ({
+  name: c.name, team: c.team, ability: c.ability, image: c.imageURL, uses: 0,
+  ...(c.firstNightOrder ? { first: 1, firstNightReminder: c.firstNightReminder } : {}), ...(c.otherNightOrder ? { other: 1, otherNightReminder: c.otherNightReminder } : {}),
+})
+
+/** 全部角色能力的内容，点一个角色看他的资料。columns：角色排几栏；images：存图时传先下载好的图标 */
 export function CharacterInfosBody({ data, columns = 1, images }: { data: LayoutData; columns?: number; images?: Images }) {
+  const [open, setOpen] = useState<CatalogRole | null>(null)
   const { first, other } = nightOrders(data.playableCharacters, data.infoOrder)
   const orderRow = (label: string, orders: OrderInfo[]) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -123,7 +135,7 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
       </div>
       {groupsOf(data).map((g) => (
         <Group key={g.title} title={g.title} color={g.color} columns={columns}>
-          {g.list.map((c, i) => <Entry key={`${c.id}-${i}`} icon={c.imageURL} name={c.name} text={c.ability} color={g.color} images={images} />)}
+          {g.list.map((c, i) => <Entry key={`${c.id}-${i}`} icon={c.imageURL} name={c.name} text={c.ability} color={g.color} images={images} onClick={images ? undefined : () => setOpen(asRole(c))} />)}
         </Group>
       ))}
       {ruleGroups(data.jinxes).map((g) => (
@@ -131,6 +143,7 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
           {g.list.map((j, i) => <Entry key={i} icon={j.type !== 0 ? j.imageURL : undefined} name={j.name} text={j.description} images={images} />)}
         </Group>
       ))}
+      {open ? <RoleSheet role={open} zIndex={1020} onClose={() => setOpen(null)} /> : null}
     </>
   )
 }

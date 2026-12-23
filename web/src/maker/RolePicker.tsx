@@ -8,34 +8,19 @@ import { SFIcon } from '../ui/SFIcon'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { teamInk } from '../game/teams'
 import { roleSet } from '../game/librarySets'
-import { normalizeRoleId, officialRoles, officialMinionInfo, officialDemonInfo } from '../game/officialRoles'
+import { normalizeRoleId } from '../game/officialRoles'
+import { englishOfficial } from '../game/officialCatalog'
 import { ROLES } from '../game/roleNames'
-import { firstNightZones, otherNightSpots, type CatalogRole } from '../game/roleCatalog'
+import type { CatalogRole } from '../game/roleCatalog'
 import { catalogImage } from '../net/library'
 import { loadCatalog, updateDraft, useCatalog } from './store'
 import { MAKER_TEAMS, type Draft } from './draft'
 import { roleFromCatalog } from './convert'
 import { RoleIcon } from './parts'
-import { teamTitle } from './MakerView'
+import { ROLE_SETS, setTitle, teamTitle } from './roleNames'
 
 /** 一次先列这么多，往下点“再列一些” */
 const PAGE = 60
-const SETS = ['official', 'lanterns', 'storm', 'stars', 'odyssey', 'cluster', 'custom'] as const
-const setTitle = (s: string) => ({ official: t('官方角色'), lanterns: t('华灯初上'), storm: t('山雨欲来'), stars: t('万象星启'), odyssey: t('奥德赛'), cluster: t('群星'), custom: t('原创') } as Record<string, string>)[s] ?? s
-
-/** 英文官方角色换成总表的格式（英文界面用） */
-function englishOfficial(): CatalogRole[] {
-  const firsts = officialRoles.filter((r) => r.firstNight > 0), others = officialRoles.filter((r) => r.otherNight > 0)
-  const fz = firstNightZones(firsts.map((r) => r.firstNight), [officialMinionInfo, officialDemonInfo])
-  const oz = otherNightSpots(others.map((r) => r.otherNight))
-  return officialRoles.map((r) => ({
-    name: r.name, team: r.team, ability: r.ability, image: r.image, id: r.id, uses: 0,
-    ...(r.reminders.length ? { reminders: r.reminders } : {}), ...(r.remindersGlobal.length ? { remindersGlobal: r.remindersGlobal } : {}),
-    ...(r.firstNight > 0 ? { first: fz[firsts.indexOf(r)], firstNightReminder: r.firstNightReminder } : {}),
-    ...(r.otherNight > 0 ? { other: oz[others.indexOf(r)], otherNightReminder: r.otherNightReminder } : {}),
-    ...(r.setup ? { setup: true as const } : {}),
-  }))
-}
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase()
 
@@ -88,7 +73,7 @@ export function RolePicker({ draft, team: startTeam, zIndex, onClose }: { draft:
         {query ? <button onClick={() => setQuery('')} aria-label={t('清除')} style={{ color: 'var(--muted)', display: 'flex' }}><SFIcon name="xmark.circle.fill" size={17} /></button> : null}
       </div>
       <Chips value={team} onChange={setTeam} options={[['', t('全部类型')], ...MAKER_TEAMS.map((x) => [x, teamTitle(x)] as [string, string])]} ink={(x) => (x ? teamInk(x) : '')} />
-      <Chips value={set} onChange={setSet} options={[['', t('全部角色')], ...SETS.map((x) => [x, setTitle(x)] as [string, string])]} />
+      <Chips value={set} onChange={setSet} options={[['', t('全部角色')], ...ROLE_SETS.map((x) => [x, setTitle(x)] as [string, string])]} />
       {loading && !catalog ? <Note>{t('正在读取角色…')}</Note> : null}
       {error && !catalog ? <Note>{t('角色没有读出来：{error}', { error })} <button onClick={() => { void loadCatalog() }} style={{ ...rounded(14, 800), textDecoration: 'underline' }}>{t('重试')}</button></Note> : null}
       {catalog || isEnglish ? (

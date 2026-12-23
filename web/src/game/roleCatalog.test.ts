@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRoleCatalog, firstNightZones, infoOrderOf, otherNightSpots } from './roleCatalog'
+import { buildRoleCatalog, commonCatalog, firstNightZones, infoOrderOf, otherNightSpots } from './roleCatalog'
 
 const role = (name: string, team: string, ability: string, extra: Record<string, unknown> = {}) => ({ id: name, name, team, ability, ...extra })
 
@@ -35,11 +35,36 @@ describe('角色总表', () => {
     expect(roles[0].image).toBe('@k/1')
   })
 
-  it('收集相克，同一对只留一条', () => {
+  it('图标取打得开的里面用得最多的，常失效的图床排在后面', () => {
+    const role = (image: string) => [{ id: 'x', name: '僵怖', team: 'demon', ability: '能力', image }]
+    const dead = new Set(['https://dead.com/1.png'])
+    const pick = (...urls: string[]) => buildRoleCatalog(urls.map((u, i) => ({ id: `s${i}`, items: role(u) })), dead).roles[0].image
+    expect(pick('https://a.com/1.png', 'https://b.com/2.png', 'https://b.com/2.png')).toBe('https://b.com/2.png')
+    expect(pick('https://img.picui.cn/1.png', 'https://img.picui.cn/1.png', 'https://b.com/2.png')).toBe('https://b.com/2.png')
+    expect(pick('https://img.picui.cn/1.png')).toBe('https://img.picui.cn/1.png')
+    // 打不开的跳过，换别的网址，再不行用剧本里嵌的图
+    expect(pick('https://dead.com/1.png', 'https://dead.com/1.png', 'https://img.picui.cn/1.png')).toBe('https://img.picui.cn/1.png')
+    expect(pick('https://dead.com/1.png', 'data:image/png;base64,AA')).toBe('@s1/0')
+    expect(pick('https://dead.com/1.png')).toBe('https://dead.com/1.png')
+    // 自己的都打不开，借用别的类型里同名角色的
+    const { roles } = buildRoleCatalog([{ id: 'a', items: role('https://b.com/2.png') }, { id: 'b', items: [{ ...role('https://dead.com/1.png')[0], team: 'townsfolk' }] }], dead)
+    expect(roles.map((r) => r.image)).toEqual(['https://b.com/2.png', 'https://b.com/2.png'])
+  })
+  it('收集相克，同一对只留一条，一份剧本里写两遍算一份', () => {
     const { jinxes } = buildRoleCatalog([
       { id: 'a', items: [{ id: 'j1', name: '甲 & 乙', team: 'a jinxed', ability: '规则一' }] },
-      { id: 'b', items: [{ id: 'j2', name: '乙&甲', team: 'a jinxed', ability: '规则一' }, { id: 'j3', name: '丙 & 丁', team: 'a jinxed', ability: '规则二' }] },
+      { id: 'b', items: [{ id: 'j2', name: '乙&甲', team: 'a jinxed', ability: '规则一' }, { id: 'j3', name: '丙 & 丁', team: 'a jinxed', ability: '规则二' }, { id: 'j4', name: '丁 & 丙', team: 'a jinxed', ability: '规则二' }] },
     ])
     expect(jinxes).toEqual([{ a: '甲', b: '乙', text: '规则一', uses: 2 }, { a: '丙', b: '丁', text: '规则二', uses: 1 }])
+  })
+
+  it('常见的一份：官方这几套的和好几份剧本用过的留下，只出现过一两次的原创不要', () => {
+    const { roles, jinxes } = commonCatalog({
+      roles: [{ name: '洗衣妇', team: 'townsfolk', ability: 'a', uses: 1 }, { name: '自创甲', team: 'demon', ability: 'b', uses: 3 }, { name: '自创乙', team: 'demon', ability: 'c', uses: 2 }],
+      jinxes: [{ a: '洗衣妇', b: '自创甲', text: 'x', uses: 1 }, { a: '洗衣妇', b: '自创乙', text: 'y', uses: 1 }, { a: '自创乙', b: '自创丙', text: 'z', uses: 1 }],
+    })
+    expect(roles.map((r) => r.name)).toEqual(['洗衣妇', '自创甲'])
+    // 相克有一边是常见的就留下
+    expect(jinxes.map((j) => j.b)).toEqual(['自创甲', '自创乙'])
   })
 })

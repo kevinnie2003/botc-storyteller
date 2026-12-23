@@ -11,6 +11,8 @@ export const fetchLibrary = () => accountAPI<{ list: LibraryEntry[] }>('/library
 export const fetchLibraryScript = (id: string) => accountAPI<unknown[]>(`/library/${encodeURIComponent(id)}`)
 /** 角色总表（剧本工坊挑角色用，几百 KB，没变过浏览器用存着的） */
 export const fetchRoleCatalog = () => accountAPI<RoleCatalog>('/library/roles')
+/** 只有常见角色的总表（角色大全先取这一份，game/roleCatalog.ts 的 commonCatalog） */
+export const fetchCommonRoles = () => accountAPI<RoleCatalog>('/library/roles?common=1')
 /** 角色总表里的图标：嵌在剧本里的（@剧本编号/第几项）换成中转的网址 */
 export function catalogImage(image: string | undefined): string {
   const m = /^@([^/]+)\/(\d+)$/.exec(image ?? '')

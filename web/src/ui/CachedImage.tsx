@@ -4,13 +4,15 @@ import { useState } from 'react'
 import { iconFor, iconFull } from './iconThumb'
 import { SFIcon } from './SFIcon'
 
-export function CachedImage({ url, size, style, grayscale, disc }: {
+export function CachedImage({ url, size, style, grayscale, disc, fallback }: {
   url: string
   size: number
   style?: React.CSSProperties
   grayscale?: boolean
   /** 直接放在页面底色上的图标：深色下垫一个浅色圆底，投毒者、小恶魔这类暗红的才看得清（样子在 index.css 的 .icon-disc） */
   disc?: boolean
+  /** 没有图标、打不开时显示的，不写是一个问号 */
+  fallback?: React.ReactNode
 }) {
   // 记的是哪个网址取不到：换了角色就重新试
   const [noThumb, setNoThumb] = useState('')
@@ -20,6 +22,7 @@ export function CachedImage({ url, size, style, grayscale, disc }: {
   const src = noThumb === url ? iconFull(url) : iconFor(url, size)
   const box: React.CSSProperties = { width: size, height: size, flexShrink: 0, ...style }
   if (!url || failed === url) {
+    if (fallback) return <>{fallback}</>
     return (
       // 占位的问号撑满整个框。自己带浅色圆底、深灰的字：座位的圆底深浅色下都是浅的，跟着前景色的话深色下看不见
       <div style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'var(--disc)', color: '#8c7f7b' }}>

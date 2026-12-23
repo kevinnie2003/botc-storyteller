@@ -4,7 +4,7 @@
 //   GET    /library/<id>/icon/<n>  第 n 个恶魔的图标（直接嵌在剧本里的那种，封面上用）
 //   GET    /library/<id>/logo       剧本的 logo（直接存着的那种）
 //   GET    /library/<id>/item/<n>  剧本里第 n 项直接嵌着的图标（角色总表里写 @<id>/<n> 的）
-//   GET    /library/roles           角色总表 {roles, jinxes}（剧本工坊挑角色用，web/src/game/roleCatalog.ts 汇总，库变了才重算）
+//   GET    /library/roles           角色总表 {roles, jinxes}（剧本工坊挑角色、角色大全用，web/src/game/roleCatalog.ts 汇总，库变了才重算）；?common=1 只要常见的角色
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
 //   POST   /library/played {key}    有人用这个剧本开了一局，次数加一（最热排序用）。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
 //   GET    /me/library              我上传的编号 {ids}
@@ -17,7 +17,8 @@
 // 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
-import { buildRoleCatalog } from '../../web/src/game/roleCatalog'
+import deadIcons from './deadIcons.json'
+import { buildRoleCatalog, commonCatalog, type RoleCatalog } from '../../web/src/game/roleCatalog'
 import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
 import { dumpTables, gunzip, gzip, loadTables, type Result } from './accounts'
 
@@ -58,19 +59,20 @@ export class Library extends DurableObject<object> {
   /** 目录的 JSON，改了才重新拼 */
   private indexCache: { text: string; tag: string } | null = null
   /** 角色总表的 JSON。要把每份剧本解压一遍，所以只在剧本变了以后第一次有人要时算 */
-  private rolesCache: { text: string; tag: string } | null = null
+  private rolesCache: Record<'all' | 'common', { text: string; tag: string }> | null = null
   /** 剧本的内容变了（不是开过几局这类） */
   private changed() { this.indexCache = null; this.rolesCache = null }
 
-  async roles(): Promise<{ text: string; tag: string }> {
+  async roles(common = false): Promise<{ text: string; tag: string }> {
     if (!this.rolesCache) {
       const rows = this.sql.exec<{ id: string; data: ArrayBuffer }>('SELECT id, data FROM scripts').toArray()
       const scripts = []
       for (const r of rows) scripts.push({ id: r.id, items: expandOfficialRoles(JSON.parse(await gunzip(r.data))).items })
-      const text = JSON.stringify(buildRoleCatalog(scripts))
-      this.rolesCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
+      const pack = async (catalog: RoleCatalog) => { const text = JSON.stringify(catalog); return { text, tag: `"${(await hash(text)).slice(0, 16)}"` } }
+      const catalog = buildRoleCatalog(scripts, new Set(deadIcons))
+      this.rolesCache = { all: await pack(catalog), common: await pack(commonCatalog(catalog)) }
     }
-    return this.rolesCache
+    return this.rolesCache[common ? 'common' : 'all']
   }
 
   async index(): Promise<{ text: string; tag: string }> {
@@ -246,7 +248,7 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     const asked = (request.headers.get('If-None-Match') ?? '').replace(/^W\//, '')
     return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
   }
-  if (parts.length === 2 && parts[1] === 'roles') return cached(await lib.roles())
+  if (parts.length === 2 && parts[1] === 'roles') return cached(await lib.roles(new URL(request.url).searchParams.has('common')))
   if (parts.length === 1) {
     // 目录有几百 KB（传输时压缩到几十 KB）：没变过就回 304，浏览器用存着的
     const { text, tag } = await lib.index()

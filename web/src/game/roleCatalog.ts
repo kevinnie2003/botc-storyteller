@@ -1,6 +1,7 @@
 // 角色总表：剧本工坊（src/maker/）挑角色用。从剧本库所有剧本里汇总出来，同名同类型的角色只留一个（能力取用得最多的写法）。
 // 中转（relay/src/library.ts 的 /library/roles）算好存着，剧本库变了再重算。测试在 roleCatalog.test.ts
 // 网页和中转共用，只能引用不碰界面的文件
+import { roleSet } from './librarySets'
 
 /** 总表里的一个角色 */
 export interface CatalogRole {
@@ -28,6 +29,19 @@ export interface CatalogRole {
 export interface CatalogJinx { a: string; b: string; text: string; uses: number }
 
 export interface RoleCatalog { roles: CatalogRole[]; jinxes: CatalogJinx[] }
+
+/** 至少几份剧本用过才算常见 */
+const COMMON_USES = 3
+
+/**
+ * 只留官方、华灯初上这几套里的和好几份剧本用过的角色，传输时不到 100 KB（全部的有五百多 KB，大多是只出现过一次的原创角色）。
+ * 角色大全先取这一份，搜的时候再取全部的
+ */
+export function commonCatalog({ roles, jinxes }: RoleCatalog): RoleCatalog {
+  const common = roles.filter((r) => r.uses >= COMMON_USES || roleSet(r.name) !== 'custom')
+  const names = new Set(common.map((r) => r.name))
+  return { roles: common, jinxes: jinxes.filter((j) => names.has(j.a) || names.has(j.b)) }
+}
 
 type Item = Record<string, unknown>
 const isObj = (v: unknown): v is Item => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -75,6 +89,9 @@ const most = <T>(xs: T[], key: (x: T) => string): T | undefined => {
   return best?.x
 }
 
+/** 剧本作者常用、但图片大片打不开的图床（2026-12-22 逐个访问过）：现在打得开的过一阵也可能失效 */
+const FLAKY_HOSTS = /^https?:\/\/([^/]+\.)?(picui\.cn|helloimg\.com|imgtp\.com|merlin-botc\.com|postimg\.cc|postimage\.me)\//i
+
 /** 相克写成一项（team 带 jinx，名字“甲 & 乙”） */
 function jinxOf(x: Item): [string, string, string] | null {
   const [a, b] = str(x.name).split(/\s*[&＆]\s*/)
@@ -82,18 +99,23 @@ function jinxOf(x: Item): [string, string, string] | null {
   return a && b && text ? [a, b, text] : null
 }
 
-/** 汇总。scripts 的 items 要先用 officialRoles 的 expandOfficialRoles 补全只写 id 的角色 */
-export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[]): RoleCatalog {
+/** 汇总。scripts 的 items 要先用 officialRoles 的 expandOfficialRoles 补全只写 id 的角色；dead 是打不开的图标网址（tools/library/icons.mjs 查的） */
+export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], dead: ReadonlySet<string> = new Set()): RoleCatalog {
   type Seen = { item: Item; image: string; first?: number; other?: number }
   const byRole = new Map<string, Seen[]>()
   const jinx = new Map<string, { a: string; b: string; texts: string[] }>()
+  // 一份剧本里同一条相克常写两遍（两种写法都写、两个角色各写一次），只算一份
+  let wrote = new Set<string>()
   const addJinx = (a: string, b: string, text: string) => {
     const k = [a, b].sort().join('\n')
+    if (wrote.has(k)) return
+    wrote.add(k)
     const j = jinx.get(k) ?? { a, b, texts: [] }
     j.texts.push(text)
     jinx.set(k, j)
   }
   for (const { id, items } of scripts) {
+    wrote = new Set()
     const info = infoOrderOf(items)
     const roles = items.map((x, i) => [x, i] as const).filter((p): p is [Item, number] => isObj(p[0]) && CATALOG_TEAMS.includes(str(p[0].team)) && !!str(p[0].name) && !!str(p[0].ability))
     const firsts = roles.filter(([x]) => num(x.firstNight) > 0)
@@ -132,7 +154,10 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[]): R
     // 首夜唤不唤醒、排在哪，按用这个写法的剧本里多数的来
     const firstAt = same.flatMap((s) => (s.first === undefined ? [] : [s.first]))
     const otherAt = same.flatMap((s) => (s.other === undefined ? [] : [s.other]))
-    const image = seen.find((s) => s.image.startsWith('http'))?.image || pick.image || seen.find((s) => s.image)?.image || ''
+    // 图标取打得开的里面用得最多的，常失效的图床排在后面；网址都打不开就用剧本里嵌的图
+    const urls = seen.map((s) => s.image).filter((u) => u.startsWith('http'))
+    const open = urls.filter((u) => !dead.has(u))
+    const image = most(open.filter((u) => !FLAKY_HOSTS.test(u)), (u) => u) || most(open, (u) => u) || seen.find((s) => s.image.startsWith('@'))?.image || most(urls, (u) => u) || ''
     const reminders = strings(x.reminders), remindersGlobal = strings(x.remindersGlobal)
     const r: CatalogRole = { name: str(x.name), team: str(x.team), ability: str(x.ability), uses: seen.length }
     if (image) r.image = image
@@ -146,6 +171,11 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[]): R
     roles.push(r)
   }
   roles.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name, 'zh'))
+  // 一张打得开的图标都没有：别的类型里有同名的角色就用他的
+  const opens = (r: CatalogRole) => !!r.image && !dead.has(r.image)
+  const byName = new Map<string, string>()
+  for (const r of roles) if (opens(r) && !byName.has(r.name)) byName.set(r.name, r.image!)
+  for (const r of roles) if (!opens(r)) { const same = byName.get(r.name); if (same) r.image = same }
   const jinxes = [...jinx.values()].map((j) => {
     const text = most(j.texts, (s) => s.replace(/\s/g, ''))!
     return { a: j.a, b: j.b, text, uses: j.texts.length }

@@ -8,7 +8,7 @@ import { shrinkImage } from '../game/shrinkIcons'
 import { shrinkLogo } from '../game/shrinkLogo'
 import { updateDraft } from './store'
 import { endOfNight, type Draft, type DraftRole } from './draft'
-import { teamTitle } from './MakerView'
+import { teamTitle } from './roleNames'
 import { fillSystem } from './prompts'
 
 /** 同一个剧本同时只跑一个“补全角色”（一个角色的和全部的是同一个名字，免得两个一起改） */

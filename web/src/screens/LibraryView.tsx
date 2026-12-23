@@ -108,13 +108,13 @@ function shareScript(entry: LibraryEntry) {
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
-export function LibraryContent({ openId, startPicking, upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+export function LibraryContent({ openId, startPicking, startQuery = '', upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<LibraryEntry[] | null>(null)
   const [error, setError] = useState('')
   const [mine, setMine] = useState<Set<string>>(new Set())
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(startQuery)
   const [tag, setTag] = useState('')
   const [set, setSet] = useState<ScriptSet | ''>('')
   const [sort, setSort] = useState<LibrarySort>('default')

@@ -10,7 +10,7 @@ import { updateDraft } from './store'
 import { useState } from 'react'
 import { endOfNight, jinxSides, MAKER_TEAMS, renameInJinxes, type Draft, type DraftRole } from './draft'
 import { Field, joinList, pickImage, RoleIcon, SmallButton, splitList } from './parts'
-import { teamTitle } from './MakerView'
+import { teamTitle } from './roleNames'
 import { AIDrawButton, AIFillButton } from './AIParts'
 import { fillable, iconPrompt } from './ai'
 

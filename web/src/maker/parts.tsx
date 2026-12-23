@@ -10,17 +10,16 @@ import { shrinkImage } from '../game/shrinkIcons'
 /** 角色图标；没有图的写名字第一个字，用这类角色的颜色 */
 export function RoleIcon({ image, name, team, size = 40 }: { image: string; name: string; team: string; size?: number }) {
   const [broken, setBroken] = useState('')
-  if (image && image !== broken) {
-    if (image.startsWith('data:')) return <img src={image} alt="" onError={() => setBroken(image)} style={{ width: size, height: size, objectFit: 'contain', flexShrink: 0 }} />
-    return <CachedImage url={image} size={size} />
-  }
   const ink = teamInk(team)
-  return (
+  const letter = (
     <span style={{
       ...rounded(size * 0.42, 800), width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
       color: ink, background: `color-mix(in srgb, ${ink} 14%, var(--paper))`,
     }}>{[...name.trim()][0] ?? '?'}</span>
   )
+  if (!image || image === broken) return letter
+  if (image.startsWith('data:')) return <img src={image} alt="" onError={() => setBroken(image)} style={{ width: size, height: size, objectFit: 'contain', flexShrink: 0 }} />
+  return <CachedImage url={image} size={size} fallback={letter} />
 }
 
 /** 一个带标题的输入框 */

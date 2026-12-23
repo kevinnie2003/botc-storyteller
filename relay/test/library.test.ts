@@ -228,6 +228,11 @@ describe('角色总表', () => {
     const res = await exports.default.fetch(`${BASE}/library/${id}/item/6`)
     expect(res.headers.get('Content-Type')).toBe('image/png')
     expect((await call('/library/roles', { headers: { 'If-None-Match': got.etag } })).status).toBe(304)
+    // 只要常见的：只有一份剧本用过的原创角色不在里面
+    const common = await call<{ roles: { name: string }[] }>('/library/roles?common=1')
+    expect(common.status).toBe(200)
+    expect(common.body.roles.some((r) => r.name === `${mark}角色5`)).toBe(false)
+    expect(common.etag).not.toBe(got.etag)
     await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
     const after = await call<{ roles: { name: string }[] }>('/library/roles')
     expect(after.etag).not.toBe(got.etag)
