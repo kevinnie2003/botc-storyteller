@@ -167,7 +167,7 @@ if (!base) process.exit(0)
 const api = base.replace(/\/$/, '')
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /** 传奇角色、特殊规则、相克、夜晚顺序（scriptKey 只比玩家的角色和能力，不比这些） */
-const extras = (items) => items.filter((x) => x?.id !== '_meta').map((x) => (x?.name ? `${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}:${Number(x.firstNight) || 0}:${Number(x.otherNight) || 0}` : JSON.stringify(x))).sort().join('\n')
+const extras = (items) => items.filter((x) => x?.id !== '_meta').map((x) => (x?.name ? `${x.name}:${String(x.ability ?? '').replace(/\s/g, '')}:${Number(x.firstNight) || 0}:${Number(x.otherNight) || 0}${(x.jinxes ?? []).map((j) => `:${j.id}=${j.reason}`).sort().join('')}` : JSON.stringify(x))).sort().join('\n')
 /** 库里有、和剧本大全里不一样的（换了新版，或者名字、作者改了）。对得上现在哪一份的换内容（记下编号 s.id，导入时带上），对不上的才删：删了收藏、开过几局就没了 */
 async function stale() {
   const { list } = await (await fetch(`${api}/library`)).json()

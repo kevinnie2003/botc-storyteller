@@ -80,11 +80,20 @@ function rules(v: unknown): Item[] {
   })
 }
 
+/** 写在角色身上的相克（jinxes: [{ id, reason }]），只留另一个角色也在剧本里的 */
+function roleJinxes(v: unknown, ids: ReadonlySet<string>): Item[] {
+  return (Array.isArray(v) ? v : []).filter(isObj).slice(0, 40).flatMap((j) => {
+    const id = str(j.id, 80), reason = str(j.reason, 1000)
+    return reason && ids.has(id) ? [{ id, reason }] : []
+  })
+}
+
 /** 整理剧本：只留网页用得到的字段，文字截到合理的长度。name、author 是最后定下的剧本名、作者 */
 export function cleanScript(raw: unknown, name: string, author: string): unknown[] {
   const items = Array.isArray(raw) ? raw : []
   const meta = items.find((x): x is Item => isObj(x) && x.id === '_meta') ?? {}
   const status = [...rules(meta.status), ...rules(meta.state)]
+  const ids = new Set(items.map((x) => str(isObj(x) ? x.id : x, 80)))
   const out: unknown[] = [compact({
     id: '_meta', name: str(name, MAX_NAME), author: str(author, MAX_AUTHOR), status, bootlegger: strings(meta.bootlegger, 600),
     minionInfo: order(meta.minionInfo), demonInfo: order(meta.demonInfo),
@@ -99,6 +108,7 @@ export function cleanScript(raw: unknown, name: string, author: string): unknown
         firstNight: order(x.firstNight), otherNight: order(x.otherNight),
         firstNightReminder: str(x.firstNightReminder, 800), otherNightReminder: str(x.otherNightReminder, 800),
         reminders: strings(x.reminders, 60), remindersGlobal: strings(x.remindersGlobal, 60), setup: x.setup === true || x.setup === 1,
+        jinxes: roleJinxes(x.jinxes, ids),
       }),
     })
   }

@@ -21,6 +21,18 @@ describe('剧本库', () => {
     expect(cleanScript(out, '新名字', '作者')).toEqual(out)
   })
 
+  it('整理剧本：写在角色身上的相克留着，另一个角色不在剧本里的、没写内容的不要', () => {
+    const out = cleanScript([
+      { id: 'a', name: '甲', team: 'minion', ability: '能力', jinxes: [{ id: 'b', reason: ' 规则 ', extra: 1 }, { id: 'imp', reason: '官方角色只写编号' }, { id: 'nobody', reason: '不在剧本里' }, { id: 'b' }, null] },
+      { id: 'b', name: '乙', team: 'demon', ability: '能力', jinxes: [] }, 'imp',
+    ], '名字', '作者')
+    expect(out.slice(1)).toEqual([
+      { id: 'a', name: '甲', team: 'minion', ability: '能力', jinxes: [{ id: 'b', reason: '规则' }, { id: 'imp', reason: '官方角色只写编号' }] },
+      { id: 'b', name: '乙', team: 'demon', ability: '能力' }, 'imp',
+    ])
+    expect(cleanScript(out, '名字', '作者')).toEqual(out)
+  })
+
   it('角色名按阵营排，相克规则、旅行者不算', () => {
     const items = [{ name: '恶', team: 'demon' }, { name: '民', team: 'townsfolk' }, { name: '旅', team: 'traveller' }, { name: '相克', team: 'a jinxed' }]
     expect(scriptSummary(items)).toEqual({ roles: ['民', '恶'], counts: [1, 0, 0, 1], demonIcons: [''] })
