@@ -58,7 +58,7 @@ export function aiFillRoles(draft: Draft, keys: string[]): Promise<number | unde
         return now.map((o, k) => (k === i ? next : o))
       }, d.roles),
     }))
-    if (!filled) throw new AIError('badFormat', t('没有认出要补的角色，请再试一次'))
+    if (!filled) throw new AIError('badFormat', t('未能识别要补充的角色，请重试'))
     return filled
   })
 }
@@ -131,7 +131,7 @@ export function aiDraw(draftId: string, target: string, prompt: string, logo: bo
     io.progress(t('正在缩小…'))
     const url = `data:image/png;base64,${b64}`
     const small = logo ? await shrinkLogo(url) : await shrinkImage(url).catch(() => '')
-    if (!small) throw new AIError('badFormat', t('图片读不出来'))
+    if (!small) throw new AIError('badFormat', t('图片读取失败'))
     return small
   })
 }

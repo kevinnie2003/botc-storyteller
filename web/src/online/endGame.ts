@@ -102,10 +102,10 @@ export async function sendFinal(recap: RecapData | null): Promise<boolean> {
         return true
       }
       if (res === 'refused') {
-        showToast({ id: `final-refused-${Date.now()}`, group: 'final', title: t('结算没有发到玩家手机'), message: t('房间已过期，或者已经由另一台设备接管。') })
+        showToast({ id: `final-refused-${Date.now()}`, group: 'final', title: t('结算未送达玩家手机'), message: t('房间已过期，或者已经由另一台设备接管。') })
         return false
       }
-      if (tries === 1) showToast({ id: `final-retry-${Date.now()}`, group: 'final', title: t('结算还没有发到玩家手机'), message: t('正在重试，请先不要关闭页面。') })
+      if (tries === 1) showToast({ id: `final-retry-${Date.now()}`, group: 'final', title: t('结算暂未送达玩家手机'), message: t('正在重试，请勿关闭页面。') })
       await new Promise((r) => window.setTimeout(r, RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]))
     }
   } finally {

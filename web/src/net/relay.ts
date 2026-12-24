@@ -45,7 +45,7 @@ export async function fetchRoom(code: string): Promise<RoomInfo | null> {
     throw new RelayError(t('连接服务器失败，请检查网络'))
   }
   if (res.status === 404) return null
-  if (!res.ok) throw new RelayError(t('读不到这个房间，请稍后再试'))
+  if (!res.ok) throw new RelayError(t('房间信息加载失败，请稍后再试'))
   return await res.json() as RoomInfo
 }
 

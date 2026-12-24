@@ -198,7 +198,7 @@ function useNotify() {
       return
     }
     showAlert({
-      title: state === 'denied' ? t('通知已关闭') : t('这个浏览器收不到通知'),
+      title: state === 'denied' ? t('通知已关闭') : t('这个浏览器不支持通知'),
       message: state === 'denied'
         ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。')
         : t('换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。'),

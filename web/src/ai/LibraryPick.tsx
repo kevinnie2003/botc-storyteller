@@ -48,7 +48,7 @@ function pickScripts(library: LibraryEntry[], wish: string) {
     io.progress(t('正在比较 {n} 份剧本…', { n: entries.length }))
     const reply = await aiRequestJSON(pickSystem, pickUser(entries.map((e, i) => entryText(e, i + 1)), customAbilities(scripts, isOfficialRole), wish), t('正在写理由…'), io, 'medium')
     const picks = parsePicks(reply, entries)
-    if (!picks.length) throw new AIError('badFormat', t('没有选出剧本，请再试一次'))
+    if (!picks.length) throw new AIError('badFormat', t('未能选出剧本，请重试'))
     for (const p of picks) shown.add(p.id)
     return picks
   })

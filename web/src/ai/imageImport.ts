@@ -139,7 +139,7 @@ async function readPicture(jpeg: string, io: AIJobIO, signal: AbortSignal) {
     },
   })
   const read = parseRead(aiExtractJSON(answer))
-  if (!read) throw new AIError('badFormat', t('没有读出角色。请换一张更清晰的图片，或者换一个模型。'))
+  if (!read) throw new AIError('badFormat', t('未能识别角色，请换一张更清晰的图片，或更换模型。'))
   io.progress(t('正在从剧本库补图标和提示…'))
   await early
   const names = read.roles.map((r) => r.name)

@@ -31,8 +31,8 @@ function StartForm() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
       <SetSegments full options={[[0, t('公聊和提名')], [1, t('私聊')]]} value={secret ? 1 : 0} onChange={(v) => useRecorder.setState({ secret: v === 1 })} />
-      {secret ? <><div style={rounded(16, 700)}>{t('谁来找你？可以多选，不选也能录')}</div><WhoWith /></> : null}
-      <Note>{t('先跟在场的人说一声，录的时候别锁屏。')}</Note>
+      {secret ? <><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /></> : null}
+      <Note>{t('录音前请告知在场的人，并保持屏幕常亮。')}</Note>
     </div>
   )
 }
@@ -52,7 +52,7 @@ function askSecret() {
   setRecordWith([])
   showAlert({
     title: t('录私聊'),
-    content: <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}><div style={rounded(16, 700)}>{t('谁来找你？可以多选，不选也能录')}</div><WhoWith /><Note>{t('先告诉他正在录音。说完点“公聊”切回来。')}</Note></div>,
+    content: <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /><Note>{t('请先告知对方正在录音，结束后点“公聊”切回。')}</Note></div>,
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始'), action: () => switchRecording(true) }],
   })
 }
@@ -79,7 +79,7 @@ function Help() {
       count={count}
       stuck={stuck}
       where={t('点“看文字”，或者打开“记录”的“录音”')}
-      note={usesGPT() ? t('现在用的是 GPT，GPT 转不了的会换成免费的。') : left !== null ? t('现在用的是免费的，今天还剩 {n} 分钟。想更准可以在 AI 设置里换成 GPT。', { n: left }) : t('现在用的是免费的，每天限量。想更准可以在 AI 设置里换成 GPT。')}
+      note={usesGPT() ? t('当前引擎：OpenAI GPT（失败时自动回退至免费转写）') : left !== null ? t('当前引擎：免费转写（今日剩余 {n} 分钟），可在 AI 设置中切换为 GPT', { n: left }) : t('当前引擎：免费转写（每日限量），可在 AI 设置中切换为 GPT')}
     />
   )
 }
@@ -88,8 +88,8 @@ function Help() {
 function useUrgent(): string {
   const { fellBack, left } = useRecorder()
   return [
-    usesGPT() && fellBack ? t('GPT 转不了，换成免费的了') : '',
-    !usesGPT() && left !== null && left < 30 ? t('免费的今天只剩 {n} 分钟了', { n: left }) : '',
+    usesGPT() && fellBack ? t('GPT 转写失败，已改用免费转写') : '',
+    !usesGPT() && left !== null && left < 30 ? t('免费转写今日仅剩 {n} 分钟', { n: left }) : '',
   ].filter(Boolean).join(t('，'))
 }
 

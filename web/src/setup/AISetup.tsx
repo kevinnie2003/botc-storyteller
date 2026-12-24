@@ -45,7 +45,7 @@ export function AISetupNotes() {
       <Chosen bag={now} />
     </div>
   }
-  if (!b && !bags.length && !now.length) return <div style={phoneHint}>{t('想用的牌先点上，AI 补齐其余的。长按看能力。')}</div>
+  if (!b && !bags.length && !now.length) return <div style={phoneHint}>{t('先点选想保留的角色，其余由 AI 补齐。长按可查看能力。')}</div>
   const never = short > 0 ? chosenBy(now, b, b?.dropped ?? dropped).dropped : []
   const showing = review && !reviewOff
   return (
@@ -58,7 +58,7 @@ export function AISetupNotes() {
         </div>
       ) : null}
       <Chosen bag={now} onTap={askDrop} />
-      {!b && short > 0 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{!bags.length ? t('这几张会留下，剩下的让 AI 配。') : now.length ? t('这几张会留下，剩下的让 AI 换一批。') : t('整套都让 AI 换掉。有想留的就先点上。')}</div> : null}
+      {!b && short > 0 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{!bags.length ? t('保留已选角色，其余由 AI 补齐。') : now.length ? t('保留已选角色，其余由 AI 重新生成。') : t('将重新生成整套配置，可先点选需要保留的角色。')}</div> : null}
       {never.length ? <div style={small}>{t('取消过，不会再选：{names}', { names: never.join(t('、')) })}</div> : null}
       {showing ? <Review review={review} /> : b ? <Bag b={b} /> : null}
       {ready && short === 0 ? (
@@ -77,7 +77,7 @@ const small: React.CSSProperties = { ...rounded(14), lineHeight: 1.45, color: fa
 const askingText = (a: AIAsking, short: number) =>
   a.kind === 'review' ? t('AI 正在点评，牌不会变。')
     : a.kind === 'change' ? t('AI 正在改：{wish}', { wish: a.text })
-      : a.keep ? t('这几张会留下，AI 正在配剩下的 {n} 张…', { n: short }) : t('AI 正在配版…')
+      : a.keep ? t('保留已选角色，AI 正在补齐其余 {n} 张…', { n: short }) : t('AI 正在配版…')
 
 const Pill = ({ text, onClick }: { text: string; onClick: () => void }) => (
   <STChoice selected={false} onClick={onClick} style={{ padding: '7px 14px' }}><span style={rounded(15, 800)}>{text}</span></STChoice>
@@ -85,7 +85,7 @@ const Pill = ({ text, onClick }: { text: string; onClick: () => void }) => (
 
 const askDrop = (c: Character) => showAlert({
   title: c.name, message: c.ability,
-  buttons: [{ label: t('不要这张'), action: () => dropCard(c) }, { label: t('好'), role: 'cancel' }],
+  buttons: [{ label: t('排除此角色'), action: () => dropCard(c) }, { label: t('好'), role: 'cancel' }],
 })
 
 /** 现在选着的牌，一眼看全：下面的牌要滑好几屏。点一下看能力，也能直接去掉 */
@@ -120,7 +120,7 @@ function Bag({ b }: { b: AIBag }) {
     <>
       {b.wish ? <div style={small}>{t('要求：{wish}', { wish: b.wish })}</div> : null}
       {b.reasoning ? <div className="ai-select-text" style={text}>{b.reasoning}</div> : null}
-      {lost.length ? <div style={warning}>{t('你选的{names}没有放进来', { names: lost.join(t('、')) })}</div> : null}
+      {lost.length ? <div style={warning}>{t('未包含你指定的角色：{names}', { names: lost.join(t('、')) })}</div> : null}
       {b.unknown.length ? <div style={warning}>{t('不在剧本里，已忽略：{names}', { names: b.unknown.join(t('、')) })}</div> : null}
       {b.postDraw.length ? (
         <div>
@@ -196,7 +196,7 @@ export function AISetupAsk() {
         <button aria-label={t('AI 设置')} onClick={() => setSettings(true)} style={{ width: 40, height: 44, flexShrink: 0, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="gearshape" size={22} weight="semibold" />
         </button>
-        <AITextField value={value} onChange={set} maxLines={3} onSubmit={full ? changeBag : undefined} placeholder={full ? t('想改哪里？比如换掉酒鬼') : t('想要什么样的一局？不写也行')} />
+        <AITextField value={value} onChange={set} maxLines={3} onSubmit={full ? changeBag : undefined} placeholder={full ? t('调整要求，例如“换掉酒鬼”') : t('想要什么样的一局？不写也行')} />
         {full ? <button disabled={!draft.trim()} onClick={changeBag} style={{ ...barButton(true), flex: 'none', height: 44, padding: '0 18px', opacity: draft.trim() ? 1 : 0.35 }}>{t('修改')}</button> : null}
       </div>
       <AISettingsView open={settings} onClose={() => setSettings(false)} />

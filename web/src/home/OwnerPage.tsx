@@ -72,7 +72,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
     ownerRecap(o.uid, o.gameId, recap).then((r) => showToast({
       id: 'owner-recap', group: 'owner', title: t('AI 复盘已传上去'),
       message: r.room ? t('房间 {code} 里的玩家都收到了，战绩里也记上了。', { code: r.room }) : t('存进了说书人的账号和 {n} 个玩家的战绩。', { n: r.plays ?? 0 }),
-    })).catch(fail(t('AI 复盘没有传上去')))
+    })).catch(fail(t('AI 复盘上传失败')))
   }
 
   return (
@@ -120,14 +120,14 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
   useEffect(() => { ownerRooms().then(setRooms, (e: Error) => setError(e.message)) }, [])
   const end = async (r: OwnerRoom) => {
     let g: { savedAt: number; game: GameSaveData }
-    try { g = await ownerGame(r.uid, r.gameId) } catch (e) { fail(t('读不到他的存档'))(e as Error); return }
+    try { g = await ownerGame(r.uid, r.gameId) } catch (e) { fail(t('存档读取失败'))(e as Error); return }
     const send = (winner: Winner) => {
       const final = finalFrom(g.game, winner)
       ownerFinal(r.uid, r.gameId, final).then(() => {
         showToast({ id: 'owner-final', group: 'owner', title: t('已替 {name} 结束这一局', { name: r.host }), message: t('玩家进了结算，战绩也记上了。可以接着补 AI 复盘。') })
         // 刚结束：房间里的 MVP、赞踩还没有，结算页先按存档画；之后再从“对局”点开就是房间里的
         onEnded({ uid: r.uid, gameId: r.gameId, game: final.game as GameSaveData, recap: null, room: null })
-      }).catch(fail(t('没有结束成')))
+      }).catch(fail(t('结算失败')))
     }
     // 他的设备上已经点了结束、只是没送到：直接按存档里的胜利方补上
     const had = g.game.winner === 'good' || g.game.winner === 'evil' ? g.game.winner : null
@@ -154,7 +154,7 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
             {r.ended ? winText(r.ended.winner) : r.online ? t('说书人在线') : t('说书人不在线')}
           </span>
         </div>
-        <div style={muted}>{[r.phase ? phaseText(r.phase) : '', t('最后一次动静：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
+        <div style={muted}>{[r.phase ? phaseText(r.phase) : '', t('最近活跃：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', ...rounded(13.5, 600), lineHeight: 1.5 }}>
           {r.seats.map((s, i) => (
             <span key={i} style={{ whiteSpace: 'nowrap', color: s.length ? 'var(--ink)' : 'var(--muted)' }}>
@@ -244,7 +244,7 @@ function Stats() {
           </div>
         ))}
       </div>
-    </>) : <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => ownerUsers().then(setUsers).catch(fail(t('读不到账号列表')))}>{t('看全部账号')}</button>}
+    </>) : <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => ownerUsers().then(setUsers).catch(fail(t('账号列表加载失败')))}>{t('看全部账号')}</button>}
   </>)
 }
 
@@ -258,7 +258,7 @@ function BackupLine({ stats }: { stats: OwnerStats }) {
   const text = !stats.backup ? t('没有设置备份。')
     : blocked ? t('备份停了：{reason}', { reason: blocked })
     : stopped ? t('备份停了，最后一次是 {day}。', { day: d.day })
-    : d?.failed ? t('今天有 {n} 个账号没有备份成功。', { n: d.failed })
+    : d?.failed ? t('今日有 {n} 个账号备份失败。', { n: d.failed })
     : d?.total ? t('每天自动备份正常，今天已备份 {done}/{total} 个账号。', { done: d.done, total: d.total })
     : t('每天自动备份正常。')
   return <div style={{ ...muted, padding: '0 4px', color: bad ? 'var(--warningRed)' : 'var(--muted)' }}>{text}</div>
@@ -306,7 +306,7 @@ function ErrorList() {
   const load = () => ownerErrors().then((l) => { setList(l); setError('') }, (e: Error) => setError(e.message))
   useEffect(() => { void load() }, [])
   if (!list) return <LoadState error={error} onRetry={() => { void load() }} />
-  const remove = (key?: string) => clearErrors(key).then(() => setList(key ? list.filter((x) => x.key !== key) : [])).catch(fail(t('没有删掉')))
+  const remove = (key?: string) => clearErrors(key).then(() => setList(key ? list.filter((x) => x.key !== key) : [])).catch(fail(t('删除失败')))
   return (<>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
       <span style={{ ...muted, flex: 1 }}>{t('网页出错时自动记下，只有哪一页、什么错、什么设备，不带存档和聊天。同样的错只记一行，留 7 天。')}</span>
@@ -339,7 +339,7 @@ function FeedbackList() {
   if (!list.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('没有待处理的反馈。')}</HomeCard>
   const done = (f: Feedback) => showAlert({
     title: t('删掉这条反馈？'), message: t('处理完了再删。剧本要下架、改署名，照旧用命令行。'),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('删除'), role: 'destructive', action: () => { removeFeedback(f.n).then(() => { void load() }).catch(fail(t('没有删除'))) } }],
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('删除'), role: 'destructive', action: () => { removeFeedback(f.n).then(() => { void load() }).catch(fail(t('删除失败'))) } }],
   })
   return (<>
     {[...list].reverse().map((f) => (

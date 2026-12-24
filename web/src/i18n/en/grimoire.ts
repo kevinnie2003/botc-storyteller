@@ -211,7 +211,7 @@ export default {
   "今晚还没唤醒：{who}，一共 {n} 个。": "Not woken yet tonight: {who}, {n} in total.",
   "今晚还没唤醒：{who}。": "Not woken yet tonight: {who}.",
   '清空上次的标记和恶魔伪装？': 'Clear the old reminders and Demon bluffs?',
-  '重新抽牌后角色都换了，上次的多半用不上。': "Everyone gets a new character, so the old ones probably don't fit.",
+  '重新抽牌后角色已变动，建议清空之前的标记和恶魔伪装。': 'The characters have changed after the redraw. We suggest clearing the old reminders and demon bluffs.',
   '已唤醒 {who}': 'Woke {who}',
   '已移除 {name}': 'Removed {name}',
   '{from} 提名 {to} 的票还没有记下，入夜后会丢失。': 'The vote for {from} nominating {to} hasn’t been recorded. It will be lost when night falls.',

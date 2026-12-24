@@ -49,7 +49,7 @@ const refused = new Map<string, { savedAt: number; reason: string }>()
 function skippedText(list: { id: string; reason: string }[], name: (id: string) => string): string {
   if (!list.length) return ''
   const names = [...new Set(list.map((x) => name(x.id) || t('无名剧本')))]
-  return t('{names}没传上去：{reason}。其他的都同步好了', { names: names.slice(0, 3).map((x) => t('“{name}”', { name: x })).join(t('、')) + (names.length > 3 ? '…' : ''), reason: list[0].reason })
+  return t('{names}上传失败：{reason}。其余已同步', { names: names.slice(0, 3).map((x) => t('“{name}”', { name: x })).join(t('、')) + (names.length > 3 ? '…' : ''), reason: list[0].reason })
 }
 
 const userID = () => useAccount.getState().user?.id ?? ''
@@ -90,9 +90,9 @@ function askOthers(user: string, ids: string[]) {
   const name = useAccount.getState().user?.username ?? ''
   showAlert({
     title: t('这台设备上有另一个账号的对局'),
-    message: t('有 {n} 局是另一个账号带的，要上传到“{name}”吗？不上传也会留在这台设备上。', { n: ids.length, name }),
+    message: t('本机存有 {n} 局来自其他账号的对局记录，是否同步到“{name}”？不同步仍会保留在本地。', { n: ids.length, name }),
     buttons: [
-      { label: t('不上传'), role: 'cancel', action: () => { asking = ''; holdGames(user, ids) } },
+      { label: t('不同步'), role: 'cancel', action: () => { asking = ''; holdGames(user, ids) } },
       { label: t('上传'), action: () => { asking = ''; if (userID() === user) uploadOthers(ids) } },
     ],
   })

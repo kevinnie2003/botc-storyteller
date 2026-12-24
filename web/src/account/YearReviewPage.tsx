@@ -108,7 +108,7 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
         const blob = await renderYearPoster(me, r)
         if (!alive) return
         if (blob) setImage(blob)
-        else setError(t('没有画出来，请再试一次。'))
+        else setError(t('图片生成失败，请重试'))
       })
       .catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }

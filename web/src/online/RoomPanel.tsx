@@ -769,7 +769,7 @@ function HostPush() {
   const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
     : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
     : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
-    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : state === 'unsupported' ? t('这个浏览器不支持通知。')
     : t('切到别的 app 时，玩家私信、回复也会提醒你。')
   return (
     <STSection title={t('通知')}>
@@ -983,16 +983,16 @@ function PrivateTalk() {
   const error = useHost((s) => s.talkError)
   const status = [
     talking?.length ? t('正在录：{seats}', { seats: talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
-    queue > 0 ? t('还有 {n} 段等着转', { n: queue }) : '',
-    error === 'badKey' ? t('OpenAI 的 Key 不对，改好了接着转') : error === 'noMoney' ? t('OpenAI 账户的余额用完了，充值后接着转')
-      : error === 'quota' ? t('今天的转文字额度用完了，明天再试') : error === 'down' && queue > 0 ? t('暂时转不了，过一会儿自动再试') : '',
+    queue > 0 ? t('还有 {n} 段等待转写', { n: queue }) : '',
+    error === 'badKey' ? t('OpenAI Key 无效，修正后自动继续转写') : error === 'noMoney' ? t('OpenAI 账户余额不足，充值后自动继续转写')
+      : error === 'quota' ? t('今日转写额度已用完，请明天再试') : error === 'down' && queue > 0 ? t('暂无法转写，稍后自动重试') : '',
   ].filter(Boolean).join('，')
   return (
     <STSection title={t('私聊录音')}>
       <STRow title={t('允许玩家录私聊')} hint={(VoiceSettings.usesGPT
         ? t('用你的 OpenAI Key 转，大约每分钟 0.45 美分（约 3 分钱）。Key 只存在这个房间里，不给任何人。')
         : t('不用 Key，网站免费转，全站所有人每天一共 200 分钟，用完了第二天再录。')) + ' ' +
-        t('玩家在自己手机上点“录私聊”才录。你关了这一页也照样转，允许看魔典的旁观马上看得到，结束后大家在复盘的“录音”里看，AI 复盘也会参考。')}>
+        t('由玩家主动点击“录私聊”开启。关闭本页仍会在后台转写；授权旁观者可实时查看，对局结束后在复盘“录音”中全员可见，并供 AI 复盘参考。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!on} onClick={() => allowPrivateTalk(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>

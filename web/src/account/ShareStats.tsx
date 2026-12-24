@@ -37,9 +37,9 @@ export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achie
       const { renderStatsPoster } = await import('./StatsPoster')
       const blob = await renderStatsPoster(user, s, list)
       if (blob) setImage(blob)
-      else showAlert({ title: t('没有画出来'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+      else showAlert({ title: t('图片生成失败'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
     } catch {
-      showAlert({ title: t('没有画出来'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('图片生成失败'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
     }
     setBusy(false)
   }

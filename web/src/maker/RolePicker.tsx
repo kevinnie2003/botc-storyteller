@@ -75,7 +75,7 @@ export function RolePicker({ draft, team: startTeam, zIndex, onClose }: { draft:
       <Chips value={team} onChange={setTeam} options={[['', t('全部类型')], ...MAKER_TEAMS.map((x) => [x, teamTitle(x)] as [string, string])]} ink={(x) => (x ? teamInk(x) : '')} />
       <Chips value={set} onChange={setSet} options={[['', t('全部角色')], ...ROLE_SETS.map((x) => [x, setTitle(x)] as [string, string])]} />
       {loading && !catalog ? <Note>{t('正在读取角色…')}</Note> : null}
-      {error && !catalog ? <Note>{t('角色没有读出来：{error}', { error })} <button onClick={() => { void loadCatalog() }} style={{ ...rounded(14, 800), textDecoration: 'underline' }}>{t('重试')}</button></Note> : null}
+      {error && !catalog ? <Note>{t('角色加载失败：{error}', { error })} <button onClick={() => { void loadCatalog() }} style={{ ...rounded(14, 800), textDecoration: 'underline' }}>{t('重试')}</button></Note> : null}
       {catalog || isEnglish ? (
         <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 16, background: 'var(--paper)', overflow: 'hidden' }}>
           {list.slice(0, shown).map((r, i) => <PickRow key={`${r.team}:${r.name}`} role={r} on={!!has(r)} first={i === 0} onClick={() => toggle(r)} />)}

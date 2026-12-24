@@ -24,7 +24,7 @@ function loadGoogle(): Promise<GoogleIdApi> {
     s.async = true
     s.onload = () => {
       const api = window.google?.accounts?.id
-      if (!api) { loading = null; reject(new Error(t('Google 登录没有加载成功'))); return }
+      if (!api) { loading = null; reject(new Error(t('Google 登录加载失败'))); return }
       api.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false })
       resolve(api)
     }

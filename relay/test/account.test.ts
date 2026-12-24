@@ -121,7 +121,7 @@ describe('邮箱登录', () => {
     fail = { status: 429, name: 'daily_quota_exceeded' }
     expect((await send(email)).body.error).toContain('请明天再试')
     fail = { status: 500, name: 'application_error' }
-    expect((await send(email)).body.error).toBe('邮件没有发出去，请稍后再试')
+    expect((await send(email)).body.error).toBe('邮件发送失败，请稍后再试')
     fail = null
     expect((await send(email)).status).toBe(200)
   })
@@ -1418,7 +1418,7 @@ describe('好友', () => {
     expect((await call('/me/push', { token: bob.token, body: { sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'a', auth: 'b' } } } })).status).toBe(200)
     const inv = await call<{ sent: number }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })
     expect(inv.status).toBe(200)
-    expect((await call<{ error: string }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('刚邀请过，等一会儿再邀请')
+    expect((await call<{ error: string }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('刚邀请过，请稍后再邀请')
     const passer = await register(uniq('路人'))
     expect((await call<{ error: string }>(`/me/friends/${passer.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('你们还不是好友')
     // 不在房间里的人邀请不了

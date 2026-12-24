@@ -181,7 +181,7 @@ export async function uploadRecap(recap?: unknown): Promise<string> {
       : { method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'text/plain' }, body: JSON.stringify(recap) })
     if (res.ok) return ''
     const body = await res.json().catch(() => null) as { error?: string } | null
-    return body?.error || '没传上去' // i18n-ignore
+    return body?.error || '上传失败' // i18n-ignore
   } catch {
     return '网络连接失败' // i18n-ignore
   }
@@ -474,7 +474,7 @@ export async function uploadTalk(audio: string, type: string, seconds: number, p
       return { error: '', status: 200 }
     }
     const body = await res.json().catch(() => null) as { error?: string } | null
-    return { error: body?.error || '没传上去', status: res.status } // i18n-ignore
+    return { error: body?.error || '上传失败', status: res.status } // i18n-ignore
   } catch {
     return { error: '网络连接失败', status: 0 } // i18n-ignore
   }

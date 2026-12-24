@@ -41,7 +41,7 @@ export class AIError extends Error {
       case 'refusal': return t('模型拒绝了这次请求，可以换个说法或换个模型再试。')
       case 'empty': return t('模型没有返回内容，请重试。')
       case 'truncated': return t('模型的回复太长被截断了，请重试或换一个模型。')
-      case 'badFormat': return t('AI 的回复读不出来，请重试：{detail}', { detail })
+      case 'badFormat': return t('无法识别 AI 的回复，请重试：{detail}', { detail })
       case 'network': return detail
     }
   }

@@ -183,7 +183,7 @@ function VoiceCard({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
       {engine === 'relay' ? (
         <div style={hint}>{t('不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。')}</div>
       ) : <>
-        <div style={hint}>{t('公聊、私聊都用你自己的 OpenAI Key 转，认得更准，不占全站每天的 200 分钟。OpenAI 按用量收费，大约每分钟 0.45 美分（约 3 分钱）。开着房间时你关了网页也照样转。')}</div>
+        <div style={hint}>{t('使用你自己的 OpenAI Key 转写公聊与私聊，识别更准且不占全站每日 200 分钟额度（OpenAI 约 0.45 美分/分钟，约合 3 分钱）。联机房间开启期间，关闭页面仍会在后台继续转写。')}</div>
         {mainIsOpenAI ? (
           <div style={{ ...rounded(15, 700) }}>{shownKey ? t('用上面填的 OpenAI Key。') : t('在上面填 OpenAI 的 Key。')}</div>
         ) : (

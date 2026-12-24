@@ -287,7 +287,7 @@ export class Accounts extends DurableObject<object> {
     const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM email_codes WHERE ${where}`, ...args).one().n
     if (count('email = ? AND at > ?', email, now - CODE_GAP)) return { error: '刚发过一封，请过一分钟再试' }
     if (count('email = ? AND at > ?', email, now - 60 * 60 * 1000) >= CODE_PER_HOUR) return { error: '这个邮箱发得太频繁了，请过一小时再试' }
-    if ((ipHash && count('ip = ?', ipHash) >= CODE_PER_IP) || count('1 = 1') >= CODE_PER_DAY) return { error: '今天发的验证码太多了，请明天再试，或者用 Google 账号登录' }
+    if ((ipHash && count('ip = ?', ipHash) >= CODE_PER_IP) || count('1 = 1') >= CODE_PER_DAY) return { error: '今日验证码发送次数已达上限，请明天再试，或使用 Google 账号登录' }
     this.sql.exec('INSERT INTO email_codes (id, email, user_id, hash, at, ip) VALUES (?, ?, ?, ?, ?, ?)', id, email, userId, hash, now, ipHash)
     return { id, code }
   }
@@ -621,7 +621,7 @@ export class Accounts extends DurableObject<object> {
     const there = this.sql.exec<{ room: string; at: number }>('SELECT room, at FROM presence WHERE user_id = ?', friendId).toArray()[0]
     if (there && there.room === me.room && now - there.at < PRESENCE_TTL) return { error: '他已经在这个房间里了' }
     const key = `${userId}>${friendId}`
-    if (now - (this.invited.get(key) ?? 0) < INVITE_GAP) return { error: '刚邀请过，等一会儿再邀请' }
+    if (now - (this.invited.get(key) ?? 0) < INVITE_GAP) return { error: '刚邀请过，请稍后再邀请' }
     this.invited.set(key, now)
     if (this.invited.size > 2000) this.invited.clear()
     const subs = this.sql.exec<{ sub: string }>('SELECT sub FROM push_subs WHERE user_id = ?', friendId).toArray().flatMap((r) => {

@@ -135,8 +135,8 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
   const speech = duel.speech && !gone // 只是想说两句，结果真被处决了的，照样写票数
   const notes = [
     vote.exile ? t('流放要 {n} 票', { n: vote.need }) : t('要 {n} 票', { n: vote.need }),
-    vote.extra ? t('另有 {n} 票不是座位投的', { n: vote.extra }) : '',
-    legend ? t('填色的投了票，蓝是善良，红是邪恶') : '', ghost ? t('虚线是死人票') : '',
+    vote.extra ? t('另有 {n} 张额外票', { n: vote.extra }) : '',
+    legend ? t('实心圆点表示已投票（蓝＝善良，红＝邪恶）') : '', ghost ? t('虚线是死人票') : '',
   ].filter(Boolean)
   return (
     <div style={{ background: PAPER, borderRadius: 24, padding: '22px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -149,7 +149,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
             <Face table={table} seat={vote.to} size={46} /><Who table={table} seat={vote.to} />
           </span>
         )}
-        <span style={{ ...rounded(18, 800), padding: '6px 15px', borderRadius: 99, whiteSpace: 'nowrap', flexShrink: 0, background: gone ? INK : '#e7dddb', color: gone ? PAPER : '#5d4e4c' }}>{speech ? t('为了发言，{n} 票', { n: vote.votes }) : voteEnd(vote)}</span>
+        <span style={{ ...rounded(18, 800), padding: '6px 15px', borderRadius: 99, whiteSpace: 'nowrap', flexShrink: 0, background: gone ? INK : '#e7dddb', color: gone ? PAPER : '#5d4e4c' }}>{speech ? t('仅发言，{n} 票', { n: vote.votes }) : voteEnd(vote)}</span>
       </div>
       {duel.attack ? <Bubble table={table} seat={vote.from} words={duel.attack} /> : null}
       {duel.defense ? <Bubble table={table} seat={vote.to} words={duel.defense} right /> : null}

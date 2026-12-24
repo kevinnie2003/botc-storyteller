@@ -29,7 +29,7 @@ export default {
   '魔典座位': 'Grimoire seats',
   "卡片按列排开，圆桌按座位围成一圈，名册一人一行": 'Cards in two columns, a ring in seat order, or a roster with one row each',
   '处决先确认': 'Confirm executions',
-  '点处决页的“处决”按钮后先问一下，免得点错': 'Ask after you tap "Execute" on the block page, so a stray tap does nothing',
+  '点击“处决”时弹出二次确认，防止误触': 'Ask for confirmation when you tap "Execute", to prevent accidental taps',
   '显示撤销': 'Show undo',
   "死亡、复活、移除标记后，底下显示“撤销”": 'After a death, revival or removed reminder, show an Undo bar',
   '新开一局预设几人': 'Players in a new game',

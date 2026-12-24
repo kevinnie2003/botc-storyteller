@@ -1293,9 +1293,9 @@ export class Room extends DurableObject<Env> {
     const seen = sent ? (await this.ctx.storage.get<string[]>('talkSeen')) ?? [] : []
     const from = host ? 'host' : token
     if (sent && seen.includes(sent)) return this.talkStatOf(from)
-    if (!data.talkKey && await this.quotaGone()) return '今天的转文字额度用完了，明天再试'
+    if (!data.talkKey && await this.quotaGone()) return '今日转写额度已用完，请明天再试'
     const audio = typeof body.audio === 'string' ? body.audio : ''
-    if (!audio || audio.length > MAX_TALK_AUDIO) return '这段录音是空的或太大，没收到'
+    if (!audio || audio.length > MAX_TALK_AUDIO) return '录音为空或文件过大，未能接收'
     const now = Date.now()
     if (now - (this.talkAt.get(token) ?? 0) < TALK_GAP_MS) return '传得太快了'
     const index = await this.talkIndex()

@@ -64,7 +64,7 @@ const mic = micChunks<{ phase: string; session: { with: number[] } }>({
   onLost: () => {
     if (!useTalk.getState().on) return
     stopTalk()
-    showAlert({ title: t('私聊录音停了'), message: t('麦克风断开了，重新拿不到。检查麦克风后再点一次录音。') })
+    showAlert({ title: t('私聊录音停了'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
   },
 })
 

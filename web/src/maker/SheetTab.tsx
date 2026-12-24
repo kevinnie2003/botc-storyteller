@@ -100,7 +100,7 @@ export function SaveSheetButton({ draft }: { draft: Draft }) {
     setBusy(true)
     try {
       const url = await renderSheet(draft)
-      if (!url) throw new Error(t('图片没有画出来，请再试一次'))
+      if (!url) throw new Error(t('图片生成失败，请重试'))
       await saveImages([{ name: `${draft.name.trim() || t('未命名剧本')}.png`, dataUrl: url }])
     } catch (e) {
       showAlert({ title: t('存图失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })

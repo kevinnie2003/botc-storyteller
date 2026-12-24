@@ -82,7 +82,7 @@ export async function saveImages(images: { name: string; dataUrl: string }[]): P
     if (first !== 'blocked') return first
     return new Promise<SaveResult>((resolve) => {
       showAlert({
-        title: t('长图画好了'),
+        title: t('长图已生成'),
         message: files.length > 1 ? t('一共 {n} 张。', { n: files.length }) : undefined,
         buttons: [
           { label: t('取消'), role: 'cancel', action: () => resolve('cancelled') },

@@ -66,7 +66,6 @@ export default {
   "不支持": "Not supported",
   "说书人找你、有人私信、好友邀请你进房间时，手机会弹提醒。想关闭的话，在系统设置里关闭三叉戟的通知。": "You'll get an alert when the Storyteller needs you, someone messages you, or a friend invites you to a room. To turn them off, disable notifications for this app in system settings.",
   "通知已关闭": "Notifications are off",
-  "这个浏览器收不到通知": "This browser can't get notifications",
   "到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。": "On your iPhone, go to Settings > Notifications, find Trident and turn on Allow Notifications.",
   "点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。": "Tap the icon to the left of the address bar (or the browser's site settings), set Notifications to Allow, then reload the page.",
   "换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。": "Open this in a browser like Chrome or Safari, or add it to your Home Screen and open it from there.",
@@ -75,5 +74,5 @@ export default {
   "通知还没开": "Notifications are off",
   "iPhone 要先把三叉戟添加到主屏幕，从主屏幕打开才能收到提醒。": "On iPhone, add Trident to your Home Screen and open it from there to get alerts.",
   "开了以后，说书人找你、有人私信、好友邀请你进房间时，手机会弹提醒。": "Turn them on to get an alert when the Storyteller needs you, someone messages you, or a friend invites you to a room.",
-  "剧本库读不出来，检查一下网络": "Couldn't load the script library. Check your connection.",
+  '剧本库加载失败，请检查网络': "Couldn't load the script library. Check your connection.",
 } satisfies Record<string, string>

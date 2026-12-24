@@ -86,7 +86,7 @@ export function RoleBody({ role, onRole }: { role: CatalogRole; onRole?: (r: Cat
       {jinx.length ? (
         <RoleSection title={t('相克')}>
           {jinx.filter((j) => j.uses >= FEW).map(row)}
-          {few.length ? <h4 style={{ ...rounded(13.5, 800), color: 'var(--muted)', margin: jinx.length > few.length ? '6px 0 0' : 0 }}>{t('只有少数剧本写过')}</h4> : null}
+          {few.length ? <h4 style={{ ...rounded(13.5, 800), color: 'var(--muted)', margin: jinx.length > few.length ? '6px 0 0' : 0 }}>{t('仅见于少数剧本')}</h4> : null}
           {few.map(row)}
         </RoleSection>
       ) : null}

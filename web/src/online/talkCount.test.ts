@@ -21,11 +21,11 @@ describe('录音几段的数', () => {
 
   const text = (...a: Parameters<typeof talkText>) => talkText(...a).join('，')
   it('写成一句话：没录完一段时写多久转一次，全转成了、全在转时只写一句', () => {
-    expect(text(countTalk(null, { busy: 0 }))).toBe('每半分钟自动转一次文字')
-    expect(text(countTalk({ got: 5, done: 5, empty: 0, lost: 0 }, { busy: 0 }))).toBe('录了 5 段，都转成文字了')
-    expect(text(countTalk({ got: 5, done: 2, empty: 1, lost: 0 }, { busy: 1 }))).toBe('录了 6 段，2 段已转成文字，3 段还在转，1 段没听到人声')
-    expect(text(countTalk({ got: 2, done: 0, empty: 0, lost: 0 }, { busy: 0 }), true)).toBe('录了 2 段，2 段等着转')
-    expect(text(countTalk({ got: 2, done: 0, empty: 0, lost: 0 }, { busy: 1 }))).toBe('录了 3 段，正在转文字')
+    expect(text(countTalk(null, { busy: 0 }))).toBe('每半分钟自动转写一次')
+    expect(text(countTalk({ got: 5, done: 5, empty: 0, lost: 0 }, { busy: 0 }))).toBe('录了 5 段，已全部转写')
+    expect(text(countTalk({ got: 5, done: 2, empty: 1, lost: 0 }, { busy: 1 }))).toBe('录了 6 段，2 段已转写，3 段正在转写，1 段无有效语音')
+    expect(text(countTalk({ got: 2, done: 0, empty: 0, lost: 0 }, { busy: 0 }), true)).toBe('录了 2 段，2 段等待转写')
+    expect(text(countTalk({ got: 2, done: 0, empty: 0, lost: 0 }, { busy: 1 }))).toBe('录了 3 段，正在转写')
   })
 
   it('传完一段回来的数比已经收到的旧：不要', () => {

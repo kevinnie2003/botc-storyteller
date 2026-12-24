@@ -15,7 +15,7 @@ import { PerfFromFinal, PerfCard, EndAchievements, FinalReview, PlayerRecapMaker
 
 /** 断网时点了没发出去：说一声。选的还留着，连上后再点一次。发出去了返回 true，按钮上写“发送中…” */
 const sent = (ok: boolean) => {
-  if (!ok) showAlert({ title: t('连接失败'), message: t('没有发出去。连上房间后再点一次确认。'), buttons: [{ label: t('好') }] })
+  if (!ok) showAlert({ title: t('连接失败'), message: t('发送失败，请等待重新连接后再试。'), buttons: [{ label: t('好') }] })
   return ok
 }
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))

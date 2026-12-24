@@ -53,7 +53,7 @@ export function DraftEditor({ draft, zIndex, onBack, onPlay, onPublish }: {
       name: t('还没写剧本名'), demon: t('还没有恶魔'), few: t('角色太少（镇民、外来者、爪牙、恶魔加起来不到 5 个）'),
       blank: t('有角色没写名字或能力'), dup: t('有两个角色同名'),
     }
-    showAlert({ title: t('剧本还没做完'), message: problems.map((p) => `· ${text[p]}`).join('\n'), buttons: [{ label: t('回去改'), role: 'cancel' }, { label: t('照样继续'), action: then }] })
+    showAlert({ title: t('剧本还没做完'), message: problems.map((p) => `· ${text[p]}`).join('\n'), buttons: [{ label: t('回去改'), role: 'cancel' }, { label: t('仍要继续'), action: then }] })
   }
   const download = () => {
     const blob = new Blob([JSON.stringify(draftToScript(draft), null, 2)], { type: 'application/json' })

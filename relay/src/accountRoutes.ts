@@ -156,7 +156,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       case 'google': {
         if (!env.GOOGLE_CLIENT_ID) return json({ error: '还没有设置 Google 登录' }, 500)
         const profile = await googleProfile(env, String(b.credential ?? ''))
-        if (!profile) return json({ error: 'Google 登录没有成功，请再试一次' }, 400)
+        if (!profile) return json({ error: 'Google 登录失败，请重试' }, 400)
         return json(await accounts.googleLogin(profile.sub, profile.name, cleanEmail(profile.email)))
       }
       case 'email': {
@@ -201,7 +201,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'google' && method === 'POST') {
     const b = (await body<Record<string, string>>(request)) ?? {}
     const profile = await googleProfile(env, String(b.credential ?? ''))
-    return profile ? reply(await accounts.bindGoogle(user.id, profile.sub)) : json({ error: 'Google 登录没有成功，请再试一次' }, 400)
+    return profile ? reply(await accounts.bindGoogle(user.id, profile.sub)) : json({ error: 'Google 登录失败，请重试' }, 400)
   }
   if (parts[1] === 'prefs' && method === 'POST') {
     const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown }>(request)) ?? {}

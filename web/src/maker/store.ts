@@ -73,7 +73,7 @@ async function write(d: Draft): Promise<boolean> {
     failed.add(d.id)
     if (!told) {
       showAlert({
-        title: t('草稿没有存上'),
+        title: t('草稿保存失败'),
         message: t('这台设备的存储可能满了，关掉网页后刚才的改动会丢。请先点“存成剧本 JSON”留一份。'),
         buttons: [{ label: t('好') }],
       })

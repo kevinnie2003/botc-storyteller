@@ -11,24 +11,24 @@ const dim = 'color-mix(in srgb, var(--ink) 62%, transparent)'
 
 /** 没转成的另外用红字写。stuck：说书人的 Key 不对、没余额，停着等 */
 export function talkText(c: TalkCount, stuck = false): string[] {
-  if (!c.total) return [t('每半分钟自动转一次文字')]
-  if (c.done === c.total) return [t('录了 {n} 段，都转成文字了', { n: c.total })]
-  if (c.waiting === c.total && !stuck) return [t('录了 {n} 段，正在转文字', { n: c.total })]
+  if (!c.total) return [t('每半分钟自动转写一次')]
+  if (c.done === c.total) return [t('录了 {n} 段，已全部转写', { n: c.total })]
+  if (c.waiting === c.total && !stuck) return [t('录了 {n} 段，正在转写', { n: c.total })]
   return [
     t('录了 {n} 段', { n: c.total }),
-    c.done ? t('{n} 段已转成文字', { n: c.done }) : '',
-    c.waiting ? (stuck ? t('{n} 段等着转', { n: c.waiting }) : t('{n} 段还在转', { n: c.waiting })) : '',
-    c.empty ? t('{n} 段没听到人声', { n: c.empty }) : '',
+    c.done ? t('{n} 段已转写', { n: c.done }) : '',
+    c.waiting ? (stuck ? t('{n} 段等待转写', { n: c.waiting }) : t('{n} 段正在转写', { n: c.waiting })) : '',
+    c.empty ? t('{n} 段无有效语音', { n: c.empty }) : '',
   ].filter(Boolean)
 }
 
 /** 录音条上只写最要紧的几个字，占一行（2026-12-23 用户嫌录音条太占地方）：没转成的、转了几段。放不下时后面的不显示，全的在“说明”里 */
 function shortText(c: TalkCount, stuck = false): { text: string; red?: boolean }[] {
-  if (!c.total) return [{ text: t('每半分钟转一次') }]
+  if (!c.total) return [{ text: t('每半分钟转写一次') }]
   return [
-    ...(c.failed ? [{ text: t('{n} 段没转成', { n: c.failed }), red: true }] : []),
-    ...(stuck && c.waiting ? [{ text: t('{n} 段等着转', { n: c.waiting }), red: true }] : []),
-    { text: t('已转 {a}/{n} 段', { a: c.done + c.empty, n: c.total }) },
+    ...(c.failed ? [{ text: t('{n} 段转写失败', { n: c.failed }), red: true }] : []),
+    ...(stuck && c.waiting ? [{ text: t('{n} 段等待转写', { n: c.waiting }), red: true }] : []),
+    { text: t('已转写 {a}/{n} 段', { a: c.done + c.empty, n: c.total }) },
   ]
 }
 
@@ -50,7 +50,7 @@ export function TalkStatus({ count, stuck, urgent, help }: { count: TalkCount; s
   return (
     <button onClick={() => showHelp(help)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 36, textAlign: 'left', color: 'var(--ink)' }}>
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35, ...rounded(13, 700) }}>
-        {[...parts, ...(count.failed ? [t('{n} 段没转成', { n: count.failed })] : [])].map((x, i, all) => (
+        {[...parts, ...(count.failed ? [t('{n} 段转写失败', { n: count.failed })] : [])].map((x, i, all) => (
           <Fragment key={i}><span style={{ whiteSpace: 'nowrap', color: i === parts.length ? RED : undefined }}>{x}</span>{i < all.length - 1 ? t('，') : ''}</Fragment>
         ))}
         {urgent ? <span style={{ display: 'block', color: RED }}>{urgent}</span> : null}
@@ -97,9 +97,9 @@ export function TalkRunning({ name, since, count, stuck, urgent, help, onRead, o
 /** 停了以后的一条，也只占一行：结果一直留着，点 ✕ 或者再开始录才没 */
 export function TalkStopped({ count, stuck, help, onRead, onClose }: { count: TalkCount; stuck?: boolean; help: ReactNode; onRead?: () => void; onClose: () => void }) {
   const items = count.done === count.total ? [{ text: talkText(count)[0] }] : [
-    ...(count.sending ? [{ text: t('先别关闭页面'), red: true }] : []),
+    ...(count.sending ? [{ text: t('请勿关闭页面'), red: true }] : []),
     ...shortText(count, stuck),
-    ...(count.waiting && !stuck ? [{ text: t('还在转') }] : []),
+    ...(count.waiting && !stuck ? [{ text: t('正在转写') }] : []),
   ]
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 2, padding: '2px 2px 2px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>
@@ -117,10 +117,10 @@ export function TalkStopped({ count, stuck, help, onRead, onClose }: { count: Ta
 export function TalkHelp({ count, stuck, where, note }: { count: TalkCount; stuck?: boolean; where: string; note?: string }) {
   const rows: [string, string, number, boolean?][] = [
     [t('一共录了'), t('每半分钟算一段'), count.total],
-    [t('已转成文字'), where, count.done],
-    ...(count.waiting ? [[stuck ? t('等着转') : t('还在转'), stuck ? t('OpenAI 的 Key 不对，或者余额用完了。改好后会接着转') : t('停止录音也会继续转'), count.waiting] as [string, string, number]] : []),
-    ...(count.empty ? [[t('没听到人声'), t('没人说话，或者离手机太远'), count.empty] as [string, string, number]] : []),
-    [t('没转成'), t('断网了，或者试了几次都不行，这段没有文字'), count.failed, count.failed > 0],
+    [t('已转写'), where, count.done],
+    ...(count.waiting ? [[stuck ? t('等待转写') : t('正在转写'), stuck ? t('OpenAI Key 无效或余额不足，修正后自动继续转写') : t('停止录音后仍会继续转写'), count.waiting] as [string, string, number]] : []),
+    ...(count.empty ? [[t('无有效语音'), t('无人说话，或距离手机太远'), count.empty] as [string, string, number]] : []),
+    [t('转写失败'), t('网络异常或多次重试失败，该段未能生成文字'), count.failed, count.failed > 0],
   ]
   return (
     <div style={{ textAlign: 'left' }}>

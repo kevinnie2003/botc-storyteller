@@ -147,7 +147,7 @@ export async function runAIJob<T>(name: string, key: string, opts: { title: stri
   if (!(watching.get(name) ?? 0)) {
     showToast({
       id: `ai-${name}-${Date.now()}`, group: `ai-${name}`,
-      title: error ? t('{title}没有生成出来', { title: opts.title }) : t('{title}好了', { title: opts.title }),
+      title: error ? t('{title}失败', { title: opts.title }) : t('{title}已完成', { title: opts.title }),
       ...(error ? { message: error } : {}),
       ...(opts.open ? { onReply: opts.open, replyLabel: t('查看') } : {}),
     })

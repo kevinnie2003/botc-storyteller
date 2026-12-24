@@ -69,7 +69,7 @@ export function PlayerRecapMaker({ final }: { final: FinalInfo }) {
   return (
     <div style={{ ...aiCard, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
       {job.busy && mine ? <AIBusy since={job.startedAt} text={job.progress} onStop={stop} note={t('可以切去看时间线，生成好会自己显示')} /> : <>
-        <div style={{ ...rounded(15), lineHeight: 1.5 }}>{t('等一两分钟还没有的话，说书人多半没设 AI。可以用你自己的 AI Key 生成，大家都能看到。')}</div>
+        <div style={{ ...rounded(15), lineHeight: 1.5 }}>{t('若 1–2 分钟后仍未生成，可能是说书人未配置 AI。可以用你自己的 AI Key 生成，大家都能看到。')}</div>
         {mine ? <AIErrorText text={job.error} /> : null}
         <div style={{ display: 'flex' }}>
           {ready ? <AIButton filled text={t('用我的 AI 生成')} onClick={() => { void generate(final) }} /> : <AIButton filled text={t('先填 AI Key')} onClick={() => setShowSettings(true)} />}

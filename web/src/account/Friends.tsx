@@ -230,7 +230,7 @@ function PrivacyRow() {
         width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: priv ? 'var(--ink)' : 'var(--panel2)', color: 'var(--paper)',
       }}>{priv ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}</span>
-      <span style={{ ...rounded(14, 700), color: dim(75) }}>{t('不给好友看我的战绩')}</span>
+      <span style={{ ...rounded(14, 700), color: dim(75) }}>{t('向好友隐藏战绩')}</span>
     </button>
   )
 }
@@ -261,7 +261,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
         label: t('删除'), role: 'destructive', action: () => {
           removeFriend(friend.id)
             .then(() => { window.dispatchEvent(new Event('friends-changed')); onBack() })
-            .catch((e: Error) => showAlert({ title: t('没有删除'), message: e.message, buttons: [{ label: t('好') }] }))
+            .catch((e: Error) => showAlert({ title: t('删除失败'), message: e.message, buttons: [{ label: t('好') }] }))
         },
       },
     ],

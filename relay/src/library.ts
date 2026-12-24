@@ -126,7 +126,7 @@ export class Library extends DurableObject<object> {
     const now = !userId && old ? old.at + 1 : Date.now()
     if (userId && !old) {
       const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM scripts ${where}`, ...args).one().n
-      if (count('WHERE user_id = ? AND at > ?', userId, now - DAY) >= UPLOADS_PER_DAY) return { error: '今天传得太多了，明天再传吧' }
+      if (count('WHERE user_id = ? AND at > ?', userId, now - DAY) >= UPLOADS_PER_DAY) return { error: '今日上传次数已达上限，请明天再试' }
       if (count('WHERE user_id = ?', userId) >= UPLOADS_PER_USER || count('') >= MAX_SCRIPTS) return { error: '剧本库放不下了' }
     }
     const id = old?.id ?? newId()
@@ -180,7 +180,7 @@ export class Library extends DurableObject<object> {
     if (!text) return { error: '请写一下是什么问题' }
     const now = Date.now()
     const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM feedback ${where}`, ...args).one().n
-    if (count('') >= MAX_FEEDBACK || count('WHERE at > ?', now - DAY) >= FEEDBACK_PER_DAY) return { error: '今天收到的反馈太多了，明天再试吧' }
+    if (count('') >= MAX_FEEDBACK || count('WHERE at > ?', now - DAY) >= FEEDBACK_PER_DAY) return { error: '今日反馈提交已达上限，请明天再试' }
     this.sql.exec('INSERT INTO feedback (id, name, author, kind, text, contact, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, row.name, row.author, kind, text, str(raw?.contact, MAX_FEEDBACK_CONTACT), now)
     return { ok: true }
   }

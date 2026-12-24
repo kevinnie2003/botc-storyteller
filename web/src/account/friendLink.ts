@@ -47,7 +47,7 @@ async function askPending(fromURL: string | null) {
     }
     name = who.name
   } catch (e) {
-    showAlert({ title: t('加不了好友'), message: (e as Error).message, buttons: [{ label: t('好') }] })
+    showAlert({ title: t('添加好友失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
     return
   }
   const friend = code
@@ -63,7 +63,7 @@ async function askPending(fromURL: string | null) {
               window.dispatchEvent(new Event('friends-changed'))
               showAlert({ title: t('已加 {name} 为好友', { name }), message: t('在“我的”里的“好友”能看到。'), buttons: [{ label: t('好') }] })
             })
-            .catch((e: Error) => showAlert({ title: t('加不了好友'), message: e.message, buttons: [{ label: t('好') }] }))
+            .catch((e: Error) => showAlert({ title: t('添加好友失败'), message: e.message, buttons: [{ label: t('好') }] }))
         },
       },
     ],

@@ -166,7 +166,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           </SetGroup>
 
           <SetGroup title={t('带局习惯')}>
-            <SetRow title={t('处决先确认')} hint={t('点处决页的“处决”按钮后先问一下，免得点错')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('处决先确认')} />} />
+            <SetRow title={t('处决先确认')} hint={t('点击“处决”时弹出二次确认，防止误触')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('处决先确认')} />} />
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
             <SetRow title={t('新开一局预设几人')} right={
               <SetStepper

@@ -109,7 +109,7 @@ const mic = micChunks<{ phase: string; secret: Secret }>({
   onLost: () => {
     if (!useRecorder.getState().on) return
     stopRecording()
-    showAlert({ title: t('录音停了'), message: t('麦克风断开了，重新拿不到。检查麦克风后再点一次录音。') })
+    showAlert({ title: t('录音停了'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
   },
 })
 
@@ -294,7 +294,7 @@ async function toRoom(id: string, game: string, room: string, token: string, blo
     add('failed', game)
     if (!useRecorder.getState().on) return
     stopRecording()
-    showAlert({ title: t('录音停了'), message: error ? t(error) : t('这一段没转出来') })
+    showAlert({ title: t('录音停了'), message: error ? t(error) : t('该段转写失败') })
     return
   }
   lost(offline, game)
@@ -318,14 +318,14 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
       if (r.code === 'key') {
         add('failed', id)
         stopRecording()
-        showAlert({ title: t('录音停了'), message: t('OpenAI 的 Key 不对，请到 AI 设置的“录音转文字”里检查，或者改成“免费（每天限量）”。') })
+        showAlert({ title: t('录音停了'), message: t('OpenAI Key 无效，请在 AI 设置的“录音转文字”中检查，或改为“免费（每天限量）”。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声
       if (r.status === 429 || r.status === 401) {
         add('failed', id)
         stopRecording()
-        showAlert({ title: t('录音停了'), message: r.error ? t(r.error) : t('这一段没转出来') })
+        showAlert({ title: t('录音停了'), message: r.error ? t(r.error) : t('该段转写失败') })
         return
       }
       lost(r.status === 0, id)

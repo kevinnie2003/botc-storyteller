@@ -158,7 +158,7 @@ function Scripts({ narrow, onLibrary }: { narrow: boolean; onLibrary: (openId?: 
           <SFIcon name="magnifyingglass" size={17} />{t('搜剧本名、作者、角色')}
         </button>
       )}
-      {failed && !shelf ? <LoadState compact error={t('剧本库读不出来，检查一下网络')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} />
+      {failed && !shelf ? <LoadState compact error={t('剧本库加载失败，请检查网络')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} />
         : shelf && !covers.length ? null : (
         <div className="scroll-hidden" style={{ display: 'flex', gap: narrow ? 12 : 16, overflowX: 'auto', margin: '0 -20px', padding: '0 20px' }}>
           {covers.length ? covers.map(({ entry, label: l }) => (

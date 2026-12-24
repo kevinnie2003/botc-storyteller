@@ -62,7 +62,7 @@ export function PushPrompt() {
     <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="bell.slash" size={24} weight="bold" />
-        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器收不了通知') : t('通知未开启')}</div>
+        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器不支持通知') : t('通知未开启')}</div>
         <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
           <SFIcon name="xmark" size={18} weight="bold" />
         </button>
@@ -109,7 +109,7 @@ export function PushSettings() {
   const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
     : state === 'denied' ? t('已关闭。请在系统设置里为这个网页打开通知。')
     : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
-    : state === 'unsupported' ? t('这个浏览器收不了通知。')
+    : state === 'unsupported' ? t('这个浏览器不支持通知。')
     : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
   return (
     <STSection title={t('通知')}>
@@ -147,7 +147,7 @@ function TalkWith({ note }: { note?: string }) {
   const picked = useTalk((s) => s.with)
   return (
     <>
-      <div style={{ ...rounded(16, 700), marginTop: 2 }}>{note ? t('和谁私聊？可以多选，不选也能录') : t('可以多选，中途有人来了、走了随时改')}</div>
+      <div style={{ ...rounded(16, 700), marginTop: 2 }}>{note ? t('选择私聊对象（可多选，也可跳过）') : t('可多选，中途可随时更改')}</div>
       <SeatPick picked={picked} onChange={setTalkWith} min={68} storyteller />
       {note ? <div style={{ ...rounded(14), lineHeight: 1.45, color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'pre-wrap', marginTop: 4 }}>{note}</div> : null}
     </>
@@ -173,7 +173,7 @@ export function TalkBar() {
       setTalkWith([])
       showAlert({
         title: t('录私聊'),
-        content: <TalkWith note={t('说书人和他允许看魔典的旁观马上能看，游戏结束后大家都能看。先跟一起聊的人说一声，录的时候别锁屏。')} />,
+        content: <TalkWith note={t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。')} />,
         buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
       })
     }

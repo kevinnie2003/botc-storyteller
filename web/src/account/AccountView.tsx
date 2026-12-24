@@ -35,7 +35,7 @@ export function PrivacyLink() {
 
 /** 我们存什么（账号页、主网站“我的”底下） */
 export function StoredNote() {
-  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不会保存你的 AI Key。')}<PrivacyLink /></>
+  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不会保存你的 AI Key。')}{isEnglish ? ' ' : ''}<PrivacyLink /></>
 }
 
 /** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响）。主屏幕 app 里没有标签页，就在这里打开 */
@@ -131,11 +131,11 @@ async function leaveEverywhere() {
     // 登录本来就失效了（这台已经退出），不用再试
     if (!useAccount.getState().user) return
     showAlert({
-      title: t('没有退出其他设备'),
-      message: t('{reason}。其他设备还登录着，这台也没有退出。', { reason: (e as Error).message.replace(/[。.]$/, '') }),
+      title: t('退出其他设备失败'),
+      message: t('{reason}。当前设备及其他设备仍保持登录状态。', { reason: (e as Error).message.replace(/[。.]$/, '') }),
       buttons: [
         { label: t('取消'), role: 'cancel' },
-        { label: t('只退出这台'), action: () => { void logout() } },
+        { label: t('仅退出当前设备'), action: () => { void logout() } },
         { label: t('再试一次'), action: () => { void leaveEverywhere() } },
       ],
     })
@@ -220,7 +220,7 @@ ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
       {
         label: t('永久删除'), role: 'destructive', action: () => {
           if (alertInputValue().trim() !== user.username) {
-            showAlert({ title: t('用户名不对'), message: t('没有删除。'), buttons: [{ label: t('好') }] })
+            showAlert({ title: t('用户名不对'), message: t('账号未删除。'), buttons: [{ label: t('好') }] })
             return
           }
           void deleteAccount().catch((e: Error) => showAlert({ title: t('删除失败'), message: e.message, buttons: [{ label: t('好') }] }))
@@ -247,9 +247,9 @@ function SyncRow() {
         </div>
       </STRow>
       {held ? (
-        <STRow title={t('另一个账号的对局')} hint={t('这台设备上有 {n} 局没有上传到这个账号', { n: held })}>
+        <STRow title={t('另一个账号的对局')} hint={t('本机有 {n} 局对局未同步到此账号', { n: held })}>
           <div style={{ display: 'flex' }}>
-            <STChoice selected={false} disabled={syncing} onClick={() => uploadOthers()}><span style={rounded(16, 800)}>{t('上传到这个账号')}</span></STChoice>
+            <STChoice selected={false} disabled={syncing} onClick={() => uploadOthers()}><span style={rounded(16, 800)}>{t('同步到此账号')}</span></STChoice>
           </div>
         </STRow>
       ) : null}

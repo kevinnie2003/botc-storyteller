@@ -52,5 +52,5 @@ export async function sendCode(env: Env, to: string, code: string, kind: 'login'
   } catch (e) { why = String(e) }
   // 日志里不写邮箱
   console.error('email failed', status, why)
-  return why.includes('quota') ? '今天发的验证码太多了，请明天再试，或者用 Google 账号登录' : '邮件没有发出去，请稍后再试'
+  return why.includes('quota') ? '今日验证码发送次数已达上限，请明天再试，或使用 Google 账号登录' : '邮件发送失败，请稍后再试'
 }

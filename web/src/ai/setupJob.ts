@@ -27,7 +27,7 @@ export function bagFrom(object: Record<string, unknown>, roles: Character[], fro
 /** 点评：换牌的建议里，换出的要在这一套里、换进的要在剧本里、还没选上 */
 export function reviewFrom(object: Record<string, unknown>, roles: Character[], bag: Character[]): AIReview {
   const text = str(object.text)
-  if (!text) throw new AIError('badFormat', t('AI 没有写点评'))
+  if (!text) throw new AIError('badFormat', t('未能生成点评'))
   const swaps = (Array.isArray(object.swaps) ? object.swaps.filter(isObject) : []).flatMap((x) => {
     const out = bag.find((c) => c.name === str(x.out).trim()), into = roles.find((c) => c.name === str(x.in).trim())
     return out && into && !bag.some((c) => c.name === into.name) ? [{ out, in: into, why: str(x.why) }] : []

@@ -128,7 +128,7 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
       if (leftovers()) {
         showAlert({
           title: t('清空上次的标记和恶魔伪装？'),
-          message: t('重新抽牌后角色都换了，上次的多半用不上。'),
+          message: t('重新抽牌后角色已变动，建议清空之前的标记和恶魔伪装。'),
           buttons: [
             { label: t('保留'), action: () => setFlow({ step }) },
             { label: t('清空'), action: () => { clearLeftovers(); setFlow({ step }) } },

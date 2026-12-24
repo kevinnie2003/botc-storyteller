@@ -60,9 +60,9 @@ export function MakerView() {
   }, [user])
 
   const importFile = async (file: File) => {
-    const fail = (message: string) => showAlert({ title: t('读不了这个剧本'), message, buttons: [{ label: t('好') }] })
+    const fail = (message: string) => showAlert({ title: t('剧本读取失败'), message, buttons: [{ label: t('好') }] })
     let text: string
-    try { text = await file.text() } catch { fail(t('文件没有读出来。如果存在网盘里，先把它下载到手机上再试。')); return }
+    try { text = await file.text() } catch { fail(t('文件读取失败。如果存在网盘中，请先下载到手机再试。')); return }
     const parsed = parseScriptJSON(text)
     if ('error' in parsed) { fail(parsed.error); return }
     setOpenId(addDraft((d) => scriptToDraft(parsed.items, d)))

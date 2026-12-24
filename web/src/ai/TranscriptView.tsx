@@ -22,8 +22,8 @@ export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {note === '' ? null : <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
-        {note ?? t('白天录下的公聊，机器自动转成文字，分不出是谁说的，会有错字。AI 复盘会拿来参考。')}
-        {lines.some((l) => l.private) ? ' ' + t('标着“私聊”的写着是谁的手机录的、和谁聊。') : ''}
+        {note ?? t('白天公聊的录音由机器自动转写，无法区分说话人，可能有错字，供 AI 复盘参考。')}
+        {lines.some((l) => l.private) ? ' ' + t('标有“私聊”的会注明由谁的手机录制、和谁聊。') : ''}
       </div>}
       {days.map((d, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

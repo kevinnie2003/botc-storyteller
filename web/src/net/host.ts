@@ -1013,8 +1013,8 @@ function settlePending(messages: RoomMessage[]) {
   const seats = [...new Set(lost.flatMap((p) => p.seats))].sort((a, b) => a - b)
   showToast({
     id: `send-lost-${Date.now()}`,
-    title: t('刚才发给 {who} 的没有送到', { who: seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
-    message: t('发的时候网络断了。'),
+    title: t('发给 {who} 的消息未送达', { who: seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
+    message: t('发送时网络已断开。'),
     replyLabel: t('重发'),
     onReply: () => lost.forEach((p) => p.resend()),
   })

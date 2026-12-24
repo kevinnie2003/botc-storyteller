@@ -192,9 +192,9 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
     setDraft({ logo: await draftLogo(meta?.logo), name: (str(meta?.name) || fallback).slice(0, MAX_NAME), author: str(meta?.author).slice(0, MAX_AUTHOR), items })
   }
   const pickFile = async (file: File) => {
-    const title = t('读不了这个剧本')
+    const title = t('剧本读取失败')
     let text: string
-    try { text = await file.text() } catch { fail(title, new Error(t('文件没有读出来。如果存在网盘里，先把它下载到手机上再试。'))); return }
+    try { text = await file.text() } catch { fail(title, new Error(t('文件读取失败。如果存在网盘中，请先下载到手机再试。'))); return }
     const parsed = parseScriptJSON(text)
     if ('error' in parsed) { fail(title, new Error(parsed.error)); return }
     await startDraft(parsed.items, file.name.replace(/\.json$/i, ''))
@@ -210,7 +210,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
     if (entry) change(() => { setQuery(''); setTag(''); setSet(''); setOpenEntry(entry) })
     showAlert(exists
       ? { title: t('剧本库里已经有了'), message: t('角色和能力一模一样的剧本已经有一份，不用再传。'), buttons: [{ label: t('好') }] }
-      : { title: t('上传好了'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
+      : { title: t('上传成功'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
   }
 
   if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
@@ -407,7 +407,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
     title: t('从剧本库删除“{name}”？', { name: entry.name }), message: t('别人就搜不到它了。已经用它开了的局不受影响。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
-      { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('没有删除'), e)) } },
+      { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('删除失败'), e)) } },
     ],
   })
   const data = script?.data
@@ -505,7 +505,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
       onClose()
       showAlert({ title: t('收到了，谢谢'), message: t('网站管理员看过后会处理。'), buttons: [{ label: t('好') }] })
     } catch (e) {
-      fail(t('没有发出去'), e)
+      fail(t('发送失败'), e)
       setBusy(false)
     }
   }
@@ -549,7 +549,7 @@ function UploadForm({ draft, onCancel, onDone }: {
   const pickLogo = async (file: File) => {
     const small = await readFile(file).then(shrinkLogo).catch(() => '')
     if (small) setLogo(small)
-    else fail(t('读不了这张图片'), new Error(t('换一张 PNG 或 JPG 试试。')))
+    else fail(t('图片读取失败'), new Error(t('请换一张 PNG 或 JPG 图片。')))
   }
   const summary = useMemo(() => scriptSummary(expandOfficialRoles(draft.items).items), [draft.items])
   const submit = async () => {
@@ -559,7 +559,7 @@ function UploadForm({ draft, onCancel, onDone }: {
       const r = await uploadScript({ name: name.trim(), author: author.trim(), items: draft.items, tags, logo })
       onDone(r.id, !!r.exists)
     } catch (e) {
-      fail(t('没有传上去'), e)
+      fail(t('上传失败'), e)
       setBusy(false)
     }
   }

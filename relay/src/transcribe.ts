@@ -48,7 +48,7 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
   const seconds = Math.ceil(Math.max(1, Math.min(MAX_SECONDS, typeof b.seconds === 'number' && Number.isFinite(b.seconds) ? b.seconds : MAX_SECONDS)))
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const left = await accounts.asrUse(key, seconds, ASR_LIMITS)
-  if (left === null) return json({ error: '今天的转文字额度用完了，明天再试', code: 'quota' }, 429)
+  if (left === null) return json({ error: '今日转写额度已用完，请明天再试', code: 'quota' }, 429)
 
   const lang = b.lang === 'en' ? 'en' : 'zh'
   const prompt = promptOf(lang, typeof b.prompt === 'string' ? b.prompt.slice(0, 400) : '')
@@ -67,7 +67,7 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
     await accounts.asrUse(key, -seconds, ASR_LIMITS)
     console.error('transcribe', String(e))
     // 认不出格式的、AI 暂时不能用的都在这里：网页换成 WAV 再试一次，还不行就跳过这一段
-    return json({ error: '这一段没转出来', code: 'ai' }, 502)
+    return json({ error: '该段转写失败', code: 'ai' }, 502)
   }
 }
 
