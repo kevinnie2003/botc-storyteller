@@ -1,5 +1,5 @@
 // 中转的联机规则：开一个房间，说书人和几个玩家用 WebSocket 连上，按协议发消息，看中转发出来的东西对不对。
-// 规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
+// 规则约定见仓库的 .claude/rules/game.md
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'

@@ -1,5 +1,5 @@
 // 游戏规则里的判断，写成不碰界面、不碰 store 的纯函数，方便测试（见 rules.test.ts）。
-// 规则的约定写在仓库的 CLAUDE.md“游戏规则上的约定”一节
+// 规则的约定写在仓库的 .claude/rules/game.md
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'

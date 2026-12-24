@@ -18,4 +18,4 @@ npm test         # 游戏规则的自动测试（src/game/rules.test.ts）
 npm run lint     # oxlint
 ```
 
-各模块的说明和开发约定见仓库根目录的 [CLAUDE.md](../CLAUDE.md)。
+开发约定见仓库根目录的 [CLAUDE.md](../CLAUDE.md) 和 `.claude/rules/`。

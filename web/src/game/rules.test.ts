@@ -1,4 +1,4 @@
-// 游戏规则的自动测试：npm test。规则约定见仓库的 CLAUDE.md“游戏规则上的约定”
+// 游戏规则的自动测试：npm test。规则约定见仓库的 .claude/rules/game.md
 // 提线木偶、疯子、炼金术士不会有人直接拿着这张牌，都是拿着别的牌、挂“是某某”标记
 import { describe, expect, it } from 'vitest'
 import { firstNightInfo, hasBlankLine, isEvil, seatIs, shareableStatus, trueRoleName, withTrueRoles, type FirstNightTable } from './rules'
