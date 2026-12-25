@@ -13,6 +13,7 @@ import { askGoDay } from '../town/phaseSwitch'
 import { SetSegments } from '../settings/SettingsKit'
 import { useCompact } from '../ui/compact'
 import { OrderActions } from '../online/OrderActions'
+import { NightAIBar } from '../online/NightAI'
 import { t } from '../i18n'
 
 const soft = 'color-mix(in srgb, var(--ink) 50%, transparent)'
@@ -150,6 +151,7 @@ export function OrderView() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', lineHeight: 1.2 }}>
       <div style={{ flexShrink: 0, padding: compact ? '2px 4px 4px' : '4px 6px 6px' }}>
         <SetSegments full options={[[true, t('首夜')], [false, t('其他夜晚')]]} value={firstNight} onChange={(v) => set({ firstNightOrder: v })} />
+        {isTonight ? <NightAIBar /> : null}
       </div>
       <div ref={list} className="scroll-hidden" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>

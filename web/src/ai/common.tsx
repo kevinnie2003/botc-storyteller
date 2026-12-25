@@ -22,7 +22,7 @@ export function aiThinkingTail(_thinking: string): string {
 }
 
 /** 请求一个 JSON 对象；回复解析失败时自动再要一次，并把出错的原文存下来方便排查 */
-export async function aiRequestJSON(system: string, user: string, writingLabel: string, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>, effort = 'high', maxTokens = 16000): Promise<Record<string, unknown>> {
+export async function aiRequestJSON(system: string, user: string, writingLabel: string, { progress, signal }: Pick<AIJobIO, 'progress' | 'signal'>, effort = 'high', maxTokens = 16000, cacheSystem = false): Promise<Record<string, unknown>> {
   let messages: AIChatMessage[] = [chatMessage('user', user)]
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = await aiSendStreaming({
@@ -30,6 +30,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
       messages,
       maxTokens,
       effort,
+      cacheSystem,
       signal,
       onThinking: (thought) => progress(aiThinkingTail(thought)),
       onProgress: (partial) => {
@@ -47,7 +48,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
     ]
     progress(t('格式有误，正在重写…'))
   }
-  throw new AIError('badFormat', t('AI 两次都没按格式回复，请点“重新生成”'))
+  throw new AIError('badFormat', t('AI 两次都没按格式回复'))
 }
 
 export const isObject = (v: unknown): v is Record<string, unknown> =>

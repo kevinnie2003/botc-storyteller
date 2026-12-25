@@ -70,6 +70,9 @@ describe('今晚刚死的人还叫不叫', () => {
     // 冰与火之歌：纹章官、捕虫少年被杀了就不该再叫
     expect(wakesWhenDying('每局游戏限一次，在夜晚时，你可以选择一名其他玩家：你会得知两名玩家。这三名玩家的角色类型各不相同。[+1外来者]', [])).toBe(false)
     expect(wakesWhenDying('如果你提名了一名其他玩家，在当晚你会被唤醒并得知他是否为恶魔。', [])).toBe(false)
+    expect(wakesWhenDying('每个夜晚*，你会得知今天白天死于处决的玩家的角色。', [])).toBe(false)
+    expect(wakesWhenDying('每个夜晚*，你会得知有多少名死亡的玩家属于邪恶阵营。', [])).toBe(false)
+    expect(wakesWhenDying('每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：如果他是镇民，你会将他起死回生。', [])).toBe(false)
     expect(wakesWhenDying('每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式自杀，一名爪牙会变成小恶魔。', [])).toBe(false)
     // 守鸦人、空中飞人、死后还有用的、保留能力的
     expect(wakesWhenDying('如果你在夜晚死亡，你会被唤醒，然后你要选择一名玩家：你会得知他的角色。', [])).toBe(true)

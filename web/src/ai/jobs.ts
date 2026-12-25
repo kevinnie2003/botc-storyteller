@@ -40,6 +40,7 @@ export function useAIJob<T>(name: string, key: string): AIJob<T> | undefined {
 /** 小镇上的按钮用：只看在不在生成，不算面板开着，生成完照样弹通知 */
 export const useAIJobBusy = (name: string) => useJobs((s) => !!s[name]?.busy)
 export const aiJobBusy = (name: string) => !!useJobs.getState()[name]?.busy
+export const aiJobError = (name: string) => useJobs.getState()[name]?.error ?? ''
 
 const patch = (name: string, key: string, p: Partial<AIJob>) => useJobs.setState((s) => {
   const j = s[name]
@@ -100,7 +101,7 @@ const untilVisible = () => new Promise<void>((resolve) => {
  * 旧的结果已经用不上，面板上也看不到它。title 用在通知上（“AI 配版好了”）；open 是通知上“查看”按钮要做的事，没有就不放按钮。
  * 返回结果（出错、被跳过是 undefined）
  */
-export async function runAIJob<T>(name: string, key: string, opts: { title: string; open?: () => void }, work: (io: AIJobIO) => Promise<T>): Promise<T | undefined> {
+export async function runAIJob<T>(name: string, key: string, opts: { title: string; open?: () => void; /** 自动跑的：做完、出错都不弹通知，自己在界面上写 */ quiet?: boolean }, work: (io: AIJobIO) => Promise<T>): Promise<T | undefined> {
   if (aiJobBusy(name)) {
     if (useJobs.getState()[name]?.key === key) return undefined
     cancelAIJob(name)
@@ -144,7 +145,7 @@ export async function runAIJob<T>(name: string, key: string, opts: { title: stri
   if (signal.aborted) return undefined
   running.delete(name)
   patch(name, key, { busy: false, streaming: '', error, result: result ?? before?.result })
-  if (!(watching.get(name) ?? 0)) {
+  if (!opts.quiet && !(watching.get(name) ?? 0)) {
     showToast({
       id: `ai-${name}-${Date.now()}`, group: `ai-${name}`,
       title: error ? t('{title}失败', { title: opts.title }) : t('{title}已完成', { title: opts.title }),

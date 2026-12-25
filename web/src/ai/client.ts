@@ -130,6 +130,8 @@ export interface SendOptions {
   imageJPEG?: string | null
   maxTokens?: number
   thorough?: boolean
+  /** 系统提示词短时间内会原样再发几次：让 Claude 记住，再发时便宜也快（别家自己会记） */
+  cacheSystem?: boolean
   config?: AIConfig
 }
 
@@ -167,7 +169,8 @@ export function buildAnthropicRequest(cfg: AIConfig, o: SendOptions & { stream?:
   const body: Record<string, unknown> = o.stream
     ? { model: cfg.model, stream: true, max_tokens: o.maxTokens ?? 32000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
     : { model: cfg.model, max_tokens: o.maxTokens ?? 16000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
-  if (o.system !== '') body.system = systemWithLanguage(o.system)
+  const system = systemWithLanguage(o.system)
+  if (o.system !== '') body.system = o.cacheSystem && official ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system
   const model = cfg.model.toLowerCase()
   // 4.5 这一代的 Haiku、Sonnet 和更早的型号不认思考强度（effort），带上就整个请求报错（Opus 4.5 认）
   const effortOK = official && !/haiku-4|sonnet-4-5|sonnet-4-2|opus-4-1|opus-4-2|-4-0|-3-/.test(model)

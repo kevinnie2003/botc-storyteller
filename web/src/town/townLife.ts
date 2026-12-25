@@ -13,6 +13,7 @@ import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
 import { uuid } from '../game/uuid'
 import { resumeHost, stopHost } from '../net/host'
+import { runNightAI } from '../ai/nightAuto'
 import { prefetchParts } from '../ui/lazyPart'
 import { t } from '../i18n'
 
@@ -77,6 +78,7 @@ export function runTown(): () => void {
   // 生成长图、复盘图时要把图标画进去：先在后台取好
   warmIcons(first.characters.map((c) => c.imageURL))
 
+  const stopNightAI = runNightAI()
   const later: number[] = []
   const stop = useGame.subscribe((s, prev) => {
     const phase = s.gameState !== prev.gameState
@@ -102,6 +104,7 @@ export function runTown(): () => void {
 
   return () => {
     stop()
+    stopNightAI()
     later.forEach((id) => window.clearTimeout(id))
     window.clearInterval(everyMinute)
     document.removeEventListener('visibilitychange', onHide)

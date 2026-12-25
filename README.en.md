@@ -132,6 +132,7 @@ AI uses your own key: choose a provider in Settings and enter the key and model.
 
 - **AI setup**: builds the setup for the script and player count, and after the draw fills in the Drunk, Red Herring and Demon bluffs.
 - **AI advisor**: ask anything mid-game; it reads the Grimoire and the game log.
+- **Night info**: with an online room open, what each player should learn is written automatically every night, marked true or false with the reason (e.g. "Vortox in play, but the Monk in seat 5 protects them"). You check it and tap send.
 - **AI recap**: a long recap image with turning points and an MVP for each side. If the Storyteller has no AI set up, a player can generate it with their own key.
 - **AI script pick**: describe what you want and it picks three scripts from the library and explains why.
 - **Script from a picture**: photograph a script sheet and it reads the characters, abilities and night order.

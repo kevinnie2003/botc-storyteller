@@ -14,6 +14,23 @@ export default {
   '现在局势偏向哪边？我该怎么平衡？': 'Which side is ahead right now? How should I balance it?',
   '今晚的信息怎么给比较好？': 'What info should I give tonight?',
   '正在思考…': 'Thinking…',
+
+  // 自动写夜晚信息
+  '夜晚信息': 'Night info',
+  '自动写夜晚信息': 'Write night info automatically',
+  '开着联机房间时，每晚自动写好要发的信息，确认后由你发送。每晚会用几次你的 AI 额度。': 'With an online room open, the info for each night is written automatically. You review it and send it. Uses your AI credit a few times each night.',
+  '每晚让 AI 自动写好要发的信息？会使用你的 AI 额度，发送仍由你确认。': 'Let AI write the info to send each night? It uses your AI credit, and nothing is sent until you confirm.',
+  '不开启': 'No thanks',
+  'AI 正在写今晚的信息…': 'AI is writing tonight\'s info…',
+  '今晚的信息生成失败：{error}': 'Couldn\'t write tonight\'s info: {error}',
+  'AI 已写好': 'Written by AI',
+  '真信息': 'True info',
+  '真信息：{why}': 'True info: {why}',
+  '假信息': 'False info',
+  '假信息：{why}': 'False info: {why}',
+  '等他选完后显示': 'Shown after they choose',
+  '情况有变，正在更新…': 'Things changed, updating…',
+  '情况有变，轮到他时更新': 'Things changed, updates when it\'s their turn',
   '一批博学者信息，我来挑': 'A batch of Savant info to pick from',
   '清空对话': 'Clear chat',
   '问点什么…': 'Ask something…',
@@ -228,7 +245,7 @@ export default {
   '连接中断了，请重试。（{error}）': 'The connection dropped. Please try again. ({error})',
   "AI 太久没有回应，请检查网络，或者 AI 设置里的接口地址。": "The AI took too long to respond. Check your network or the API URL in AI settings.",
   '格式有误，正在重写…': 'Bad format, rewriting…',
-  "AI 两次都没按格式回复，请点“重新生成”": "The AI replied in the wrong format twice. Tap “Regenerate”.",
+  "AI 两次都没按格式回复": "The AI replied in the wrong format twice",
 
   // 复盘长图（RecapPoster.tsx）
   '{players} 人局 · {days} 天 · 存活 {alive} 人': '{players} players · {days:day|days} · {alive} alive',

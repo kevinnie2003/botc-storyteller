@@ -9,7 +9,8 @@ import { useBackLayer } from '../ui/backLayer'
 import { STChoice, STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { AISettings, aiProviders, openAIProvider, useAISettings, VoiceSettings, type AIConfig, type AIProvider, type VoiceEngine } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
-import { AIButton, aiCard, Spinner } from './common'
+import { AIButton, aiCard, AIToggle, Spinner } from './common'
+import { settings, useSettings } from '../settings/store'
 import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { t } from '../i18n'
 
@@ -137,6 +138,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </div>
+        <NightCard />
         <VoiceCard mainIsOpenAI={provider.id === 'openai'} />
       </div>
       <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', padding: compact ? '10px 16px 12px' : '12px 28px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -146,6 +148,19 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
           {busy ? <Spinner size={22} /> : null}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** 入夜后自动写好要发的信息：会自动花额度，所以在这里能关 */
+function NightCard() {
+  const on = useSettings((s) => s.nightAI === 'on')
+  return (
+    <div style={{ ...aiCard, padding: 16, marginTop: 14 }}>
+      <AIToggle on={on} onChange={(v) => settings().set('nightAI', v ? 'on' : 'off')} label={t('自动写夜晚信息')}>
+        <div style={rounded(17, 900)}>{t('自动写夜晚信息')}</div>
+        <div style={{ ...rounded(14), lineHeight: 1.45, color: 'var(--ai-secondary)', marginTop: 4 }}>{t('开着联机房间时，每晚自动写好要发的信息，确认后由你发送。每晚会用几次你的 AI 额度。')}</div>
+      </AIToggle>
     </div>
   )
 }

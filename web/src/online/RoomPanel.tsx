@@ -19,6 +19,8 @@ import { useAccount } from '../net/account'
 const InviteFriends = lazyPart(() => import('../account/Friends').then((m) => m.InviteFriends))
 import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { useDraft, useSeatDraft } from './drafts'
+import { NightNote, useNightText } from './NightAI'
+import { nightSent } from '../ai/nightAuto'
 import { chooseWhat, isTextChoose } from '../net/choose'
 import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
@@ -481,7 +483,12 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
   const predefinedTags = useGame((s) => s.predefinedTags)
   const notepadTags = useSettings((s) => s.notepadTags)
-  const [text, setText] = useSeatDraft(seat)
+  const [typed, setTyped] = useSeatDraft(seat)
+  // 从夜晚顺序那一行点开、还没打过字：先放上 AI 写好的，改了就照改的来，删光了也不再放回去
+  const night = useNightText(seat)
+  const [touched, setTouched] = useState(typed !== '')
+  const text = touched || typed ? typed : night?.state === 'ready' ? night.text : ''
+  const setText = (v: string) => { setTouched(true); setTyped(v) }
   // 词块默认展开：和记事本一样点着拼，不用从空白开始想
   const [showWords, setShowWords] = useState(true)
   /** 全屏大字给玩家看（和记事本收起后一样），开着房间时不用再切到记事本 */
@@ -522,7 +529,9 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
     // 从夜晚顺序那一行点开的：发了就算唤醒了他，和“让他选”一样
     const row = useHost.getState().chatRow
     if (row?.playerID === seat) wakeIfTonight(row)
-    if (sendText(seat, text.trim())) setText('')
+    if (!sendText(seat, text.trim())) return
+    setText('')
+    if (row?.playerID === seat) nightSent(row)
   }
   return (
     <div data-tour="room.chat" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 5 }}>
@@ -550,7 +559,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
       </div>
       {/* 词块那一栏的顶上：收起、展开 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 8, flexShrink: 0 }}>
-        <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>
+        {!touched && !typed && night ? <NightNote view={night} style={{ flex: 1, minWidth: 0 }} /> : <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>}
         <button onClick={() => setShowWords((v) => !v)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
           {showWords ? t('收起词块') : t('展开词块')}
           <SFIcon name={showWords ? 'chevron.down' : 'chevron.up'} size={12} weight="bold" />

@@ -19,6 +19,7 @@ import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
 import { openNotepadWith } from '../overlays/Notepad'
 import { Bluffs } from '../mobile/InfoPage'
+import { NightLine } from './NightAI'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
@@ -153,6 +154,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       ) : null}
       {status ?<span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
       {last?.kind === 'choose' && last.picks?.length ? <MarkButtons seat={seat} info={info} picks={last.picks} /> : null}
+      <NightLine info={info} onOpen={can ? openChat : undefined} />
       {choosing ? (
         <ChooseSheet
           info={info} seat={seat} name={info.characterName}

@@ -102,7 +102,8 @@ export function restsWhenDead(ability: string, effects: string[], diedToday = fa
  */
 export function wakesWhenDying(ability: string, effects: string[]): boolean {
   if (keepsAbility(effects)) return true
-  return /你[^，。；：:,]{0,8}?(?:死亡|死去|死于|被杀)|即使.{0,6}死|\byou (?:die|are killed)\b|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 比较的是剧本里的字
+  // “你会得知今天白天死于处决的玩家”（送葬者）、“你可以选择一名死亡的玩家”（教授）说的是别人死
+  return /你(?:(?!得知|会知|选择)[^，。；：:,]){0,8}?(?:死亡|死去|死于|被杀)|即使.{0,6}死|\byou (?:die|are killed)\b|register as dead|even (if|when) (you are |you.re )?dead/i.test(ability) // i18n-ignore 比较的是剧本里的字
 }
 
 /** 算今晚谁不用叫要看的：座位、标记、死活、今晚死了谁、入夜前的白天死了谁 */
