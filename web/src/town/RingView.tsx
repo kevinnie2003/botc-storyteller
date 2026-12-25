@@ -5,7 +5,6 @@ import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
 import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
-import { townPhase } from '../game/phase'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -136,60 +135,45 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
   )
 }
 
-/** 圈中间：没选座位时写第几夜、几人存活；选了就是这个座位的标签、能力和“死亡 / 复活” */
-function Middle({ seat, width, onClose }: { seat: number | null; width: number; onClose: () => void }) {
-  const gameState = useGame((s) => s.gameState)
-  const phase = useGame(townPhase)
-  const ended = useGame((s) => !!s.gameWinner)
-  const aliveCount = useGame((s) => s.aliveCount)
-  const count = useGame((s) => s.playersAssignedCharacters.length)
-  const character = useGame((s) => (seat === null ? undefined : s.playersAssignedCharacters[seat]))
-  const reminders = useGame((s) => (seat === null ? undefined : s.playersStates[seat])) ?? []
+/** 点了角色名，圈中间写这个座位的标签、能力和“死亡 / 复活”。没点时中间空着：第几天、几人存活顶栏里有，写在这里会被标签盖住（2026-12-25 用户定的） */
+function SeatPanel({ seat, width, onClose }: { seat: number; width: number; onClose: () => void }) {
+  const character = useGame((s) => s.playersAssignedCharacters[seat])
+  const reminders = useGame((s) => s.playersStates[seat]) ?? []
   // 配版时没有死活可改
-  const alive = useGame((s) => (seat === null || s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
-  const nickname = useSeatNickname(seat ?? -1)
+  const alive = useGame((s) => (s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
+  const nickname = useSeatNickname(seat)
   const fontScale = useSettings((s) => s.cardFontScale)
   const hide = useSettings((s) => s.hideTeamColors)
-  if (seat !== null && character) {
-    const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
-    return (
-      <div className="st-raised" style={{
-        width, maxHeight: '100%', padding: 12, borderRadius: 16, background: 'var(--paper)', boxShadow: '0 6px 20px rgba(0,0,0,.18)',
-        display: 'flex', flexDirection: 'column', gap: 8, animation: 'st-fade .15s ease-out',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button onClick={() => showSeat(seat, nickname)} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: ink }}>
-            <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}</div>
-            {nickname ? <div style={{ ...rounded(11, 600), color: 'var(--muted)' }}>{nickname}</div> : null}
-          </button>
-          <button aria-label={t('关闭')} onClick={onClose} style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}>
-            <SFIcon name="xmark" size={14} weight="bold" />
-          </button>
-        </div>
-        {/* 标签太多放不下时这一块自己滑动，底下的按钮一直露着 */}
-        <div className="scroll-hidden" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 32, overflowY: 'auto' }}>
-          {reminders.map((r, i) => <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={seat} reminderIndex={i} reminder={r} fontScale={fontScale} compact />)}
-          <PlusButton index={seat} />
-        </div>
-        {character.ability ? (
-          <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto', flexShrink: 0 }}>{character.ability}</div>
-        ) : null}
-        {/* 和点号码弹的窗口里那个一样（2026-12-23 用户要的：圆桌点角色名以前只看得到能力） */}
-        {alive === undefined ? null : (
-          <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), minHeight: 40, flexShrink: 0, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
-            {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
-          </button>
-        )}
-      </div>
-    )
-  }
-  const night = gameState === 1 || gameState === 3
+  if (!character) return null
+  const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, pointerEvents: 'none' }}>
-      <div style={{ ...rounded(18, 900), display: 'flex', alignItems: 'center', gap: 6 }}>
-        {gameState !== 0 ? <SFIcon name={ended ? 'flag.fill' : night ? 'moon.fill' : 'sun.max.fill'} size={18} /> : null}{phase}
+    <div className="st-raised" style={{
+      width, maxHeight: '100%', padding: 12, borderRadius: 16, background: 'var(--paper)', boxShadow: '0 6px 20px rgba(0,0,0,.18)',
+      display: 'flex', flexDirection: 'column', gap: 8, animation: 'st-fade .15s ease-out',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button onClick={() => showSeat(seat, nickname)} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: ink }}>
+          <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}</div>
+          {nickname ? <div style={{ ...rounded(11, 600), color: 'var(--muted)' }}>{nickname}</div> : null}
+        </button>
+        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}>
+          <SFIcon name="xmark" size={14} weight="bold" />
+        </button>
       </div>
-      <div style={{ ...rounded(13, 700), color: 'var(--muted)' }}>{t('{n} 人存活', { n: gameState === 0 ? count : aliveCount })}</div>
+      {/* 标签太多放不下时这一块自己滑动，底下的按钮一直露着 */}
+      <div className="scroll-hidden" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 32, overflowY: 'auto' }}>
+        {reminders.map((r, i) => <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={seat} reminderIndex={i} reminder={r} fontScale={fontScale} compact />)}
+        <PlusButton index={seat} />
+      </div>
+      {character.ability ? (
+        <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto', flexShrink: 0 }}>{character.ability}</div>
+      ) : null}
+      {/* 和点号码弹的窗口里那个一样（2026-12-23 用户要的：圆桌点角色名以前只看得到能力） */}
+      {alive === undefined ? null : (
+        <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), minHeight: 40, flexShrink: 0, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
+          {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
+        </button>
+      )}
     </div>
   )
 }
@@ -280,7 +264,8 @@ export function RingView() {
             const place = tagPlace(p, cx, cy, size)
             const width = place.align === 'center' ? Math.max(84, Math.min(120, gap - 6)) : Math.max(100, Math.min(130, place.room))
             return (
-              <div key={`tag${i}`} style={{ position: 'absolute', left: place.left, top: place.top, transform: `translate(${place.tx}, ${place.ty})`, zIndex: 3 }}>
+              // 宽度按内容算：不写的话，右边座位的标签按离屏幕右边还剩多少算，两个字的也会折行
+              <div key={`tag${i}`} style={{ position: 'absolute', left: place.left, top: place.top, width: 'max-content', transform: `translate(${place.tx}, ${place.ty})`, zIndex: 3 }}>
                 <SeatTags index={i} width={width} align={place.align} onMore={() => setSelected(i)} />
               </div>
             )
@@ -290,9 +275,11 @@ export function RingView() {
               <RingSeat index={i} size={size} selected={selected === i} onSelect={() => setSelected(selected === i ? null : i)} />
             </div>
           ))}
-          <div style={{ position: 'absolute', left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 4, maxHeight: 2 * ry - size - 60, display: 'flex' }}>
-            <Middle seat={selected !== null && selected < count ? selected : null} width={inner} onClose={() => setSelected(null)} />
-          </div>
+          {selected !== null && selected < count ? (
+            <div style={{ position: 'absolute', left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 4, maxHeight: 2 * ry - size - 60, display: 'flex' }}>
+              <SeatPanel seat={selected} width={inner} onClose={() => setSelected(null)} />
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>

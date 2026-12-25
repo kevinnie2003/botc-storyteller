@@ -15,7 +15,6 @@ export default {
   '摆法': 'Layout',
   '卡片': 'Cards',
   '名册': 'List',
-  '{n} 人存活': '{n} alive',
   '圆桌': 'Circle',
   '每行几张': 'Cards per row',
   '{n} 张': '{n:card|cards}',
