@@ -11,6 +11,6 @@ import { nightSystem, nightUser, withHouseRules } from './prompts'
 export async function writeNight(o: { rows: OrderInfo[]; picks: NightPicks; before: NightInfo[] }, io: Pick<AIJobIO, 'progress' | 'signal'>): Promise<NightInfo[]> {
   const ctx = makeAIContext()
   // 真假判断不能错，强度不用低的；同一夜会再问几次，前面那一大段不变，让 Claude 记住，便宜也快
-  const reply = await aiRequestJSON(withHouseRules(nightSystem(ctx)), nightUser(ctx, o), t('正在写出结果…'), io, 'medium', 16000, true)
+  const reply = await aiRequestJSON(withHouseRules(nightSystem(ctx)), nightUser(ctx, o), t('正在生成结果…'), io, 'medium', 16000, true)
   return readNightInfo(reply, o.rows, useGame.getState().playersAssignedCharacters.length)
 }

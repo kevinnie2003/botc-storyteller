@@ -13,13 +13,13 @@ export function cleanEmail(v: unknown): string {
 
 /* eslint-disable -- 邮件里的字按发请求那台设备的语言写，不走 t() */
 function mail(code: string, kind: 'login' | 'bind', en: boolean) {
-  const subject = en ? `${code} is your Trident code` : `${code} 是你的三叉戟验证码` // i18n-ignore
+  const subject = en ? `Your Trident verification code: ${code}` : `三叉戟验证码：${code}` // i18n-ignore
   const lead = en
-    ? (kind === 'login' ? 'Enter this code to sign in to Trident:' : 'Enter this code to add this email to your Trident account:')
-    : (kind === 'login' ? '登录三叉戟的验证码：' : '把这个邮箱绑定到三叉戟账号的验证码：') // i18n-ignore
+    ? (kind === 'login' ? 'Use this verification code to sign in to Trident:' : 'Use this verification code to link this email address to your Trident account:')
+    : (kind === 'login' ? '用于登录三叉戟的验证码：' : '用于绑定三叉戟账号邮箱的验证码：') // i18n-ignore
   const note = en
-    ? 'It expires in 10 minutes. Do not share it with anyone. If you did not ask for it, ignore this email.'
-    : '10 分钟内有效，不要告诉别人。如果不是你在操作，不用理会这封邮件。' // i18n-ignore
+    ? 'This code expires in 10 minutes. Do not share it with anyone. If you did not request it, you may ignore this email.'
+    : '验证码 10 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。' // i18n-ignore
   return {
     subject,
     text: `${lead}\n\n${code}\n\n${note}\n\ntridentbotc.com`,
@@ -35,7 +35,7 @@ function mail(code: string, kind: 'login' | 'bind', en: boolean) {
 export async function sendCode(env: Env, to: string, code: string, kind: 'login' | 'bind', en: boolean): Promise<string | null> {
   if (!env.RESEND_API_KEY) {
     if (env.EMAIL_DEV === '1') { console.log('email code', to, code); return null }
-    return '还不能用邮箱登录'
+    return '暂未开启邮箱登录'
   }
   const m = mail(code, kind, en)
   let status = 0

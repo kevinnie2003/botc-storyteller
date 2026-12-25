@@ -35,18 +35,18 @@ function pickScripts(library: LibraryEntry[], wish: string) {
   void runAIJob<Pick[]>(JOB, JOB, { title: t('AI 选剧本'), open }, async (io) => {
     let wants = null
     if (wish) {
-      io.progress(t('正在看你想玩什么样的…'))
+      io.progress(t('正在解析筛选需求…'))
       const answer = await aiSendStreaming({ system: pickWantsSystem, messages: [chatMessage('user', pickWantsUser(wish, OFFICIAL_ROLES))], maxTokens: 8000, effort: 'low', signal: io.signal, onProgress: () => {} })
       wants = parseWants(aiExtractJSON(answer), library)
     }
-    io.progress(t('正在翻剧本库…'))
+    io.progress(t('正在检索剧本库…'))
     const entries = shortlist(library, wants, new Set([...shown, ...recentScripts()]), SHORTLIST)
-    if (!entries.length) throw new AIError('network', t('剧本库里没有别的剧本了。'))
+    if (!entries.length) throw new AIError('network', t('剧本库中暂无其他剧本。'))
     // 原创角色的能力 AI 不认识，取来一起给它看；慢的、取不到的就不等了
     const odd = entries.filter((e) => e.roles.some((r) => !isOfficialRole(r)))
     const scripts = await Promise.all(odd.map((e) => Promise.race([fetchLibraryScript(e.id).catch(() => []), new Promise<unknown[]>((done) => setTimeout(() => done([]), 8000))])))
     io.progress(t('正在比较 {n} 份剧本…', { n: entries.length }))
-    const reply = await aiRequestJSON(pickSystem, pickUser(entries.map((e, i) => entryText(e, i + 1)), customAbilities(scripts, isOfficialRole), wish), t('正在写理由…'), io, 'medium')
+    const reply = await aiRequestJSON(pickSystem, pickUser(entries.map((e, i) => entryText(e, i + 1)), customAbilities(scripts, isOfficialRole), wish), t('正在生成推荐理由…'), io, 'medium')
     const picks = parsePicks(reply, entries)
     if (!picks.length) throw new AIError('badFormat', t('未能选出剧本，请重试'))
     for (const p of picks) shown.add(p.id)
@@ -79,15 +79,15 @@ export function LibraryPick({ library, card, onClose }: {
   return (
     <AIPanel title={t('AI 选剧本')} onClose={onClose} footer={
       <AIActions name={JOB} job={job}>
-        <AIButton filled={!picks.length} text={picks.length ? t('换几份') : t('帮我选')} onClick={go} />
+        <AIButton filled={!picks.length} text={picks.length ? t('换一批') : t('开始推荐')} onClick={go} />
       </AIActions>
     }>
-      <AIWish value={wish} onChange={change} placeholder={t('今天想玩什么样的？不写就随便选')} chips={WISHES} folded={picks.length > 0} />
+      <AIWish value={wish} onChange={change} placeholder={t('输入偏好要求（选填）')} chips={WISHES} folded={picks.length > 0} />
       <AIErrorText text={job?.error} />
       {picks.length ? <>
-        <div style={heading}>{t('就玩这个')}</div>
+        <div style={heading}>{t('使用此剧本')}</div>
         {row(picks[0], true)}
-        {picks.length > 1 ? <div style={heading}>{t('也可以看看')}</div> : null}
+        {picks.length > 1 ? <div style={heading}>{t('其他推荐')}</div> : null}
         {picks.slice(1).map((p) => row(p))}
       </> : null}
     </AIPanel>

@@ -500,7 +500,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
-        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : t('房间已过期，请重新开一个') })
+        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : t('房间已过期，请重新创建。') })
       } else {
         set({ error: t(msg.message) })
       }
@@ -675,7 +675,7 @@ function connect(code: string, hostToken: string, demo = false) {
     // 手里这一局是旧的（别的页面后来又存过）：不连，重新加载，免得把旧的死活、阶段发给玩家
     if (reloadIfStale()) return false
     if (!superseded(code, seen)) return true
-    window.setTimeout(() => { if (socket === mine) { stopHost(); set({ error: t('这个房间已经用来开新的一局了') }) } }, 0)
+    window.setTimeout(() => { if (socket === mine) { stopHost(); set({ error: t('该房间已开始新对局') }) } }, 0)
     return false
   }
   socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID }), onMessage, onStatus, canConnect)
@@ -756,8 +756,8 @@ async function offerTake() {
   if (!room || taking || useNav.getState().viewNumber !== 1) return
   showAlert({
     title: t('在这台设备上接着带吗？'),
-    message: t('这一局的房间 {code} 是在另一台设备上开的。接管后那台会断开，玩家不用重新进。', { code: room.code }),
-    buttons: [{ label: t('先不用'), role: 'cancel' }, { label: t('接管'), action: () => { void takeRoom() } }],
+    message: t('本局房间 {code} 创建于另一台设备。接管后原设备将断开连接，玩家无需重新加入。', { code: room.code }),
+    buttons: [{ label: t('暂不接管'), role: 'cancel' }, { label: t('接管'), action: () => { void takeRoom() } }],
   })
 }
 
@@ -826,7 +826,7 @@ function movedAway(title: string) {
   })().catch(() => { /* 没传上去：存档在这台上，主网站会接着同步 */ })
   // 看完提示再走；没网时同步要等很久，最多等 5 秒
   const go = () => { void Promise.race([saved, new Promise((r) => setTimeout(r, 5000))]).then(() => useNav.setState({ stay: false })) }
-  showAlert({ title: t(title), message: t('这台设备已经断开。想换回来，在这台上打开这一局，点“接管”。'), buttons: [{ label: t('好'), action: go }] })
+  showAlert({ title: t(title), message: t('当前设备已断开连接。如需切回，请在此打开本局并点击“接管”。'), buttons: [{ label: t('好'), action: go }] })
 }
 
 /** 离开小镇：断开，但房间留着（一天内回来还能接着用） */
@@ -848,7 +848,7 @@ export function stopHost() {
 export function closeRoom() {
   // 没连上就没关成：口令留着，不然房间还开着、自己再也进不去了
   if (socket && !socket.send({ type: 'close' })) {
-    showToast({ id: `close-failed-${Date.now()}`, group: 'send-failed', title: t('网络连接失败，房间没有关闭'), message: t('连上以后请再关一次。') })
+    showToast({ id: `close-failed-${Date.now()}`, group: 'send-failed', title: t('网络连接失败，房间未关闭'), message: t('恢复连接后请重试。') })
     return
   }
   writeSaved(null)
@@ -930,15 +930,15 @@ export function kickSpectator(id: string) {
 function userSend(msg: ClientMessage): boolean {
   if (socket?.send(msg)) return true
   if (!fitsRelay(msg)) {
-    showToast({ id: `send-too-big-${Date.now()}`, title: t('内容太多，发不出去'), message: t('分成几条再发。') })
+    showToast({ id: `send-too-big-${Date.now()}`, title: t('内容过长，无法发送'), message: t('请拆分后重试。') })
     return false
   }
   showToast({
     id: `send-failed-${Date.now()}`,
     group: 'send-failed',
-    title: t('网络连接失败，消息未发出'),
-    titleFor: (n) => t('网络连接失败，{n} 条消息未发出', { n }),
-    message: t('正在重新连接，恢复后请重新发送。'),
+    title: t('网络连接失败，消息未送达'),
+    titleFor: (n) => t('网络连接失败，{n} 条消息未送达', { n }),
+    message: t('正在重连，恢复后请重试。'),
   })
   return false
 }

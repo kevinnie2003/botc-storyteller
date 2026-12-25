@@ -41,7 +41,7 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
         <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? t('你的角色变了') : t('说书人发来了你的角色')}</div>
         {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{t('说书人发来了你现在的角色，以这个为准')}</div> : null}
-        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按按钮，进度条满后显示，松手就藏起来。别让旁边的人看到')}</div>
+        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按至进度条满后显示，松手自动隐藏。请注意遮挡屏幕。')}</div>
         <RoleHold role={m.role} />
         <OffTableNote />
         <button style={bigButton()} onClick={() => ackMessage(m.id)}>{t('记住了')}</button>
@@ -54,7 +54,7 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
         <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{t('说书人给你看魔典')}</div>
         <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>
-          {t('别让旁边的人看到屏幕。只能看一次，点“看完了”就收回')}
+          {t('请注意遮挡屏幕。仅限查看一次，点击“看完了”后立即收回。')}
         </div>
         <GrimoireOnce id={m.id} grimoire={m.grimoire} />
         <OffTableNote />
@@ -67,12 +67,12 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>{t('说书人请你发动能力')}</div>
         {m.text ? <div style={{ ...rounded(17, 700), textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
-        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>{t('只有说书人能看到，打字时注意遮挡屏幕')}</div>
+        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>{t('仅对说书人可见，输入时请注意遮挡屏幕。')}</div>
         <PlainTextArea
           value={reply}
           onChange={setReply}
           maxLength={500}
-          placeholder={t('写下你的选择，比如：我猜 3号 是小恶魔')}
+          placeholder={t('输入内容，例如：3号是小恶魔')}
           style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
@@ -108,7 +108,7 @@ export function OffTableNote() {
       ...rounded(13, 800), lineHeight: 1.4, textAlign: 'center', padding: '7px 12px', borderRadius: 12, flexShrink: 0,
       border: '2px dashed var(--warningRed)', color: 'var(--warningRed)',
     }}>
-      {t('请勿截图，也不要把屏幕或聊天记录展示给其他玩家，这属于场外信息。')}
+      {t('请勿截图或向其他玩家展示屏幕与聊天记录（属于场外信息）。')}
     </div>
   )
 }
@@ -232,7 +232,7 @@ function GrimoireView({ grimoire, onClose }: { grimoire: GrimoireInfo; onClose: 
       <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <div style={{ flex: 1, lineHeight: 1.2 }}>
           <div style={rounded(22, 900)}>{t('魔典')}</div>
-          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('只能看一次，点“看完了”后不能再看')}</div>
+          <div style={{ ...rounded(12, 700), opacity: 0.6 }}>{t('仅限查看一次，点击“看完了”后无法重开。')}</div>
         </div>
         <button onClick={onClose} style={{ ...rounded(16, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('看完了')}</button>
       </div>
@@ -272,7 +272,7 @@ export function GrimoireGrid({ grimoire }: { grimoire: GrimoireInfo }) {
             <CompactSeatCard
               index={i} name={s.role.name} nickname={names[i] ?? ''} team={s.role.team} imageURL={s.role.imageURL} alive={s.alive} fontScale={1}
               onName={() => showAbility(i, s.role.name)}
-              below={!s.alive && !s.deadVote ? <div style={{ ...rounded(10, 800), color: secondaryColor(s.role.team), opacity: 0.75, padding: '0 1px' }}>{t('没有死人票')}</div> : null}
+              below={!s.alive && !s.deadVote ? <div style={{ ...rounded(10, 800), color: secondaryColor(s.role.team), opacity: 0.75, padding: '0 1px' }}>{t('无死人票')}</div> : null}
               chips={s.reminders.map((r, k) => chip(r, `${k}-${r.from}-${r.effect}`))}
             />
           </div>

@@ -39,8 +39,8 @@ describe('读导入的文件', () => {
     expect(b.prefs).toEqual({ 'ai.providerID': 'deepseek' })
   })
   it('不是存档文件就报错', () => {
-    expect(() => parseBackup('不是 JSON')).toThrow('不是说书人导出的存档文件')
-    expect(() => parseBackup(JSON.stringify({ app: 'other', games: [] }))).toThrow('不是说书人导出的存档文件')
+    expect(() => parseBackup('不是 JSON')).toThrow('无效的存档文件。')
+    expect(() => parseBackup(JSON.stringify({ app: 'other', games: [] }))).toThrow('无效的存档文件。')
   })
   it('新版本导出的文件要先更新', () => {
     expect(() => parseBackup(JSON.stringify(file({ version: 99 })))).toThrow('新版本')

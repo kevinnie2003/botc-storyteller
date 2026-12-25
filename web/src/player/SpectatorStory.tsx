@@ -69,7 +69,7 @@ export function SpectatorLog({ story, scroller }: { story: LiveStory; scroller: 
     const el = scroller.current
     if (el && atBottom.current) el.scrollTop = el.scrollHeight
   }, [count, scroller])
-  if (!count) return <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', padding: 20 }}>{t('还没有记录')}</div>
+  if (!count) return <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', padding: 20 }}>{t('暂无记录')}</div>
   return (
     <div style={{ ...card, padding: 12 }}>
       <ConversationLogView allLogs={story.logs as GameLogEntry[]} playerCount={story.alive.length} compact />

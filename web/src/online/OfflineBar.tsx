@@ -22,7 +22,7 @@ export function OfflineBar({ style }: { style?: React.CSSProperties }) {
       ...rounded(14.5, 800), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0, minHeight: 34, padding: '6px 12px', borderRadius: 12,
       background: 'color-mix(in srgb, var(--warningRed) 14%, var(--paper))', color: 'var(--warningRed)', ...style,
     }}>
-      <SFIcon name="wifi.slash" size={16} weight="bold" />{t('已断线，正在重连，暂时无法发送信息')}
+      <SFIcon name="wifi.slash" size={16} weight="bold" />{t('连接已断开，正在重连，暂无法发送消息')}
     </div>
   )
 }

@@ -56,7 +56,7 @@ function InviteButton({ friend, code }: { friend: FriendInfo; code: string }) {
     inviteFriend(friend.id)
       .then(({ sent }) => {
         setState('sent')
-        if (!sent) showAlert({ title: t('{name} 收不到邀请通知', { name: friend.name }), message: t('他要登录并打开通知才收得到邀请。可以把房间号 {code} 直接发给他。', { code }), buttons: [{ label: t('好') }] })
+        if (!sent) showAlert({ title: t('{name} 无法接收邀请通知', { name: friend.name }), message: t('对方需登录并开启通知方可接收邀请，可先将房间号 {code} 直接发给对方。', { code }), buttons: [{ label: t('好') }] })
       })
       .catch((e: Error) => { setState('idle'); showAlert({ title: t('邀请失败'), message: e.message, buttons: [{ label: t('好') }] }) })
   }
@@ -112,7 +112,7 @@ export function InviteFriends({ code }: { code: string }) {
   return (
     <div style={{ ...card, gap: 0, padding: sorted.length ? '4px 14px' : 14 }}>
       {!list ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />
-        : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('还没有好友。一起玩完一局、都登录了的人会自动成为好友。')}</div>
+        : !sorted.length ? <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>{t('暂无好友。同局完成对局的已登录玩家将自动成为好友。')}</div>
           : sorted.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i}
                 sub={here(f) ? t('已经在这个房间里') : f.room ? roomLine(f) : undefined}
@@ -139,7 +139,7 @@ function FriendRequests() {
     setBusy(r.id)
     answerFriendRequest(r.id, accept)
       .then(() => { setList((l) => l.filter((x) => x.id !== r.id)); if (accept) window.dispatchEvent(new Event('friends-changed')) })
-      .catch((e: Error) => showAlert({ title: t('处理失败'), message: e.message, buttons: [{ label: t('好') }] }))
+      .catch((e: Error) => showAlert({ title: t('操作失败'), message: e.message, buttons: [{ label: t('好') }] }))
       .finally(() => setBusy(''))
   }
   return (
@@ -189,11 +189,11 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
         {!list ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />
           : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
-                {t('一起玩完一局、都登录了的人会自动成为好友。也可以点“加好友”把好友链接发给别人。')}
+                {t('同局完成对局的已登录玩家将自动成为好友，也可点击“加好友”分享链接。')}
               </div>
             ) : shown.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}
-                sub={f.room ? roomLine(f) : f.privateStats ? t('没有公开战绩') : t('看战绩')}
+                sub={f.room ? roomLine(f) : f.privateStats ? t('未公开战绩') : t('看战绩')}
                 right={f.room?.code === inviteCode ? null
                   : f.room ? <button style={joinPill} onClick={() => onJoin(f.room!.code)}>{t('进房间')}</button>
                     : inviteCode ? <InviteButton friend={f} code={inviteCode} />
@@ -254,7 +254,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
   }, [friend.id, friend.privateStats, tries])
   const remove = () => showAlert({
     title: t('删除好友 {name}？', { name: friend.name }),
-    message: t('双方都会从好友里删除，之后一起玩也不会再自动加回来。想再加可以发好友链接。'),
+    message: t('删除后双方均不再是好友，且同局对局不再自动添加；如需恢复请重新发送好友链接。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {
@@ -293,7 +293,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
             <button style={joinPill} onClick={() => onJoin(friend.room!.code)}>{t('进房间')}</button>
           </div>
         ) : null}
-        {friend.privateStats ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, t('对方没有公开战绩'))
+        {friend.privateStats ? note(<EyeOff size={28} strokeWidth={2.2} style={{ flexShrink: 0, color: dim(55) }} />, t('对方未公开战绩'))
           : error ? <div style={card}><LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} /></div>
             : !stats ? <div style={{ ...rounded(15), color: dim(55) }}>{t('正在读取…')}</div>
               : (

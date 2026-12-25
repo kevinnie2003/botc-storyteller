@@ -34,10 +34,10 @@ export function isExportedPref(key: string): boolean {
 /** 读导入的文件；不是说书人的存档文件就报错，错误信息直接给用户看 */
 export function parseBackup(text: string): BackupFile {
   let v: unknown
-  try { v = JSON.parse(text) } catch { throw new Error(t('这不是说书人导出的存档文件。')) }
+  try { v = JSON.parse(text) } catch { throw new Error(t('无效的存档文件。')) }
   const b = v as Partial<BackupFile> | null
-  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.games)) throw new Error(t('这不是说书人导出的存档文件。'))
-  if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) throw new Error(t('这个存档文件是新版本导出的，请先刷新页面更新到最新版再导入。'))
+  if (!b || b.app !== BACKUP_APP || !Array.isArray(b.games)) throw new Error(t('无效的存档文件。'))
+  if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) throw new Error(t('该存档由更新版本导出，请刷新页面至最新版后重试。'))
   const games = b.games.filter((g): g is [string, BackupGame] =>
     Array.isArray(g) && typeof g[0] === 'string' && !!g[1] && typeof g[1].savedAt === 'number' && !!g[1].data && Array.isArray(g[1].data.playersAssignedCharacters))
   const recaps = (Array.isArray(b.recaps) ? b.recaps : []).filter((r): r is [string, unknown] => Array.isArray(r) && typeof r[0] === 'string')

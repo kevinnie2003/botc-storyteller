@@ -90,7 +90,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       ) : <>
         <SFIcon name="photo" size={40} />
         <span style={rounded(17, 800)}>{t('选一张剧本图片')}</span>
-        <span style={{ ...rounded(14), color: faint, padding: '0 24px', lineHeight: 1.45 }}>{t('每个角色的名字和能力要拍清楚')}</span>
+        <span style={{ ...rounded(14), color: faint, padding: '0 24px', lineHeight: 1.45 }}>{t('请确保角色名称与能力文字清晰可见')}</span>
       </>}
     </button>
   )
@@ -99,10 +99,10 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={rounded(16, 900)}>{t('剧本库里有“{name}”', { name: match.entry.name })}</div>
         <div style={{ ...rounded(14), color: faint }}>
-          {match.missing.length + match.extra.length === 0 ? t('角色全都一样，可以直接用。') : t('差几个角色：{names}', { names: [...match.missing, ...match.extra].join(t('、')) })}
+          {match.missing.length + match.extra.length === 0 ? t('角色列表完全一致，可直接使用。') : t('差几个角色：{names}', { names: [...match.missing, ...match.extra].join(t('、')) })}
         </div>
       </div>
-      <AIPillButton text={t('看看')} onClick={() => onLibrary(match.entry.id)} />
+      <AIPillButton text={t('查看')} onClick={() => onLibrary(match.entry.id)} />
     </div>
   ) : null
 
@@ -115,7 +115,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ ...rounded(16, 800), color, display: 'block' }}>
               {str(it.name)}
-              {check.includes(id) ? <span style={{ ...rounded(12, 800), color: 'var(--paper)', background: 'var(--ink)', borderRadius: 6, padding: '2px 6px', marginLeft: 8, verticalAlign: 2 }}>{t('对一下图')}</span> : null}
+              {check.includes(id) ? <span style={{ ...rounded(12, 800), color: 'var(--paper)', background: 'var(--ink)', borderRadius: 6, padding: '2px 6px', marginLeft: 8, verticalAlign: 2 }}>{t('对照原图')}</span> : null}
             </span>
             <span style={{ ...rounded(14), lineHeight: 1.45, display: 'block' }}>{str(it.ability) || t('没有写能力')}</span>
           </span>
@@ -123,11 +123,11 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
         </button>
         {lib ? (
           <div style={{ margin: '7px 0 0 44px', padding: '8px 10px', borderRadius: 10, border: '1.5px dashed var(--muted)' }}>
-            <div style={rounded(13, 800)}>{t('库里写的不一样，看看是不是读错了：')}</div>
+            <div style={rounded(13, 800)}>{t('与剧本库描述存在差异，请核对：')}</div>
             <div style={{ ...rounded(14), lineHeight: 1.45, margin: '3px 0 8px' }}><Compare from={str(it.ability)} to={lib} /></div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <STChoice selected={false} onClick={() => { editItem(id, { ability: lib }); looked(id) }}><span style={rounded(14, 700)}>{t('用库里的')}</span></STChoice>
-              <STChoice selected={false} onClick={() => looked(id)}><span style={rounded(14, 700)}>{t('图上没错')}</span></STChoice>
+              <STChoice selected={false} onClick={() => { editItem(id, { ability: lib }); looked(id) }}><span style={rounded(14, 700)}>{t('采用库内文本')}</span></STChoice>
+              <STChoice selected={false} onClick={() => looked(id)}><span style={rounded(14, 700)}>{t('保留识别结果')}</span></STChoice>
             </div>
           </div>
         ) : null}
@@ -152,7 +152,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       {lastChange !== '' ? <div style={{ ...rounded(15, 700), lineHeight: 1.45, color: 'var(--ai-green)' }}>{t('已修改：{change}', { change: lastChange })}</div> : null}
       {notes.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={rounded(16, 900)}>{t('AI 想问你，点一下回复')}</div>
+          <div style={rounded(16, 900)}>{t('AI 待确认问题，点击回复')}</div>
           {notes.map((note, i) => (
             <button key={i} onClick={() => setReply(t('关于“{note}”：', { note }))} style={{
               ...rounded(15), lineHeight: 1.4, color: 'var(--ink)', textAlign: 'left', width: '100%', padding: '8px 11px', minHeight: 42, background: 'var(--paper)', borderRadius: 12, border: '1px solid var(--line)',
@@ -162,13 +162,13 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
       ) : null}
       {unfilled.length && !busy ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...rounded(15), lineHeight: 1.4, flex: 1 }}>{t('{n} 个新角色还没有夜晚提示，不影响开局。', { n: unfilled.length })}</span>
+          <span style={{ ...rounded(15), lineHeight: 1.4, flex: 1 }}>{t('{n} 个新角色缺少夜晚提示，不影响正常开局。', { n: unfilled.length })}</span>
           <AIPillButton text={t('补全')} onClick={fillAgain} />
         </div>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
         <span style={{ ...rounded(15, 700), lineHeight: 1.45, flex: 1 }}>
-          {unsure ? t('重点看标出来的 {n} 个角色，其他的和剧本库里一字不差。点角色能改。', { n: unsure }) : t('都看过了。点角色能改。')}
+          {unsure ? t('请重点核对其余 {n} 个标记角色，点击可编辑。', { n: unsure }) : t('已全部核对，点击角色可编辑。')}
         </span>
         {unsure ? <AIPillButton text={t('去看')} onClick={() => list.current?.querySelector('[data-unsure]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })} /> : null}
       </div>
@@ -200,7 +200,7 @@ function ImportBody({ onClose, onEnter, onLibrary, onUpload }: Props & { onClose
     busy && job ? <AIBusy since={job.startedAt} text={job.progress} onStop={() => cancelAIJob(IMPORT_JOB)} /> : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-          <AITextField value={reply} onChange={setReply} placeholder={compact ? t('让 AI 改，或者回复它') : t('回复 AI 或者提修改，比如：作者是某某；把第二个爪牙的能力改成…')} maxLines={4} fontSize={16} onSubmit={refine} />
+          <AITextField value={reply} onChange={setReply} placeholder={compact ? t('输入修改要求或回复') : t('输入回复或修改要求，例如：作者为某某；修改第二个爪牙能力…')} maxLines={4} fontSize={16} onSubmit={refine} />
           <AIButton text={t('修改')} onClick={refine} disabled={reply.trim() === ''} style={{ flex: 'none', minHeight: 48 }} />
         </div>
         <AIButtons>

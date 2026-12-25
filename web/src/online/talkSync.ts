@@ -73,13 +73,13 @@ useHost.subscribe((s, prev) => {
   // 又丢了一段、又转不了：同一种也要再说（Key 不对、没余额的每次连上都会发来，只说一次）
   const again = s.talkErrors !== prev.talkErrors && s.talkError !== 'badKey' && s.talkError !== 'noMoney'
   if (s.talkError && (s.talkError !== prev.talkError || again)) {
-    if (s.talkError === 'badKey') showAlert({ title: t('无法转写录音'), message: t('OpenAI Key 无效，请在 AI 设置的“录音转文字”中检查，或改为“免费（每天限量）”。录音已暂存，修正后自动继续转写。') })
-    else if (s.talkError === 'noMoney') showAlert({ title: t('无法转写录音'), message: t('OpenAI 账户余额不足，请前往 OpenAI 充值，或在 AI 设置的“录音转文字”中改为“免费（每天限量）”。录音已暂存，修正后自动继续转写。') })
+    if (s.talkError === 'badKey') showAlert({ title: t('无法转写录音'), message: t('OpenAI Key 无效，请在 AI 设置“录音转文字”中检查，或切换至“免费（每天限量）”。录音已暂存，修正后自动恢复转写。') })
+    else if (s.talkError === 'noMoney') showAlert({ title: t('无法转写录音'), message: t('OpenAI 账户余额不足，请前往充值或在 AI 设置“录音转文字”中切换至“免费（每天限量）”。录音已暂存，修正后自动恢复转写。') })
     else if (s.talkError === 'down') showToast({ id: 'talk-down', title: t('暂无法转写'), message: t('录音已暂存，稍后自动重试。') })
     else if (s.talkError === 'lost') toastLost(false)
     else {
       stopRecording()
-      showAlert({ title: t('录音停了'), message: t('今日转写额度已用完，请明天再试') })
+      showAlert({ title: t('录音已停止'), message: t('今日转写额度已用完，请明天再试') })
     }
   }
 })

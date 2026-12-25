@@ -118,7 +118,7 @@ export function DealCards() {
     if (choiceOf(seat) === -1) { setCurrent(seat); return }
     showAlert({
       title: t('再次查看 {n}号 的牌？', { n: seat + 1 }),
-      message: t('这名玩家已经抽过牌，会再次显示他的角色。'),
+      message: t('该玩家已抽取过角色，确认后将重新显示其身份。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('查看'), action: () => setCurrent(seat) }],
     })
   }
@@ -143,13 +143,13 @@ export function DealCards() {
   let status: string
   if (allDrawn) {
     main = current === -1 ? { label: t('确认'), run: () => setGame({ showSetup: false }) } : { label: t('盖牌'), run: () => setCurrent(-1) }
-    status = current === -1 ? (spare ? t('牌抽完了。{who} 当旅行者，点“确认”回小镇给他们选角色', { who: spare }) : t('全部抽完，点“确认”返回小镇')) : t('全部抽完。看完后点“盖牌”，把设备交还说书人')
+    status = current === -1 ? (spare ? t('已全部抽完。{who} 为旅行者，点击“确认”返回小镇分配角色。', { who: spare }) : t('已全部抽取，点击“确认”返回小镇。')) : t('已全部抽取。查看后点击“盖牌”，将设备交还说书人。')
   } else if (current === -1) {
     main = { label: t('{n}号 开始抽', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
     status = t('已抽 {dealt} / {total}', { dealt: drawnCount, total: toDraw })
   } else if (currentDrawn) {
     main = { label: t('下一位：{n}号', { n: nextSeat + 1 }), run: () => setCurrent(nextSeat) }
-    status = t('{n}号 看完后点“下一位”，把设备交给 {m}号', { n: current + 1, m: nextSeat + 1 })
+    status = t('{n}号 查看后点击“下一位”，将设备交给 {m}号。', { n: current + 1, m: nextSeat + 1 })
   } else {
     main = { label: t('下一位') }
     status = t('请 {n}号 长按一张牌', { n: current + 1 })
@@ -165,7 +165,7 @@ export function DealCards() {
         <ReserveSheet shown={care.shown} deck={deck} taken={taken} reserved={reserved} onChange={setReserved} seat={current} onClose={() => setCaring(false)} />
       ) : null}
       <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: compact ? '12px 14px 10px' : '16px 36px 14px', background: 'var(--mainbg)', borderBottom: '1px solid var(--line)' }}>
-        <div style={phoneHint}>{t('点号码选座位，玩家长按一张牌看角色。长按号码可以提前定好他的角色')}</div>
+        <div style={phoneHint}>{t('点击座位号后由玩家长按卡牌查看角色，长按座位号可预先指定角色。')}</div>
         <div data-tour="deal.seats" style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${compact ? 60 : 84}px, 1fr))`, gap: 6 }}>
           {Array.from({ length: seats }, (_, seat) => (
             <SeatButton key={seat} seat={seat} drawn={choiceOf(seat) !== -1} current={current === seat} onTap={() => tapSeat(seat)} onLongPress={() => pressSeat(seat)} />

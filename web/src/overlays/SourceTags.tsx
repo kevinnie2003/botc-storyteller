@@ -36,10 +36,10 @@ export function offerSourceTags(seat: number, trigger?: Reminder) {
   const who = seatName(seat)
   showAlert({
     title: trigger ? t('{who} 挂上了“{effect}”', { who, effect: trigger.effect }) : t('{who} 死亡了', { who }),
-    message: t('{who} 放的这些标记要移除或倒置吗？', { who }),
+    message: t('是否移除或倒置 {who} 放置的以下标记？', { who }),
     content: <TagChoices tags={tags} initial={choices} onChange={(k, c) => { choices[k] = c }} />,
     buttons: [
-      { label: t('都不动'), role: 'cancel' },
+      { label: t('保持不变'), role: 'cancel' },
       { label: t('确定'), action: () => applyChoices(seat, tags, choices) },
     ],
   })

@@ -88,7 +88,7 @@ export function WatchScreen() {
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2px dashed color-mix(in srgb, var(--ink) 40%, transparent)', flexShrink: 0 }}>
               <SFIcon name="eye" size={24} />
-              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人允许后，这里会显示魔典、夜晚顺序、记录和录音的文字')}</span>
+              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人开启权限后，将在此显示魔典、夜晚顺序、记录及录音转写文本。')}</span>
             </div>
             <PlayersList />
           </div>
@@ -120,9 +120,9 @@ function WatchTalkPage({ onClose }: { onClose: () => void }) {
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {talk.length ? (
-          <TranscriptView lines={talk} note={t('录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。')} />
+          <TranscriptView lines={talk} note={t('将录制的公聊与私聊每 30 秒自动转写为文字，可能存在识别误差。')} />
         ) : (
-          <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转好的文字会出现在这里。')}</div>
+          <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转写文本将实时更新于此。')}</div>
         )}
       </div>
     </div>
@@ -236,7 +236,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
       </div>
       <Watchers />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('暂无消息')}</div> : null}
         {chat.map((m, i) => {
           const mine = m.from === me
           const stamp = stamps[i]
@@ -266,8 +266,8 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
 /** 旁观页右上角的“退出”：直接退出房间，或者改成入座（以前只有“入座”，想走要先入座再退出房间，2026-12-19 用户要的） */
 export function leaveWatch() {
   showAlert({
-    title: t('不旁观了？'),
-    message: t('退出房间会回到首页；入座就去选座位，参加这一局。'),
+    title: t('退出旁观？'),
+    message: t('退出房间将返回首页；选择入座则前往选座参加本局。'),
     sheet: true,
     buttons: [
       { label: t('退出房间'), role: 'destructive', action: () => leaveRoom(true) },

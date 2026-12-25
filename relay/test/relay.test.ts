@@ -1103,7 +1103,7 @@ describe('两个人坐同一个座位', () => {
 
     // 坐满了
     const c = await share(code, 0, '小刚')
-    expect((await c.waitFor('error', (m) => m.code === 'seat-taken')).message).toBe('1号已经坐满了')
+    expect((await c.waitFor('error', (m) => m.code === 'seat-taken')).message).toBe('1号座位已满')
 
     // 关掉以后已经一起坐的不动
     host.send({ type: 'shareSeats', on: false })

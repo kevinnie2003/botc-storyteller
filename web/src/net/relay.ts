@@ -12,7 +12,7 @@ export class RelayError extends Error {}
 
 const need = () => {
   const url = relayURL()
-  if (!url) throw new RelayError(t('联机功能暂时不能用'))
+  if (!url) throw new RelayError(t('联机功能暂不可用'))
   return url
 }
 
@@ -29,10 +29,10 @@ export async function createRoom(seats: number): Promise<{ code: string; hostTok
     res = await fetch(`${need()}/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seats }) })
   } catch (e) {
     if (e instanceof RelayError) throw e
-    throw new RelayError(t('连接服务器失败，请检查网络'))
+    throw new RelayError(t('无法连接服务器，请检查网络连接。'))
   }
   const body = await res.json().catch(() => ({})) as { code?: string; hostToken?: string; error?: string }
-  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ? t(body.error) : t('开房间失败，请稍后再试'))
+  if (!res.ok || !body.code || !body.hostToken) throw new RelayError(body.error ? t(body.error) : t('创建房间失败，请稍后重试。'))
   return { code: body.code, hostToken: body.hostToken }
 }
 
@@ -42,10 +42,10 @@ export async function fetchRoom(code: string): Promise<RoomInfo | null> {
     res = await fetch(`${need()}/rooms/${encodeURIComponent(code)}`)
   } catch (e) {
     if (e instanceof RelayError) throw e
-    throw new RelayError(t('连接服务器失败，请检查网络'))
+    throw new RelayError(t('无法连接服务器，请检查网络连接。'))
   }
   if (res.status === 404) return null
-  if (!res.ok) throw new RelayError(t('房间信息加载失败，请稍后再试'))
+  if (!res.ok) throw new RelayError(t('房间信息加载失败，请稍后重试。'))
   return await res.json() as RoomInfo
 }
 

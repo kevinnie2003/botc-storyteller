@@ -120,7 +120,7 @@ export function runTown(): () => void {
 export function confirmExit() {
   showAlert({
     title: t('离开小镇？'),
-    message: shouldArchive(makeSaveData()) ? t('这一局已存好，可以在“说书记录”里载入') : t('还没分好角色，这一局不会保存'),
+    message: shouldArchive(makeSaveData()) ? t('对局已保存，可在“说书记录”中载入。') : t('尚未分配角色，本局不会保存。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('确定'), role: 'destructive', action: () => { useSettings.getState().set('gameIsNight', false); useNav.setState({ viewNumber: 0, demo: false }) } },

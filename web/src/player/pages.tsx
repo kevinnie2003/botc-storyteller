@@ -107,7 +107,7 @@ export function WhisperPage({ onClose }: { onClose: () => void }) {
         {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
       </div>
       <div data-tour="whisper-input" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('想和说书人说的话')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
@@ -228,13 +228,13 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
   useBackLayer(true, onClose)
   const rows: [string, string, string][] = [
     ['moon', t('夜里看手机'), t('说书人发来的信息、要你选人，会出现在屏幕中间，看完点确认。夜里请保持页面开着，屏幕会一直亮着。')],
-    ['lock', t('我的角色'), t('长按底部的按钮查看角色，松手就藏起来。开始游戏后会自动锁住，免得被旁边的人看到，想看时先点锁解开。')],
+    ['lock', t('我的角色'), t('长按底部按钮查看角色，松手自动隐藏。开局后自动锁定以防误触或窥视，点击锁图标即可解锁。')],
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
     ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以生成剧本图。')],
     ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
     ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
     ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],
-    ['eye.slash', t('别截图，别给别人看'), t('角色、信息、私信都只给你一个人看。把屏幕或截图给别人看算场外信息。有提线木偶、疯子、双生花这类角色时，恶魔、爪牙的信息一给别人看就是铁证。')],
+    ['eye.slash', t('请勿截图或展示屏幕'), t('角色、信息与私信仅限本人查看，截图或展示屏幕属于场外信息，将破坏对局公平性。')],
   ]
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>
@@ -289,7 +289,7 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
-        {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存不下了')}</span> : null}
+        {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存储空间已满')}</span> : null}
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
@@ -298,7 +298,7 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
       <PlainTextArea
         value={text}
         onChange={change}
-        placeholder={t('谁报了什么身份、你的推理……只存在这台手机上')}
+        placeholder={t('记录身份宣称与推理过程（仅保存在本机）')}
         style={{ ...field, flex: 1, minHeight: 0, lineHeight: 1.5 }}
       />
       <button
@@ -308,7 +308,7 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
           // 先收起键盘再弹确认框：iPhone 上键盘开着时弹窗，关掉后页面可能卡在半截
           ;(document.activeElement as HTMLElement | null)?.blur?.()
           showAlert({
-            title: t('清空笔记？'), message: t('清空后找不回来。'),
+            title: t('清空笔记？'), message: t('清空后无法恢复。'),
             buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('清空'), role: 'destructive', action: () => change('') }],
           })
         }}

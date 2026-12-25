@@ -82,7 +82,7 @@ function BackupBar({ count }: { count: number }) {
     }
     showAlert({
       title: t('导入 {n} 局存档？', { n: b.games.length }),
-      message: t('已有的局不会丢，同一局留较新的那份。设置换成文件里的，AI Key 要重新填。导入后页面会刷新。'),
+      message: t('已有对局将保留，同局以较新版本为准；设置将替换为文件内容，AI Key 需重新填写。导入后页面自动刷新。'),
       buttons: [
         { label: t('取消'), role: 'cancel' },
         {
@@ -92,7 +92,7 @@ function BackupBar({ count }: { count: number }) {
               setBusy(false)
               const parts = [t('导入了 {n} 局存档', { n: r.games })]
               if (r.recaps) parts.push(t('{n} 份 AI 复盘', { n: r.recaps }))
-              if (r.keptLocal) parts.push(t('{n} 局本机已有，没有覆盖', { n: r.keptLocal }))
+              if (r.keptLocal) parts.push(t('{n} 局本地已有较新版本，未覆盖', { n: r.keptLocal }))
               showAlert({
                 title: t('导入完成'),
                 message: `${parts.join(t('，'))}${t('。')}`,
@@ -130,7 +130,7 @@ function BackupBar({ count }: { count: number }) {
       <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>
         {user
           ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : syncSkipped ? syncSkipped : t('已登录 {name}，存档自动同步', { name: user.username })
-          : t('换手机或换浏览器时，先导出再导入。登录后会自动同步。')}
+          : t('更换设备或浏览器时可通过导出与导入迁移存档，登录后自动同步。')}
       </span>
     </div>
   )
@@ -208,7 +208,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
         }}>
           <SFIcon name="tray" size={44} weight="bold" />
           <div style={rounded(22, 900)}>{t('还没有说书记录')}</div>
-          <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('分好角色之后会自动保存')}</div>
+          <div style={{ ...rounded(16), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>{t('分配角色后自动保存')}</div>
         </div>
       ) : (
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: compact ? 'hidden' : undefined }}>
@@ -232,7 +232,7 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
                       <div style={{ ...rounded(compact ? 20 : 22, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {entry.playName || t('无名剧本')}
                       </div>
-                      <div style={rounded(compact ? 15 : 16, 600)}>{t('{n} 人，还剩 {alive} 人活着', { n: entry.playerCount, alive: entry.aliveCount })}</div>
+                      <div style={rounded(compact ? 15 : 16, 600)}>{t('{n} 人，存活 {alive} 人', { n: entry.playerCount, alive: entry.aliveCount })}</div>
                       <div style={{ ...rounded(compact ? 14 : 15), color: 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>
                         {entry.endedAt
                           ? t('{stage}，{time} 结束', { stage: stageText(entry), time: savedAtText(entry.endedAt) })

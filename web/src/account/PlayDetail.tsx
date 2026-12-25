@@ -69,7 +69,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
         <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} style={{ padding: '6px 2px' }} />
       ) : !final ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <FinalReview final={final} noRecap={t('这一局没有 AI 复盘')} />}
+      ) : <FinalReview final={final} noRecap={t('该局暂无 AI 复盘')} />}
       </div>
     </>
   )

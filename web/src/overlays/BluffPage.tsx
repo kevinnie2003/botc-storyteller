@@ -82,7 +82,7 @@ function Picker() {
   const groups = [
     { title: t('镇民'), color: teamInk('townsfolk'), list: choices.townsfolk },
     { title: t('外来者'), color: teamInk('outsider'), list: choices.outsider },
-    { title: t('已经在场，一般不选'), color: 'var(--muted)', list: choices.inPlay },
+    { title: t('已在场，通常不选'), color: 'var(--muted)', list: choices.inPlay },
   ].filter((g) => g.list.length > 0)
   const pad = compact ? 12 : 22
   return (

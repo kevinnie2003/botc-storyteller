@@ -28,7 +28,7 @@ function loadGoogle(): Promise<GoogleIdApi> {
       api.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential), ux_mode: 'popup', auto_select: false })
       resolve(api)
     }
-    s.onerror = () => { loading = null; reject(new Error(t('Google 登录加载失败，请检查网络'))) }
+    s.onerror = () => { loading = null; reject(new Error(t('Google 登录加载失败，请检查网络连接。'))) }
     document.head.appendChild(s)
   })
   return loading

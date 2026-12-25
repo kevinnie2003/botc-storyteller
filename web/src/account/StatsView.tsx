@@ -109,7 +109,7 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
     <StatsBody
       plays={plays} hosted={hosted} title={t('我的战绩')} onOpen={onOpen} onAchievements={onAchievements}
       action={(s, list) => <div style={{ display: 'flex', gap: 8 }}><ShareStatsButton s={s} list={list} style={smallPill} />{hide}</div>}
-      empty={box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。')}</div>)}
+      empty={box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('暂无战绩。登录后入座，对局结束时自动记录。')}</div>)}
     />
   )
 }
@@ -587,7 +587,7 @@ export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpe
   if (error) return <Section title={t('我的战绩')}>{line(error)}</Section>
   if (!data) return <Section title={t('我的战绩')}>{line(t('正在读取…'))}</Section>
   const { plays, hosted } = data
-  if (!plays.length && !hosted.length) return <Section title={t('我的战绩')}>{line(t('还没有战绩。登录后入座，游戏结束时会记下你的角色和输赢。'))}</Section>
+  if (!plays.length && !hosted.length) return <Section title={t('我的战绩')}>{line(t('暂无战绩。登录后入座，对局结束时自动记录。'))}</Section>
   const s = playStats(plays)
   const h = hosted.length ? hostedStats(hosted) : null
   const list = achievements(s, h, plays)

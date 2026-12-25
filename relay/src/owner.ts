@@ -29,7 +29,7 @@ export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; people: { uid: string; name: string; seat: number }[] }
 
 export async function handleOwner(request: Request, env: Env, parts: string[], user: AccountUser): Promise<Response> {
-  if (!(await communityOf(env).isOwner(user.id))) return json({ error: '只有站长能用' }, 403)
+  if (!(await communityOf(env).isOwner(user.id))) return json({ error: '仅限管理员使用' }, 403)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')) as DurableObjectStub<Accounts>
   const dataOf = (uid: string) => env.USERDATA.get(env.USERDATA.idFromName(uid))
   const method = request.method
@@ -68,7 +68,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
   if (what === 'games' && a && b && !c && method === 'GET') {
     const g = await dataOf(a).getGame(b)
-    if (!g) return json({ error: '找不到这一局' }, 404)
+    if (!g) return json({ error: '未找到该局' }, 404)
     const recap = await dataOf(a).getRecap(b)
     // 房间还在：带上说书人看到的房间（结算页的 MVP、赞踩、成就统计、昵称），站长替他存图分享
     const code = (await accounts.hostingNow()).find((h) => h.userId === a)?.room
@@ -78,10 +78,10 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   if (what === 'games' && a && b && c === 'recap' && method === 'POST') {
     const body = (await request.json().catch(() => null)) as { recap?: unknown } | null
     const recap = body?.recap
-    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return json({ error: '格式不对' }, 400)
+    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return json({ error: '格式不正确' }, 400)
     const text = JSON.stringify(recap)
-    if (text.length > 200_000) return json({ error: '复盘太大了' }, 400)
-    if (!(await dataOf(a).getGame(b))) return json({ error: '找不到这一局' }, 404)
+    if (text.length > 200_000) return json({ error: '复盘内容过大' }, 400)
+    if (!(await dataOf(a).getGame(b))) return json({ error: '未找到该局' }, 404)
     const saved = await dataOf(a).putRecap(b, text)
     if ('error' in saved) return json(saved, 400)
     // 房间还在：和说书人传的一样发给大家、记进战绩
@@ -103,7 +103,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
   if (what === 'plays' && a && method === 'GET') {
     const raw = await dataOf(url.searchParams.get('uid') ?? '').playDetail(a)
-    return raw ? new Response(raw, { headers }) : json({ error: '找不到这一局' }, 404)
+    return raw ? new Response(raw, { headers }) : json({ error: '未找到该局' }, 404)
   }
 
   if (what === 'rooms' && !a && method === 'GET') {
@@ -118,11 +118,11 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
   if (what === 'rooms' && a && b && c === 'final' && method === 'POST') {
     const text = await request.text()
-    if (text.length > 1_800_000) return json({ error: '复盘太大了' }, 400)
+    if (text.length > 1_800_000) return json({ error: '复盘内容过大' }, 400)
     let final: FinalInfo
-    try { final = JSON.parse(text) as FinalInfo } catch { return json({ error: '格式不对' }, 400) }
+    try { final = JSON.parse(text) as FinalInfo } catch { return json({ error: '格式不正确' }, 400) }
     const code = (await accounts.hostingNow()).find((h) => h.userId === a)?.room
-    const res = code ? await env.ROOM.get(env.ROOM.idFromName(code)).finalFor(a, b, text) : '没有这个房间'
+    const res = code ? await env.ROOM.get(env.ROOM.idFromName(code)).finalFor(a, b, text) : '房间不存在'
     if (res !== 'ok') return json({ error: res }, 400)
     // 结束后的存档存回说书人的账号：他的设备同步后这一局也是结束了的
     await dataOf(a).putGame(b, Date.now(), JSON.stringify(final.game))

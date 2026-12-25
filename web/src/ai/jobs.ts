@@ -140,7 +140,7 @@ export async function runAIJob<T>(name: string, key: string, opts: { title: stri
     }
     await untilVisible()
     if (signal.aborted) return undefined
-    patch(name, key, { startedAt: Date.now(), progress: t('切到后台时连接断了，正在重新生成…'), streaming: '' })
+    patch(name, key, { startedAt: Date.now(), progress: t('切回后台导致连接中断，正在重新生成…'), streaming: '' })
   }
   if (signal.aborted) return undefined
   running.delete(name)

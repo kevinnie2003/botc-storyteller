@@ -28,11 +28,11 @@ function promptOf(lang: string, words: string): string {
 export async function handleTranscribe(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return json({ error: '不支持' }, 405)
   const text = await request.text()
-  if (text.length > MAX_AUDIO + 4000) return json({ error: '这一段太长了' }, 413)
+  if (text.length > MAX_AUDIO + 4000) return json({ error: '音频片段过长' }, 413)
   let b: Body
-  try { b = JSON.parse(text) as Body } catch { return json({ error: '格式不对' }, 400) }
+  try { b = JSON.parse(text) as Body } catch { return json({ error: '格式不正确' }, 400) }
   const audio = typeof b.audio === 'string' ? b.audio : ''
-  if (!audio || audio.length > MAX_AUDIO || !/^[A-Za-z0-9+/=]+$/.test(audio.slice(0, 200))) return json({ error: '格式不对' }, 400)
+  if (!audio || audio.length > MAX_AUDIO || !/^[A-Za-z0-9+/=]+$/.test(audio.slice(0, 200))) return json({ error: '格式不正确' }, 400)
 
   // 认人
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -43,7 +43,7 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
     const user = await viewerOf(request, env)
     if (user) key = `u:${user.id}`
   }
-  if (!key) return json({ error: '开房间或登录后才能转文字' }, 401)
+  if (!key) return json({ error: '请先开房间或登录后再使用转写' }, 401)
 
   const seconds = Math.ceil(Math.max(1, Math.min(MAX_SECONDS, typeof b.seconds === 'number' && Number.isFinite(b.seconds) ? b.seconds : MAX_SECONDS)))
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))

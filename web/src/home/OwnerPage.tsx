@@ -64,13 +64,13 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
   const reload = () => setStamp((n) => n + 1)
 
   const openGame = (uid: string, gameId: string) => {
-    ownerGame(uid, gameId).then((g) => setOpen({ uid, gameId, game: g.game, recap: g.recap, room: g.room })).catch(fail(t('打不开这一局')))
+    ownerGame(uid, gameId).then((g) => setOpen({ uid, gameId, game: g.game, recap: g.recap, room: g.room })).catch(fail(t('无法打开该局')))
   }
   /** 生成好的 AI 复盘传上去：结束了的局才传（没结束的只是看看） */
   const upload = (o: Open) => (recap: unknown) => {
     if (o.game.winner !== 'good' && o.game.winner !== 'evil') return
     ownerRecap(o.uid, o.gameId, recap).then((r) => showToast({
-      id: 'owner-recap', group: 'owner', title: t('AI 复盘已传上去'),
+      id: 'owner-recap', group: 'owner', title: t('AI 复盘已上传'),
       message: r.room ? t('房间 {code} 里的玩家都收到了，战绩里也记上了。', { code: r.room }) : t('存进了说书人的账号和 {n} 个玩家的战绩。', { n: r.plays ?? 0 }),
     })).catch(fail(t('AI 复盘上传失败')))
   }
@@ -86,7 +86,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
       <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
         {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
-        {tab === 'games' ? <Games onOpen={openGame} onPlay={(p) => ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ title: p.playName || t('无名剧本'), final })).catch(fail(t('打不开这一局')))} /> : null}
+        {tab === 'games' ? <Games onOpen={openGame} onPlay={(p) => ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ title: p.playName || t('无名剧本'), final })).catch(fail(t('无法打开该局')))} /> : null}
         {tab === 'stats' ? <Stats /> : null}
         {tab === 'errors' ? <ErrorList /> : null}
         {tab === 'feedback' ? <FeedbackList /> : null}
@@ -102,7 +102,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
       ) : null}
       {play ? (
         <Page title={play.title} onClose={() => setPlay(null)} zIndex={60}>
-          <Suspense fallback={null}><FinalReview final={play.final} noRecap={t('这一局没有 AI 复盘。说书人没有登录，存档不在中转上，补不了。')} /></Suspense>
+          <Suspense fallback={null}><FinalReview final={play.final} noRecap={t('该局暂无 AI 复盘。说书人未登录，服务器无存档，无法补传。')} /></Suspense>
         </Page>
       ) : null}
     </>
@@ -134,8 +134,8 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
     showAlert({
       title: t('替 {name} 结束这一局？', { name: r.host }),
       message: had
-        ? t('他的存档里已经结束了（{winner}），只是结果没送到。按这个补上结算。', { winner: winText(had) })
-        : t('按他 {time} 同步上来的存档结算，之后在魔典上的操作不算。所有玩家会进结算页、记战绩，不能撤销。', { time: listTimeText(g.savedAt) }),
+        ? t('其存档已标记结束（{winner}），仅结算结果未送达，将据此补发。', { winner: winText(had) })
+        : t('将依据 {time} 同步的存档结算，后续操作不计入。所有玩家将进入结算页并记录战绩，操作不可撤销。', { time: listTimeText(g.savedAt) }),
       sheet: !had,
       buttons: had
         ? [{ label: t('取消'), role: 'cancel' }, { label: t('补上结算'), action: () => send(had) }]
@@ -143,9 +143,9 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
     })
   }
   if (!rooms) return <Loading error={error} />
-  if (!rooms.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('24 小时内没有登录了的说书人开着房间。')}</HomeCard>
+  if (!rooms.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('近 24 小时内无已登录说书人开启的房间。')}</HomeCard>
   return (<>
-    <div style={{ ...muted, padding: '0 4px' }}>{t('说书人走了忘了点结束，可以替他结束；结束了的局可以用你自己的 AI Key 补复盘。只列登录了账号的说书人。')}</div>
+    <div style={{ ...muted, padding: '0 4px' }}>{t('仅显示已登录说书人。可代为结束遗留对局，或使用管理员 AI Key 补传复盘。')}</div>
     {rooms.map((r) => (
       <HomeCard key={`${r.code}-${r.uid}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -255,7 +255,7 @@ function BackupLine({ stats }: { stats: OwnerStats }) {
   // 每小时跑一次：最后一次是前天以前的，就是没在跑了
   const stopped = !!d && Date.now() - Date.parse(d.day) > 2 * 24 * 60 * 60 * 1000
   const bad = stats.backup && (!!blocked || stopped || !!d?.failed)
-  const text = !stats.backup ? t('没有设置备份。')
+  const text = !stats.backup ? t('未配置备份。')
     : blocked ? t('备份停了：{reason}', { reason: blocked })
     : stopped ? t('备份停了，最后一次是 {day}。', { day: d.day })
     : d?.failed ? t('今日有 {n} 个账号备份失败。', { n: d.failed })
@@ -310,9 +310,9 @@ function ErrorList() {
   return (<>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
       <span style={{ ...muted, flex: 1 }}>{t('网页出错时自动记下，只有哪一页、什么错、什么设备，不带存档和聊天。同样的错只记一行，留 7 天。')}</span>
-      {list.length ? <button style={pill} onClick={() => showAlert({ title: t('全部删掉？'), message: t('删掉以后，再出同样的错会重新记。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('全部删掉'), role: 'destructive', action: () => { void remove() } }] })}>{t('全部删掉')}</button> : null}
+      {list.length ? <button style={pill} onClick={() => showAlert({ title: t('删除全部记录？'), message: t('删除后，相同错误再次发生时将重新记录。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('全部删除'), role: 'destructive', action: () => { void remove() } }] })}>{t('全部删除')}</button> : null}
     </div>
-    {!list.length ? <div style={{ ...muted, textAlign: 'center', padding: 30 }}>{t('最近没有出错。')}</div> : list.map((e) => (
+    {!list.length ? <div style={{ ...muted, textAlign: 'center', padding: 30 }}>{t('近期无错误记录。')}</div> : list.map((e) => (
       <HomeCard key={e.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px 14px' }}>
         <button onClick={() => setOpen(open === e.key ? '' : e.key)} style={{ textAlign: 'left', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span className="selectable-text" style={{ ...rounded(14.5, 800), wordBreak: 'break-word' }}>{e.msg}</span>
@@ -321,7 +321,7 @@ function ErrorList() {
         {open === e.key ? (<>
           <pre className="selectable-text" style={{ ...rounded(12, 500), fontFamily: 'ui-monospace, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0, padding: 10, borderRadius: 10, background: 'var(--panel2)', maxHeight: 260, overflowY: 'auto' }}>{e.stack || t('没有出错的位置。')}</pre>
           <span style={muted}>{t('第一次：{time}', { time: dateText(e.firstAt) })}</span>
-          <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => { void remove(e.key) }}>{t('修好了，删掉')}</button>
+          <button style={{ ...pill, alignSelf: 'flex-start' }} onClick={() => { void remove(e.key) }}>{t('已修复并删除')}</button>
         </>) : null}
       </HomeCard>
     ))}
@@ -336,9 +336,9 @@ function FeedbackList() {
   const load = () => ownerFeedback().then(setList, (e: Error) => setError(e.message))
   useEffect(() => { void load() }, [])
   if (!list) return <Loading error={error} />
-  if (!list.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('没有待处理的反馈。')}</HomeCard>
+  if (!list.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('暂无待处理反馈。')}</HomeCard>
   const done = (f: Feedback) => showAlert({
-    title: t('删掉这条反馈？'), message: t('处理完了再删。剧本要下架、改署名，照旧用命令行。'),
+    title: t('删掉这条反馈？'), message: t('处理完成后可删除。剧本下架与署名修改仍通过命令行操作。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('删除'), role: 'destructive', action: () => { removeFeedback(f.n).then(() => { void load() }).catch(fail(t('删除失败'))) } }],
   })
   return (<>
@@ -353,7 +353,7 @@ function FeedbackList() {
         {f.contact ? <div className="selectable-text" style={{ ...rounded(13.5, 700), overflowWrap: 'anywhere' }}>{t('联系方式：{contact}', { contact: f.contact })}</div> : null}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={pill} onClick={() => { location.href = scriptLink(f.id) }}>{t('看剧本')}</button>
-          <button style={pill} onClick={() => done(f)}>{t('处理完了')}</button>
+          <button style={pill} onClick={() => done(f)}>{t('已处理')}</button>
         </div>
       </HomeCard>
     ))}

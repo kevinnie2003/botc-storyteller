@@ -7,6 +7,6 @@ import { SeatGrid } from '../ui/SeatGrid'
 export function SeatPick({ picked, onChange, min, storyteller = false }: { picked: number[]; onChange: (picked: number[]) => void; min?: number; storyteller?: boolean }) {
   const seat = usePlayer((s) => s.seat)
   const seats = usePlayer((s) => s.room?.seats) ?? []
-  const tiles = seats.map((x, i) => ({ id: i, label: talkWho(i), sub: x.name || t('还没人坐'), dim: !x.name })).filter((x) => x.id !== seat)
+  const tiles = seats.map((x, i) => ({ id: i, label: talkWho(i), sub: x.name || t('空位'), dim: !x.name })).filter((x) => x.id !== seat)
   return <SeatGrid tiles={storyteller ? [{ id: -1, label: talkWho(-1) }, ...tiles] : tiles} picked={picked} onChange={onChange} min={min} />
 }

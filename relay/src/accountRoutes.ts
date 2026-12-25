@@ -67,7 +67,7 @@ const validID = (id: string | undefined): id is string => !!id && id.length <= 8
 
 /** GET /plays/<gameId>/achievements：说书人结算页取各座位重算过的成就 */
 export async function handleEndNotes(env: Env, gameId: string, tzParam?: string | null): Promise<Response> {
-  if (!gameId || gameId.length > 80) return json({ error: '格式不对' }, 400)
+  if (!gameId || gameId.length > 80) return json({ error: '格式不正确' }, 400)
   // 说书人设备的时差（分钟，getTimezoneOffset 的值）：早鸟、夜猫子按那桌的本地时间算；没带就按 UTC
   const tzNum = Number(tzParam)
   const tz = tzParam && Number.isFinite(tzNum) && Math.abs(tzNum) <= 14 * 60 ? tzNum : null
@@ -125,14 +125,14 @@ function hideMates(plays: PlayRecord[]): PlayRecord[] {
   return plays.map((p) => ({ ...p, roomCode: '', ...(p.mates ? { mates: p.mates.map((m) => ({ id: alias(m.id), name: '', evil: m.evil })) } : {}) }))
 }
 
-const OLD_LINK = '这个好友链接已经不能用了，请对方重新发一个'
+const OLD_LINK = '好友链接已失效，请对方重新发送'
 const friendByCode = async (accounts: DurableObjectStub<Accounts>, code: unknown) => (typeof code === 'string' && /^[a-z0-9]{12}$/.test(code) ? await accounts.userByFriendCode(code) : null)
 
 /** 发一封验证码，返回编号（验证时带上） */
 async function startCode(request: Request, env: Env, accounts: DurableObjectStub<Accounts>, b: Record<string, string>, userId?: string): Promise<Response> {
-  if (!emailOn(env)) return json({ error: '还不能用邮箱登录' }, 503)
+  if (!emailOn(env)) return json({ error: '暂未开启邮箱登录' }, 503)
   const email = cleanEmail(b.email)
-  if (!email) return json({ error: '邮箱格式不对' }, 400)
+  if (!email) return json({ error: '邮箱格式不正确' }, 400)
   const r = await accounts.newCode(email, request.headers.get('CF-Connecting-IP') ?? '', userId)
   if ('error' in r) return json(r, 429)
   const failed = await sendCode(env, email, r.code, userId ? 'bind' : 'login', b.lang === 'en')
@@ -154,7 +154,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const b = (await body<Record<string, string>>(request)) ?? {}
     switch (parts[1]) {
       case 'google': {
-        if (!env.GOOGLE_CLIENT_ID) return json({ error: '还没有设置 Google 登录' }, 500)
+        if (!env.GOOGLE_CLIENT_ID) return json({ error: '暂未配置 Google 登录' }, 500)
         const profile = await googleProfile(env, String(b.credential ?? ''))
         if (!profile) return json({ error: 'Google 登录失败，请重试' }, 400)
         return json(await accounts.googleLogin(profile.sub, profile.name, cleanEmail(profile.email)))
@@ -212,7 +212,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'push' && parts.length === 2 && method === 'POST') {
     const b = (await body<{ sub?: PushSub }>(request)) ?? {}
     const sub = b.sub
-    if (!sub || typeof sub !== 'object' || !pushAllowed(sub)) return json({ error: '格式不对' }, 400)
+    if (!sub || typeof sub !== 'object' || !pushAllowed(sub)) return json({ error: '格式不正确' }, 400)
     await accounts.savePush(user.id, { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
     return json({ ok: true })
   }
@@ -224,7 +224,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 3 && parts[2] === 'take' && method === 'POST') {
       const b = (await body<{ gameId?: unknown }>(request)) ?? {}
       const taken = room && typeof b.gameId === 'string' && b.gameId ? await room.takeHost(user.id, b.gameId) : null
-      return taken ? json(taken) : json({ error: '这个房间已经不在了' }, 404)
+      return taken ? json(taken) : json({ error: '房间已不存在' }, 404)
     }
     return json({ error: 'not found' }, 404)
   }
@@ -249,7 +249,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       return reply(r)
     }
     const fid = decodeURIComponent(parts[2] ?? '')
-    if (!fid || fid.length > 80) return json({ error: '格式不对' }, 400)
+    if (!fid || fid.length > 80) return json({ error: '格式不正确' }, 400)
     if (parts.length === 4 && parts[3] === 'invite' && method === 'POST') {
       const r = await accounts.invite(user.id, fid)
       if ('error' in r) return json(r, 400)
@@ -298,15 +298,15 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 2 && method === 'GET') return json({ ids: await lib.mine(user.id) })
     if (parts.length === 2 && method === 'POST') {
       const b = await body<{ name?: unknown; author?: unknown; items?: unknown; tag?: unknown; logo?: unknown }>(request)
-      return b ? reply(await lib.add(b, user.id)) : json({ error: '格式不对' }, 400)
+      return b ? reply(await lib.add(b, user.id)) : json({ error: '格式不正确' }, 400)
     }
-    if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库里没有这个剧本了' }, 404)
+    if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库中已无此剧本' }, 404)
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'owner') return handleOwner(request, env, parts, user)
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)
-    if (!b) return json({ error: '格式不对' }, 400)
+    if (!b) return json({ error: '格式不正确' }, 400)
     return json(await data.plan(b))
   }
   if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') return json(await withMateNames(accounts, await data.plays()))
@@ -314,25 +314,25 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'hosted' && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
     const id = decodeURIComponent(parts[2])
     const b = await body<{ hidden: boolean }>(request)
-    if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不对' }, 400)
+    if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不正确' }, 400)
     await data.setHostedHidden(id, b.hidden)
     return json({ ok: true })
   }
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])
     const d = id.length <= 80 ? await data.playDetail(id) : null
-    return d !== null ? new Response(d, { headers }) : json({ error: '这一局没有存复盘' }, 404)
+    return d !== null ? new Response(d, { headers }) : json({ error: '该局暂无复盘' }, 404)
   }
 
   const id = parts[2]
   if (parts[1] === 'games' && validID(id)) {
     if (method === 'GET') {
       const g = await data.getGame(id)
-      return g ? json(g) : json({ error: '没有这一局' }, 404)
+      return g ? json(g) : json({ error: '未找到该局' }, 404)
     }
     if (method === 'PUT') {
       const b = await body<{ savedAt: number; data: string }>(request)
-      if (!b || typeof b.savedAt !== 'number' || typeof b.data !== 'string') return json({ error: '格式不对' }, 400)
+      if (!b || typeof b.savedAt !== 'number' || typeof b.data !== 'string') return json({ error: '格式不正确' }, 400)
       return reply(await data.putGame(id, b.savedAt, b.data))
     }
     if (method === 'DELETE') {
@@ -344,11 +344,11 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'recaps' && validID(id)) {
     if (method === 'GET') {
       const r = await data.getRecap(id)
-      return r !== null ? new Response(r, { headers }) : json({ error: '没有这份复盘' }, 404)
+      return r !== null ? new Response(r, { headers }) : json({ error: '未找到该复盘' }, 404)
     }
     if (method === 'PUT') {
       const text = await request.text()
-      if (text.length > MAX_BODY) return json({ error: '复盘太大了' }, 400)
+      if (text.length > MAX_BODY) return json({ error: '复盘内容过大' }, 400)
       return reply(await data.putRecap(id, text))
     }
   }

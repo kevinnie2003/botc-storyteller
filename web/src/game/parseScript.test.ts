@@ -12,11 +12,11 @@ describe('读剧本 JSON', () => {
     expect(error('["washerwoman"]')).toBe('')
   })
   it('不是 JSON、没下载完整', () => {
-    expect(error('<html></html>')).toMatch('不是剧本 JSON')
-    expect(error('')).toMatch('不是剧本 JSON')
-    expect(error(JSON.stringify([role]).slice(0, -5))).toMatch('不是剧本 JSON')
+    expect(error('<html></html>')).toMatch('不是有效的剧本 JSON')
+    expect(error('')).toMatch('不是有效的剧本 JSON')
+    expect(error(JSON.stringify([role]).slice(0, -5))).toMatch('不是有效的剧本 JSON')
   })
   it('是 JSON 但里面没有角色', () => {
-    for (const v of [{}, [], [{ id: '_meta', name: '剧本' }], [{ id: 'a', name: '没写阵营' }], { roles: [role] }]) expect(error(JSON.stringify(v))).toMatch('没有找到角色')
+    for (const v of [{}, [], [{ id: '_meta', name: '剧本' }], [{ id: 'a', name: '没写阵营' }], { roles: [role] }]) expect(error(JSON.stringify(v))).toMatch('未检测到有效角色')
   })
 })

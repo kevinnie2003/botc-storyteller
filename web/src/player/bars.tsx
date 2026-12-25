@@ -38,7 +38,7 @@ export function PushPrompt() {
     const next = await askPermission()
     if (next === 'granted' && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
     // 关过的，浏览器多半不让网页再问，只能去系统设置里开
-    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
+    if (next === 'denied') setError(t('浏览器已屏蔽通知权限，请在系统设置中开启。'))
     setBusy(false)
     setState(next)
   }
@@ -54,15 +54,15 @@ export function PushPrompt() {
     )
   }
   const text = state === 'ios-install'
-    ? t('iPhone 要先添加到主屏幕才能收通知。在顶上的“账号”里离开座位，点 Safari 的分享按钮，选“添加到主屏幕”，再从主屏幕打开“三叉戟”重新进房间')
+    ? t('iPhone 需先添加到主屏幕方可接收通知。请在顶部“账号”中离开座位，通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟重新加入房间。')
     : state === 'unsupported'
-      ? t('夜里请一直开着这个页面，不然会错过说书人找你。')
-      : t('锁屏、切到别的 app 时，说书人找你不会提醒，容易错过。')
+      ? t('夜间请保持此页面开启，以免错过通知。')
+      : t('锁屏或切换应用时将无法收到说书人提醒。')
   return (
     <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="bell.slash" size={24} weight="bold" />
-        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('这个浏览器不支持通知') : t('通知未开启')}</div>
+        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('当前浏览器不支持通知') : t('通知未开启')}</div>
         <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
           <SFIcon name="xmark" size={18} weight="bold" />
         </button>
@@ -101,16 +101,16 @@ export function PushSettings() {
     const next = await askPermission()
     // 入座了就把订阅交给中转；还没入座的话，入座时会交
     if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
-    if (next === 'denied') setError(t('浏览器不让网页再问，请在系统设置里为这个网页打开通知'))
+    if (next === 'denied') setError(t('浏览器已屏蔽通知权限，请在系统设置中开启。'))
     setBusy(false)
     setState(next)
     window.dispatchEvent(new Event('push-state'))
   }
-  const hint = state === 'granted' ? t('已开启。切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
-    : state === 'denied' ? t('已关闭。请在系统设置里为这个网页打开通知。')
-    : state === 'ios-install' ? t('iPhone 要先点 Safari 的分享按钮，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
+  const hint = state === 'granted' ? t('已开启，切换应用时可接收说书人提醒与好友邀请通知。')
+    : state === 'denied' ? t('已关闭，请在系统设置中为此网页开启通知。')
+    : state === 'ios-install' ? t('iPhone 需通过 Safari 分享菜单“添加到主屏幕”，从主屏幕打开后方可接收通知。')
     : state === 'unsupported' ? t('这个浏览器不支持通知。')
-    : t('还没开启。开启后切到别的 app 时，说书人找你、好友邀请你进房间都会弹通知。')
+    : t('未开启。开启后切换应用时可接收说书人提醒与好友邀请通知。')
   return (
     <STSection title={t('通知')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -138,7 +138,7 @@ export function RecordingNotice() {
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 12, background: 'color-mix(in srgb, #d23a3a 12%, var(--paper))', color: '#d23a3a', flexShrink: 0, ...rounded(14, 800) }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d23a3a', flexShrink: 0 }} />
-      {t('说书人正在录音，会转成文字，结束后大家能看')}
+      {t('说书人正在录音并自动转写，对局结束后全员可见。')}
     </div>
   )
 }
@@ -230,8 +230,8 @@ export function AccountLine({ when }: { when: 'seat' | 'end' }) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, padding: '12px 14px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={rounded(17, 900)}>{t('这局还没记进战绩')}</span>
-          <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{t('现在登录，就能记下这局的角色、输赢和成就')}</span>
+          <span style={rounded(17, 900)}>{t('本局尚未记入战绩')}</span>
+          <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{t('立即登录即可记录本局角色、胜负与成就')}</span>
         </div>
         <button onClick={() => setOpen(true)} style={{ ...rounded(16, 900), padding: '10px 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
           {t('登录')}
@@ -241,7 +241,7 @@ export function AccountLine({ when }: { when: 'seat' | 'end' }) {
     )
   }
   const text = !user
-    ? t('登录账号，可以记下每局的角色和输赢')
+    ? t('登录即可记录每局角色与胜负')
     : when === 'end' ? (linked ? t('这局已记进 {name} 的战绩', { name: linked }) : t('已登录 {name}', { name: user.username }))
     : when === 'seat' ? t('已登录 {name}，入座后会记战绩', { name: user.username }) : t('已登录 {name}', { name: user.username })
   return (

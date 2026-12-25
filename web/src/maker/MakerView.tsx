@@ -47,8 +47,8 @@ export function MakerView() {
   const publish = (items: Item[]) => {
     if (user) { setUpload(items); return }
     showAlert({
-      title: t('上传要先登录'),
-      message: t('登录后接着上传这一份。'),
+      title: t('请先登录后上传'),
+      message: t('登录后将自动继续上传此剧本。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('登录'), action: () => { waiting.current = items; setShowAccount(true) } }],
     })
   }
@@ -72,7 +72,7 @@ export function MakerView() {
   const play = (items: Item[]) => {
     // 草稿没存上（已经弹了提醒）就先留在这一页，不然改动就丢了
     void flushDrafts().then((saved) => (saved ? playInGrimoire(items) : undefined)).catch(() => showAlert({
-      title: t('打不开魔典'), message: t('这台设备存不下这份剧本。可以先存成剧本 JSON，再到三叉戟魔典里导入。'), buttons: [{ label: t('好') }],
+      title: t('无法打开魔典'), message: t('当前设备存储空间不足，无法保存。请先导出为剧本 JSON，再导入三叉戟魔典。'), buttons: [{ label: t('好') }],
     }))
   }
 
@@ -81,7 +81,7 @@ export function MakerView() {
       {wide ? <div style={{ ...rounded(26, 900), padding: '0 2px' }}>{t('剧本工坊')}</div>
         : <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />}
       <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: '0 4px' }}>
-        {t('从剧本库里的角色挑，也可以写原创角色。做好的剧本能直接开局、存成剧本 JSON、生成剧本图，或者上传到剧本库。')}
+        {t('可从剧本库选取角色或创建原创角色。完成后可直接开局、导出 JSON、生成剧本图或上传至剧本库。')}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <BigButton icon="plus" title={t('新建剧本')} onClick={() => setOpenId(addDraft())} />
@@ -89,7 +89,7 @@ export function MakerView() {
       </div>
       <input ref={fileInput} type="file" accept=".json,application/json,text/plain" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
       {loaded && drafts.length ? (
-        <SetGroup title={t('我的剧本')} footer={t('草稿只存在这台设备上。')}>
+        <SetGroup title={t('我的剧本')} footer={t('草稿仅保存在当前设备。')}>
           {drafts.map((d) => (
             <SetRow key={d.id} title={d.name.trim() || t('未命名剧本')} hint={draftLine(d)} chevron onClick={() => setOpenId(d.id)}
               detail={new Date(d.updatedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })} />
@@ -97,7 +97,7 @@ export function MakerView() {
         </SetGroup>
       ) : null}
       {loaded && !drafts.length ? (
-        <div style={{ ...rounded(14, 600), color: 'var(--muted)', textAlign: 'center', padding: '30px 0' }}>{t('还没有剧本。点“新建剧本”开始做第一份。')}</div>
+        <div style={{ ...rounded(14, 600), color: 'var(--muted)', textAlign: 'center', padding: '30px 0' }}>{t('暂无剧本，点击“新建剧本”开始创建。')}</div>
       ) : null}
 
       <button onClick={() => { location.href = GRIMOIRE }} style={{
@@ -138,7 +138,7 @@ function BigButton({ icon, title, onClick }: { icon: string; title: string; onCl
 export function askRemoveDraft(d: Draft, done: () => void) {
   showAlert({
     title: t('删除“{name}”？', { name: d.name.trim() || t('未命名剧本') }),
-    message: t('删除后找不回来。'),
+    message: t('删除后无法恢复。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('删除'), role: 'destructive', action: () => { removeDraft(d.id); done() } }],
   })
 }

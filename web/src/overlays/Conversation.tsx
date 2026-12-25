@@ -92,7 +92,7 @@ function TalkPage({ compact }: { compact: boolean }) {
       {count.total ? <div style={{ marginBottom: 10, padding: '2px 6px 2px 12px', borderRadius: 12, background: 'var(--paper)' }}><RecordStatus /></div> : null}
       {lines.length ? <TranscriptView lines={lines} note="" /> : (
         <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0', lineHeight: 1.5 }}>
-          {t('正在录音，转好的文字会出现在这里，大约半分钟一段。')}
+          {t('正在录音，转写文本每 30 秒左右自动更新于此。')}
         </div>
       )}
     </div>

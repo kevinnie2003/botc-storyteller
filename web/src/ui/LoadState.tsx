@@ -8,7 +8,7 @@ export function LoadState({ error, onRetry, compact, style }: { error?: string; 
   const muted: React.CSSProperties = { ...rounded(compact ? 14 : 15, 600), color: 'var(--muted)' }
   if (!error) return <div style={{ ...muted, textAlign: 'center', padding: compact ? '14px 0' : 40, ...style }}>{t('正在读取…')}</div>
   const retry = onRetry ? (
-    <button onClick={onRetry} style={{ ...rounded(14.5, 800), height: 36, padding: '0 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>{t('再试一次')}</button>
+    <button onClick={onRetry} style={{ ...rounded(14.5, 800), height: 36, padding: '0 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>{t('重试')}</button>
   ) : null
   if (compact) {
     return (

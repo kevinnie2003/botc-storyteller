@@ -79,7 +79,7 @@ export function RolePicker({ draft, team: startTeam, zIndex, onClose }: { draft:
       {catalog || isEnglish ? (
         <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 16, background: 'var(--paper)', overflow: 'hidden' }}>
           {list.slice(0, shown).map((r, i) => <PickRow key={`${r.team}:${r.name}`} role={r} on={!!has(r)} first={i === 0} onClick={() => toggle(r)} />)}
-          {!list.length ? <Note>{t('没有找到。可以回到剧本里点“写原创角色”自己写一个。')}</Note> : null}
+          {!list.length ? <Note>{t('未找到匹配角色，可返回点击“写原创角色”自行创建。')}</Note> : null}
         </div>
       ) : null}
       {list.length > shown ? <button onClick={() => setShown((n) => n + PAGE)} style={{ ...rounded(15, 800), padding: 12, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('再列 {n} 个（共 {total} 个）', { n: Math.min(PAGE, list.length - shown), total: list.length })}</button> : null}

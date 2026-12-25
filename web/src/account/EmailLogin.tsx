@@ -33,7 +33,7 @@ export function LoginOptions() {
             <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />{t('或')}<span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
           </div>
           <EmailForm />
-          <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('用 Google 登录过的，先用 Google 登录一次，之后用同一个邮箱收验证码，就能进同一个账号。')}</div>
+          <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('若曾使用 Google 登录，请先通过 Google 登录一次；此后可使用同一邮箱接收验证码登录该账号。')}</div>
         </>
       ) : null}
     </div>
@@ -43,8 +43,8 @@ export function LoginOptions() {
 /** 新账号的用户名是“玩家”，登录后问一下想叫什么（不用邮箱当名字，免得别人看到） */
 function askName() {
   showAlert({
-    title: t('取个用户名'),
-    message: t('好友和同桌的人看到的是这个名字，2 到 20 个字，以后能改。'),
+    title: t('设置用户名'),
+    message: t('将对好友与同桌玩家显示，2 至 20 个字符，后续可修改。'),
     input: { placeholder: t('用户名'), value: '' },
     buttons: [
       { label: t('以后再说'), role: 'cancel' },
@@ -101,7 +101,7 @@ export function EmailForm({ bind = false, onDone }: { bind?: boolean; onDone?: (
     >
       {id ? (
         <>
-          <div style={{ ...rounded(14.5, 600), lineHeight: 1.5, overflowWrap: 'anywhere' }}>{t('验证码发到了 {email}，没看到的话找一下垃圾邮件。', { email: email.trim() })}</div>
+          <div style={{ ...rounded(14.5, 600), lineHeight: 1.5, overflowWrap: 'anywhere' }}>{t('验证码已发送至 {email}。如未收到，请检查垃圾邮件箱。', { email: email.trim() })}</div>
           {/* one-time-code：iPhone 收到邮件后键盘上方能直接点验证码 */}
           <input
             key="code" autoFocus value={code} onChange={(e) => type(e.target.value)} disabled={busy} inputMode="numeric" autoComplete="one-time-code" aria-label={t('6 位验证码')} placeholder={t('6 位验证码')}
@@ -121,8 +121,8 @@ export function EmailForm({ bind = false, onDone }: { bind?: boolean; onDone?: (
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
       {id ? (
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-          <button type="button" disabled={wait > 0 || busy} onClick={() => { void send() }} style={link}>{wait > 0 ? t('{n} 秒后能再发一封', { n: wait }) : t('再发一封')}</button>
-          <button type="button" disabled={busy} onClick={() => { setId(''); setCode(''); setError('') }} style={link}>{t('换一个邮箱')}</button>
+          <button type="button" disabled={wait > 0 || busy} onClick={() => { void send() }} style={link}>{wait > 0 ? t('{n} 秒后可重新发送', { n: wait }) : t('重新发送')}</button>
+          <button type="button" disabled={busy} onClick={() => { setId(''); setCode(''); setError('') }} style={link}>{t('更换邮箱')}</button>
         </div>
       ) : null}
     </form>

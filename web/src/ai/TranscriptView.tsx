@@ -22,7 +22,7 @@ export function TranscriptView({ lines, note }: { lines: TranscriptLine[]; note?
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {note === '' ? null : <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
-        {note ?? t('白天公聊的录音由机器自动转写，无法区分说话人，可能有错字，供 AI 复盘参考。')}
+        {note ?? t('白天公聊录音由系统自动转写，不区分发言人，可能存在识别误差，供 AI 复盘参考。')}
         {lines.some((l) => l.private) ? ' ' + t('标有“私聊”的会注明由谁的手机录制、和谁聊。') : ''}
       </div>}
       {days.map((d, i) => (

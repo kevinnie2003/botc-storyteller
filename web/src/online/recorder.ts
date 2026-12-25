@@ -109,7 +109,7 @@ const mic = micChunks<{ phase: string; secret: Secret }>({
   onLost: () => {
     if (!useRecorder.getState().on) return
     stopRecording()
-    showAlert({ title: t('录音停了'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
+    showAlert({ title: t('录音已停止'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
   },
 })
 
@@ -126,12 +126,12 @@ export async function startRecording(secret = false): Promise<void> {
   if (useRecorder.getState().on) return
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
-  if (!canRecord()) { showAlert({ title: t('不能录音'), message: t('这个浏览器不支持录音，请换 Safari 或 Chrome 打开。') }); return }
-  if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('不能录音'), message: t('联机功能暂时不能用') }); return }
-  if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('先开房间或登录'), message: t('录音转文字要先开联机房间，或者登录账号。') }); return }
+  if (!canRecord()) { showAlert({ title: t('无法录音'), message: t('当前浏览器不支持录音，请使用 Safari 或 Chrome 打开。') }); return }
+  if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('无法录音'), message: t('联机功能暂不可用') }); return }
+  if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('请先开房间或登录'), message: t('使用录音转写前，请先开启联机房间或登录账号。') }); return }
   session = secret ? { with: useRecorder.getState().with } : null
   if (!(await mic.start())) {
-    showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
+    showAlert({ title: t('无法录音'), message: t('未获得麦克风权限，请在系统设置中授权后重试。') })
     return
   }
   gameID = s.gameID
@@ -248,7 +248,7 @@ async function viaRelay(blob: Blob, seconds: number): Promise<Sent> {
 
 async function send(blob: Blob, seconds: number): Promise<Sent> {
   const who = auth()
-  if (!who) return { error: t('录音转文字要先开联机房间，或者登录账号。'), status: 401 }
+  if (!who) return { error: t('使用录音转写前，请先开启联机房间或登录账号。'), status: 401 }
   const body = JSON.stringify({ room: who.room, audio: await blobToBase64(blob), seconds, lang: lang === 'en' ? 'en' : 'zh', prompt: promptWords() })
   for (let attempt = 0; ; attempt++) {
     try {
@@ -260,7 +260,7 @@ async function send(blob: Blob, seconds: number): Promise<Sent> {
       return { error: b.error ?? '', code: b.code, status: res.status }
     } catch {
       // 断网、超时：过一会再试，三次都不行就算了
-      if (attempt >= 2) return { error: t('连接服务器失败，请检查网络'), status: 0 }
+      if (attempt >= 2) return { error: t('无法连接服务器，请检查网络连接。'), status: 0 }
       await new Promise((r) => setTimeout(r, [3000, 10_000][attempt]))
     }
   }
@@ -289,12 +289,12 @@ async function toRoom(id: string, game: string, room: string, token: string, blo
     } catch { /* 断网 */ }
     offline = status === 0
     // 断网、传得太快、还有很多没转完：过一会再传
-    if (status === 0 || error === '传得太快了' || error.startsWith('还有很多')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(useHost.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
+    if (status === 0 || error === '上传过于频繁' || error.startsWith('待转写队列已满')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(useHost.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
     // 额度用完、不是说书人、结束了：停下来说一声（已经停了的是手上最后那一段，不用再说）
     add('failed', game)
     if (!useRecorder.getState().on) return
     stopRecording()
-    showAlert({ title: t('录音停了'), message: error ? t(error) : t('该段转写失败') })
+    showAlert({ title: t('录音已停止'), message: error ? t(error) : t('该段转写失败') })
     return
   }
   lost(offline, game)
@@ -318,14 +318,14 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
       if (r.code === 'key') {
         add('failed', id)
         stopRecording()
-        showAlert({ title: t('录音停了'), message: t('OpenAI Key 无效，请在 AI 设置的“录音转文字”中检查，或改为“免费（每天限量）”。') })
+        showAlert({ title: t('录音已停止'), message: t('OpenAI Key 无效，请在 AI 设置“录音转文字”中检查，或切换至“免费（每天限量）”。') })
         return
       }
       // 额度用完、认不出人：录下去也转不了，停下来说一声
       if (r.status === 429 || r.status === 401) {
         add('failed', id)
         stopRecording()
-        showAlert({ title: t('录音停了'), message: r.error ? t(r.error) : t('该段转写失败') })
+        showAlert({ title: t('录音已停止'), message: r.error ? t(r.error) : t('该段转写失败') })
         return
       }
       lost(r.status === 0, id)

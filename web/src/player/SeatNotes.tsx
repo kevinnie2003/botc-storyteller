@@ -205,7 +205,7 @@ export function SeatNotes() {
       <button
         disabled={!marked}
         onClick={() => showAlert({
-          title: t('清空圆盘上的标记？'), message: t('清空后找不回来。'),
+          title: t('清空圆盘上的标记？'), message: t('清空后无法恢复。'),
           buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('清空'), role: 'destructive', action: () => { setNotes({}); write(code, {}) } }],
         })}
         style={{ ...rounded(15, 800), padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', opacity: marked ? 1 : 0.35 }}
@@ -296,7 +296,7 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
               })}
             </div>
           </div>
-        )) : <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('说书人还没发剧本，角色列表要等一会儿')}</div>}
+        )) : <div style={{ ...rounded(14, 600), opacity: 0.6 }}>{t('说书人尚未发送剧本，角色列表暂不可用。')}</div>}
         <button
           onClick={() => { onChange(null); onClose() }}
           style={{ ...rounded(15, 800), alignSelf: 'center', padding: '6px 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--warningRed)' }}

@@ -41,11 +41,11 @@ export function AISetupNotes() {
   const now = bagOf(flow)
   if (busy) {
     return <div style={card}>
-      <div style={rounded(17, 900)}>{asking ? askingText(asking, short) : t('AI 正在配版…')}</div>
+      <div style={rounded(17, 900)}>{asking ? askingText(asking, short) : t('正在生成配版…')}</div>
       <Chosen bag={now} />
     </div>
   }
-  if (!b && !bags.length && !now.length) return <div style={phoneHint}>{t('先点选想保留的角色，其余由 AI 补齐。长按可查看能力。')}</div>
+  if (!b && !bags.length && !now.length) return <div style={phoneHint}>{t('选择需保留的角色，其余由 AI 补齐。长按可查看能力。')}</div>
   const never = short > 0 ? chosenBy(now, b, b?.dropped ?? dropped).dropped : []
   const showing = review && !reviewOff
   return (
@@ -58,13 +58,13 @@ export function AISetupNotes() {
         </div>
       ) : null}
       <Chosen bag={now} onTap={askDrop} />
-      {!b && short > 0 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{!bags.length ? t('保留已选角色，其余由 AI 补齐。') : now.length ? t('保留已选角色，其余由 AI 重新生成。') : t('将重新生成整套配置，可先点选需要保留的角色。')}</div> : null}
-      {never.length ? <div style={small}>{t('取消过，不会再选：{names}', { names: never.join(t('、')) })}</div> : null}
+      {!b && short > 0 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{!bags.length ? t('保留已选角色，其余由 AI 补齐。') : now.length ? t('保留已选角色，其余由 AI 重新生成。') : t('将重新生成整套配置，可先点选需保留的角色。')}</div> : null}
+      {never.length ? <div style={small}>{t('已排除，不再选取：{names}', { names: never.join(t('、')) })}</div> : null}
       {showing ? <Review review={review} /> : b ? <Bag b={b} /> : null}
       {ready && short === 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {review && (b || reviewOff) ? <Pill text={showing ? t('看说明') : t('看点评')} onClick={() => setAISetup({ reviewOff: !reviewOff })} /> : null}
-          {!review || review.of !== bagText(now) ? <Pill text={review ? t('再点评一次') : t('点评这一套')} onClick={() => void reviewBag()} /> : null}
+          {review && (b || reviewOff) ? <Pill text={showing ? t('查看说明') : t('查看点评')} onClick={() => setAISetup({ reviewOff: !reviewOff })} /> : null}
+          {!review || review.of !== bagText(now) ? <Pill text={review ? t('重新点评') : t('点评当前配版')} onClick={() => void reviewBag()} /> : null}
         </div>
       ) : null}
     </div>
@@ -75,9 +75,9 @@ const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 16
 const small: React.CSSProperties = { ...rounded(14), lineHeight: 1.45, color: faint(64) }
 
 const askingText = (a: AIAsking, short: number) =>
-  a.kind === 'review' ? t('AI 正在点评，牌不会变。')
-    : a.kind === 'change' ? t('AI 正在改：{wish}', { wish: a.text })
-      : a.keep ? t('保留已选角色，AI 正在补齐其余 {n} 张…', { n: short }) : t('AI 正在配版…')
+  a.kind === 'review' ? t('正在生成点评，当前配版不变。')
+    : a.kind === 'change' ? t('正在按要求调整：{wish}', { wish: a.text })
+      : a.keep ? t('保留已选角色，正在补齐其余 {n} 张…', { n: short }) : t('正在生成配版…')
 
 const Pill = ({ text, onClick }: { text: string; onClick: () => void }) => (
   <STChoice selected={false} onClick={onClick} style={{ padding: '7px 14px' }}><span style={rounded(15, 800)}>{text}</span></STChoice>
@@ -124,16 +124,16 @@ function Bag({ b }: { b: AIBag }) {
       {b.unknown.length ? <div style={warning}>{t('不在剧本里，已忽略：{names}', { names: b.unknown.join(t('、')) })}</div> : null}
       {b.postDraw.length ? (
         <div>
-          <div style={{ ...rounded(15, 900), marginBottom: 3 }}>{t('抽完卡之后要做')}</div>
+          <div style={{ ...rounded(15, 900), marginBottom: 3 }}>{t('抽牌后待办')}</div>
           <ul className="ai-select-text" style={{ ...rounded(15), lineHeight: 1.5, margin: 0, paddingLeft: 20 }}>{b.postDraw.map((line, i) => <li key={i}>{line}</li>)}</ul>
         </div>
       ) : null}
-      {players > 15 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{t('第 16 人起是旅行者，不在这 15 张里。抽完牌后，在小镇上给没抽到的 {n} 人选旅行者。', { n: players - 15 })}</div> : null}
+      {players > 15 ? <div style={{ ...rounded(15), lineHeight: 1.45 }}>{t('第 16 位起为旅行者，不计入此 15 张。抽牌结束后，请在小镇中为其余 {n} 位玩家指定旅行者。', { n: players - 15 })}</div> : null}
     </>
   )
 }
 
-const leanText = () => ({ good: t('善良方更容易赢'), even: t('两边差不多'), evil: t('邪恶方更容易赢') })
+const leanText = () => ({ good: t('偏向善良方'), even: t('双方均衡'), evil: t('偏向邪恶方') })
 
 function Review({ review }: { review: AIReview }) {
   const flow = useSetupFlow()
@@ -153,7 +153,7 @@ function Review({ review }: { review: AIReview }) {
             {s.why ? <div style={{ ...rounded(14), lineHeight: 1.4, color: faint(64) }}>{s.why}</div> : null}
           </div>
           <STChoice selected={!done} disabled={!done && !picked.has(s.out.name)} onClick={() => (done ? swapCard(s.in, s.out) : swapCard(s.out, s.in))} style={{ flexShrink: 0 }}>
-            <span style={rounded(15, 800)}>{done ? t('换回来') : t('换上')}</span>
+            <span style={rounded(15, 800)}>{done ? t('恢复') : t('换上')}</span>
           </STChoice>
         </div>
       })}
@@ -177,7 +177,7 @@ export function AISetupAsk() {
   const whole = !full && !bags[at]
   const value = whole ? wish : draft
   const set = (v: string) => setAISetup(whole ? { wish: v } : { draft: v })
-  const chips = full ? [t('善良方强一点'), t('邪恶方强一点')] : wishChips(roles)
+  const chips = full ? [t('提高善良方强度'), t('提高邪恶方强度')] : wishChips(roles)
   if (!ready) return null
   return (
     <>
@@ -196,7 +196,7 @@ export function AISetupAsk() {
         <button aria-label={t('AI 设置')} onClick={() => setSettings(true)} style={{ width: 40, height: 44, flexShrink: 0, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="gearshape" size={22} weight="semibold" />
         </button>
-        <AITextField value={value} onChange={set} maxLines={3} onSubmit={full ? changeBag : undefined} placeholder={full ? t('调整要求，例如“换掉酒鬼”') : t('想要什么样的一局？不写也行')} />
+        <AITextField value={value} onChange={set} maxLines={3} onSubmit={full ? changeBag : undefined} placeholder={full ? t('调整要求，例如“换掉酒鬼”') : t('偏好要求（选填）')} />
         {full ? <button disabled={!draft.trim()} onClick={changeBag} style={{ ...barButton(true), flex: 'none', height: 44, padding: '0 18px', opacity: draft.trim() ? 1 : 0.35 }}>{t('修改')}</button> : null}
       </div>
       <AISettingsView open={settings} onClose={() => setSettings(false)} />
@@ -213,7 +213,7 @@ export function AISetupButtons({ deal }: { deal: React.ReactNode }) {
   const short = useShort()
   const [settings, setSettings] = useState(false)
   const left = (text: string, onClick: () => void) => <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={onClick}>{text}</button>
-  const main = !ready ? <button style={barButton(true)} onClick={() => setSettings(true)}>{t('先填 AI Key')}</button>
+  const main = !ready ? <button style={barButton(true)} onClick={() => setSettings(true)}>{t('请先配置 AI Key')}</button>
     : players < 5 ? <button style={{ ...barButton(true), opacity: 0.35 }} disabled>{t('至少需要 5 名玩家')}</button>
       : <button style={barButton(true)} onClick={fillBag}>{count ? t('AI 补齐 {n} 张', { n: short }) : t('生成配版')}</button>
   return (

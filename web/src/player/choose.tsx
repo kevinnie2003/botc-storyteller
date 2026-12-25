@@ -71,12 +71,12 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ ...rounded(26, 900), textAlign: 'center', marginTop: 8 }}>{t('说书人请你发动能力')}</div>
         {m.text ? <div style={{ ...rounded(17, 700), textAlign: 'center', lineHeight: 1.4 }}>{m.text}</div> : null}
-        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>{t('只有说书人能看到，打字时注意遮挡屏幕')}</div>
+        <div style={{ ...rounded(14, 600), opacity: 0.6, textAlign: 'center' }}>{t('仅对说书人可见，输入时请注意遮挡屏幕。')}</div>
         <PlainTextArea
           value={note}
           onChange={setNote}
           maxLength={500}
-          placeholder={t('写下你的选择，比如：我猜 3号 是小恶魔')}
+          placeholder={t('输入内容，例如：3号是小恶魔')}
           style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
@@ -96,7 +96,7 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
       {/* 四周留 5 像素：自己座位的虚线框画在格子外面，最左一列、最上一行会被滑动的边裁掉 */}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, margin: '0 -5px', padding: 5 }}>
         {count && roleCount ? label('players', t('选玩家')) : null}
-        {noSeat ? <div style={{ ...rounded(15, 700), textAlign: 'center', lineHeight: 1.4 }}>{t('现在没有能选的座位，可以先退出，和说书人说一声')}</div> : null}
+        {noSeat ? <div style={{ ...rounded(15, 700), textAlign: 'center', lineHeight: 1.4 }}>{t('当前无可选座位，请先退出并联系说书人。')}</div> : null}
         {count ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 10 }}>
             {Array.from({ length: seats }, (_, i) => {
@@ -161,7 +161,7 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
             value={note}
             onChange={setNote}
             maxLength={500}
-            placeholder={typeRole ? t('写下你选的角色') : t('想对说书人说的话（可以不写）')}
+            placeholder={typeRole ? t('写下你选的角色') : t('附言（选填）')}
             style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 70, maxHeight: 160, marginTop: 4 }}
           />
         ) : null}

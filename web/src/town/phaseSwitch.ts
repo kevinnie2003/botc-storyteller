@@ -25,7 +25,7 @@ export function askGoNight() {
   if (seat < 0 && useNav.getState().demo) { goNight(); return }
   const { from, to } = s.voteDraft
   const who = (i: number) => (i === STORYTELLER_SEAT ? t('说书人') : seatList([i]))
-  const unsaved = from >= 0 && to >= 0 ? t('{from} 提名 {to} 的票还没有记下，入夜后会丢失。', { from: who(from), to: who(to) }) : ''
+  const unsaved = from >= 0 && to >= 0 ? t('{from} 提名 {to} 的投票尚未记录，入夜后将丢失。', { from: who(from), to: who(to) }) : ''
   if (seat < 0) {
     showAlert({
       title: t('确定入夜？'),

@@ -43,7 +43,7 @@ export function BlindPick({ team: index }: { team: number }) {
             <div style={{ ...rounded(22, 900), minWidth: 150 }}>{t('请选 {n} 张{team}', { n: want, team: teamNames[index] })}</div>
             <button aria-label={t('加一')} style={roundButton} onClick={() => change(1)}><SFIcon name="plus" size={20} weight="bold" /></button>
           </div>
-          <div style={phoneHint}>{t('定好张数，把设备递给玩家点背面的牌，选完还给你')}</div>
+          <div style={phoneHint}>{t('设定数量后交由玩家点选牌背，完成后交还设备。')}</div>
         </div>
         <CardGrid target={width} center data-tour="setup.pickCards" style={{ padding: '6px 4px' }}>
           {mine.map((i) => (

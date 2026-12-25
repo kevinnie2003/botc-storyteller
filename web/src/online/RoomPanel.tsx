@@ -102,7 +102,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
   const confirmClose = () => showAlert({
     title: t('关闭房间？'),
-    message: t('所有玩家会被移出房间，重新开房间后要输入新的房间号。'),
+    message: t('所有玩家将被移出；再次开启需使用新房间号。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关闭'), role: 'destructive', action: closeRoom }],
   })
 
@@ -123,10 +123,10 @@ function RoomContent({ onClose }: { onClose: () => void }) {
         {!code ? (
           <STSection title={t('线下联机')}>
             <STRow title={t('夜里用手机发信息')} hint={t('玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。')} />
-            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机功能暂时不能用')}</div> : null}
+            {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机功能暂不可用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {elsewhere ? (
-              <STRow title={t('这一局的房间 {code} 在另一台设备上', { code: elsewhere })} hint={t('接管后那台会断开，玩家不用重新进。')}>
+              <STRow title={t('这一局的房间 {code} 在另一台设备上', { code: elsewhere })} hint={t('接管后原设备将断开连接，玩家无需重新加入。')}>
                 <div style={{ display: 'flex' }}>
                   <STChoice selected disabled={status === 'connecting'} onClick={() => { void takeRoom() }}>
                     <span style={rounded(16, 800)}>{status === 'connecting' ? t('正在接管…') : t('接管')}</span>
@@ -139,10 +139,10 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : elsewhere ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
-            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('先在“配版”上面定好玩家人数')}</div> : null}
+            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('请先在“配版”上方设定玩家人数')}</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
-              <div style={{ ...rounded(14), opacity: 0.6 }}>{t('第一次用可以在新手教程里选“玩家用手机接收信息”，先用演示玩家走一遍。')}</div>
+              <div style={{ ...rounded(14), opacity: 0.6 }}>{t('首次使用可在新手教程中选择“玩家用手机接收信息”进行演练。')}</div>
             )}
           </STSection>
         ) : (
@@ -199,7 +199,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               {seats.some((s) => s.noPush) ? (
                 <div style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.45, display: 'flex', gap: 6 }}>
                   <SFIcon name="bell.slash" size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-                  {t('{seats} 没开通知，发信息时手机不会提醒。可以让他在玩家页顶上的红色提醒里打开。', { seats: seats.flatMap((s, i) => (s.noPush ? [t('{n}号', { n: i + 1 })] : [])).join('、') })}
+                  {t('{seats} 未开启通知，发消息时不会收到提醒。可提示对方在玩家页顶部横幅中开启。', { seats: seats.flatMap((s, i) => (s.noPush ? [t('{n}号', { n: i + 1 })] : [])).join('、') })}
                 </div>
               ) : null}
               <div data-tour="room.seats" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -290,7 +290,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       buttons: [
         { label: t('私信'), action: () => openWhisper(seat, true) },
         { label: t('移出座位'), role: 'destructive', action: () => showAlert({
-          title: t('把 {who} 移出座位？', { who: seatLabel(seat, name) }), message: t('他要重新选座位。'),
+          title: t('把 {who} 移出座位？', { who: seatLabel(seat, name) }), message: t('对方需重新选择座位。'),
           buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSeat(seat) }],
         }) },
         { label: t('取消'), role: 'cancel' },
@@ -702,7 +702,7 @@ function DealRoles({ onClose }: { onClose: () => void }) {
     const list = players.map((_, seat) => entry(seat)).filter(({ seat }) => room?.seats[seat]?.taken)
     if (sendRoles(list)) {
       onClose()
-      showAlert({ title: t('角色已发出'), message: t('已发给 {n} 名入座的玩家。之后入座的人可以单独发。', { n: list.length }), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('角色已发出'), message: t('已发送至 {n} 名入座玩家，后续入座者可单独发送。', { n: list.length }), buttons: [{ label: t('好') }] })
     }
   }
   const [flash, setFlash] = useState(-1)
@@ -775,11 +775,11 @@ function HostPush() {
     setState(next)
     if (next === 'granted') setNote((await syncHostPush()) ? '' : t('开启通知失败，请稍后再试'))
   }
-  const hint = state === 'granted' ? t('已开启。你不在看这个页面时，玩家私信、回复会弹通知。')
-    : state === 'denied' ? t('通知已关闭，可以在系统设置里为这个网页打开。')
-    : state === 'ios-install' ? t('iPhone、iPad 要先在 Safari 里点分享，选“添加到主屏幕”，从主屏幕打开“三叉戟”才能收通知。')
+  const hint = state === 'granted' ? t('已开启，切换后台时将推送玩家私信与回复提醒。')
+    : state === 'denied' ? t('通知已关闭，请在系统设置中重新开启。')
+    : state === 'ios-install' ? t('iPhone 与 iPad 需通过 Safari 分享菜单“添加到主屏幕”，从主屏幕打开后方可接收通知。')
     : state === 'unsupported' ? t('这个浏览器不支持通知。')
-    : t('切到别的 app 时，玩家私信、回复也会提醒你。')
+    : t('切换至其他应用时，仍可接收玩家私信与回复通知。')
   return (
     <STSection title={t('通知')}>
       <STRow title={t('有玩家找你时提醒')} hint={hint}>
@@ -843,7 +843,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
         {group ? (
           <div>
             <STChoice selected={false} onClick={() => showAlert({
-              title: t('解散这个群？'), message: t('群里的消息也会删除。'),
+              title: t('解散这个群？'), message: t('群内消息将一并删除。'),
               buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('解散'), role: 'destructive', action: () => { deleteGroup(group.id); onClose() } }],
             })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
               <span style={rounded(15, 800)}>{t('解散群')}</span>
@@ -886,7 +886,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('编辑')}</button>
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {count === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {count === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('暂无消息')}</div> : null}
         {g.messages.map((m, i) => {
           const me = m.from < 0
           // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次
@@ -937,7 +937,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
         {spectators.length ? t('旁观的人：{names}。玩家看不到这里。', { names: spectators.map((x) => x.name || t('（没填昵称）')).join(t('、')) }) : t('现在没有人旁观。玩家看不到这里。')}
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {chat.length + sending.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('暂无消息')}</div> : null}
         {chat.map((m, i) => {
           const me = m.from === 'host'
           const stamp = stamps[i]
@@ -993,14 +993,14 @@ function PrivateTalk() {
   const status = [
     talking?.length ? t('正在录：{seats}', { seats: talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
     queue > 0 ? t('还有 {n} 段等待转写', { n: queue }) : '',
-    error === 'badKey' ? t('OpenAI Key 无效，修正后自动继续转写') : error === 'noMoney' ? t('OpenAI 账户余额不足，充值后自动继续转写')
+    error === 'badKey' ? t('OpenAI Key 无效，修正后自动继续转写') : error === 'noMoney' ? t('OpenAI 账户余额不足，充值后自动恢复转写')
       : error === 'quota' ? t('今日转写额度已用完，请明天再试') : error === 'down' && queue > 0 ? t('暂无法转写，稍后自动重试') : '',
   ].filter(Boolean).join('，')
   return (
     <STSection title={t('私聊录音')}>
       <STRow title={t('允许玩家录私聊')} hint={(VoiceSettings.usesGPT
-        ? t('用你的 OpenAI Key 转，大约每分钟 0.45 美分（约 3 分钱）。Key 只存在这个房间里，不给任何人。')
-        : t('不用 Key，网站免费转，全站所有人每天一共 200 分钟，用完了第二天再录。')) + ' ' +
+        ? t('使用你的 OpenAI Key 转写（约 0.45 美分/分钟）。Key 仅暂存于当前房间，不向任何人展示。')
+        : t('使用免费转写服务，全站共享每日 200 分钟额度（用尽后次日重置）。')) + ' ' +
         t('由玩家主动点击“录私聊”开启。关闭本页仍会在后台转写；授权旁观者可实时查看，对局结束后在复盘“录音”中全员可见，并供 AI 复盘参考。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
@@ -1021,13 +1021,13 @@ function Spectators() {
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>
-      <STRow title={t('允许旁观的人看魔典')} hint={t('允许后旁观的人看到的和你一样：完整的魔典、夜晚顺序、正在唤醒谁、记录，还有录音转的文字。')}>
+      <STRow title={t('允许旁观的人看魔典')} hint={t('开启后旁观者可查看完整魔典、夜晚顺序、当前唤醒状态、记录及录音转写文本。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
         </div>
       </STRow>
-      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有人旁观')}</div> : (
+      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('暂无旁观者')}</div> : (
         <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }}>
           <SFIcon name="bubble.left.and.bubble.right" size={15} />{t('旁观聊天')}
         </button>
@@ -1039,7 +1039,7 @@ function Spectators() {
             <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name || t('（没填昵称）')}</span>
             <button
               onClick={() => showAlert({
-                title: t('请 {name} 离开旁观？', { name: s.name || t('这个人') }), message: t('他会回到选座位的页面。'),
+                title: t('请 {name} 离开旁观？', { name: s.name || t('这个人') }), message: t('对方将返回选座页面。'),
                 buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移除'), role: 'destructive', action: () => kickSpectator(s.id) }],
               })}
               style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}

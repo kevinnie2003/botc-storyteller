@@ -118,9 +118,9 @@ export function TalkHelp({ count, stuck, where, note }: { count: TalkCount; stuc
   const rows: [string, string, number, boolean?][] = [
     [t('一共录了'), t('每半分钟算一段'), count.total],
     [t('已转写'), where, count.done],
-    ...(count.waiting ? [[stuck ? t('等待转写') : t('正在转写'), stuck ? t('OpenAI Key 无效或余额不足，修正后自动继续转写') : t('停止录音后仍会继续转写'), count.waiting] as [string, string, number]] : []),
-    ...(count.empty ? [[t('无有效语音'), t('无人说话，或距离手机太远'), count.empty] as [string, string, number]] : []),
-    [t('转写失败'), t('网络异常或多次重试失败，该段未能生成文字'), count.failed, count.failed > 0],
+    ...(count.waiting ? [[stuck ? t('等待转写') : t('正在转写'), stuck ? t('OpenAI Key 无效或余额不足，修正后自动恢复转写') : t('停止录音后仍会继续转写'), count.waiting] as [string, string, number]] : []),
+    ...(count.empty ? [[t('无有效语音'), t('未检测到有效语音或距麦克风过远'), count.empty] as [string, string, number]] : []),
+    [t('转写失败'), t('网络异常或多次重试失败，未能生成转写文本'), count.failed, count.failed > 0],
   ]
   return (
     <div style={{ textAlign: 'left' }}>

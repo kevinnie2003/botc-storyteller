@@ -35,7 +35,7 @@ export function confirmEndGame() {
 function chooseWinner() {
   showAlert({
     title: t('哪一方胜利？'),
-    message: t('选好后打开复盘。开着房间时，玩家手机上也会显示输赢。'),
+    message: t('确认后进入复盘页；联机房间内将同步公布胜负。'),
     sheet: true,
     buttons: [
       { label: t('善良阵营胜利'), action: () => { void finish('good') } },
@@ -61,7 +61,7 @@ async function finish(winner: Winner) {
     // 没存上（设备空间满了）也要接着发结果、打开复盘，不然玩家那边一直不结束
     try { await archiveSave(data) } catch (e) {
       console.error('archive failed', e)
-      showToast({ id: `archive-failed-${Date.now()}`, title: t('这一局没有存进说书记录'), message: t('设备的存储空间可能满了。清理后再打开这一局，会重新存一次。') })
+      showToast({ id: `archive-failed-${Date.now()}`, title: t('本局未保存至说书记录'), message: t('设备存储空间可能已满，清理后重新打开本局即可自动保存。') })
     }
   }
   void sendFinal(null)
@@ -102,7 +102,7 @@ export async function sendFinal(recap: RecapData | null): Promise<boolean> {
         return true
       }
       if (res === 'refused') {
-        showToast({ id: `final-refused-${Date.now()}`, group: 'final', title: t('结算未送达玩家手机'), message: t('房间已过期，或者已经由另一台设备接管。') })
+        showToast({ id: `final-refused-${Date.now()}`, group: 'final', title: t('结算未送达玩家手机'), message: t('房间已过期，或已被其他设备接管。') })
         return false
       }
       if (tries === 1) showToast({ id: `final-retry-${Date.now()}`, group: 'final', title: t('结算暂未送达玩家手机'), message: t('正在重试，请勿关闭页面。') })

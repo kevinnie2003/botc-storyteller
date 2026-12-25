@@ -82,7 +82,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
       if (blob) setImage(blob)
       else throw new Error('empty')
     } catch {
-      showAlert({ title: t('图片生成失败'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('图片生成失败'), message: t('请重试。'), buttons: [{ label: t('好') }] })
     }
     setBusy(false)
   }

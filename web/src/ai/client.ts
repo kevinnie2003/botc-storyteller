@@ -32,16 +32,16 @@ export class AIError extends Error {
 
   static describe(kind: AIErrorKind, detail: string, code: number): string {
     switch (kind) {
-      case 'notConfigured': return t('还没有设置 AI。请先在 AI 设置里填好 Key 和模型。')
+      case 'notConfigured': return t('尚未配置 AI，请先在 AI 设置中填写 Key 和模型。')
       case 'badURL': return t('接口地址不正确，请检查 AI 设置。')
       case 'http':
-        if (code === 401 || code === 403) return t('Key 无效或没有权限（{code}）：{detail}', { code, detail })
-        if (code === 429) return t('用得太频繁，或者额度用完了（429）：{detail}', { detail })
+        if (code === 401 || code === 403) return t('API Key 无效或无权限（{code}）：{detail}', { code, detail })
+        if (code === 429) return t('请求过于频繁或额度不足（429）：{detail}', { detail })
         return t('请求失败（{code}）：{detail}', { code, detail })
-      case 'refusal': return t('模型拒绝了这次请求，可以换个说法或换个模型再试。')
+      case 'refusal': return t('模型拒绝了本次请求，请调整输入或更换模型后重试。')
       case 'empty': return t('模型没有返回内容，请重试。')
-      case 'truncated': return t('模型的回复太长被截断了，请重试或换一个模型。')
-      case 'badFormat': return t('无法识别 AI 的回复，请重试：{detail}', { detail })
+      case 'truncated': return t('模型回复超长被截断，请重试或更换模型。')
+      case 'badFormat': return t('无法解析 AI 回复，请重试：{detail}', { detail })
       case 'network': return detail
     }
   }
@@ -85,11 +85,11 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      throw new AIError('network', t('网络没有连接，请联网后重试。'))
+      throw new AIError('network', t('网络未连接，请检查网络后重试。'))
     }
     throw new AIError('network',
-      t('连接 {provider}（{host}）失败，可能是网络不通，也可能是对方不让网页直接连。', { host: url.host, provider: cfg.provider.name }) +
-      t('请在 AI 设置里换一个提供商，比如 Claude、OpenRouter，或者在接口地址里填中转地址。'))
+      t('连接 {provider}（{host}）失败。请检查网络，或确认该服务商是否允许浏览器直连。', { host: url.host, provider: cfg.provider.name }) +
+      t('请在 AI 设置中更换提供商（如 Claude、OpenRouter），或填写代理接口地址。'))
   }
 }
 
@@ -155,7 +155,7 @@ export async function aiSend(o: SendOptions): Promise<string> {
     return await sendOpenAI(cfg, o)
   } catch (e) {
     if (e instanceof AIError && e.kind === 'http' && o.imageJPEG && e.code === 400) {
-      throw new AIError('http', e.detail + t('（这个模型可能不支持图片输入，请换一个支持图片的模型）'), 400)
+      throw new AIError('http', e.detail + t('（当前模型可能不支持图片输入，请更换支持视觉输入的模型）'), 400)
     }
     throw e
   }
@@ -340,7 +340,7 @@ export async function aiSendStreaming(o: StreamOptions): Promise<string> {
     let raw = ''
     try { raw = (await resp.text()).slice(0, 20000) } catch { /* 读不出来就算了 */ }
     let message = errorMessage(parseJSON(raw), raw)
-    if (o.imageJPEG && resp.status === 400) message += t('（这个模型可能不支持图片输入，请换一个支持图片的模型）')
+    if (o.imageJPEG && resp.status === 400) message += t('（当前模型可能不支持图片输入，请更换支持视觉输入的模型）')
     throw new AIError('http', message, resp.status)
   }
   if (!resp.body) throw new AIError('empty')
@@ -370,7 +370,7 @@ export async function aiSendStreaming(o: StreamOptions): Promise<string> {
   } catch (e) {
     if (e instanceof AIError) throw e
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new AIError('network', t('连接中断了，请重试。（{error}）', { error: aiErrorText(e) }))
+    throw new AIError('network', t('连接中断，请重试（{error}）。', { error: aiErrorText(e) }))
   } finally {
     reader.cancel().catch(() => {})
   }
@@ -397,7 +397,7 @@ export async function aiListModels(cfg: AIConfig): Promise<string[]> {
     const list = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : []
     return list.map((m) => m?.id).filter((id): id is string => typeof id === 'string')
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', t('AI 太久没有回应，请检查网络，或者 AI 设置里的接口地址。'))
+    if (e instanceof DOMException && e.name === 'AbortError') throw new AIError('network', t('AI 响应超时，请检查网络或接口地址。'))
     throw e
   } finally {
     clearTimeout(timer)

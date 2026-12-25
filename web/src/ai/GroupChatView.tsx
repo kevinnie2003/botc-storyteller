@@ -15,7 +15,7 @@ export function GroupChatView({ groups, logs, players, names }: { groups: GroupI
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
-        {t('完整的群聊只有说书人能看，不会发给玩家。AI 复盘会挑要紧的写进去。')}
+        {t('完整群聊仅对说书人可见，不会发送给玩家。生成 AI 复盘时会酌情摘要。')}
       </div>
       {groups.map((g) => (
         <div key={g.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

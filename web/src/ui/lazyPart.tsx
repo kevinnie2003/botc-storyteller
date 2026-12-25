@@ -46,10 +46,10 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
       }
       const ask = () => showAlert({
         title: t('连接失败'),
-        message: t('这一部分还没下载好，联网后再打开。魔典可以照常使用。'),
+        message: t('该模块尚未下载，请联网后重试。魔典可正常使用。'),
         buttons: [
           { label: t('关闭'), role: 'cancel', action: () => onClose?.() },
-          { label: t('再试一次'), action: () => attempt(true) },
+          { label: t('重试'), action: () => attempt(true) },
         ],
       })
       attempt(false)

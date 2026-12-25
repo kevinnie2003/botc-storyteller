@@ -211,13 +211,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     if (!poster || !file) return
     setSavedMessage('')
     if (navigator.canShare?.({ files: [file] })) {
-      if (await shareFiles([file], phone ? undefined : t('复盘')) === 'blocked') setSavedMessage(t('系统分享没有反应，可以长按图片存到相册'))
+      if (await shareFiles([file], phone ? undefined : t('复盘')) === 'blocked') setSavedMessage(t('无法调用系统分享，请长按图片保存至相册。'))
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': poster })])
-      setSavedMessage(t('已复制图片，可以粘贴发送'))
+      setSavedMessage(t('已复制图片，可直接粘贴分享'))
     } catch {
       savePoster()
     }
@@ -229,7 +229,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     {posterURL !== '' ? (
       <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '1px solid var(--line)', flexShrink: 0, opacity: busy ? 0.45 : 1 }} />
     ) : !busy && !job?.error ? (
-      <div style={{ ...rounded(16), lineHeight: 1.5, color: 'var(--ai-secondary)' }}>{recap ? t('正在画复盘图…') : t('让 AI 根据这一局的记录生成一张复盘长图，可以保存或发给玩家。')}</div>
+      <div style={{ ...rounded(16), lineHeight: 1.5, color: 'var(--ai-secondary)' }}>{recap ? t('正在画复盘图…') : t('根据本局记录生成复盘长图，支持保存或分享给玩家。')}</div>
     ) : null}
   </>
   const recapActions = (

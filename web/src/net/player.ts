@@ -267,7 +267,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.reason === 'unwatch') {
         watchToken = ''
         writeWatch(null)
-        set({ watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: t('说书人请你离开了旁观') })
+        set({ watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: t('你已被说书人移出旁观') })
         return
       }
       forgetSeat()
@@ -278,12 +278,12 @@ function onMessage(msg: ServerMessage) {
       writeLastSeat(usePlayer.getState().code, -1)
       if (msg.reason === 'reset') { finalVersion = 0; set({ final: null, mvpPick: null, ratePick: null }) }
       clearOutbox()
-      set({ lastSeat: -1, seat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, error: msg.reason === 'reset' ? t('新的一局开始了，请按现在坐的位置重新选座位') : t('说书人把你移出了座位，请重新选座位') })
+      set({ lastSeat: -1, seat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, error: msg.reason === 'reset' ? t('新的一局开始了，请按现在坐的位置重新选座位') : t('你已被说书人移出座位，请重新选择') })
       return
     }
     case 'error': {
       // 中转写的是中文，这里翻译；“几号已经有人了”带座位号，按 code 认
-      const error = msg.code === 'seat-taken' && lastClaim >= 0 ? (lastShare ? t('{n}号已经坐满了', { n: lastClaim + 1 }) : t('{n}号已经有人了', { n: lastClaim + 1 })) : t(msg.message)
+      const error = msg.code === 'seat-taken' && lastClaim >= 0 ? (lastShare ? t('{n}号座位已满', { n: lastClaim + 1 }) : t('{n}号座位已被占用', { n: lastClaim + 1 })) : t(msg.message)
       if (msg.code === 'bad-token') {
         forgetSeat()
         clearOutbox()

@@ -101,7 +101,7 @@ function shareScript(entry: LibraryEntry) {
     return
   }
   void navigator.clipboard?.writeText(url)
-    .then(() => showAlert({ title: t('剧本链接已复制'), message: t('发给别人，打开就能看全部角色和能力，不用登录。'), buttons: [{ label: t('好') }] }))
+    .then(() => showAlert({ title: t('剧本链接已复制'), message: t('分享后无需登录即可查看全部角色与能力。'), buttons: [{ label: t('好') }] }))
     .catch(() => showAlert({ title: t('剧本链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
@@ -153,7 +153,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
     if (!openId || !l) return
     const entry = l.find((e) => e.id === openId)
     if (entry) setOpenEntry(entry)
-    else { clearLinkedScript(); showAlert({ title: t('剧本库里没有这个剧本了'), buttons: [{ label: t('好') }] }) }
+    else { clearLinkedScript(); showAlert({ title: t('剧本库中已无此剧本'), buttons: [{ label: t('好') }] }) }
   }
   useEffect(() => {
     void (async () => {
@@ -209,8 +209,8 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
     const entry = (await load())?.find((e) => e.id === id) ?? null
     if (entry) change(() => { setQuery(''); setTag(''); setSet(''); setOpenEntry(entry) })
     showAlert(exists
-      ? { title: t('剧本库里已经有了'), message: t('角色和能力一模一样的剧本已经有一份，不用再传。'), buttons: [{ label: t('好') }] }
-      : { title: t('上传成功'), message: t('现在大家都能搜到它。'), buttons: [{ label: t('好') }] })
+      ? { title: t('剧本库里已经有了'), message: t('已存在角色与能力完全相同的剧本，无需重复上传。'), buttons: [{ label: t('好') }] }
+      : { title: t('上传成功'), message: t('已公开，所有用户均可检索使用。'), buttons: [{ label: t('好') }] })
   }
 
   if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
@@ -282,7 +282,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
           {error && !list ? (
             <LoadState error={error} onRetry={() => { void loadLinked() }} />
           ) : !list || linking ? <LoadState /> : !found.length ? (
-            <Empty text={tag === 'star' && !query ? t('还没有收藏。打开一份剧本，点底下的星星收藏。') : t('没有找到')} />
+            <Empty text={tag === 'star' && !query ? t('暂无收藏，可在剧本详情页点击星标收藏。') : t('没有找到')} />
           ) : (<>
             {shelf.map((s) => (
               <div key={s.title} style={{ marginBottom: 14 }}>
@@ -404,7 +404,7 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
   }, [entry.id, tries])
 
   const remove = () => showAlert({
-    title: t('从剧本库删除“{name}”？', { name: entry.name }), message: t('别人就搜不到它了。已经用它开了的局不受影响。'),
+    title: t('从剧本库删除“{name}”？', { name: entry.name }), message: t('删除后将无法再被检索，已有对局不受影响。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('删除失败'), e)) } },
@@ -503,7 +503,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
     try {
       await sendFeedback(entry.id, { kind, text: text.trim(), contact: contact.trim() })
       onClose()
-      showAlert({ title: t('收到了，谢谢'), message: t('网站管理员看过后会处理。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('反馈已提交'), message: t('管理员将会尽快核实处理。'), buttons: [{ label: t('好') }] })
     } catch (e) {
       fail(t('发送失败'), e)
       setBusy(false)
@@ -523,9 +523,9 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
             placeholder={kind === 'credit' ? t('应该写谁？') : kind === 'content' ? t('哪个角色，应该是什么？') : ''} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={rounded(16, 800)}>{kind === 'remove' ? t('联系方式（方便确认你是作者）') : t('联系方式（可以不写）')}</div>
+          <div style={rounded(16, 800)}>{kind === 'remove' ? t('联系方式（方便确认你是作者）') : t('联系方式（选填）')}</div>
           <PlainTextArea singleLine value={contact} onChange={setContact} maxLength={MAX_FEEDBACK_CONTACT} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} style={box} placeholder={t('微信、QQ 或邮箱')} />
-          <div style={{ ...rounded(14), color: dim(65) }}>{t('只有网站管理员看得到，处理完就删除。')}</div>
+          <div style={{ ...rounded(14), color: dim(65) }}>{t('仅网站管理员可见，处理完成后删除。')}</div>
         </div>
         <STBigButton title={busy ? t('正在发送…') : t('发送反馈')} systemImage="paperplane.fill" filled onClick={() => { void submit() }} style={{ opacity: busy || !text.trim() ? 0.4 : 1 }} />
       </div>
@@ -580,7 +580,7 @@ function UploadForm({ draft, onCancel, onDone }: {
         {field(t('剧本名'), name, setName, MAX_NAME)}
         {field(t('作者'), author, setAuthor, MAX_AUTHOR)}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={rounded(16, 800)}>{t('特点（可以不选）')}</div>
+          <div style={rounded(16, 800)}>{t('特点（选填）')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {TAGS.filter(([v]) => UPLOAD_TAGS.includes(v)).map(([v, label]) => (
               <STChoice key={v} selected={tags.includes(v)} onClick={() => setTags((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]))}><span style={rounded(15, 700)}>{label}</span></STChoice>
@@ -589,7 +589,7 @@ function UploadForm({ draft, onCancel, onDone }: {
           <div style={{ ...rounded(15), color: dim(70), lineHeight: 1.5 }}>{t('按用到的角色，会放在“{set}”里。', { set: SETS[scriptSet(summary.roles)] })}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={rounded(16, 800)}>{t('剧本 logo（可以没有）')}</div>
+          <div style={rounded(16, 800)}>{t('剧本 Logo（选填）')}</div>
           {logo ? (
             <div style={{ background: '#f6f1e2', border: '1px solid var(--line)', borderRadius: 14, padding: 12 }}>
               <img src={logo} alt="" referrerPolicy="no-referrer" onError={() => setLogo('')} style={{ display: 'block', width: '100%', height: 90, objectFit: 'contain' }} />
@@ -602,7 +602,7 @@ function UploadForm({ draft, onCancel, onDone }: {
           <input ref={logoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickLogo(f) }} />
         </div>
         <div style={{ ...rounded(15), color: dim(70), lineHeight: 1.5 }}>
-          {t('上传后所有说书人都能搜到、使用。别人的剧本请写对作者，作者不愿意公开的不要传。')}
+          {t('上传后对所有说书人公开。转载剧本请准确署名；未经作者许可请勿上传。')}
         </div>
         <STBigButton title={busy ? t('正在上传…') : t('上传到剧本库')} systemImage="square.and.arrow.up" filled onClick={() => { void submit() }} style={{ opacity: busy || !name.trim() ? 0.4 : 1 }} />
       </div>

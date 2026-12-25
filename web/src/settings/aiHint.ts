@@ -36,6 +36,6 @@ export function aiSettingsHint(): string {
   const model = readString(`ai.model.${p.id}`) || p.model
   const baseURL = readString(`ai.baseURL.${p.id}`) || p.baseURL
   const key = readString(`ai.apiKey.${p.id}`) || readString(`ai.key.${p.id}`) || readString(`storytellerplus.ai.${p.id}`)
-  if (!key || !model || !baseURL) return t('还没有设置')
+  if (!key || !model || !baseURL) return t('未配置')
   return `${p.name} · ${model}`
 }

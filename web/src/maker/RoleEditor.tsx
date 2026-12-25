@@ -75,7 +75,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
           {role.otherAt !== null ? <NightNote value={role.otherNightReminder} onChange={(otherNightReminder) => set({ otherNightReminder })} /> : null}
         </SetRow>
       </SetGroup>
-      <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', padding: '0 4px', marginTop: -10 }}>{t('排在第几个，到“夜晚顺序”里拖动。')}</div>
+      <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', padding: '0 4px', marginTop: -10 }}>{t('可在“夜晚顺序”中拖动调整顺位。')}</div>
 
       <SetGroup title={t('提醒标记')} footer={t('用顿号隔开，比如“中毒、死亡”。全局标记是不放在座位上的那种。')}>
         <SetRow title={t('标记')}><ListField value={role.reminders} onChange={(reminders) => set({ reminders })} /></SetRow>
@@ -84,7 +84,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
 
       <SetGroup title={t('其他')}>
         <SetRow title={t('影响配版')} hint={t('能力里有方括号的打开，配版时会提醒说书人')} right={<SetSwitch on={role.setup} onChange={(setup) => set({ setup })} />} />
-        <SetRow title={t('编号（id）')} hint={ids.includes(role.id.trim()) ? t('和别的角色重复了，换一个') : t('剧本 JSON 里的编号，同一个剧本里不能重复')}>
+        <SetRow title={t('编号（id）')} hint={ids.includes(role.id.trim()) ? t('与已有角色 ID 重复，请更换') : t('剧本 JSON 里的编号，同一个剧本里不能重复')}>
           <Field label="" value={role.id} onChange={(id) => set({ id })} max={60} />
         </SetRow>
       </SetGroup>

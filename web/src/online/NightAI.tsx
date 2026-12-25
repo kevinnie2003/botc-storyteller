@@ -23,7 +23,7 @@ export function useNightText(seat: number): NightView | undefined {
 
 /** 真信息还是假信息、因为什么 */
 const reason = ({ fake, why }: NightView) => (fake ? (why ? t('假信息：{why}', { why }) : t('假信息')) : why ? t('真信息：{why}', { why }) : t('真信息'))
-const waiting = (v: NightView) => (v.state === 'wait' ? t('等他选完后显示') : v.state === 'busy' ? t('情况有变，正在更新…') : t('情况有变，轮到他时更新'))
+const waiting = (v: NightView) => (v.state === 'wait' ? t('对方选择后显示') : v.state === 'busy' ? t('局势变化，正在更新…') : t('局势变化，轮到时更新'))
 
 export function NightLine({ info, onOpen }: { info: OrderInfo; onOpen?: () => void }) {
   const view = useNightAI((s) => s.rows[nightRowKey(info)])
@@ -40,7 +40,7 @@ export function NightLine({ info, onOpen }: { info: OrderInfo; onOpen?: () => vo
 
 /** 输入框上面的一行 */
 export function NightNote({ view, style }: { view: NightView; style?: React.CSSProperties }) {
-  return <span style={{ ...rounded(13, 800), lineHeight: 1.3, color: soft(65), ...style }}>{view.state === 'ready' ? `${t('AI 已写好')} · ${reason(view)}` : waiting(view)}</span>
+  return <span style={{ ...rounded(13, 800), lineHeight: 1.3, color: soft(65), ...style }}>{view.state === 'ready' ? `${t('AI 已生成')} · ${reason(view)}` : waiting(view)}</span>
 }
 
 /** 夜晚顺序顶上：第一次问开不开（会花他的额度），正在写，写失败了能重试 */
@@ -51,18 +51,18 @@ export function NightAIBar() {
   const chip = (text: string, onClick: () => void, filled = false) => (
     <button onClick={onClick} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, flexShrink: 0, background: filled ? 'var(--ink)' : 'var(--panel2)', color: filled ? 'var(--paper)' : 'var(--ink)' }}>{text}</button>
   )
-  if (bar === 'busy') return <div role="status" style={box}><span style={{ ...rounded(14, 700), color: soft(65) }}>{t('AI 正在写今晚的信息…')}</span></div>
+  if (bar === 'busy') return <div role="status" style={box}><span style={{ ...rounded(14, 700), color: soft(65) }}>{t('正在生成今晚信息…')}</span></div>
   if (bar === 'error') return (
     <div role="status" style={box}>
-      <span style={{ ...rounded(14, 700), lineHeight: 1.35, flex: 1, minWidth: 0, wordBreak: 'break-word', color: 'var(--warningRed)' }}>{t('今晚的信息生成失败：{error}', { error })}</span>
+      <span style={{ ...rounded(14, 700), lineHeight: 1.35, flex: 1, minWidth: 0, wordBreak: 'break-word', color: 'var(--warningRed)' }}>{t('今晚信息生成失败：{error}', { error })}</span>
       {chip(t('重试'), () => { void writeNow() })}
     </div>
   )
   return (
     <div style={{ ...box, flexWrap: 'wrap', background: 'var(--panel2)', borderRadius: 14, padding: '10px 12px' }}>
-      <span style={{ ...rounded(14, 700), lineHeight: 1.35, flex: '1 1 180px' }}>{t('每晚让 AI 自动写好要发的信息？会使用你的 AI 额度，发送仍由你确认。')}</span>
+      <span style={{ ...rounded(14, 700), lineHeight: 1.35, flex: '1 1 180px' }}>{t('开启后每晚将自动生成待发信息（消耗 AI 额度），仍需说书人确认后发送。')}</span>
       <span style={{ display: 'flex', gap: 8 }}>
-        <button onClick={() => settings().set('nightAI', 'off')} style={{ ...rounded(14, 800), padding: '6px 8px', color: soft(65) }}>{t('不开启')}</button>
+        <button onClick={() => settings().set('nightAI', 'off')} style={{ ...rounded(14, 800), padding: '6px 8px', color: soft(65) }}>{t('暂不开启')}</button>
         {chip(t('开启'), () => settings().set('nightAI', 'on'), true)}
       </span>
     </div>

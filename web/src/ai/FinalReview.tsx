@@ -24,7 +24,7 @@ const saveButton: React.CSSProperties = {
  * maker：没有 AI 复盘时放在下面（结算页上玩家用自己的 AI 代替说书人生成，ai/PlayerRecap）
  */
 /** talk：录音转的文字（玩家结算页用房间里发来的，战绩里点开的用存下的 final.talk），有才多一个“录音”分页 */
-export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后会显示在这里'), maker, talk }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode; talk?: TalkLine[] }) {
+export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后将在此展示'), maker, talk }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode; talk?: TalkLine[] }) {
   // 挂着“是酒鬼”的座位显示酒鬼，不显示手上那张牌（结束游戏时算好的 roles）
   const game = useMemo(() => withTrueRoles(final.game as GameSaveData, final.roles), [final])
   const recap = useMemo(() => normalizeRecap(final.recap ?? null), [final])
@@ -76,7 +76,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
     <>
       <STChoiceRow<'timeline' | 'recap' | 'talk'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')], ...(lines.length ? [['talk', lines.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : [])]} value={tab} onChange={setTab} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : tab === 'talk' ? <TranscriptView lines={lines} note={t('录下来的公聊和私聊，自动转成文字，大约半分钟一段，可能有错字。')} /> : posterURL ? (
+        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : tab === 'talk' ? <TranscriptView lines={lines} note={t('将录制的公聊与私聊每 30 秒自动转写为文字，可能存在识别误差。')} /> : posterURL ? (
           <>
             {final.recapBy ? (
               <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>
@@ -85,7 +85,7 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
             ) : null}
             <img src={posterURL} alt={t('复盘长图')} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 12, border: '1px solid var(--line)', flexShrink: 0 }} />
             <button style={saveButton} onClick={() => { void savePoster() }}>{t('保存图片')}</button>
-            {blocked ? <div style={{ ...rounded(14, 700), opacity: 0.7, textAlign: 'center' }}>{t('系统分享没有反应，可以长按图片存到相册')}</div> : null}
+            {blocked ? <div style={{ ...rounded(14, 700), opacity: 0.7, textAlign: 'center' }}>{t('无法调用系统分享，请长按图片保存至相册。')}</div> : null}
           </>
         ) : (
           <>

@@ -48,7 +48,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
     ]
     progress(t('格式有误，正在重写…'))
   }
-  throw new AIError('badFormat', t('AI 两次都没按格式回复'))
+  throw new AIError('badFormat', t('AI 连续两次未按格式回复'))
 }
 
 export const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -151,7 +151,7 @@ export function AIActions({ name, job, has = false, children }: { name: string; 
     <>
       {job?.busy ? <AIBusy since={job.startedAt} text={job.progress} onStop={() => cancelAIJob(name)} />
         : ready || has ? <AIButtons>{children}</AIButtons>
-          : <AIButtons><AIButton filled text={t('先填 AI Key')} onClick={() => setSettings(true)} /></AIButtons>}
+          : <AIButtons><AIButton filled text={t('请先配置 AI Key')} onClick={() => setSettings(true)} /></AIButtons>}
       <AISettingsView open={settings} onClose={() => setSettings(false)} />
     </>
   )
@@ -210,7 +210,7 @@ export function AIWish({ value, onChange, placeholder, chips = [], folded, maxLi
   if (folded && !open) {
     return (
       <button onClick={() => setOpen(true)} style={{ ...rounded(15), display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ai-secondary)', textAlign: 'left', minHeight: 32, width: '100%' }}>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value.trim() ? t('要求：{wish}', { wish: value.trim() }) : t('没写要求')}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value.trim() ? t('要求：{wish}', { wish: value.trim() }) : t('无特殊要求')}</span>
         <SFIcon name="pencil" size={14} />
       </button>
     )
@@ -294,7 +294,7 @@ export function AIProgressLine({ since, text }: { since: number; text: string })
 }
 
 /** 正在生成：占着按钮的位置，进度、能先去做别的、停止 */
-export function AIBusy({ since, text, onStop, note = t('可以先关闭，完成后会提醒你。') }: { since: number; text: string; onStop: () => void; note?: string }) {
+export function AIBusy({ since, text, onStop, note = t('可先关闭此窗口，完成后将发送通知。') }: { since: number; text: string; onStop: () => void; note?: string }) {
   const seconds = useSeconds(since)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52 }}>

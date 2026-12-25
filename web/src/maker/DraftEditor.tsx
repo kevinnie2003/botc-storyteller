@@ -50,10 +50,10 @@ export function DraftEditor({ draft, zIndex, onBack, onPlay, onPublish }: {
     const problems = draftProblems(draft)
     if (!problems.length) { then(); return }
     const text: Record<string, string> = {
-      name: t('还没写剧本名'), demon: t('还没有恶魔'), few: t('角色太少（镇民、外来者、爪牙、恶魔加起来不到 5 个）'),
-      blank: t('有角色没写名字或能力'), dup: t('有两个角色同名'),
+      name: t('未填写剧本名称'), demon: t('尚未添加恶魔角色'), few: t('角色数量不足（镇民、外来者、爪牙与恶魔合计需至少 5 个）'),
+      blank: t('存在未填写名称或能力的角色'), dup: t('存在重名角色'),
     }
-    showAlert({ title: t('剧本还没做完'), message: problems.map((p) => `· ${text[p]}`).join('\n'), buttons: [{ label: t('回去改'), role: 'cancel' }, { label: t('仍要继续'), action: then }] })
+    showAlert({ title: t('剧本尚未完成'), message: problems.map((p) => `· ${text[p]}`).join('\n'), buttons: [{ label: t('返回修改'), role: 'cancel' }, { label: t('仍要继续'), action: then }] })
   }
   const download = () => {
     const blob = new Blob([JSON.stringify(draftToScript(draft), null, 2)], { type: 'application/json' })
@@ -155,7 +155,7 @@ function RolesTab({ draft, set, onEdit, onPick }: { draft: Draft; set: (f: Parti
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <SmallButton onClick={() => { void pickLogo() }}><SFIcon name="photo" size={14} />{draft.logo ? t('换一张') : t('上传')}</SmallButton>
             <AIDrawButton draftId={draft.id} target="logo" prompt={logoPrompt(draft)} logo done={(logo) => updateDraft(draft.id, (d) => ({ ...d, logo }))} />
-            {draft.logo ? <SmallButton onClick={() => set({ logo: '' })}>{t('不用')}</SmallButton> : null}
+            {draft.logo ? <SmallButton onClick={() => set({ logo: '' })}>{t('移除')}</SmallButton> : null}
           </div>
         </SetRow>
       </SetGroup>

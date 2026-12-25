@@ -35,7 +35,7 @@ export function PrivacyLink() {
 
 /** 我们存什么（账号页、主网站“我的”底下） */
 export function StoredNote() {
-  return <>{t('只保存你的 Google 账号、邮箱、用户名、存档和战绩，不会保存你的 AI Key。')}{isEnglish ? ' ' : ''}<PrivacyLink /></>
+  return <>{t('仅保存账号标识、邮箱、用户名、存档与战绩，不保存 AI Key。')}{isEnglish ? ' ' : ''}<PrivacyLink /></>
 }
 
 /** 说书人页进好友的房间：新开一个玩家页（说书人页留着，正在带的局不受影响）。主屏幕 app 里没有标签页，就在这里打开 */
@@ -85,7 +85,7 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {top}
         {!accountAvailable() ? (
-          <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('服务器还没准备好，暂时不能用账号')}</div>
+          <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('账号服务暂不可用')}</div>
         ) : user ? (
           <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} inviteCode={inviteCode} />
         ) : (
@@ -95,7 +95,7 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
         )}
         {settings}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
-          {t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}
+          {t('登录后自动同步说书存档与 AI 复盘，并记录玩家战绩。不登录亦可正常使用。')}
           <StoredNote />
         </div>
         {/* 说书人的语言在设置里，玩家页没有设置，放在账号页靠下 */}
@@ -136,7 +136,7 @@ async function leaveEverywhere() {
       buttons: [
         { label: t('取消'), role: 'cancel' },
         { label: t('仅退出当前设备'), action: () => { void logout() } },
-        { label: t('再试一次'), action: () => { void leaveEverywhere() } },
+        { label: t('重试'), action: () => { void leaveEverywhere() } },
       ],
     })
   }
@@ -180,7 +180,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
         {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
         <button style={pill} onClick={() => showAlert({
           title: t('退出登录？'),
-          message: storyteller ? t('这台设备上的存档还在，之后不再同步。') : t('之后入座不再记战绩。'),
+          message: storyteller ? t('本机存档将保留，但停止同步。') : t('退出后入座将不再记录战绩。'),
           buttons: [
             { label: t('取消'), role: 'cancel' },
             { label: t('退出登录'), role: 'destructive', action: () => { void logout() } },
@@ -193,7 +193,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
       {binding === 'email' && emailOn ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 400 }}>
-          <div style={{ ...rounded(13.5, 600), color: dim(60), lineHeight: 1.5 }}>{user.email ? t('换成新的邮箱后，旧的就不能用来登录了。') : t('绑定后也能用邮箱验证码登录这个账号。邮箱只有你自己看得到。')}</div>
+          <div style={{ ...rounded(13.5, 600), color: dim(60), lineHeight: 1.5 }}>{user.email ? t('更换后，原邮箱将无法再用于登录。') : t('绑定后可使用邮箱验证码登录。邮箱仅本人可见。')}</div>
           <EmailForm bind onDone={() => setBinding(null)} />
         </div>
       ) : null}
@@ -212,7 +212,7 @@ export function DeleteAccount() {
   if (!user) return null
   const ask = () => showAlert({
     title: t('删除账号和全部数据？'),
-    message: `${t('云端的存档、复盘、战绩和上传到剧本库的剧本会全部删除，无法恢复。本机的存档保留。')}
+    message: `${t('云端存档、复盘、战绩及已上传剧本将被永久删除且无法恢复；本机存档不受影响。')}
 ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
     input: { placeholder: user.username, value: '' },
     buttons: [
@@ -220,7 +220,7 @@ ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
       {
         label: t('永久删除'), role: 'destructive', action: () => {
           if (alertInputValue().trim() !== user.username) {
-            showAlert({ title: t('用户名不对'), message: t('账号未删除。'), buttons: [{ label: t('好') }] })
+            showAlert({ title: t('用户名不匹配'), message: t('未执行删除操作。'), buttons: [{ label: t('好') }] })
             return
           }
           void deleteAccount().catch((e: Error) => showAlert({ title: t('删除失败'), message: e.message, buttons: [{ label: t('好') }] }))
@@ -238,7 +238,7 @@ ${t('输入你的用户名“{name}”确认：', { name: user.username })}`,
 function SyncRow() {
   const { syncing, lastSync, error, skipped, held } = useSync()
   const time = lastSync ? new Date(lastSync).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''
-  const hint = syncing ? t('正在同步…') : error ? t('同步失败：{error}', { error: t(error) }) : skipped ? skipped : lastSync ? t('{time} 已同步', { time }) : t('还没同步')
+  const hint = syncing ? t('正在同步…') : error ? t('同步失败：{error}', { error: t(error) }) : skipped ? skipped : lastSync ? t('{time} 已同步', { time }) : t('未同步')
   return (
     <>
       <STRow title={t('存档同步')} hint={hint}>
@@ -275,7 +275,7 @@ function ChangeUsername({ current, onDone }: { current: string; onDone: () => vo
     <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void submit() }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* 不用 <input>：不让浏览器当成登录框弹出钥匙串，也不挡中文输入法的候选词 */}
       <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} enterKeyHint="done" onEnter={() => { if (ready && !busy) void submit() }} placeholder={t('新用户名')} style={field} />
-      <div style={{ ...rounded(13), color: dim(60) }}>{t('2 到 20 个字，别人看到的是这个名字。')}</div>
+      <div style={{ ...rounded(13), color: dim(60) }}>{t('2 至 20 个字符，将对其他用户显示。')}</div>
       {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
       <div style={{ display: 'flex' }}>
         <STChoice selected disabled={busy || !ready} onClick={() => { void submit() }}><span style={rounded(16, 800)}>{busy ? t('请稍等…') : t('保存用户名')}</span></STChoice>

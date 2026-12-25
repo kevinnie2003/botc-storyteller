@@ -37,9 +37,9 @@ export function ShareStatsButton({ s, list, style }: { s: PlayStats; list: Achie
       const { renderStatsPoster } = await import('./StatsPoster')
       const blob = await renderStatsPoster(user, s, list)
       if (blob) setImage(blob)
-      else showAlert({ title: t('图片生成失败'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+      else showAlert({ title: t('图片生成失败'), message: t('请重试。'), buttons: [{ label: t('好') }] })
     } catch {
-      showAlert({ title: t('图片生成失败'), message: t('请再试一次。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('图片生成失败'), message: t('请重试。'), buttons: [{ label: t('好') }] })
     }
     setBusy(false)
   }
@@ -71,7 +71,7 @@ export function ImagePreview({ image, name, title, shareTitle, onClose }: { imag
     if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [f] })) {
       const r = await shareFiles([f])
       if (r === 'shared') setMessage(t('已保存到相册'))
-      else if (r === 'blocked') setMessage(t('系统分享没有反应，可以长按图片存到相册'))
+      else if (r === 'blocked') setMessage(t('无法调用系统分享，请长按图片保存至相册。'))
       return
     }
     download(image, name)
@@ -80,13 +80,13 @@ export function ImagePreview({ image, name, title, shareTitle, onClose }: { imag
   const share = async () => {
     const f = file()
     if (navigator.canShare?.({ files: [f] })) {
-      if (await shareFiles([f], shareTitle) === 'blocked') setMessage(t('系统分享没有反应，可以长按图片存到相册'))
+      if (await shareFiles([f], shareTitle) === 'blocked') setMessage(t('无法调用系统分享，请长按图片保存至相册。'))
       return
     }
     // 不能分享文件的浏览器：复制到剪贴板，再不行就下载
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
-      setMessage(t('已复制图片，可以粘贴发送'))
+      setMessage(t('已复制图片，可直接粘贴分享'))
     } catch {
       download(image, name)
       setMessage(t('已保存图片'))

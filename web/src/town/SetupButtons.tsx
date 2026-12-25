@@ -51,7 +51,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
   // 刷新网页回来，上次选到一半的牌还在
   useEffect(loadSetupDraft, [id])
   // 选到一半回小镇：写着还在，免得以为没了
-  const hint = !players ? t('先定好玩家人数') : busy ? t('AI 正在配版…') : count && draftIsMine() ? t('已选 {n} / {total} 张，点开接着配', { n: count, total: cardsNeeded(players) }) : t('自己选角色，或者让 AI 选')
+  const hint = !players ? t('请先设定玩家人数') : busy ? t('正在生成配版…') : count && draftIsMine() ? t('已选 {n} / {total} 张，点开接着配', { n: count, total: cardsNeeded(players) }) : t('自己选角色，或者让 AI 选')
   const small: React.CSSProperties = {
     ...rounded(15, 800), color: 'var(--ink)', minHeight: 40, padding: '0 16px', borderRadius: 20, background: 'var(--panel2)', border: 'none',
   }

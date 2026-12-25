@@ -56,7 +56,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
     setListStatus(null)
     if (fields.model !== undefined) AISettings.setModel(fields.model, provider)
     if (fields.baseURL !== undefined) AISettings.setBaseURL(fields.baseURL.trim() === provider.defaultBaseURL ? '' : fields.baseURL, provider)
-    if (fields.apiKey !== undefined && !AISettings.setAPIKey(fields.apiKey, provider)) setStatus({ text: t('Key 没有存进这个浏览器'), ok: false })
+    if (fields.apiKey !== undefined && !AISettings.setAPIKey(fields.apiKey, provider)) setStatus({ text: t('Key 未能保存至当前浏览器'), ok: false })
   }
   const choose = (id: string) => {
     AISettings.providerID = id
@@ -88,7 +88,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
   })
   const test = () => ask(setStatus, async () => {
     await aiSend({ system: '', messages: [chatMessage('user', t('请只回复“连接成功”这四个字。'))], maxTokens: 2000, config: config() })
-    return t('连接成功，可以用了。')
+    return t('连接成功。')
   })
   const pickModel = (v: string) => {
     if (v === FETCH) void fetchModels()
@@ -103,13 +103,13 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
       <div style={{ padding: compact ? '12px 16px 12px' : '24px 28px 16px', flexShrink: 0 }}><STPageHeader title={t('AI 设置')} onClose={onClose} /></div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '0 16px' : '0 28px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 30 }}>
-          <SetGroup title={t('AI 模型')} footer={t('用于配版、说书、夜晚信息和复盘。Key 只存在这个浏览器里，请求直接发给你选的提供商。')}>
+          <SetGroup title={t('AI 模型')} footer={t('用于配版、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。')}>
             <SetRow title={t('提供商')} right={<Select label={t('提供商')} value={providerID} options={aiProviders.map((p) => [p.id, p.name])} onChange={choose} />}>
               {provider.note ? <Note>{provider.note}</Note> : null}
             </SetRow>
             <SetRow title="API Key" right={
               <input
-                style={field} type="password" aria-label="API Key" placeholder={t('粘贴你自己的 Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+                style={field} type="password" aria-label="API Key" placeholder={t('输入 API Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
                 value={apiKey} onChange={(e) => change({ apiKey: e.target.value })}
               />
             }>
@@ -180,7 +180,7 @@ function NightGroup() {
   return (
     <SetGroup>
       <SetRow
-        title={t('自动写夜晚信息')} hint={t('开着联机房间时，每晚自动写好要发的信息，确认后由你发送。每晚会用几次你的 AI 额度。')}
+        title={t('自动写夜晚信息')} hint={t('开启联机房间时，每晚自动生成待发信息，确认后由说书人发送（将消耗少量 AI 额度）。')}
         right={<SetSwitch on={on} onChange={(v) => settings().set('nightAI', v ? 'on' : 'off')} label={t('自动写夜晚信息')} />}
       />
     </SetGroup>
@@ -202,7 +202,7 @@ function VoiceGroup({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
     setStatus(null)
     try {
       await aiListModels({ provider: openAI, baseURL: AISettings.baseURL(openAI), apiKey: shownKey.trim(), model: '' })
-      setStatus({ text: t('Key 可以用。'), ok: true })
+      setStatus({ text: t('Key 验证通过。'), ok: true })
     } catch (e) {
       setStatus({ text: aiErrorText(e), ok: false })
     }
@@ -210,7 +210,7 @@ function VoiceGroup({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
   }
   return (
     <SetGroup title={t('录音转文字')} footer={engine === 'relay'
-      ? t('不用填 Key，网站免费帮你转。全站所有人每天一共 200 分钟，用完了第二天再录。不开房间时要先登录才能录。')
+      ? t('无需填写 Key，全站共享每日 200 分钟免费转写额度（用尽后次日重置）。未开房间时需登录后使用。')
       : t('使用你自己的 OpenAI Key 转写公聊与私聊，识别更准且不占全站每日 200 分钟额度（OpenAI 约 0.45 美分/分钟，约合 3 分钱）。联机房间开启期间，关闭页面仍会在后台继续转写。')}>
       <SetRow title={t('转写服务')}>
         <SetSegments<VoiceEngine>
@@ -220,15 +220,15 @@ function VoiceGroup({ mainIsOpenAI }: { mainIsOpenAI: boolean }) {
       </SetRow>
       {engine === 'relay' ? null : mainIsOpenAI ? (
         // 主模型就是 OpenAI 时同一个 Key，在上面填、上面测
-        <SetRow title="OpenAI Key" hint={shownKey ? t('用上面填的 OpenAI Key。') : t('在上面填 OpenAI 的 Key。')} />
+        <SetRow title="OpenAI Key" hint={shownKey ? t('使用上方配置的 OpenAI Key。') : t('请在上方填写 OpenAI Key。')} />
       ) : <>
         <SetRow title="OpenAI Key" right={
           <input
-            style={field} type="password" aria-label={t('OpenAI 的 Key')} placeholder={t('粘贴 OpenAI 的 Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+            style={field} type="password" aria-label={t('OpenAI Key')} placeholder={t('输入 OpenAI Key')} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
             value={key} onChange={(e) => { setKey(e.target.value); setStatus(null); AISettings.setAPIKey(e.target.value, openAI) }}
           />
         }>
-          {shownKey.trim() ? null : <div style={{ ...rounded(12.5, 700), color: 'var(--ai-red)', lineHeight: 1.35 }}>{t('还没填 OpenAI 的 Key，现在用的是免费（每天限量）。')}</div>}
+          {shownKey.trim() ? null : <div style={{ ...rounded(12.5, 700), color: 'var(--ai-red)', lineHeight: 1.35 }}>{t('未填写 OpenAI Key，当前使用免费转写（每日限量）。')}</div>}
           {!shownKey.trim() || status?.ok === false ? <KeyLink url={openAI.keyURL} /> : null}
         </SetRow>
         <TestRow status={status} busy={busy} disabled={!shownKey.trim()} onTest={() => { void check() }} />

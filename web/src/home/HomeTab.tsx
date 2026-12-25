@@ -63,7 +63,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
     return () => { window.removeEventListener('pageshow', again); document.removeEventListener('visibilitychange', again) }
   }, [])
   const gameName = game ? game.name || t('无名剧本') : ''
-  const gameSub = game ? [t('没带完的局'), phaseText(game.phase), game.seats ? t('{n} 人', { n: game.seats }) : ''].filter(Boolean).join(' · ') : ''
+  const gameSub = game ? [t('未完成的对局'), phaseText(game.phase), game.seats ? t('{n} 人', { n: game.seats }) : ''].filter(Boolean).join(' · ') : ''
 
   const title = (
     <h1 style={{ fontFamily: TITLE, fontWeight: 900, margin: 0, whiteSpace: 'nowrap', textShadow: '0 2px 18px rgba(5,8,20,.5)', ...(narrow
@@ -73,7 +73,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
     </h1>
   )
   const roomRow = room && !room.old ? (
-    <NightRow title={t('房间 {code}', { code: room.code })} sub={room.ended ? t('这局结束了') : t('你还在房间里')} button={room.ended ? t('看结算') : t('回到房间')} onClick={() => { location.href = ONLINE }} />
+    <NightRow title={t('房间 {code}', { code: room.code })} sub={room.ended ? t('对局已结束') : t('当前仍在房间中')} button={room.ended ? t('看结算') : t('回到房间')} onClick={() => { location.href = ONLINE }} />
   ) : null
   const friendRows = friends.length ? (
     <div>
@@ -86,11 +86,11 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
       ))}
     </div>
   ) : null
-  const noRelay = relayURL() ? null : <div style={{ ...rounded(14, 700), color: '#ffb4a8' }}>{t('联机功能暂时不能用')}</div>
+  const noRelay = relayURL() ? null : <div style={{ ...rounded(14, 700), color: '#ffb4a8' }}>{t('联机功能暂不可用')}</div>
 
   const storyteller = (
     <NightCard
-      narrow={narrow} title={t('我是说书人')} sub={t('选一份剧本，配好角色就开局')}
+      narrow={narrow} title={t('我是说书人')} sub={t('选择剧本并完成配版后开局')}
       right={<NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
     >
       {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}
@@ -98,7 +98,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
     </NightCard>
   )
   const player = (
-    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('房间号问说书人要')} right={<NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
+    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('向说书人获取房间号')} right={<NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
       {roomRow}
       {noRelay}
       <CodeBoxes button={t('进房间')} onJoin={joinOnline} />
@@ -158,7 +158,7 @@ function Scripts({ narrow, onLibrary }: { narrow: boolean; onLibrary: (openId?: 
           <SFIcon name="magnifyingglass" size={17} />{t('搜剧本名、作者、角色')}
         </button>
       )}
-      {failed && !shelf ? <LoadState compact error={t('剧本库加载失败，请检查网络')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} />
+      {failed && !shelf ? <LoadState compact error={t('剧本库加载失败，请检查网络连接。')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} />
         : shelf && !covers.length ? null : (
         <div className="scroll-hidden" style={{ display: 'flex', gap: narrow ? 12 : 16, overflowX: 'auto', margin: '0 -20px', padding: '0 20px' }}>
           {covers.length ? covers.map(({ entry, label: l }) => (

@@ -62,7 +62,7 @@ export function joinFriendRoom(code: string) {
   if (s.code && (s.seat >= 0 || s.watching)) {
     showAlert({
       title: t('进房间 {code}？', { code }),
-      message: t('会离开现在的房间。'),
+      message: t('将离开当前房间。'),
       buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('进房间'), action: () => moveToRoom(code) }],
     })
     return
@@ -105,7 +105,7 @@ export function PlayerApp() {
         if (how === 'gone') { joinRoom(fromURL); return }
         showAlert({
           title: t('进房间 {code}？', { code: fromURL }),
-          message: wasWatching ? t('会离开现在的房间。') : t('你还坐在房间 {code} 里，进新房间会离开那个座位。', { code: saved }),
+          message: wasWatching ? t('将离开当前房间。') : t('你仍在房间 {code} 入座，加入新房间将离开原座位。', { code: saved }),
           buttons: [{ label: t('留在 {code}', { code: saved }), role: 'cancel' }, { label: t('进房间'), action: () => moveToRoom(fromURL) }],
         })
       })
@@ -189,7 +189,7 @@ function SeatScreen() {
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>
           {room.shareSeats ? <div style={{ ...rounded(14, 600), opacity: 0.6, marginTop: -8 }}>{t('虚线框的座位已经坐了一个人，点它可以和他一起坐。')}</div> : null}
           {room.seats.length === 0 ? (
-            <div style={{ ...rounded(15, 600), opacity: 0.7 }}>{t('说书人还没定人数，请稍等')}</div>
+            <div style={{ ...rounded(15, 600), opacity: 0.7 }}>{t('说书人尚未设定人数，请稍候。')}</div>
           ) : (
             <div data-tour="seat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 10 }}>
               {room.seats.map((s, i) => {
@@ -234,7 +234,7 @@ function SeatScreen() {
                 },
               }],
             })}>{t('旁观')}</button>
-            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座、不能投票，能和说书人聊天。说书人允许后能看魔典')}</div>
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座、不参与投票，可与说书人沟通；经允许后可查看魔典。')}</div>
           </div>
         </div>
       )}
@@ -427,7 +427,7 @@ function Waiting({ night, setup }: { night: boolean; setup: boolean }) {
       <div style={rounded(24, 900)}>{night ? t('请看着手机') : setup ? t('已入座') : t('白天')}</div>
       <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>
         {night ? t('等待说书人发信息')
-          : setup ? t('游戏开始后，这里会显示你的角色和信息。请保持页面开着')
+          : setup ? t('对局开始后将在此显示角色与信息，请保持页面开启。')
           : t('天亮了，可以放下手机')}
       </div>
     </div>

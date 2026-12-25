@@ -15,13 +15,13 @@ export function takeFriendLink() {
   const wechat = inWeChat() && !useAccount.getState().token
   if (code && wechat) {
     try { sessionStorage.setItem(PENDING_KEY, code) } catch { /* 存不了就只能换浏览器 */ }
-    showAlert({ title: t('登录后加好友'), message: t('微信里不能用 Google 账号登录。点右上角的“…”，选“在浏览器中打开”，登录后就能加好友。也可以在这一页用邮箱登录。'), buttons: [{ label: t('好') }] })
+    showAlert({ title: t('登录后加好友'), message: t('微信内置浏览器不支持 Google 登录。请点击右上角“…”选择“在浏览器打开”，或直接使用邮箱验证码登录。'), buttons: [{ label: t('好') }] })
   } else if (code) {
     try { sessionStorage.setItem(PENDING_KEY, code) } catch { /* 存不了就只问这一次 */ }
     url.searchParams.delete('friend')
     history.replaceState(history.state, '', url.href)
     if (!useAccount.getState().token) {
-      showAlert({ title: t('登录后加好友'), message: t('在这一页登录就行。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('登录后加好友'), message: t('请在此页面登录。'), buttons: [{ label: t('好') }] })
     }
   }
   void askPending(code)
@@ -53,7 +53,7 @@ async function askPending(fromURL: string | null) {
   const friend = code
   showAlert({
     title: t('加 {name} 为好友？', { name }),
-    message: t('成为好友后能看到对方在哪个房间、直接进去，也能看对方的战绩。'),
+    message: t('成为好友后可查看对方所在房间并加入，也可查看彼此战绩。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {
@@ -61,7 +61,7 @@ async function askPending(fromURL: string | null) {
           addFriend(friend)
             .then(() => {
               window.dispatchEvent(new Event('friends-changed'))
-              showAlert({ title: t('已加 {name} 为好友', { name }), message: t('在“我的”里的“好友”能看到。'), buttons: [{ label: t('好') }] })
+              showAlert({ title: t('已加 {name} 为好友', { name }), message: t('可在“我的”>“好友”中查看。'), buttons: [{ label: t('好') }] })
             })
             .catch((e: Error) => showAlert({ title: t('添加好友失败'), message: e.message, buttons: [{ label: t('好') }] }))
         },

@@ -97,7 +97,7 @@ describe('邮箱登录', () => {
     // 同时发很多个也只算 5 次
     const tries = await Promise.all(Array.from({ length: 8 }, () => login(s.body.id, wrong)))
     expect(tries.every((r) => r.status === 400)).toBe(true)
-    expect((await login(s.body.id, codeIn())).body.error).toBe('验证码失效了，请重新发送')
+    expect((await login(s.body.id, codeIn())).body.error).toBe('验证码已失效，请重新发送')
     const b = address()
     const t = await send(b)
     expect((await login('nope', codeIn())).status).toBe(400)
@@ -111,7 +111,7 @@ describe('邮箱登录', () => {
     expect((await send(email)).status).toBe(429)
     for (let i = 0; i < 4; i++) { await later(email, 61_000); expect((await send(email)).status).toBe(200) }
     await later(email, 61_000)
-    expect((await send(email)).body.error).toBe('这个邮箱发得太频繁了，请过一小时再试')
+    expect((await send(email)).body.error).toBe('该邮箱请求过于频繁，请 1 小时后重试')
     expect(mails.length).toBe(5)
     for (const bad of ['', 'abc', 'a@b', 'a b@c.com', 'a@c.com,d@e.com', 'a@c.com\nBcc: x@y.com']) expect((await send(bad)).status).toBe(400)
   })
@@ -150,9 +150,9 @@ describe('邮箱登录', () => {
     const g = await register()
     await later(email, 61_000)
     const s = await send(email, g.token)
-    expect((await call<{ error: string }>('/me/email/verify', { body: { id: s.body.id, code: codeIn() }, token: g.token })).body.error).toBe('这个邮箱已经有另一个账号了')
+    expect((await call<{ error: string }>('/me/email/verify', { body: { id: s.body.id, code: codeIn() }, token: g.token })).body.error).toBe('该邮箱已绑定其他账号')
     const taken = await call<{ error: string }>('/me/google', { body: { credential: await googleToken({ sub: g.sub }) }, token: mine.token })
-    expect(taken.body.error).toBe('这个 Google 账号已经有另一个账号了')
+    expect(taken.body.error).toBe('该 Google 账号已绑定其他账号')
     const sub = `g-${crypto.randomUUID()}`
     expect((await call('/me/google', { body: { credential: await googleToken({ sub }) }, token: mine.token })).body).toMatchObject({ google: true, email })
     expect((await googleLogin({ sub, name: 'x' })).body.user.id).toBe(mine.user.id)
@@ -261,8 +261,8 @@ describe('Google 登录', () => {
   it('改用户名：可以和别人重名；太短、有不能用的字符不行', async () => {
     const a = await register()
     const b = await register()
-    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: 'x' } })).body.error).toContain('2 到 20')
-    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: '有 空格' } })).body.error).toContain('只能用')
+    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: 'x' } })).body.error).toContain('2 至 20')
+    expect((await call<{ error: string }>('/me/username', { token: a.token, body: { username: '有 空格' } })).body.error).toContain('仅支持')
     const r = await call<{ username: string }>('/me/username', { token: a.token, body: { username: b.username } })
     expect(r.status).toBe(200)
     expect((await call<{ username: string }>('/me', { token: a.token })).body.username).toBe(b.username)
@@ -1412,7 +1412,7 @@ describe('好友', () => {
     await until(async () => !(await friends(alice.token)).find((f) => f.id === bob.user.id)?.room)
 
     // 邀请好友进房间：在同一个房间里的不用邀请；离开了的能邀请，同一个人一分钟内只能一次；不是好友的不行
-    expect((await call<{ error: string }>(`/me/friends/${host.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('他已经在这个房间里了')
+    expect((await call<{ error: string }>(`/me/friends/${host.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('对方已在当前房间中')
     // 存推送订阅：只收几家浏览器的推送服务
     expect((await call('/me/push', { token: bob.token, body: { sub: { endpoint: 'https://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } } })).status).toBe(400)
     expect((await call('/me/push', { token: bob.token, body: { sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'a', auth: 'b' } } } })).status).toBe(200)
@@ -1420,9 +1420,9 @@ describe('好友', () => {
     expect(inv.status).toBe(200)
     expect((await call<{ error: string }>(`/me/friends/${bob.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('刚邀请过，请稍后再邀请')
     const passer = await register(uniq('路人'))
-    expect((await call<{ error: string }>(`/me/friends/${passer.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('你们还不是好友')
+    expect((await call<{ error: string }>(`/me/friends/${passer.user.id}/invite`, { method: 'POST', token: alice.token })).body.error).toBe('双方还不是好友')
     // 不在房间里的人邀请不了
-    expect((await call<{ error: string }>(`/me/friends/${alice.user.id}/invite`, { method: 'POST', token: bob.token })).body.error).toBe('你现在不在房间里')
+    expect((await call<{ error: string }>(`/me/friends/${alice.user.id}/invite`, { method: 'POST', token: bob.token })).body.error).toBe('当前不在房间中')
 
     // 删好友：两边都没了；再结束一次也不自动加回来
     expect((await call(`/me/friends/${bob.user.id}/remove`, { method: 'POST', token: alice.token })).status).toBe(200)

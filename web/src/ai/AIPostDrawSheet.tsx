@@ -72,7 +72,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
   const generate = () => {
     const ctx = makeAIContext()
     void runAIJob('postDraw', jobKey, { title: t('AI 补完配版'), open: () => useGame.setState({ showAIPostDraw: true }) }, async (io) => {
-      const object = await aiRequestJSON(withHouseRules(postDrawSystem), postDrawUser(ctx, wish), t('正在写出结果…'), io)
+      const object = await aiRequestJSON(withHouseRules(postDrawSystem), postDrawUser(ctx, wish), t('正在生成结果…'), io)
       const result: AIPostDrawPlan = { tags: [], bluffs: [], bluffsReason: '', notes: '' }
       const items = Array.isArray(object.tags) ? object.tags.filter(isObject) : []
       for (const item of items) {
@@ -117,24 +117,24 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
           <AIButton filled text={t('应用到魔典')} onClick={apply} disabled={!tags.length && !bluffs.length} style={{ flexGrow: 2 }} />
         </> : (
           <AIButton filled disabled={!players.length || missing > 0} onClick={generate}
-            text={missing ? t('还有 {n} 人没有角色，先抽完卡', { n: missing }) : t('帮我定好')} />
+            text={missing ? t('尚有 {n} 人未分配角色，请先完成抽牌', { n: missing }) : t('自动生成')} />
         )}
       </AIActions>
     }>
       {plan ? null : <>
-        <div style={{ ...rounded(16), lineHeight: 1.55 }}>{t('首夜之前要说书人定的事：谁是酒鬼、提线木偶、疯子，占卜师的干扰项，首夜信息指向谁，三个恶魔伪装。')}</div>
+        <div style={{ ...rounded(16), lineHeight: 1.55 }}>{t('需在首夜前确定：酒鬼、提线木偶、疯子、占卜师干扰项、首夜信息对象及三个恶魔伪装。')}</div>
         {setupNotes !== '' ? (
           <div style={aiCard}>
-            <div style={{ ...rounded(16, 900), marginBottom: 5 }}>{t('配版时留下的待办')}</div>
+            <div style={{ ...rounded(16, 900), marginBottom: 5 }}>{t('配版待办事项')}</div>
             <ul style={{ ...rounded(15), lineHeight: 1.5, margin: 0, paddingLeft: 20 }}>{setupNotes.split('\n').filter((x) => x.trim()).map((line, i) => <li key={i}>{line}</li>)}</ul>
           </div>
         ) : null}
       </>}
-      <AIWish value={wish} onChange={setWish} placeholder={t('有什么要求？比如酒鬼不要给占卜师。不写也行')} folded={!!plan} maxLines={3} />
+      <AIWish value={wish} onChange={setWish} placeholder={t('补充要求，例如“酒鬼不给占卜师”（选填）')} folded={!!plan} maxLines={3} />
       <AIErrorText text={job?.error} />
       {plan ? <>
         <div style={{ ...aiCard, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {plan.tags.length === 0 ? <div style={rounded(16)}>{t('开局不用加标记。')}</div> : null}
+          {plan.tags.length === 0 ? <div style={rounded(16)}>{t('开局无需添加标记。')}</div> : null}
           {plan.tags.map((tag, i) => {
             const c = players[tag.playerIndex], source = characters.find((x) => x.name === tag.from)
             const seat = t('{n}号', { n: tag.playerIndex + 1 })

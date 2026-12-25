@@ -74,13 +74,13 @@ export const aiProviders: AIProvider[] = [
     defaultBaseURL: 'https://openrouter.ai/api/v1',
     defaultModels: [],
     keyURL: 'https://openrouter.ai/keys',
-    note: t('可以用一个 Key 访问多家模型。'),
+    note: t('支持通过单一 Key 调用多家模型。'),
   },
   {
     id: 'custom', name: t('自定义 (OpenAI 兼容)'), style: 'openAI',
     defaultBaseURL: '',
     defaultModels: [],
-    note: t('兼容 OpenAI 格式的中转或自建服务，自己填接口地址和模型名。'),
+    note: t('兼容 OpenAI 格式的代理或自建服务，需自行填写接口地址与模型 ID。'),
   },
 ]
 

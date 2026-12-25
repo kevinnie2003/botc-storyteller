@@ -101,13 +101,13 @@ export class Library extends DurableObject<object> {
   /** 放进一份。userId 是上传的人，null 是管理接口导入的（不限数量、不限角色数） */
   async add(raw: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown; id?: unknown }, userId: string | null): Promise<Result<{ id: string; exists?: boolean }>> {
     const name = typeof raw.name === 'string' ? raw.name.trim() : '', author = typeof raw.author === 'string' ? raw.author.trim() : ''
-    if (!name) return { error: '请写上剧本名' }
+    if (!name) return { error: '请填写剧本名称' }
     const items = cleanScript(raw.items, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR))
     const full = expandOfficialRoles(items).items
     const { roles, counts, demonIcons } = scriptSummary(full)
-    if (roles.length < (userId ? 5 : 1)) return { error: '剧本里的角色太少，至少要有 5 个' }
+    if (roles.length < (userId ? 5 : 1)) return { error: '剧本至少需要 5 个角色' }
     const text = JSON.stringify(items)
-    if (text.length > MAX_SCRIPT) return { error: '这个剧本太大了' }
+    if (text.length > MAX_SCRIPT) return { error: '剧本文件过大' }
     const key = await hash(scriptKey(full))
     const data = await gzip(text)
     // 上面等过别的，从这里开始不再等：两个人同时传同一份也只留一份
@@ -127,7 +127,7 @@ export class Library extends DurableObject<object> {
     if (userId && !old) {
       const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM scripts ${where}`, ...args).one().n
       if (count('WHERE user_id = ? AND at > ?', userId, now - DAY) >= UPLOADS_PER_DAY) return { error: '今日上传次数已达上限，请明天再试' }
-      if (count('WHERE user_id = ?', userId) >= UPLOADS_PER_USER || count('') >= MAX_SCRIPTS) return { error: '剧本库放不下了' }
+      if (count('WHERE user_id = ?', userId) >= UPLOADS_PER_USER || count('') >= MAX_SCRIPTS) return { error: '剧本库容量已满' }
     }
     const id = old?.id ?? newId()
     const given = typeof raw.logo === 'string' ? raw.logo.trim() : ''
@@ -161,7 +161,7 @@ export class Library extends DurableObject<object> {
   /** 改剧本名、署名、特点（作者反馈署名不对时用） */
   async edit(id: string, to: { name?: unknown; author?: unknown; tags?: unknown }): Promise<Result<{ id: string }>> {
     const row = this.sql.exec<{ name: string; author: string; tag: string; data: ArrayBuffer }>('SELECT name, author, tag, data FROM scripts WHERE id = ?', id).toArray()[0]
-    if (!row) return { error: '剧本库里没有这个剧本了' }
+    if (!row) return { error: '剧本库中已无此剧本' }
     const name = (typeof to.name === 'string' && to.name.trim() || row.name).slice(0, MAX_NAME)
     const author = (typeof to.author === 'string' ? to.author.trim() : row.author).slice(0, MAX_AUTHOR)
     const tag = to.tags === undefined ? row.tag : cleanTags(to.tags).join(',')
@@ -173,11 +173,11 @@ export class Library extends DurableObject<object> {
 
   async addFeedback(id: string, raw: { kind?: unknown; text?: unknown; contact?: unknown } | null): Promise<Result<{ ok: true }>> {
     const row = this.sql.exec<{ name: string; author: string }>('SELECT name, author FROM scripts WHERE id = ?', id).toArray()[0]
-    if (!row) return { error: '剧本库里没有这个剧本了' }
+    if (!row) return { error: '剧本库中已无此剧本' }
     const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
     const kind = str(raw?.kind, 20), text = str(raw?.text, MAX_FEEDBACK_TEXT)
-    if (!(FEEDBACK_KINDS as readonly string[]).includes(kind)) return { error: '格式不对' }
-    if (!text) return { error: '请写一下是什么问题' }
+    if (!(FEEDBACK_KINDS as readonly string[]).includes(kind)) return { error: '格式不正确' }
+    if (!text) return { error: '请填写问题描述' }
     const now = Date.now()
     const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM feedback ${where}`, ...args).one().n
     if (count('') >= MAX_FEEDBACK || count('WHERE at > ?', now - DAY) >= FEEDBACK_PER_DAY) return { error: '今日反馈提交已达上限，请明天再试' }
@@ -220,13 +220,13 @@ const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Orig
 
 /** 不用登录的：目录、一份剧本、反馈、记开过几局 */
 export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
-  const notFound = new Response(JSON.stringify({ error: '剧本库里没有这个剧本了' }), { status: 404, headers })
+  const notFound = new Response(JSON.stringify({ error: '剧本库中已无此剧本' }), { status: 404, headers })
   const lib = libraryOf(env)
   if (request.method === 'POST' && parts.length === 3 && parts[2] === 'feedback') {
     const reply = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers })
     // 和开房间共用一个限流（各算各的次数）
     const ip = request.headers.get('CF-Connecting-IP') ?? ''
-    if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `feedback:${ip}` })).success) return reply({ error: '发得太频繁了，请过一分钟再试' }, 429)
+    if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `feedback:${ip}` })).success) return reply({ error: '提交过于频繁，请 1 分钟后重试' }, 429)
     const text = await request.text()
     let raw = null
     try { raw = text.length < 10_000 ? JSON.parse(text) : null } catch { /* 下面回格式不对 */ }

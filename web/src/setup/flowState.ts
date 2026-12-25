@@ -113,10 +113,10 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
     const players = game().playerCount
     if (cardsShort(count, players) !== 0) {
       showAlert({
-        title: t('牌数不对，还不能开抽'),
+        title: t('牌数不符，暂无法抽牌'),
         message: players > 15
-          ? t('抽卡堆现在有 {count} 张牌，要 15 张。第 16 人起是旅行者，不抽牌，抽完后在小镇上给他们选角色。', { count })
-          : t('抽卡堆现在有 {count} 张牌，玩家有 {players} 人。点牌选中或取消，让牌数和人数一样再开抽。', { count, players }),
+          ? t('当前已选 {count} 张牌（需 15 张）。第 16 位起为旅行者不参与抽牌，抽完后请在小镇分配角色。', { count })
+          : t('当前已选 {count} 张牌，玩家共 {players} 人。请调整至数量一致后再开始抽牌。', { count, players }),
         buttons: [{ label: t('好'), role: 'cancel' }],
       })
       return
@@ -128,7 +128,7 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
       if (leftovers()) {
         showAlert({
           title: t('清空上次的标记和恶魔伪装？'),
-          message: t('重新抽牌后角色已变动，建议清空之前的标记和恶魔伪装。'),
+          message: t('重新抽牌后角色已变动，建议清空原有标记与恶魔伪装。'),
           buttons: [
             { label: t('保留'), action: () => setFlow({ step }) },
             { label: t('清空'), action: () => { clearLeftovers(); setFlow({ step }) } },
@@ -145,7 +145,7 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
 export function askBlindPick() {
   showAlert({
     title: t('让玩家盲选哪一类？'),
-    message: t('玩家看不到牌面，选好回到这一页接着配。'),
+    message: t('玩家仅可见牌背，选择完成后返回当前页面继续配版。'),
     sheet: true,
     buttons: [
       ...teamNames.map((label, i) => ({ label, action: () => setSetupStep('blind', i) })),

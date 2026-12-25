@@ -121,7 +121,7 @@ export async function generateScript() {
 }
 
 async function readPicture(jpeg: string, io: AIJobIO, signal: AbortSignal) {
-  io.progress(t('正在读图…'))
+  io.progress(t('正在识别图片…'))
   const lib = librarian()
   let early: Promise<void> | null = null, total = 0
   const gotNames = async (names: string[]) => {
@@ -135,12 +135,12 @@ async function readPicture(jpeg: string, io: AIJobIO, signal: AbortSignal) {
     onProgress: (partial) => {
       if (!early) { const names = partialNames(partial); if (names) early = gotNames(names) }
       const n = partial.split('"ability"').length - 1
-      if (n) io.progress(total >= n ? t('已抄好 {n} / {total} 个角色…', { n, total }) : t('已写出 {n} 个角色…', { n }))
+      if (n) io.progress(total >= n ? t('已处理 {n} / {total} 个角色…', { n, total }) : t('已识别 {n} 个角色…', { n }))
     },
   })
   const read = parseRead(aiExtractJSON(answer))
   if (!read) throw new AIError('badFormat', t('未能识别角色，请换一张更清晰的图片，或更换模型。'))
-  io.progress(t('正在从剧本库补图标和提示…'))
+  io.progress(t('正在匹配图标与夜晚提示…'))
   await early
   const names = read.roles.map((r) => r.name)
   await gotNames(names)
@@ -163,7 +163,7 @@ async function readPicture(jpeg: string, io: AIJobIO, signal: AbortSignal) {
 async function fill(io: AIJobIO, signal: AbortSignal) {
   const { script, unfilled } = useImageImport.getState()
   const roles = script.filter((it) => unfilled.includes(str(it.id)))
-  io.progress(t('正在写 {n} 个新角色的夜晚提示…', { n: roles.length }))
+  io.progress(t('正在生成 {n} 个新角色的夜晚提示…', { n: roles.length }))
   const answer = await aiSendStreaming({
     system: scriptFillSystem, maxTokens: 12000, effort: 'low', signal, onProgress: () => {},
     messages: [chatMessage('user', scriptFillUser(roles.map((r) => ({ name: str(r.name), team: str(r.team), ability: str(r.ability), first: !!r.firstNight, other: !!r.otherNight }))))],
@@ -198,7 +198,7 @@ export function refineScript(instruction: string, done: () => void) {
       imageJPEG: jpeg, maxTokens: 16000, effort: 'low', signal, onProgress: () => {},
     })
     const patch = aiExtractJSON(answer)
-    if (!isObject(patch)) throw new AIError('badFormat', t('没有按格式回复'))
+    if (!isObject(patch)) throw new AIError('badFormat', t('回复格式不符合要求'))
     const items = useImageImport.getState().script.map((it) => ({ ...it }))
     const changed = applyPatch(patch, items)
     fillIcons(items)

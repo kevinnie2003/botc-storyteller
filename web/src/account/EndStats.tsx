@@ -101,7 +101,7 @@ export function AchievementStats({ lists, names }: { lists: (AchievementNote[] |
       {rows.length ? rows.map((r) => <TallyLine key={`${r.a.id}:${r.a.level}`} row={r} names={names} />) : (
         <div style={{ ...rounded(14, 700), color: dim(55) }}>{t('这局没有人达成新成就')}</div>
       )}
-      <div style={{ ...rounded(12, 700), color: dim(50) }}>{t('只统计登录了账号的玩家（{n}/{total} 人）', { n: reported, total: Math.max(taken, reported) })}</div>
+      <div style={{ ...rounded(12, 700), color: dim(50) }}>{t('仅统计已登录玩家（{n}/{total} 人）', { n: reported, total: Math.max(taken, reported) })}</div>
     </div>
   )
 }

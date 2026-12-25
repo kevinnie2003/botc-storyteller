@@ -16,9 +16,9 @@ export async function handleErrors(request: Request, env: Env): Promise<Response
   const text = await request.text()
   if (text.length > 8000) return ok
   let raw: Record<string, unknown>
-  try { raw = JSON.parse(text) as Record<string, unknown> } catch { return new Response('{"error":"格式不对"}', { status: 400, headers }) }
+  try { raw = JSON.parse(text) as Record<string, unknown> } catch { return new Response('{"error":"格式不正确"}', { status: 400, headers }) }
   const e = { page: str(raw.page, 60), msg: str(raw.msg, 300), stack: str(raw.stack, 1500), ua: str(raw.ua, 200), ver: str(raw.ver, 40) }
-  if (!e.msg) return new Response('{"error":"格式不对"}', { status: 400, headers })
+  if (!e.msg) return new Response('{"error":"格式不正确"}', { status: 400, headers })
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')) as DurableObjectStub<Accounts>
   await accounts.addClientError(e)
   return ok

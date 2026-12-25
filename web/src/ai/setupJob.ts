@@ -20,7 +20,7 @@ export function bagFrom(object: Record<string, unknown>, roles: Character[], fro
     if (c) bag.push(c)
     else unknown.push(name)
   }
-  if (!bag.length) throw new AIError('badFormat', t('AI 给的角色都不在这个剧本里'))
+  if (!bag.length) throw new AIError('badFormat', t('AI 返回的角色均不在当前剧本中'))
   return { ...from, bag, given: bag.map((c) => c.name), unknown, reasoning: str(object.reasoning), postDraw: strings(object.post_draw) }
 }
 
@@ -47,7 +47,7 @@ async function asking<T>(what: AIAsking, run: () => Promise<T>): Promise<T> {
 async function generate(ask: SetupAsk, from: From, what: AIAsking, effort?: string) {
   const roles = candidates(), key = setupKey()
   const got = await asking(what, () => runAIJob('setup', key, { title: t('AI 配版'), open: () => openSetup(true) }, async (io) =>
-    bagFrom(await aiRequestJSON(withHouseRules(setupSystem), setupUser(roles, game().playerCount, ask), t('正在写出配版…'), io, effort), roles, from)))
+    bagFrom(await aiRequestJSON(withHouseRules(setupSystem), setupUser(roles, game().playerCount, ask), t('正在生成配版…'), io, effort), roles, from)))
   // 按要求改时，他自己选的也可能照要求换掉了，不算没放进来
   if (got) receiveBag(key, ask.change ? { ...got, kept: got.kept.filter((n) => got.bag.some((c) => c.name === n)) } : got)
 }
@@ -76,6 +76,6 @@ export function changeBag() {
 export async function reviewBag() {
   const { last, picks } = state(), roles = candidates(), key = setupKey()
   const got = await asking({ kind: 'review', keep: picks.length, text: '' }, () => runAIJob('setup', key, { title: t('AI 点评'), open: () => openSetup(true) }, async (io) =>
-    reviewFrom(await aiRequestJSON(withHouseRules(setupReviewSystem), setupUser(roles, game().playerCount, { wish: last?.wish, bag: picks.map((c) => c.name) }), t('正在写点评…'), io, 'medium'), roles, picks)))
+    reviewFrom(await aiRequestJSON(withHouseRules(setupReviewSystem), setupUser(roles, game().playerCount, { wish: last?.wish, bag: picks.map((c) => c.name) }), t('正在生成点评…'), io, 'medium'), roles, picks)))
   if (got) receiveReview(key, got)
 }

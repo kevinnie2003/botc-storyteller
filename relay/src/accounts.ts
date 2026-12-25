@@ -81,8 +81,8 @@ function randomToken(): string {
  */
 export function checkUsername(name: string): string | null {
   const n = name.normalize('NFKC').trim()
-  if (n.length < 2 || n.length > 20) return '用户名要 2 到 20 个字'
-  if (!/^[\p{L}\p{N}_.-]+$/u.test(n)) return '用户名只能用中文、字母、数字和 _ . -'
+  if (n.length < 2 || n.length > 20) return '用户名需为 2 至 20 个字符'
+  if (!/^[\p{L}\p{N}_.-]+$/u.test(n)) return '用户名仅支持中文、字母、数字及 _ . -'
   return null
 }
 
@@ -285,8 +285,8 @@ export class Accounts extends DurableObject<object> {
     const now = Date.now()
     this.sql.exec('DELETE FROM email_codes WHERE at < ?', now - DAY_MS)
     const count = (where: string, ...args: SqlStorageValue[]) => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM email_codes WHERE ${where}`, ...args).one().n
-    if (count('email = ? AND at > ?', email, now - CODE_GAP)) return { error: '刚发过一封，请过一分钟再试' }
-    if (count('email = ? AND at > ?', email, now - 60 * 60 * 1000) >= CODE_PER_HOUR) return { error: '这个邮箱发得太频繁了，请过一小时再试' }
+    if (count('email = ? AND at > ?', email, now - CODE_GAP)) return { error: '发送过于频繁，请 1 分钟后重试' }
+    if (count('email = ? AND at > ?', email, now - 60 * 60 * 1000) >= CODE_PER_HOUR) return { error: '该邮箱请求过于频繁，请 1 小时后重试' }
     if ((ipHash && count('ip = ?', ipHash) >= CODE_PER_IP) || count('1 = 1') >= CODE_PER_DAY) return { error: '今日验证码发送次数已达上限，请明天再试，或使用 Google 账号登录' }
     this.sql.exec('INSERT INTO email_codes (id, email, user_id, hash, at, ip) VALUES (?, ?, ?, ?, ?, ?)', id, email, userId, hash, now, ipHash)
     return { id, code }
@@ -300,10 +300,10 @@ export class Accounts extends DurableObject<object> {
     // 先算好哈希再查表：查、记次数、作废中间不能停下来等，不然同时发很多个请求能多猜几次
     const hash = await sha256(`${id}:${code}`)
     const row = this.sql.exec<{ email: string; user_id: string; hash: string; tries: number; at: number }>('SELECT email, user_id, hash, tries, at FROM email_codes WHERE id = ?', id).toArray()[0]
-    if (!row || row.user_id !== userId || !row.hash || row.tries >= CODE_TRIES || Date.now() - row.at > CODE_TTL) return { error: '验证码失效了，请重新发送' }
+    if (!row || row.user_id !== userId || !row.hash || row.tries >= CODE_TRIES || Date.now() - row.at > CODE_TTL) return { error: '验证码已失效，请重新发送' }
     if (row.hash !== hash) {
       this.sql.exec('UPDATE email_codes SET tries = tries + 1 WHERE id = ?', id)
-      return { error: row.tries + 1 >= CODE_TRIES ? '验证码失效了，请重新发送' : '验证码不对' }
+      return { error: row.tries + 1 >= CODE_TRIES ? '验证码已失效，请重新发送' : '验证码错误' }
     }
     this.sql.exec("UPDATE email_codes SET hash = '' WHERE id = ?", id)
     return { email: row.email }
@@ -334,7 +334,7 @@ export class Accounts extends DurableObject<object> {
     const r = await this.useCode(id, code, userId)
     if ('error' in r) return r
     const other = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE email = ?', r.email).toArray()[0]
-    if (other && other.id !== userId) return { error: '这个邮箱已经有另一个账号了' }
+    if (other && other.id !== userId) return { error: '该邮箱已绑定其他账号' }
     this.sql.exec('UPDATE users SET email = ? WHERE id = ?', r.email, userId)
     return this.userById(userId)
   }
@@ -344,8 +344,8 @@ export class Accounts extends DurableObject<object> {
     const user = this.userById(userId)
     if ('error' in user) return user
     const other = this.sql.exec<{ id: string }>('SELECT id FROM users WHERE google_sub = ?', sub).toArray()[0]
-    if (other && other.id !== userId) return { error: '这个 Google 账号已经有另一个账号了' }
-    if (user.google) return other ? user : { error: '已经绑定了另一个 Google 账号' }
+    if (other && other.id !== userId) return { error: '该 Google 账号已绑定其他账号' }
+    if (user.google) return other ? user : { error: '当前账号已绑定其他 Google 账号' }
     this.sql.exec('UPDATE users SET google_sub = ? WHERE id = ?', sub, userId)
     return this.userById(userId)
   }
@@ -455,7 +455,7 @@ export class Accounts extends DurableObject<object> {
     const user = await this.verify(token)
     if (!user) return { error: '请重新登录' }
     if (prefs.avatar !== undefined) {
-      if (prefs.avatar !== null && !validAvatar(prefs.avatar)) return { error: '格式不对' }
+      if (prefs.avatar !== null && !validAvatar(prefs.avatar)) return { error: '格式不正确' }
       this.sql.exec('UPDATE users SET avatar = ? WHERE id = ?', prefs.avatar, user.id)
     }
     if (typeof prefs.hideStats === 'boolean') this.sql.exec('UPDATE users SET hide_stats = ? WHERE id = ?', prefs.hideStats ? 1 : null, user.id)
@@ -502,9 +502,9 @@ export class Accounts extends DurableObject<object> {
 
   /** 手动加好友（打开别人的好友链接、同意申请）：两边都加上，删过的也恢复 */
   async addFriend(userId: string, friendId: string): Promise<Result<FriendInfo>> {
-    if (userId === friendId) return { error: '不能加自己为好友' }
+    if (userId === friendId) return { error: '无法添加自己为好友' }
     const row = this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ?', friendId).toArray()[0]
-    if (!row) return { error: '找不到这个账号' }
+    if (!row) return { error: '未找到该账号' }
     const now = Date.now()
     for (const [a, b] of [[userId, friendId], [friendId, userId]]) {
       this.sql.exec('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, friend_id) DO UPDATE SET removed = 0', a, b, now)
@@ -523,7 +523,7 @@ export class Accounts extends DurableObject<object> {
   /** 同意（两边加上）或忽略好友申请 */
   async answerFriendRequest(userId: string, requestId: string, accept: boolean): Promise<Result<{ ok: true; friend?: FriendInfo }>> {
     const r = this.sql.exec<{ from_id: string }>('SELECT from_id FROM friend_requests WHERE id = ? AND to_id = ?', requestId, userId).toArray()[0]
-    if (!r) return { error: '这个申请已经不在了' }
+    if (!r) return { error: '该申请已失效' }
     if (!accept) { this.sql.exec('UPDATE friend_requests SET ignored = 1 WHERE id = ?', requestId); return { ok: true } }
     const friend = await this.addFriend(userId, r.from_id)
     return 'error' in friend ? friend : { ok: true, friend }
@@ -550,8 +550,8 @@ export class Accounts extends DurableObject<object> {
   /** 看好友的战绩之前：是不是好友、对方给不给看。返回对方的名字 */
   async friendAccess(userId: string, friendId: string): Promise<Result<{ name: string }>> {
     const r = this.sql.exec<{ name: string; private_stats: number | null }>('SELECT users.name AS name, users.private_stats AS private_stats FROM friends JOIN users ON users.id = friends.friend_id WHERE friends.user_id = ? AND friends.friend_id = ? AND friends.removed = 0', userId, friendId).toArray()[0]
-    if (!r) return { error: '你们还不是好友' }
-    if (r.private_stats) return { error: '对方没有公开战绩' }
+    if (!r) return { error: '双方还不是好友' }
+    if (r.private_stats) return { error: '对方未公开战绩' }
     return { name: r.name }
   }
 
@@ -615,11 +615,11 @@ export class Accounts extends DurableObject<object> {
   async invite(userId: string, friendId: string, now = Date.now()): Promise<Result<{ code: string; name: string; subs: PushSub[] }>> {
     const me = this.sql.exec<{ name: string; room: string | null; at: number | null }>('SELECT users.name AS name, presence.room AS room, presence.at AS at FROM users LEFT JOIN presence ON presence.user_id = users.id WHERE users.id = ?', userId).toArray()[0]
     if (!me) return { error: '请重新登录' }
-    if (!me.room || !me.at || now - me.at > PRESENCE_TTL) return { error: '你现在不在房间里' }
+    if (!me.room || !me.at || now - me.at > PRESENCE_TTL) return { error: '当前不在房间中' }
     const friend = this.sql.exec<{ removed: number }>('SELECT removed FROM friends WHERE user_id = ? AND friend_id = ?', userId, friendId).toArray()[0]
-    if (!friend || friend.removed) return { error: '你们还不是好友' }
+    if (!friend || friend.removed) return { error: '双方还不是好友' }
     const there = this.sql.exec<{ room: string; at: number }>('SELECT room, at FROM presence WHERE user_id = ?', friendId).toArray()[0]
-    if (there && there.room === me.room && now - there.at < PRESENCE_TTL) return { error: '他已经在这个房间里了' }
+    if (there && there.room === me.room && now - there.at < PRESENCE_TTL) return { error: '对方已在当前房间中' }
     const key = `${userId}>${friendId}`
     if (now - (this.invited.get(key) ?? 0) < INVITE_GAP) return { error: '刚邀请过，请稍后再邀请' }
     this.invited.set(key, now)
@@ -783,10 +783,10 @@ export class UserData extends DurableObject<object> {
     // 云端这局已经结束了，传上来的却没结束：多半是停在半路的旧页面醒来存了一次，不收（旧版网页不带 ended，规则只能在这里挡）
     if (!force && !savedWinner(data)) {
       const row = this.sql.exec<{ json: string | null }>('SELECT s.json AS json FROM games g JOIN game_summaries s ON s.id = g.id WHERE g.id = ? AND g.deleted_at IS NULL', id).toArray()[0]
-      if (row && summaryEnded(row.json).ended) return { error: '这一局在别的设备上已经结束了，这台设备上的是结束前的旧版本，没有同步' }
+      if (row && summaryEnded(row.json).ended) return { error: '该局已在其他设备结束，当前设备为旧版本，未同步' }
     }
     const blob = await gzip(data)
-    if (blob.byteLength > MAX_BLOB) return { error: '这一局的存档太大了，没有同步' }
+    if (blob.byteLength > MAX_BLOB) return { error: '该局存档过大，未同步' }
     this.keepVersion(id)
     this.sql.exec('INSERT OR REPLACE INTO games (id, saved_at, deleted_at, data) VALUES (?, ?, NULL, ?)', id, savedAt, blob)
     this.summarize(id, savedAt, data)
@@ -874,7 +874,7 @@ export class UserData extends DurableObject<object> {
 
   async putRecap(id: string, data: string): Promise<Result<{ ok: true; at: number }>> {
     const blob = await gzip(data)
-    if (blob.byteLength > MAX_BLOB) return { error: '复盘太大了，没有同步' }
+    if (blob.byteLength > MAX_BLOB) return { error: '复盘内容过大，未同步' }
     const at = Date.now()
     this.sql.exec('INSERT OR REPLACE INTO recaps (id, updated_at, data) VALUES (?, ?, ?)', id, at, blob)
     return { ok: true, at }

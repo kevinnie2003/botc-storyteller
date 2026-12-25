@@ -74,14 +74,14 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: compact ? 20 : 24, minWidth: 0 }
 
   const account = !accountAvailable() ? (
-    <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('服务器还没准备好，暂时不能用账号')}</div>
+    <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('账号服务暂不可用')}</div>
   ) : user ? (
     <><Profile storyteller /><YearReviewEntry /></>
   ) : (
     <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 18 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         <span style={rounded(21, 900)}>{t('登录')}</span>
-        <span style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('登录后，说书人的存档和 AI 复盘自动同步，当玩家时记战绩。不登录也能用。')}</span>
+        <span style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5 }}>{t('登录后自动同步说书存档与 AI 复盘，并记录玩家战绩。不登录亦可正常使用。')}</span>
       </div>
       <LoginOptions />
     </HomeCard>
@@ -89,7 +89,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const summary = user ? <StatsSummary onOpen={() => setStats(true)} onAchievements={setBadges} /> : null
   const friends = user ? <FriendsSection onOpen={setFriend} onJoin={joinOnline} /> : null
   const records = (
-    <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('带过的局：继续、复盘、导出')} onClick={() => setArchive(true)} />
+    <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('已带对局：继续、复盘、导出')} onClick={() => setArchive(true)} />
       <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('规则、怎么用三叉戟联机、怎么带局')} onClick={startAnyTutorial} />
       {owner ? <HomeRow icon="checkmark.shield" title={t('站长后台')} sub={t('全站对局、替说书人结算、补 AI 复盘、数据和反馈')} onClick={() => setBackstage(true)} /> : null}
       {canInstall ? <HomeRow icon="plus.app" title={t('添加到主屏幕')} sub={t('像 app 一样打开，能收提醒')} onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL))} /> : null}
@@ -147,7 +147,7 @@ function Settings() {
   useBackLayer(all, () => setAll(false))
   return (
     <SetGroup title={t('设置')}>
-      <SetRow title={t('深色模式')} hint={appearance === 'game' ? t('入夜自动变深色，天亮变回浅色') : undefined}>
+      <SetRow title={t('深色模式')} hint={appearance === 'game' ? t('入夜自动切换深色，天亮恢复浅色') : undefined}>
         <SetSegments<'light' | 'dark' | 'game'>
           full options={[['light', t('浅色')], ['dark', t('深色')], ['game', t('跟随昼夜')]]} value={appearance} onChange={(v) => set('appearance', v)}
         />
@@ -194,14 +194,14 @@ function useNotify() {
     if (state === 'ios-install') { window.dispatchEvent(new Event(OPEN_INSTALL)); return }
     if (state === 'granted') {
       void saveToAccount()
-      showAlert({ title: t('通知已开启'), message: t('说书人找你、有人私信、好友邀请你进房间时，手机会弹提醒。想关闭的话，在系统设置里关闭三叉戟的通知。'), buttons: [{ label: t('好') }] })
+      showAlert({ title: t('通知已开启'), message: t('说书人提醒、收到私信或好友邀请时将推送通知。如需关闭，请在系统设置中关闭三叉戟通知。'), buttons: [{ label: t('好') }] })
       return
     }
     showAlert({
-      title: state === 'denied' ? t('通知已关闭') : t('这个浏览器不支持通知'),
+      title: state === 'denied' ? t('通知已关闭') : t('当前浏览器不支持通知'),
       message: state === 'denied'
-        ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点地址栏左边的图标（或者浏览器的网站设置），把通知改成“允许”，再刷新页面。')
-        : t('换成 Chrome、Safari 这类浏览器打开，或者添加到主屏幕后从主屏幕打开。'),
+        ? isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点击地址栏左侧图标或浏览器网站设置，将通知设为“允许”后刷新页面。')
+        : t('请使用 Chrome 或 Safari 打开，或添加到主屏幕后使用。'),
       buttons: [{ label: t('好') }],
     })
   }
@@ -229,9 +229,9 @@ function NotifyCard() {
           <SFIcon name="bell" size={22} />
         </span>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span style={rounded(17, 900)}>{state === 'denied' ? t('通知已关闭') : t('通知还没开')}</span>
+          <span style={rounded(17, 900)}>{state === 'denied' ? t('通知已关闭') : t('通知未开启')}</span>
           <span style={{ ...rounded(13.5, 600), color: 'var(--muted)', lineHeight: 1.45 }}>
-            {state === 'ios-install' ? t('iPhone 要先把三叉戟添加到主屏幕，从主屏幕打开才能收到提醒。') : t('开了以后，说书人找你、有人私信、好友邀请你进房间时，手机会弹提醒。')}
+            {state === 'ios-install' ? t('iPhone 需先将三叉戟添加到主屏幕，并从主屏幕打开后方可接收通知。') : t('开启后，说书人提醒、收到私信或好友邀请时将推送通知。')}
           </span>
         </div>
       </div>

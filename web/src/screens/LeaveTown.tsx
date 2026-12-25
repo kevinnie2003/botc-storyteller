@@ -26,7 +26,7 @@ async function enter() {
   // 从网址里去掉，看完教程、刷新后不再打开
   history.replaceState(history.state, '', location.pathname)
   try { await openTutorial(mode === 'phone' ? 'phone' : 'hold') } catch {
-    await new Promise<void>((done) => showAlert({ title: t('打不开新手教程'), message: t('读取演示剧本失败，请检查网络后再试。'), buttons: [{ label: t('好'), action: done }] }))
+    await new Promise<void>((done) => showAlert({ title: t('无法打开新手教程'), message: t('读取演示剧本失败，请检查网络后重试。'), buttons: [{ label: t('好'), action: done }] }))
   }
 }
 

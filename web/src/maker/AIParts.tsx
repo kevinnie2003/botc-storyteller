@@ -41,7 +41,7 @@ export function AIFillButton({ draft, keys, label }: { draft: Draft; keys: strin
   const run = () => {
     if (!ready) { setSettings(true); return }
     void aiFillRoles(draft, keys).then((n) => {
-      if (n) showToast({ id: uuid(), title: t('AI 补全了 {n} 个角色', { n }), message: t('只填了空着的地方，看一下对不对') })
+      if (n) showToast({ id: uuid(), title: t('AI 补全了 {n} 个角色', { n }), message: t('仅补充空白字段，请核对内容。') })
     })
   }
   return (
@@ -63,13 +63,13 @@ export function AIDrawButton({ draftId, target, prompt, logo, done }: { draftId:
   const copy = () => {
     void copyText(prompt).then((ok) => showToast(ok
       ? { id: uuid(), title: t('提示词已复制'), message: t('到 ChatGPT、即梦这类画图工具里画好，再点“上传”') }
-      : { id: uuid(), title: t('复制失败，请再试一次') }))
+      : { id: uuid(), title: t('复制失败，请重试') }))
   }
   const ask = () => showAlert({
     title: logo ? t('AI 画 logo') : t('AI 画图标'),
     message: canDraw()
-      ? t('用 AI 设置里填的 OpenAI Key 画，一张大约花几毛钱。也可以复制提示词，到别的画图工具里画好再上传。')
-      : t('直接画要在 AI 设置里填 OpenAI 的 Key（别家的 Key 画不了图）。也可以复制提示词，到 ChatGPT、即梦这类画图工具里画好，再点“上传”。'),
+      ? t('使用 AI 设置中的 OpenAI Key 生成图片（按 OpenAI 计费）。也可复制提示词至其他绘图工具生成后上传。')
+      : t('直接生成需在 AI 设置中填写 OpenAI Key。也可复制提示词至其他绘图工具生成后上传。'),
     sheet: true,
     buttons: [
       ...(canDraw() ? [{ label: t('用 OpenAI 画'), action: () => { void aiDraw(draftId, target, prompt, logo).then((url) => { if (url) done(url) }) } }] : []),

@@ -38,7 +38,7 @@ function shareRole(role: CatalogRole) {
   const url = roleLink(role.name)
   if (navigator.share) { void navigator.share({ url }).catch(() => { /* 取消了 */ }); return }
   void navigator.clipboard?.writeText(url)
-    .then(() => showAlert({ title: t('角色链接已复制'), message: t('发给别人，打开就能看这个角色，不用登录。'), buttons: [{ label: t('好') }] }))
+    .then(() => showAlert({ title: t('角色链接已复制'), message: t('分享后无需登录即可查看该角色。'), buttons: [{ label: t('好') }] }))
     .catch(() => showAlert({ title: t('角色链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 

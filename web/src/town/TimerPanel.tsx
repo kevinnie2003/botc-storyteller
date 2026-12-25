@@ -30,8 +30,8 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
   const then = (fn: () => void) => () => { onClose(); fn() }
   const custom = () => showAlert({
     title: t('倒计时多久？'),
-    message: t('输入分钟数，可以带小数'),
-    input: { placeholder: t('分钟，比如 1.5'), value: '', inputMode: 'decimal' },
+    message: t('输入分钟数（支持小数）'),
+    input: { placeholder: t('分钟（如 1.5）'), value: '', inputMode: 'decimal' },
     buttons: [
       { label: t('取消'), role: 'cancel' },
       {

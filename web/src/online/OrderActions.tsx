@@ -309,7 +309,7 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
               <CheckRow style={divider} on={!!opts.oneEach} title={t('每种类型只能选一个')} hint={t('再点同类型的会替换前一个')} onClick={() => update({ oneEach: !opts.oneEach })} />
             ) : null}
             {many && count < ANY_COUNT ? (
-              <CheckRow style={divider} on={!!opts.fewer} title={t('可以少选')} hint={t('不勾就要选满才能确认')} onClick={() => update({ fewer: !opts.fewer })} />
+              <CheckRow style={divider} on={!!opts.fewer} title={t('可以少选')} hint={t('关闭时须选满指定数量')} onClick={() => update({ fewer: !opts.fewer })} />
             ) : null}
             {textOnly ? (
               <div style={{ ...rounded(14, 600), opacity: 0.7, lineHeight: 1.4, padding: '0 0 10px' }}>{t('都不选：他在手机上打字回答，比如失忆者猜能力、巫师许愿')}</div>
@@ -425,7 +425,7 @@ function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: str
 function confirmGrimoire(seat: number, info: OrderInfo) {
   showAlert({
     title: t('把魔典发给 {n}号 {name}？', { n: seat + 1, name: info.characterName }),
-    message: t('他会看到此刻魔典的全部内容，包括角色、死活、标记和恶魔伪装。要作假请先改魔典。天亮自动收回。'),
+    message: t('对方将看到当前魔典全部内容（含角色、生死、标记与伪装）。如需调整请先修改魔典。天亮后自动收回。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('发魔典'), action: () => { wakeIfTonight(info); sendGrimoire(seat) } },
@@ -494,8 +494,8 @@ function DraftSheet({ draft, info, onClose }: { draft: Draft; info: OrderInfo; o
                   background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4, outline: 'none', minHeight: '6.2em', flexShrink: 0,
                 }}
               />
-              {texts[i].includes(NO_BLUFFS) ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('选好恶魔伪装后才能发送')}</div> : null}
-              {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('有一行没填完，填好或整条清空后才能发送')}</div> : null}
+              {texts[i].includes(NO_BLUFFS) ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('请先选择恶魔伪装后再发送')}</div> : null}
+              {blank[i] ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{t('存在未填完的行，请补全或清空后再发送。')}</div> : null}
             </div>
           ))}
         </div>

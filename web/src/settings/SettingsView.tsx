@@ -106,16 +106,16 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
     set('cardFontScale', Math.min(max, Math.max(min, fontPercent + by * step)) / 100)
   }
   const resetTags = () => showAlert({
-    title: t('恢复成默认的常用词吗？'),
-    message: t('你加过的词会被删除。'),
+    title: t('恢复默认常用词？'),
+    message: t('自定义常用词将被移除。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('恢复'), role: 'destructive', action: () => set('notepadTags', defaultNotepadTags) },
     ],
   })
   const clearIcons = () => showAlert({
-    title: t('清除存下的角色图标吗？'),
-    message: t('清除后，离线时图标显示为问号，联网开局时重新下载。'),
+    title: t('清除已缓存的角色图标？'),
+    message: t('清除后离线状态下将显示占位图标，联网开局时重新下载。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('清除'), role: 'destructive', action: () => { void clearIconCache().then(refreshIconCache) } },
@@ -132,12 +132,12 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             <SetRow
               onClick={() => setShowAccount(true)} chevron
               title={account ? account.username : t('登录')}
-              hint={account ? t('账号和战绩，存档和 AI 复盘自动同步') : t('登录后存档自动同步，当玩家时记战绩。')}
+              hint={account ? t('账号和战绩，存档和 AI 复盘自动同步') : t('登录后自动同步存档，并记录玩家战绩。')}
             />
           </SetGroup>
 
           <SetGroup title={t('外观')}>
-            <SetRow title={t('深色模式')} hint={s.appearance === 'game' ? t('入夜自动变深色，天亮变回浅色') : undefined}>
+            <SetRow title={t('深色模式')} hint={s.appearance === 'game' ? t('入夜自动切换深色，天亮恢复浅色') : undefined}>
               <SetSegments<'light' | 'dark' | 'game'>
                 full options={[['light', t('浅色')], ['dark', t('深色')], ['game', t('跟随昼夜')]]}
                 value={s.appearance} onChange={(v) => set('appearance', v)}
@@ -152,7 +152,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             </SetRow>
             {/* 手机上卡片固定两列，不显示这一项 */}
             {s.seatLayout === 'cards' && !compact ? (
-              <SetRow title={t('每行几张')}>
+              <SetRow title={t('每行数量')}>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[2, 3, 4, 5].map((k) => {
                     const on = s.cardsPerRow === k
@@ -169,7 +169,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
                 </div>
               </SetRow>
             ) : null}
-            <SetRow title={t('卡片上的字')} hint={t('魔典座位上角色名、昵称、标记的大小')} right={
+            <SetRow title={t('卡片字号')} hint={t('调整座位上角色名、昵称与标记的显示大小')} right={
               <SetStepper
                 text={`${fontPercent}%`}
                 minusOff={fontPercent <= cardFontRange.min} plusOff={fontPercent >= cardFontRange.max}
@@ -183,7 +183,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           <SetGroup title={t('带局习惯')}>
             <SetRow title={t('处决先确认')} hint={t('点击“处决”时弹出二次确认，防止误触')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('处决先确认')} />} />
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
-            <SetRow title={t('新开一局预设几人')} right={
+            <SetRow title={t('默认玩家人数')} right={
               <SetStepper
                 text={n ? t('{n} 人', { n }) : t('和上一局一样')}
                 minusOff={n === 0} plusOff={n >= 15}
@@ -191,7 +191,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
                 onPlus={() => set('defaultPlayerCount', n === 0 ? 5 : Math.min(15, n + 1))}
               />
             } />
-            <SetRow title={t('记事本常用词')} hint={t('记事本和私信里点一下就写上')} right={<SetButton onClick={resetTags}>{t('恢复默认')}</SetButton>}>
+            <SetRow title={t('记事本常用词')} hint={t('点击即可插入记事本或私信')} right={<SetButton onClick={resetTags}>{t('恢复默认')}</SetButton>}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {s.notepadTags.map((tag) => (
                   <span key={tag} style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 2px 0 11px', borderRadius: 9, background: 'var(--panel2)' }}>
@@ -222,7 +222,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
           <SetGroup title="AI">
             <SetRow onClick={() => setShowAISettings(true)} chevron title={t('AI 设置')} hint={aiHint} />
-            <SetRow title={t('本店规矩')} hint={t('写给 AI 说书的本地规则')}>
+            <SetRow title={t('本店规矩')} hint={t('供 AI 说书参考的本地规则')}>
               <HouseRulesEditor value={s.houseRules} onChange={(v) => set('houseRules', v)} />
             </SetRow>
           </SetGroup>
@@ -236,7 +236,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
           <SetGroup title={t('存储')}>
             <SetRow
-              title={t('存下的角色图标')}
+              title={t('已缓存角色图标')}
               hint={iconCacheSize.count === 0 ? t('空') : t('{n} 个图标，{mb} MB', { n: iconCacheSize.count, mb: (iconCacheSize.bytes / 1_048_576).toFixed(1) })}
               right={<SetButton disabled={iconCacheSize.count === 0} onClick={clearIcons}>{t('清除')}</SetButton>}
             />

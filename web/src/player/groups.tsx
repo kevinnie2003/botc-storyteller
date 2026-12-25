@@ -81,15 +81,15 @@ export function GroupAskPage({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [flash, setFlash] = useState('')
-  const send = () => { if (askGroup(name.trim(), picked)) onClose(); else setFlash(t('网不好，连上后再发')) }
+  const send = () => { if (askGroup(name.trim(), picked)) onClose(); else setFlash(t('网络异常，恢复连接后重试。')) }
   return (
     <div style={{ ...page, zIndex: 41, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('拉群##申请')}</div>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选要拉进群的人。说书人同意后才建群，群里的人才看得到。')}</div>
-      <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（可以不写）')} style={field} />
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
+      <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（选填）')} style={field} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <SeatPick picked={picked} onChange={setPicked} />
       </div>
@@ -109,7 +109,7 @@ export function GroupAskStatus() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={{ ...rounded(14, 800), flex: 1, minWidth: 0, lineHeight: 1.4 }}>
-        {ask.declined ? t('说书人没有同意拉群：{names}', { names }) : t('已申请拉群：{names}。等说书人同意', { names })}
+        {ask.declined ? t('说书人已拒绝拉群申请：{names}', { names }) : t('已提交拉群申请（{names}），等待说书人批准。', { names })}
       </div>
       <button onClick={() => { clearGroupAsk() }} style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>
         {ask.declined ? t('知道了') : t('撤回')}
@@ -169,8 +169,8 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
         <GroupAskStatus />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', opacity: 0.6 }}>
           <SFIcon name="bubble.left.and.bubble.right" size={44} />
-          <div style={rounded(17, 800)}>{t('你不在任何群里')}</div>
-          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('说书人拉你进群后，群里的消息会在这里。也可以点“拉群”选人，说书人同意后就建好。')}</div>
+          <div style={rounded(17, 800)}>{t('暂未加入任何群聊')}</div>
+          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('加入群聊后消息将显示于此。也可点击“拉群”发起申请，经说书人批准后创建。')}</div>
         </div>
         {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
       </div>
@@ -212,7 +212,7 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
       </div>
       <OffTableNote />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {g.messages.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('还没有人说话')}</div> : null}
+        {g.messages.length + sending.length === 0 ? <div style={{ ...rounded(15, 600), opacity: 0.6 }}>{t('暂无消息')}</div> : null}
         {g.messages.map((m, i) => {
           const me = m.from === seat
           // 像微信：隔了 5 分钟以上中间写时间；同一个人连着说，名字只写一次；和我同座位的人发的也写名字

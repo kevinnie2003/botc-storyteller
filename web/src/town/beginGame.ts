@@ -47,8 +47,8 @@ function askRoles(next: () => void) {
   setGame({ showMenu: false })
   const all = players.every((_, i) => !room?.seats[i]?.taken || missing.includes(i))
   showAlert({
-    title: t('还没发角色到玩家手机'),
-    message: all ? t('玩家现在不知道自己是什么角色。') : t('{who} 还没收到角色。', { who: seatList(missing) }),
+    title: t('尚未发送角色至玩家手机'),
+    message: all ? t('玩家尚未收到各自角色信息。') : t('{who} 还没收到角色。', { who: seatList(missing) }),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('发角色并开始'), action: () => { if (sendRoles(missing.map((seat) => ({ seat, role: roleInfo(players[seat]), actual: players[seat].name })))) next() } },

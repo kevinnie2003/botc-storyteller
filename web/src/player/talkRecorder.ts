@@ -64,7 +64,7 @@ const mic = micChunks<{ phase: string; session: { with: number[] } }>({
   onLost: () => {
     if (!useTalk.getState().on) return
     stopTalk()
-    showAlert({ title: t('私聊录音停了'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
+    showAlert({ title: t('私聊录音已停止'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
   },
 })
 
@@ -74,7 +74,7 @@ export async function startTalk() {
   if (s.seat < 0 || !talkAllowed(s.room)) return
   session = { with: useTalk.getState().with }
   if (!(await mic.start())) {
-    showAlert({ title: t('不能录音'), message: t('没有麦克风权限。请在系统设置里允许这个网页使用麦克风，再点一次。') })
+    showAlert({ title: t('无法录音'), message: t('未获得麦克风权限，请在系统设置中授权后重试。') })
     return
   }
   useTalk.setState((r) => ({ on: true, closed: false, since: Date.now(), ...(r.room === s.code ? {} : { room: s.code, lost: 0 }) }))
@@ -102,14 +102,14 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
       if (!r.error) return
       offline = r.status === 0
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
-      if (r.status === 0 || r.error === '传得太快了' || r.error.startsWith('还有很多')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(usePlayer.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
+      if (r.status === 0 || r.error === '上传过于频繁' || r.error.startsWith('待转写队列已满')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(usePlayer.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
       // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
       // （已经停了的是手上最后那一段，不用再说）
       if (r.status === 400 || r.status === 403 || r.status === 429) {
         useTalk.setState((s) => ({ lost: s.lost + 1 }))
         if (!useTalk.getState().on) return
         stopTalk()
-        showAlert({ title: t('私聊录音停了'), message: t(r.error) })
+        showAlert({ title: t('私聊录音已停止'), message: t(r.error) })
         return
       }
       break

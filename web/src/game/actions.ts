@@ -68,7 +68,7 @@ export function requestExecute(index: number) {
   if (s.gameState === 0 || !s.playersIsAlive[index]) return
   if (!settings().confirmDeath) return toggleAlive(index)
   showAlert({
-    title: t('让 {n}号死亡吗？', { n: index + 1 }),
+    title: t('将 {n}号标记为死亡？', { n: index + 1 }),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('确定'), role: 'destructive', action: () => toggleAlive(index) },

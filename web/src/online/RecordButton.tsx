@@ -32,7 +32,7 @@ function StartForm() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
       <SetSegments full options={[[0, t('公聊和提名')], [1, t('私聊')]]} value={secret ? 1 : 0} onChange={(v) => useRecorder.setState({ secret: v === 1 })} />
       {secret ? <><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /></> : null}
-      <Note>{t('录音前请告知在场的人，并保持屏幕常亮。')}</Note>
+      <Note>{t('录音前请告知在场所有玩家，并保持屏幕常亮。')}</Note>
     </div>
   )
 }
@@ -52,7 +52,7 @@ function askSecret() {
   setRecordWith([])
   showAlert({
     title: t('录私聊'),
-    content: <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /><Note>{t('请先告知对方正在录音，结束后点“公聊”切回。')}</Note></div>,
+    content: <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /><Note>{t('请提前告知对方正在录音，结束后点击“公聊”切回。')}</Note></div>,
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始'), action: () => switchRecording(true) }],
   })
 }
@@ -88,7 +88,7 @@ function Help() {
 function useUrgent(): string {
   const { fellBack, left } = useRecorder()
   return [
-    usesGPT() && fellBack ? t('GPT 转写失败，已改用免费转写') : '',
+    usesGPT() && fellBack ? t('GPT 转写失败，已自动切换至免费转写') : '',
     !usesGPT() && left !== null && left < 30 ? t('免费转写今日仅剩 {n} 分钟', { n: left }) : '',
   ].filter(Boolean).join(t('，'))
 }

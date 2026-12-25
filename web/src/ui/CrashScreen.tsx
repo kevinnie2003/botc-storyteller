@@ -21,9 +21,9 @@ export class CrashScreen extends Component<{ children: ReactNode }, { crashed: b
     const button: React.CSSProperties = { font: '800 16px ui-rounded, system-ui, sans-serif', height: 48, minWidth: 160, padding: '0 24px', borderRadius: 14, border: 'none', justifyContent: 'center' }
     return (
       <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, textAlign: 'center', background: 'var(--mainbg)', color: 'var(--ink)', fontFamily: 'ui-rounded, system-ui, sans-serif' }}>
-        <div style={{ fontSize: 22, fontWeight: 900 }}>{this.state.download ? t('页面加载失败') : t('页面出错了')}</div>
-        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--muted)', maxWidth: 320, lineHeight: 1.5 }}>{this.state.note || (this.state.download ? t('网络异常。存档和房间不受影响，请重试。') : t('存档和房间不受影响，请刷新页面。'))}</div>
-        <button onClick={() => { if (this.state.download) void this.retry(); else location.reload() }} style={{ ...button, background: 'var(--accent)', color: 'var(--accentInk)' }}>{this.state.download ? t('再试一次') : t('刷新')}</button>
+        <div style={{ fontSize: 22, fontWeight: 900 }}>{this.state.download ? t('页面加载失败') : t('页面发生异常')}</div>
+        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--muted)', maxWidth: 320, lineHeight: 1.5 }}>{this.state.note || (this.state.download ? t('网络异常，存档与房间不受影响，请重试。') : t('存档与房间不受影响，请刷新页面。'))}</div>
+        <button onClick={() => { if (this.state.download) void this.retry(); else location.reload() }} style={{ ...button, background: 'var(--accent)', color: 'var(--accentInk)' }}>{this.state.download ? t('重试') : t('刷新')}</button>
         <a href={HOME} style={{ ...button, display: 'flex', alignItems: 'center', background: 'var(--panel2)', color: 'var(--ink)', textDecoration: 'none' }}>{t('回到首页')}</a>
       </div>
     )

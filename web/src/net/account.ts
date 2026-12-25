@@ -55,7 +55,7 @@ export class AccountError extends Error {
 
 export async function accountAPI<T>(path: string, init: { method?: string; body?: unknown; raw?: string } = {}): Promise<T> {
   const base = relayURL()
-  if (!base) throw new Error(t('服务器还没准备好，暂时不能用账号'))
+  if (!base) throw new Error(t('账号服务暂不可用'))
   const token = accountToken()
   let res: Response
   try {
@@ -73,14 +73,14 @@ export async function accountAPI<T>(path: string, init: { method?: string; body?
     if (now.token && now.token !== token) { useAccount.setState(now); return accountAPI<T>(path, init) }
     if (accountToken() !== token) return accountAPI<T>(path, init)
     clearSession()
-    throw new AccountError(t('登录过期了，请重新登录'), 401)
+    throw new AccountError(t('登录状态已过期，请重新登录。'), 401)
   }
   const text = await res.text()
   let data: unknown = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
     const error = (data as { error?: string } | null)?.error
-    throw new AccountError(error ? t(error) : t('出错了，请稍后再试（{status}）', { status: res.status }), res.status)
+    throw new AccountError(error ? t(error) : t('请求异常，请稍后重试（{status}）。', { status: res.status }), res.status)
   }
   return data as T
 }

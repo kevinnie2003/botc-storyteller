@@ -25,7 +25,7 @@ const isCapTooHigh = (e: unknown) => e instanceof AIError && e.kind === 'http' &
 /** 复盘写得长，想的和写的又一起算，给 32000；用户自己填的模型上限没这么高的，减一半再来 */
 async function writeRecap(system: string, ctx: AIGameContext, io: Pick<AIJobIO, 'progress' | 'signal'>): Promise<Record<string, unknown>> {
   for (let max = 32000; ; max /= 2) {
-    try { return await aiRequestJSON(system, recapUser(ctx), t('正在写复盘…'), io, 'high', max) } catch (e) {
+    try { return await aiRequestJSON(system, recapUser(ctx), t('正在生成复盘…'), io, 'high', max) } catch (e) {
       if (!isCapTooHigh(e) || max <= 8000 || io.signal?.aborted) throw e
     }
   }
@@ -48,7 +48,7 @@ async function summarizeTalk(ctx: AIGameContext, { progress, signal }: Pick<AIJo
     try {
       const out: string[] = []
       for (let i = 0; i < chunks.length; i++) {
-        progress(t('公聊太长，正在先总结（{n}/{total}）…', { n: i + 1, total: chunks.length }))
+        progress(t('公聊内容较长，正在分段摘要（{n}/{total}）…', { n: i + 1, total: chunks.length }))
         const reply = await aiSendStreaming({
           system: talkSummarySystem,
           messages: [chatMessage('user', talkSummaryUser(chunks[i], i + 1, chunks.length))],

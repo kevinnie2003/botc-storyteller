@@ -76,7 +76,7 @@ export class PlayerDemoSocket {
     switch (msg.type) {
       case 'claim': {
         const s = this.seats[msg.seat]
-        if (!s || s.taken) { this.onMessage({ type: 'error', code: 'seat-taken', message: '这个座位已经有人了' }); return } // i18n-ignore 中转的错误文字，显示时翻
+        if (!s || s.taken) { this.onMessage({ type: 'error', code: 'seat-taken', message: '该座位已被占用' }); return } // i18n-ignore 中转的错误文字，显示时翻
         this.me = msg.seat
         this.seats[msg.seat] = { taken: true, name: msg.name, online: true }
         this.onMessage({ type: 'seated', seat: msg.seat, name: msg.name, seatToken: 'demo' })

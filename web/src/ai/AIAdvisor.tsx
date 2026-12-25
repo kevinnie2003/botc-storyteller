@@ -76,13 +76,13 @@ function useQuestions(): { text: string; prompt?: () => string; effort?: string 
   const roles = useGame((s) => s.playableCharacters)
   const has = (name: string) => roles.some((c) => cardIs(c, name))
   return [
-    ...(night ? [{ text: t('今晚的信息怎么给比较好？') }] : []),
-    { text: t('现在局势偏向哪边？我该怎么平衡？') },
-    ...(talked ? [{ text: t('大家都说自己是谁？'), prompt: claimsPrompt }] : []),
-    ...(has('博学者') ? [{ text: t('一批博学者信息，我来挑'), prompt: savantBatchPrompt, effort: 'medium' }] : []), // i18n-ignore 认角色，下面三个也是
-    ...(opening && has('灵言师') ? [{ text: t('灵言师的暗语，我来挑'), prompt: mezephelesPrompt }] : []), // i18n-ignore
-    ...(opening && has('失忆者') ? [{ text: t('失忆者的能力，我来挑'), prompt: amnesiacPrompt }] : []), // i18n-ignore
-    ...(day && has('渔夫') ? [{ text: t('渔夫的建议，我来挑'), prompt: fishermanPrompt }] : []), // i18n-ignore
+    ...(night ? [{ text: t('给出今晚的信息建议') }] : []),
+    { text: t('分析当前局势并给出平衡建议') },
+    ...(talked ? [{ text: t('汇总各玩家声称的角色'), prompt: claimsPrompt }] : []),
+    ...(has('博学者') ? [{ text: t('生成博学者信息候选'), prompt: savantBatchPrompt, effort: 'medium' }] : []), // i18n-ignore 认角色，下面三个也是
+    ...(opening && has('灵言师') ? [{ text: t('生成灵言师暗语候选'), prompt: mezephelesPrompt }] : []), // i18n-ignore
+    ...(opening && has('失忆者') ? [{ text: t('生成失忆者能力候选'), prompt: amnesiacPrompt }] : []), // i18n-ignore
+    ...(day && has('渔夫') ? [{ text: t('生成渔夫建议候选'), prompt: fishermanPrompt }] : []), // i18n-ignore
   ]
 }
 
@@ -153,7 +153,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
             </div>
           ) : null}
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-            <AITextField value={input} onChange={setInput} placeholder={t('问点什么…')} maxLines={4} onSubmit={() => send(input)} />
+            <AITextField value={input} onChange={setInput} placeholder={t('输入问题…')} maxLines={4} onSubmit={() => send(input)} />
             {busy ? <AIButton text={t('停止')} onClick={() => cancelAIJob('advisor')} style={{ flex: 'none' }} />
               : <AIButton filled text={t('发送')} onClick={() => send(input)} disabled={!input.trim()} style={{ flex: 'none' }} />}
           </div>
@@ -163,7 +163,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
       {chat.length === 0 ? (
         // 还没问过：能直接点的问题排在底下，离手近
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 8 }}>
-          <div style={{ ...rounded(15), lineHeight: 1.5, color: 'var(--ai-secondary)', marginBottom: 4 }}>{t('AI 能看到当前魔典、标记、整局记录，还有录音和群聊的文字。')}</div>
+          <div style={{ ...rounded(15), lineHeight: 1.5, color: 'var(--ai-secondary)', marginBottom: 4 }}>{t('AI 将读取当前魔典、标记、完整记录及录音与群聊转写文本。')}</div>
           {questions.map((q) => (
             <button key={q.text} className="ai-btn" disabled={!ready} onClick={() => ask(q)} style={{
               ...rounded(16, 700), color: 'var(--ink)', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14, minHeight: 48, padding: '8px 14px', textAlign: 'left', lineHeight: 1.3,

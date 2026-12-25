@@ -100,7 +100,7 @@ export function SaveSheetButton({ draft }: { draft: Draft }) {
     setBusy(true)
     try {
       const url = await renderSheet(draft)
-      if (!url) throw new Error(t('图片生成失败，请重试'))
+      if (!url) throw new Error(t('图片生成失败，请重试。'))
       await saveImages([{ name: `${draft.name.trim() || t('未命名剧本')}.png`, dataUrl: url }])
     } catch (e) {
       showAlert({ title: t('存图失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
@@ -111,7 +111,7 @@ export function SaveSheetButton({ draft }: { draft: Draft }) {
       <button onClick={() => { void save() }} disabled={busy} style={{
         ...rounded(16, 800), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 14,
         background: 'var(--ink)', color: 'var(--paper)', opacity: busy ? 0.6 : 1,
-      }}><SFIcon name="square.and.arrow.down" size={18} />{busy ? t('正在画……') : t('存成图片')}</button>
+      }}><SFIcon name="square.and.arrow.down" size={18} />{busy ? t('正在生成…') : t('存成图片')}</button>
       <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', padding: '0 4px', lineHeight: 1.45 }}>
         {t('图标取不到的角色写名字的第一个字。')}
       </div>
