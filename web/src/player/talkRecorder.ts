@@ -8,7 +8,7 @@ import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
 import { toastLost } from '../online/toastLost'
 import { countTalk, gotTalk, type TalkCount } from '../online/talkCount'
 import { setTalking, uploadTalk, usePlayer } from '../net/player'
-import type { RoomInfo } from '../net/protocol'
+import { talkRetryLater, type RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { uuid } from '../game/uuid'
 import { t } from '../i18n'
@@ -102,7 +102,7 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
       if (!r.error) return
       offline = r.status === 0
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
-      if (r.status === 0 || r.error === '上传过于频繁' || r.error.startsWith('待转写队列已满')) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(usePlayer.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
+      if (r.status === 0 || talkRetryLater(r.code)) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(usePlayer.getState().talkStat, id)) return; continue }
       // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
       // （已经停了的是手上最后那一段，不用再说）
       if (r.status === 400 || r.status === 403 || r.status === 429) {

@@ -21,7 +21,7 @@ import { countTalk, gotTalk, newerStat, type TalkCount } from './talkCount'
 import { uuid } from '../game/uuid'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
 import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
-import type { TalkSetup, TalkStat } from '../net/protocol'
+import { talkRetryLater, type RoomError, type RoomErrorCode, type TalkSetup, type TalkStat } from '../net/protocol'
 
 export { canRecord }
 
@@ -272,7 +272,7 @@ async function toRoom(id: string, game: string, room: string, token: string, blo
   const audio = await blobToBase64(file)
   let offline = false
   for (let attempt = 0; attempt < 4; attempt++) {
-    let status = 0, error = ''
+    let status = 0, error = '', code: RoomErrorCode | undefined
     try {
       const res = await fetch(`${relayURL()}/rooms/${room}/talk`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
@@ -284,12 +284,12 @@ async function toRoom(id: string, game: string, room: string, token: string, blo
         useHost.setState((s) => ({ talkStat: newerStat(s.talkStat, stat) }))
         return
       }
-      status = res.status
-      error = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? ''
+      status = res.status;
+      ({ error = '', code } = (await res.json().catch(() => ({}))) as Partial<RoomError>)
     } catch { /* 断网 */ }
     offline = status === 0
     // 断网、传得太快、还有很多没转完：过一会再传
-    if (status === 0 || error === '上传过于频繁' || error.startsWith('待转写队列已满')) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(useHost.getState().talkStat, id)) return; continue } // i18n-ignore 中转的错误文字
+    if (status === 0 || talkRetryLater(code)) { await new Promise((r) => setTimeout(r, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(useHost.getState().talkStat, id)) return; continue }
     // 额度用完、不是说书人、结束了：停下来说一声（已经停了的是手上最后那一段，不用再说）
     add('failed', game)
     if (!useRecorder.getState().on) return

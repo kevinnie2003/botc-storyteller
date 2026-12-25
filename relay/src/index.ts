@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
   type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
-  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode
+  HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { Accounts, UserData, cleanNotes } from './accounts'
@@ -97,6 +97,10 @@ export const cors = {
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } })
+
+/** 房间接口报错：状态码按代号定，没有代号的是 400 */
+const ROOM_ERROR_STATUS: Record<RoomErrorCode, number> = { forbidden: 403, 'not-seated': 403, 'has-recap': 409, 'too-fast': 429, 'queue-full': 429, quota: 429 }
+const roomError = (e: RoomError) => json({ error: e.error, ...(e.code ? { code: e.code } : {}) }, e.code ? ROOM_ERROR_STATUS[e.code] : 400)
 
 const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 
@@ -271,7 +275,7 @@ export default {
         if (request.method === 'POST') {
           const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
           const res = await stub.setFinal(token, await request.text())
-          return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '无权操作此房间' ? 403 : 400)
+          return res === 'ok' ? json({ ok: true }) : roomError(res)
         }
         const final = await stub.getFinal()
         return final ? new Response(final, { headers: { 'Content-Type': 'application/json', ...cors } }) : json({ error: '暂无复盘' }, 404)
@@ -281,14 +285,14 @@ export default {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
         const body = await request.json().catch(() => null) as { code?: unknown } | null
         const res = await stub.setNext(token, String(body?.code ?? ''))
-        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '无权操作此房间' ? 403 : 400)
+        return res === 'ok' ? json({ ok: true }) : roomError(res)
       }
       // 剧本里嵌着的角色小图（web/src/net/icons.ts）：说书人上传（带说书人口令），玩家读取
       if (parts[2] === 'icons') {
         if (request.method === 'POST') {
           const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
           const res = await stub.setIcons(token, await request.text())
-          return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '无权操作此房间' ? 403 : 400)
+          return res === 'ok' ? json({ ok: true }) : roomError(res)
         }
         return json((await stub.getIcons()) ?? {})
       }
@@ -297,14 +301,14 @@ export default {
       if (parts[2] === 'recap') {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
         const res = request.method === 'POST' ? await stub.setRecap(token, await request.text()) : await stub.canRecap(token)
-        return res === 'ok' ? json({ ok: true }) : json({ error: res }, res === '当前未入座此房间' ? 403 : res === '已存在 AI 复盘' ? 409 : 400)
+        return res === 'ok' ? json({ ok: true }) : roomError(res)
       }
       // 录音（说书人录的公聊 online/recorder.ts 带说书人口令，玩家录的私聊 player/talkRecorder.ts 带座位口令）：POST 一段，中转统一转
       if (parts[2] === 'talk' && request.method === 'POST') {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
         const body = await request.json().catch(() => ({})) as { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown }
         const res = await stub.putTalk(token, body)
-        return typeof res !== 'string' ? json({ ok: true, stat: res }) : json({ error: res }, res === '当前未入座此房间' ? 403 : res === '上传过于频繁' || res.startsWith('待转写队列已满') || res.startsWith('今日转写额度') ? 429 : 400)
+        return 'error' in res ? roomError(res) : json({ ok: true, stat: res })
       }
       if (parts[2] === 'ws') {
         if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 })
@@ -537,27 +541,27 @@ export class Room extends DurableObject<Env> {
 
   /** 剧本里嵌着的角色小图：存下，房间信息里带上编号，玩家手机看到就来取 */
   /** 说书人为下一局开了新房间（带这个房间的说书人口令）：告诉还在这个房间的人 */
-  async setNext(token: string, next: string): Promise<string> {
+  async setNext(token: string, next: string): Promise<'ok' | RoomError> {
     const data = await this.load()
-    if (!data) return '房间不存在'
-    if (!token || token !== data.hostToken) return '无权操作此房间'
+    if (!data) return { error: '房间不存在' }
+    if (!token || token !== data.hostToken) return { error: '无权操作此房间', code: 'forbidden' }
     const code = normalizeCode(next)
-    if (code.length !== CODE_LENGTH || code === data.code) return '房间号无效'
+    if (code.length !== CODE_LENGTH || code === data.code) return { error: '房间号无效' }
     data.nextRoom = code
     await this.save(false)
     this.broadcastRoom(data)
     return 'ok'
   }
 
-  async setIcons(token: string, body: string): Promise<string> {
+  async setIcons(token: string, body: string): Promise<'ok' | RoomError> {
     const data = await this.load()
-    if (!data) return '房间不存在'
-    if (!token || token !== data.hostToken) return '无权操作此房间'
-    if (body.length > MAX_ICONS_TEXT + 10_000) return '图片过大'
+    if (!data) return { error: '房间不存在' }
+    if (!token || token !== data.hostToken) return { error: '无权操作此房间', code: 'forbidden' }
+    if (body.length > MAX_ICONS_TEXT + 10_000) return { error: '图片过大' }
     let b: { key?: unknown; icons?: unknown } | null
-    try { b = JSON.parse(body) as typeof b } catch { return '格式不正确' }
+    try { b = JSON.parse(body) as typeof b } catch { return { error: '格式不正确' } }
     const key = String(b?.key ?? '').slice(0, 40)
-    if (!key || !b?.icons || typeof b.icons !== 'object') return '格式不正确'
+    if (!key || !b?.icons || typeof b.icons !== 'object') return { error: '格式不正确' }
     const icons: IconMap = {}
     for (const [name, v] of Object.entries(b.icons).slice(0, MAX_ICONS)) {
       const icon = playIcon(v)
@@ -591,12 +595,12 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 管理接口：结束的结果没送到时替说书人补上，只认他正在带的这一局，已经结束了的不动 */
-  async finalFor(userId: string, gameId: string, body: string): Promise<string> {
+  async finalFor(userId: string, gameId: string, body: string): Promise<'ok' | RoomError> {
     const room = await this.hostedBy(userId)
     const data = this.data
-    if (!room || !data || room.gameId !== gameId) return '房间不存在'
-    if (data.ended) return '已结束'
-    try { if ((JSON.parse(body) as { game?: { gameID?: unknown } }).game?.gameID !== gameId) return '对局不匹配' } catch { return '格式不正确' }
+    if (!room || !data || room.gameId !== gameId) return { error: '房间不存在' }
+    if (data.ended) return { error: '已结束' }
+    try { if ((JSON.parse(body) as { game?: { gameID?: unknown } }).game?.gameID !== gameId) return { error: '对局不匹配' } } catch { return { error: '格式不正确' } }
     return this.setFinal(data.hostToken, body)
   }
 
@@ -658,14 +662,14 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 说书人结束游戏、或者 AI 复盘好了：存下复盘，告诉所有人。第一次结束时给每个人推送提醒 */
-  async setFinal(token: string, body: string): Promise<string> {
+  async setFinal(token: string, body: string): Promise<'ok' | RoomError> {
     const data = await this.load()
-    if (!data) return '房间不存在'
-    if (!token || token !== data.hostToken) return '无权操作此房间'
-    if (body.length > 1_800_000) return '复盘内容过大'
+    if (!data) return { error: '房间不存在' }
+    if (!token || token !== data.hostToken) return { error: '无权操作此房间', code: 'forbidden' }
+    if (body.length > 1_800_000) return { error: '复盘内容过大' }
     let final: FinalInfo
-    try { final = JSON.parse(body) as FinalInfo } catch { return '格式不正确' }
-    if (final.winner !== 'good' && final.winner !== 'evil') return '缺少胜利方信息'
+    try { final = JSON.parse(body) as FinalInfo } catch { return { error: '格式不正确' } }
+    if (final.winner !== 'good' && final.winner !== 'evil') return { error: '缺少胜利方信息' }
     // 群聊只给说书人和他的 AI 看：网页发之前已经去掉了，这里再挡一次
     final.game = withoutGroups(final.game)
     const first = !data.ended
@@ -748,9 +752,9 @@ export class Room extends DurableObject<Env> {
    * 和说书人传的一样发给所有人、记进战绩（AI 评的 MVP）。说书人之后自己生成了就换成说书人的。
    * 结束后才坐下的人也可以（比如大家都离座了，有人回来补生成）：复盘只是按存档写的，不是投票，不影响谁记这局
    */
-  private async recapTarget(data: RoomData | null, token: string): Promise<string | { final: FinalInfo; by: RecapBy }> {
-    if (!data) return '房间不存在'
-    if (!data.ended) return '对局尚未结束'
+  private async recapTarget(data: RoomData | null, token: string): Promise<RoomError | { final: FinalInfo; by: RecapBy }> {
+    if (!data) return { error: '房间不存在' }
+    if (!data.ended) return { error: '对局尚未结束' }
     const ends = data.endSeats?.seats ?? []
     const find = (list: SeatData[]) => {
       for (let i = 0; i < list.length; i++) {
@@ -761,30 +765,30 @@ export class Room extends DurableObject<Env> {
     }
     let { seat, name } = token ? find(ends) : { seat: -1, name: '' }
     if (seat < 0 && token) ({ seat, name } = find(data.seats))
-    if (seat < 0) return '当前未入座此房间'
+    if (seat < 0) return { error: '当前未入座此房间', code: 'not-seated' }
     const raw = await this.ctx.storage.get<string>('final')
-    if (!raw) return '暂无复盘'
+    if (!raw) return { error: '暂无复盘' }
     let final: FinalInfo
-    try { final = JSON.parse(raw) as FinalInfo } catch { return '暂无复盘' }
-    if (final.recap) return '已存在 AI 复盘'
+    try { final = JSON.parse(raw) as FinalInfo } catch { return { error: '暂无复盘' } }
+    if (final.recap) return { error: '已存在 AI 复盘', code: 'has-recap' }
     return { final, by: { seat, name: name.slice(0, 40) } }
   }
 
   /** 生成之前先问一下能不能传，免得 AI 白花钱：能传返回 ok */
-  async canRecap(token: string): Promise<string> {
+  async canRecap(token: string): Promise<'ok' | RoomError> {
     const res = await this.recapTarget(await this.load(), token)
-    return typeof res === 'string' ? res : 'ok'
+    return 'error' in res ? res : 'ok'
   }
 
-  async setRecap(token: string, body: string): Promise<string> {
+  async setRecap(token: string, body: string): Promise<'ok' | RoomError> {
     const data = await this.load()
     const target = await this.recapTarget(data, token)
-    if (typeof target === 'string') return target
-    if (!data?.ended) return '对局尚未结束'
-    if (body.length > 200_000) return '复盘内容过大'
+    if ('error' in target) return target
+    if (!data?.ended) return { error: '对局尚未结束' }
+    if (body.length > 200_000) return { error: '复盘内容过大' }
     let recap: unknown
-    try { recap = JSON.parse(body) } catch { return '格式不正确' }
-    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不正确'
+    try { recap = JSON.parse(body) } catch { return { error: '格式不正确' } }
+    if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return { error: '格式不正确' }
     const recapBy = target.by
     const final: FinalInfo = { ...target.final, recap, recapBy }
     await this.ctx.storage.put('final', JSON.stringify(final))
@@ -1274,9 +1278,9 @@ export class Room extends DurableObject<Env> {
    * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回这个人录的几段怎么样了，不收的返回原因。
    * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
    */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; id?: unknown }): Promise<string | TalkStat> {
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; id?: unknown }): Promise<RoomError | TalkStat> {
     const data = await this.load()
-    if (!data) return '房间不存在'
+    if (!data) return { error: '房间不存在' }
     const host = !!token && token === data.hostToken
     let seat = -1, name = ''
     if (token && !host) {
@@ -1285,21 +1289,21 @@ export class Room extends DurableObject<Env> {
         if (p) { seat = i; name = p.name }
       }
     }
-    if (!host && seat < 0) return '当前未入座此房间'
-    if (!host && !data.privateTalk) return '说书人未开启私聊录音'
-    if (data.ended && Date.now() > (data.talkUntil ?? 0)) return '对局已结束'
+    if (!host && seat < 0) return { error: '当前未入座此房间', code: 'not-seated' }
+    if (!host && !data.privateTalk) return { error: '说书人未开启私聊录音' }
+    if (data.ended && Date.now() > (data.talkUntil ?? 0)) return { error: '对局已结束' }
     // 收到过的又传来一次（上次收到了、回音没送到，手机当没传上去）：不再转一遍，免得文字重复、额度算两次
     const sent = typeof body.id === 'string' && body.id ? body.id.slice(0, 40) : ''
     const seen = sent ? (await this.ctx.storage.get<string[]>('talkSeen')) ?? [] : []
     const from = host ? 'host' : token
     if (sent && seen.includes(sent)) return this.talkStatOf(from)
-    if (!data.talkKey && await this.quotaGone()) return '今日转写额度已用完，请明天再试'
+    if (!data.talkKey && await this.quotaGone()) return { error: '今日转写额度已用完，请明天再试', code: 'quota' }
     const audio = typeof body.audio === 'string' ? body.audio : ''
-    if (!audio || audio.length > MAX_TALK_AUDIO) return '录音为空或文件过大，未能接收'
+    if (!audio || audio.length > MAX_TALK_AUDIO) return { error: '录音为空或文件过大，未能接收' }
     const now = Date.now()
-    if (now - (this.talkAt.get(token) ?? 0) < TALK_GAP_MS) return '上传过于频繁'
+    if (now - (this.talkAt.get(token) ?? 0) < TALK_GAP_MS) return { error: '上传过于频繁', code: 'too-fast' }
     const index = await this.talkIndex()
-    if (index.length >= MAX_TALK_CHUNKS) return '待转写队列已满，请稍后重试'
+    if (index.length >= MAX_TALK_CHUNKS) return { error: '待转写队列已满，请稍后重试', code: 'queue-full' }
     this.talkAt.set(token, now)
     const seconds = Math.max(1, Math.min(120, Number(body.seconds) || 30))
     const id = crypto.randomUUID().slice(0, 8)

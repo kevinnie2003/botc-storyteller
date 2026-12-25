@@ -36,7 +36,7 @@ async function generate(final: FinalInfo) {
   try {
     // 先问中转能不能传（没坐在这个房间、已经有复盘了），免得 AI 白花钱
     const blocked = await uploadRecap()
-    if (blocked) { fail(blocked === '已存在 AI 复盘' ? '' : t(blocked)); return } // i18n-ignore 中转的错误文字
+    if (blocked) { fail(blocked.code === 'has-recap' ? '' : t(blocked.error)); return }
     if (signal.aborted) return
     say(t('正在思考…'))
     // 和说书人那边一样的提示词（不加说书人的本店规矩：那是说书人设置里的）
@@ -49,7 +49,7 @@ async function generate(final: FinalInfo) {
     say(t('正在发给大家…'))
     const failed = await uploadRecap(recap)
     // 别人先传上去了：中转会发新的复盘过来，这里不算出错
-    fail(failed && failed !== '已存在 AI 复盘' ? t(failed) : '') // i18n-ignore 中转的错误文字
+    fail(failed && failed.code !== 'has-recap' ? t(failed.error) : '')
   } catch (e) {
     fail(aiErrorText(e))
   }

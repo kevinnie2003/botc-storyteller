@@ -1321,6 +1321,33 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect((await talk(code, tok, 'POST', { audio })).status).toBe(400)
   })
 
+  it('不收的带上代号和对的状态码：网页按代号决定过一会儿再传还是停下来，文案怎么改都不影响', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    const tok = (players[0].log.find((m) => m.type === 'seated') as { seatToken: string }).seatToken
+    const room = env.ROOM.get(env.ROOM.idFromName(code))
+    const why = async (r: Promise<Response>) => { const x = await r; const { error, code: c } = await x.json() as { error?: string; code?: string }; expect(error).toBeTruthy(); return [x.status, c] }
+    const post = (path: string, token: string, body: unknown) => exports.default.fetch(`${BASE}/rooms/${code}/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+    for (const path of ['final', 'next', 'icons']) expect(await why(post(path, 'nope', {}))).toEqual([403, 'forbidden'])
+    expect(await why(post('recap', 'nope', {}))).toEqual([400, undefined]) // 还没结束
+    expect(await why(talk(code, 'nope', 'POST', { audio }))).toEqual([403, 'not-seated'])
+    expect(await why(talk(code, tok, 'POST', { audio }))).toEqual([400, undefined]) // 说书人没开私聊录音
+    // 太快；等着转的太多；今天的额度用完了
+    await runInDurableObject(room, (o) => { (o as unknown as { talkAt: Map<string, number> }).talkAt.set(hostToken, Date.now()) })
+    expect(await why(talk(code, hostToken, 'POST', { audio }))).toEqual([429, 'too-fast'])
+    await runInDurableObject(room, async (o, state) => {
+      (o as unknown as { talkAt: Map<string, number> }).talkAt.clear()
+      await state.storage.put('talkIndex', Array.from({ length: 120 }, (_, i) => `x${i}`))
+    })
+    expect(await why(talk(code, hostToken, 'POST', { audio }))).toEqual([429, 'queue-full'])
+    await runInDurableObject(room, async (_, state) => { await state.storage.put('talkIndex', []); await state.storage.put('talkQuota', new Date().toISOString().slice(0, 10)) })
+    expect(await why(talk(code, hostToken, 'POST', { audio }))).toEqual([429, 'quota'])
+    // 结束后：没坐下的不收，已经有复盘了
+    expect((await post('final', hostToken, { winner: 'good', results: [true, true], roles: [], recap: { mvpPlayer: '1号' }, game: null })).status).toBe(200)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    expect(await why(post('recap', 'nope', {}))).toEqual([403, 'not-seated'])
+    expect(await why(post('recap', tok, {}))).toEqual([409, 'has-recap'])
+  })
+
   it('Key 不对：停下告诉说书人，换了 Key 接着转；换回免费额度要 WAV', async () => {
     const { code, hostToken, host } = await openRoom(2)
     host.send({ type: 'talkSetup', setup: setup('bad-key-0120') })

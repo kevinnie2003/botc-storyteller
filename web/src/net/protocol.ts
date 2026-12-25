@@ -892,6 +892,15 @@ export interface TalkChunk {
  */
 export interface TalkStat { got: number; done: number; empty: number; lost: number; ids?: string[] }
 
+/**
+ * 房间接口（/rooms/<房间号>/…）报错的代号：中转按它定状态码，网页按它决定怎么办。
+ * error 是给人看的字，随时会改文案，不要拿它判断
+ */
+export type RoomErrorCode = 'forbidden' | 'not-seated' | 'has-recap' | 'too-fast' | 'queue-full' | 'quota'
+export interface RoomError { error: string; code?: RoomErrorCode }
+/** 录音这一段没收下，但过一会儿再传就行（传得太快、还有很多没转完） */
+export const talkRetryLater = (code?: RoomErrorCode) => code === 'too-fast' || code === 'queue-full'
+
 /** 中转转好的一段，等说书人那台手机收下（talkAck）再删 */
 export interface TalkDone extends TalkLine {
   id: string

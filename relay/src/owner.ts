@@ -122,8 +122,8 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
     let final: FinalInfo
     try { final = JSON.parse(text) as FinalInfo } catch { return json({ error: '格式不正确' }, 400) }
     const code = (await accounts.hostingNow()).find((h) => h.userId === a)?.room
-    const res = code ? await env.ROOM.get(env.ROOM.idFromName(code)).finalFor(a, b, text) : '房间不存在'
-    if (res !== 'ok') return json({ error: res }, 400)
+    const res = code ? await env.ROOM.get(env.ROOM.idFromName(code)).finalFor(a, b, text) : { error: '房间不存在' }
+    if (res !== 'ok') return json(res, 400)
     // 结束后的存档存回说书人的账号：他的设备同步后这一局也是结束了的
     await dataOf(a).putGame(b, Date.now(), JSON.stringify(final.game))
     return json({ ok: true, room: code })

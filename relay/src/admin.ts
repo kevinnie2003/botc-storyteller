@@ -130,8 +130,8 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     const room = code ? env.ROOM.get(env.ROOM.idFromName(code)) : null
     if (parts.length === 2 && method === 'GET') return json(room ? await room.hostingInfo(uid) : null)
     if (parts.length === 4 && parts[3] === 'final' && method === 'POST') {
-      const res = room ? await room.finalFor(uid, decodeURIComponent(parts[2]), await request.text()) : '没有这个房间'
-      return res === 'ok' ? json({ ok: true, code }) : json({ error: res }, 400)
+      const res = room ? await room.finalFor(uid, decodeURIComponent(parts[2]), await request.text()) : { error: '没有这个房间' }
+      return res === 'ok' ? json({ ok: true, code }) : json(res, 400)
     }
     return json({ error: 'not found' }, 404)
   }

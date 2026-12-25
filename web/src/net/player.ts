@@ -3,7 +3,7 @@ import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
-import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
+import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomError, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
@@ -170,20 +170,20 @@ async function loadFinal(code: string, version: number) {
 /**
  * 说书人没生成 AI 复盘：用自己的 AI 生成好传给中转，大家手机上都会显示（中转只在还没有复盘时收）。
  * 不带复盘就是先问一下能不能传（生成之前问，免得 AI 白花钱）。
- * 成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）
+ * 成功返回 null，不成功返回中转的报错：error 是中文，显示时 t() 翻；要判断是哪种用 code
  */
-export async function uploadRecap(recap?: unknown): Promise<string> {
+export async function uploadRecap(recap?: unknown): Promise<RoomError | null> {
   const code = usePlayer.getState().code
-  if (!code || !seatToken) return '你没有坐在这个房间里' // i18n-ignore 中转的错误文字，显示时翻
+  if (!code || !seatToken) return { error: '当前未入座此房间', code: 'not-seated' } // i18n-ignore 中转的错误文字，显示时翻
   try {
     const res = await fetch(`${relayURL()}/rooms/${code}/recap`, recap === undefined
       ? { headers: { Authorization: `Bearer ${seatToken}` } }
       : { method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'text/plain' }, body: JSON.stringify(recap) })
-    if (res.ok) return ''
-    const body = await res.json().catch(() => null) as { error?: string } | null
-    return body?.error || '上传失败' // i18n-ignore
+    if (res.ok) return null
+    const body = await res.json().catch(() => null) as Partial<RoomError> | null
+    return { error: body?.error || '上传失败', code: body?.code } // i18n-ignore
   } catch {
-    return '网络连接失败' // i18n-ignore
+    return { error: '网络连接失败' } // i18n-ignore
   }
 }
 
@@ -460,9 +460,9 @@ export function setTalking(on: boolean): boolean {
  * 传一段私聊录音给中转，等说书人取走去转（player/talkRecorder.ts）。
  * phase、at 是开始录的那一刻（入夜、结束时手上那段算白天的），withSeats 是和几号私聊（可以空着）。成功返回空字符串，不成功返回中转的错误文字（中文，显示时 t() 翻）和状态码（0 是连不上）
  */
-export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number, withSeats: number[], id: string): Promise<{ error: string; status: number }> {
+export async function uploadTalk(audio: string, type: string, seconds: number, phase: string, at: number, withSeats: number[], id: string): Promise<RoomError & { status: number }> {
   const code = usePlayer.getState().code
-  if (!code || !seatToken || isPlayerDemo()) return { error: '你没有坐在这个房间里', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
+  if (!code || !seatToken || isPlayerDemo()) return { error: '当前未入座此房间', code: 'not-seated', status: 403 } // i18n-ignore 中转的错误文字，显示时翻
   try {
     const res = await fetch(`${relayURL()}/rooms/${code}/talk`, {
       method: 'POST', headers: { Authorization: `Bearer ${seatToken}`, 'Content-Type': 'application/json' },
@@ -473,8 +473,8 @@ export async function uploadTalk(audio: string, type: string, seconds: number, p
       usePlayer.setState((s) => ({ talkStat: newerStat(s.talkStat, stat) }))
       return { error: '', status: 200 }
     }
-    const body = await res.json().catch(() => null) as { error?: string } | null
-    return { error: body?.error || '上传失败', status: res.status } // i18n-ignore
+    const body = await res.json().catch(() => null) as Partial<RoomError> | null
+    return { error: body?.error || '上传失败', code: body?.code, status: res.status } // i18n-ignore
   } catch {
     return { error: '网络连接失败', status: 0 } // i18n-ignore
   }
