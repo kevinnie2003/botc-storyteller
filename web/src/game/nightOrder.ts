@@ -28,8 +28,19 @@ export interface NightOrder {
   unassigned: Set<string>
 }
 
-/** 第一晚（firstNight）或其他晚的顺序。不在场的角色 playerID 是 -4 往下 */
-export function nightOrder(seats: Character[], playable: Character[], firstNight: boolean): NightOrder {
+/** 传奇角色、奇遇角色没有座位，playerID 从这里往下排（-2 爪牙、-3 恶魔、-4 往下不在场、-666 没有唤醒谁） */
+const FABLED_ROW = -1000
+/** 不在场的角色那一行 */
+export const isAbsentRow = (playerID: number) => playerID <= -4 && playerID > FABLED_ROW
+
+/** 夜晚顺序要看的传奇角色：加在小镇上的，剧本里有、没加的 */
+export interface NightFabled { characters: Character[]; fabled: Character[]; selectedFabledCharacters: Character[] }
+
+/**
+ * 第一晚（firstNight）或其他晚的顺序。不在场的角色 playerID 是 -4 往下。
+ * 传奇、奇遇角色只列剧本写了夜晚顺序的（“圣诞礼物”每晚送一次）：加在小镇上的照常排，剧本里有、没加的算不在场
+ */
+export function nightOrder(seats: Character[], playable: Character[], firstNight: boolean, extra?: NightFabled): NightOrder {
   const assignedNames = new Set(seats.map((c) => c.name))
   const unassignedCharacters = playable.filter((c) => !assignedNames.has(c.name) && c.team !== 'traveler')
   const order = (c: Character) => (firstNight ? c.firstNightOrder : c.otherNightOrder)
@@ -37,11 +48,18 @@ export function nightOrder(seats: Character[], playable: Character[], firstNight
     order: order(c), reminder, playerID, imageURL: c.imageURL, characterName: c.name, team: c.team,
   })
   const nightReminder = (c: Character) => (firstNight ? c.firstNightReminder : c.otherNightReminder)
+  // 编号按整份角色列表里的位置，中途加减别的传奇角色，今晚叫过的还对得上。没写提示的（官方传奇角色大多没写）放能力
+  const added = (extra?.selectedFabledCharacters ?? []).filter((c) => order(c) !== 0)
+    .map((c, i) => { const at = extra!.characters.findIndex((x) => x.name === c.name); return toInfo(c, FABLED_ROW - (at < 0 ? extra!.characters.length + i : at), nightReminder(c) || c.ability) })
+  const onTable = new Set(extra?.selectedFabledCharacters.map((c) => c.name))
+  const notAdded = (extra?.fabled ?? []).filter((c) => order(c) !== 0 && !onTable.has(c.name))
   // enumerated() 之后再 filter，所以序号是过滤前的下标
   const combined: OrderInfo[] = [
     ...seats.map((c, i) => [c, i] as const).filter(([c]) => order(c) !== 0).map(([c, i]) => toInfo(c, i, nightReminder(c))),
     ...(firstNight ? [minionInfo, demonInfo] : []),
     ...unassignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) !== 0).map(([c, i]) => toInfo(c, -4 - i, nightReminder(c))),
+    ...added,
+    ...notAdded.map((c, i) => toInfo(c, -4 - unassignedCharacters.length - i, nightReminder(c) || c.ability)),
   ]
   return {
     // 用稳定排序
@@ -50,7 +68,7 @@ export function nightOrder(seats: Character[], playable: Character[], firstNight
       ...seats.map((c, i) => [c, i] as const).filter(([c]) => order(c) === 0).map(([c, i]) => toInfo(c, i, c.ability)),
       ...unassignedCharacters.map((c, i) => [c, i] as const).filter(([c]) => order(c) === 0).map(([c, i]) => toInfo(c, -4 - i, c.ability)),
     ],
-    unassigned: new Set(unassignedCharacters.map((c) => c.name)),
+    unassigned: new Set([...unassignedCharacters, ...notAdded].map((c) => c.name)),
   }
 }
 
@@ -132,12 +150,12 @@ export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
  * 天亮前还没叫的（2026-12-21，以前整个跳过也不提醒）：今晚该叫、在场、没叫过的。
  * 今晚一个都没点过唤醒的不算，那样的说书人是自己记着叫的，不用这个面板
  */
-export function notWoken(s: { playersAssignedCharacters: Character[]; playableCharacters: Character[]; playersStates: Reminder[][]; playersIsAlive: boolean[]; gameState: number; allLogs: GameLogEntry[] }): OrderInfo[] {
+export function notWoken(s: NightFabled & { playersAssignedCharacters: Character[]; playableCharacters: Character[]; playersStates: Reminder[][]; playersIsAlive: boolean[]; gameState: number; allLogs: GameLogEntry[] }): OrderInfo[] {
   const { woken, died, today } = tonight(s.allLogs)
   if (!woken.size || (s.gameState !== 1 && s.gameState !== 3)) return []
   const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died, today }
-  return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1).night
-    .filter((r) => r.playerID > -4 && !woken.has(nightRowKey(r)) && !skipsTonight(r, table))
+  return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1, s).night
+    .filter((r) => !isAbsentRow(r.playerID) && !woken.has(nightRowKey(r)) && !skipsTonight(r, table))
 }
 
 /**

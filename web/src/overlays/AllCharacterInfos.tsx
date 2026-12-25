@@ -66,11 +66,11 @@ function ruleGroups(jinxes: Jinx[] = []): { title: string; list: Jinx[] }[] {
   ].filter((g) => g.list.length > 0)
 }
 
-/** 首夜、其他夜晚要唤醒的角色，按顺序排好（首夜带上“所有爪牙”“恶魔”两行信息） */
-function nightOrders(playable: Character[], infoOrder = defaultInfoOrder(playable)) {
-  const wakes = (first: boolean): OrderInfo[] => playable.flatMap((c, i) => {
+/** 首夜、其他夜晚要唤醒的角色，按顺序排好（首夜带上“所有爪牙”“恶魔”两行信息）。剧本的传奇、奇遇角色写了夜晚顺序的也在里面 */
+function nightOrders(playable: Character[], fabled: Character[], infoOrder = defaultInfoOrder(playable)) {
+  const wakes = (first: boolean): OrderInfo[] => [...playable.filter((c) => c.team !== 'fabled' && c.team !== 'traveler'), ...fabled].flatMap((c, i) => {
     const order = first ? c.firstNightOrder : c.otherNightOrder
-    if (order === 0 || c.team === 'fabled' || c.team === 'traveler') return []
+    if (!order) return []
     return [{
       order, reminder: first ? c.firstNightReminder : c.otherNightReminder,
       playerID: i, imageURL: c.imageURL, characterName: c.name, team: c.team,
@@ -118,7 +118,7 @@ const asRole = (c: Character): CatalogRole => ({
 /** 全部角色能力的内容，点一个角色看他的资料。columns：角色排几栏；images：存图时传先下载好的图标 */
 export function CharacterInfosBody({ data, columns = 1, images }: { data: LayoutData; columns?: number; images?: Images }) {
   const [open, setOpen] = useState<CatalogRole | null>(null)
-  const { first, other } = nightOrders(data.playableCharacters, data.infoOrder)
+  const { first, other } = nightOrders(data.playableCharacters, data.fabledInPlay, data.infoOrder)
   const orderRow = (label: string, orders: OrderInfo[]) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={rounded(16, 900)}>{label}</div>

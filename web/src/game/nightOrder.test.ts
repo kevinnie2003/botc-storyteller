@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { awakeSeat, isAwakeRow, nextToWake, notWoken, restsWhenDead, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
+import { awakeSeat, isAbsentRow, isAwakeRow, nextToWake, nightOrder, nightRowKey, notWoken, restsWhenDead, setInfoOrder, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
 import { defaultCharacter, type Character, type GameLogEntry, type OrderInfo, type Reminder } from './types'
 
 const row = (playerID: number, characterName: string): OrderInfo => ({ order: 1, reminder: '', playerID, imageURL: '', characterName, team: 'townsfolk' })
@@ -90,7 +90,8 @@ describe('天亮前提醒今晚还没唤醒的', () => {
   const imp = card('小恶魔', 'demon', '每个夜晚*，你要选择一名玩家：他死亡。', 0, 2)
   const empath = card('共情者', 'townsfolk', '每个夜晚，你会得知有多少名邻近你的存活玩家属于邪恶阵营。', 9, 3)
   const mayor = card('镇长', 'townsfolk', '如果只有三名玩家存活且白天没有人被处决，你的阵营获胜。', 0, 0)
-  const state = (seats: Character[], gameState: number, allLogs: GameLogEntry[], extra: { alive?: boolean[]; states?: Reminder[][] } = {}) => ({
+  const state = (seats: Character[], gameState: number, allLogs: GameLogEntry[], extra: { alive?: boolean[]; states?: Reminder[][]; fabled?: Character[]; added?: Character[] } = {}) => ({
+    characters: [...seats, ...(extra.fabled ?? [])], fabled: extra.fabled ?? [], selectedFabledCharacters: extra.added ?? [],
     playersAssignedCharacters: seats, playableCharacters: seats, gameState, allLogs,
     playersStates: extra.states ?? seats.map(() => []), playersIsAlive: extra.alive ?? seats.map(() => true),
   })
@@ -107,6 +108,12 @@ describe('天亮前提醒今晚还没唤醒的', () => {
   })
   it('死了又没有死后能力的不提醒', () => {
     expect(names(state(seven, 3, [log(11), log(2, 1, '投毒者')], { alive: [true, true, false, true, true, true, true] }))).toEqual(['小恶魔'])
+  })
+  it('小镇上加了的传奇、奇遇角色也提醒，剧本里有、没加的不提醒', () => {
+    const gift = card('圣诞礼物', 'fabled', '每个夜晚限一次，一名玩家的角色能力会获得一些改动。', 1, 0.5)
+    const wake = [log(11), log(2, 1, '投毒者')]
+    expect(names(state(seven, 3, wake, { fabled: [gift] }))).toEqual(['小恶魔', '共情者'])
+    expect(names(state(seven, 3, wake, { fabled: [gift], added: [gift] }))).toEqual(['圣诞礼物', '小恶魔', '共情者'])
   })
   it('七人以下的局没有爪牙信息、恶魔信息', () => {
     const wake = [log(9), log(2, 1, '投毒者')]
@@ -126,5 +133,45 @@ describe('标题栏、旁观写的正在唤醒谁（awakeSeat）', () => {
   it('爪牙信息、恶魔信息和没有唤醒谁时不变', () => {
     expect(awakeSeat(-2, undefined, new Set(['-2|所有爪牙']))).toBe(-2)
     expect(awakeSeat(-666, undefined, new Set())).toBe(-666)
+  })
+})
+
+describe('传奇、奇遇角色排进夜晚顺序', () => {
+  const card = (name: string, team: Character['team'], first: number, other: number, reminder = '') =>
+    ({ ...defaultCharacter, name, team, ability: `${name}的能力`, firstNightOrder: first, otherNightOrder: other, firstNightReminder: reminder, otherNightReminder: reminder }) as Character
+  const snake = card('舞蛇人', 'townsfolk', 3100, 600), imp = card('小恶魔', 'demon', 0, 900)
+  const gift = card('圣诞礼物', 'fabled', 1100, 200, '选择一名玩家'), duchess = card('公爵夫人', 'fabled', 0, 700), sentinel = card('哨兵', 'fabled', 0, 0)
+  const seats = [snake, imp], characters = [snake, imp, gift, duchess, sentinel]
+  const order = (added: Character[], first = false) => nightOrder(seats, seats, first, { characters, fabled: [gift, sentinel], selectedFabledCharacters: added })
+
+  it('加在小镇上的按剧本的位置排，没写夜晚顺序的不列，没写提示的放能力', () => {
+    const { night, idle } = order([sentinel, duchess, gift])
+    expect(night.map((r) => r.characterName)).toEqual(['圣诞礼物', '舞蛇人', '公爵夫人', '小恶魔'])
+    expect(night.map((r) => r.reminder)).toEqual(['选择一名玩家', '', '公爵夫人的能力', ''])
+    expect(night.some((r) => isAbsentRow(r.playerID))).toBe(false)
+    expect(idle).toEqual([])
+    setInfoOrder([2000, 3000])
+    expect(order([gift], true).night.map((r) => r.characterName)).toEqual(['圣诞礼物', '所有爪牙', '恶魔', '舞蛇人'])
+  })
+  it('剧本里有、没加的算不在场，不在剧本里也没加的不列', () => {
+    const { night, unassigned } = order([])
+    expect(night.filter((r) => isAbsentRow(r.playerID)).map((r) => r.characterName)).toEqual(['圣诞礼物'])
+    expect(unassigned.has('圣诞礼物')).toBe(true)
+  })
+  it('能唤醒、接着往下叫；中途移除别的传奇角色，叫过的还算叫过', () => {
+    const before = order([duchess, gift]).night
+    expect(nextToWake(before, -666, new Set(), () => false)?.characterName).toBe('圣诞礼物')
+    const { playerID } = before[0]
+    const { woken } = tonight([log(11), log(2, playerID + 1, '圣诞礼物')])
+    const after = order([gift]).night
+    expect(woken.has(nightRowKey(after[0]))).toBe(true)
+    expect(isAwakeRow(after[0], playerID, woken)).toBe(true)
+    expect(nextToWake(after, playerID, woken, () => false)?.characterName).toBe('舞蛇人')
+  })
+  it('几个传奇角色编号不一样，只有正在叫的那个亮着', () => {
+    const { night } = order([duchess, gift])
+    const [a, , b] = night
+    const woken = new Set([nightRowKey(a), nightRowKey(b)])
+    expect(night.filter((r) => isAwakeRow(r, b.playerID, woken)).map((r) => r.characterName)).toEqual(['公爵夫人'])
   })
 })

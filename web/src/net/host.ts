@@ -425,7 +425,7 @@ function scheduleLive(now = false) {
 
 /** 旁观的人看的夜晚顺序（和说书人现在看的那一晚一样）和记录（去掉录音） */
 function liveStory(s: ReturnType<typeof game>): LiveStory {
-  const order = nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.firstNightOrder)
+  const order = nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.firstNightOrder, s)
   return {
     firstNight: s.firstNightOrder, awake: awakeSeat(s.currentlyAwakePlayerIndex, s.playersAssignedCharacters[s.currentlyAwakePlayerIndex], tonight(s.allLogs).woken),
     night: order.night, idle: order.idle, unassigned: [...order.unassigned],

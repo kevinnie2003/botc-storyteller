@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react'
 import type { LiveOrder, LiveStory } from '../net/protocol'
 import type { GameLogEntry } from '../game/types'
+import { isAbsentRow } from '../game/nightOrder'
 import { ConversationLogView } from '../overlays/ConversationLog'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
@@ -17,7 +18,7 @@ function Row({ info, alive, opacity, awake }: { info: LiveOrder; alive: boolean;
   const ref = useRef<HTMLDivElement>(null)
   // 说书人唤醒了谁，就滚到那一行
   useEffect(() => { if (awake) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [awake])
-  const id = info.playerID >= 0 ? t('{n}号', { n: info.playerID + 1 }) : info.playerID <= -4 ? t('不在场') : ''
+  const id = info.playerID >= 0 ? t('{n}号', { n: info.playerID + 1 }) : isAbsentRow(info.playerID) ? t('不在场') : ''
   return (
     <div ref={ref} style={{
       display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 12, opacity, transition: 'opacity .3s',

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdInk } from '../game/teams'
-import { isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
+import { isAbsentRow, isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
 import { wake } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -18,9 +18,9 @@ import { t } from '../i18n'
 
 const soft = 'color-mix(in srgb, var(--ink) 50%, transparent)'
 
-/** “4号 投毒者”，没有座位的（所有爪牙、恶魔）只写名字 */
+/** “4号 投毒者”，没有座位的（所有爪牙、恶魔、传奇角色）只写名字 */
 const rowTitle = (info: OrderInfo) =>
-  `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : info.playerID <= -4 ? `${t('不在场')} ` : ''}${info.characterName}`
+  `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : isAbsentRow(info.playerID) ? `${t('不在场')} ` : ''}${info.characterName}`
 
 /** 这个人身上的标签（中毒、醉酒这类），给信息时一眼看到该不该给假的；“死亡”不列，名字后面已经写了 */
 function RowTags({ tags }: { tags: Reminder[] }) {
@@ -100,6 +100,9 @@ export function OrderView() {
   const compact = useCompact()
   const seats = useGame((s) => s.playersAssignedCharacters)
   const playable = useGame((s) => s.playableCharacters)
+  const characters = useGame((s) => s.characters)
+  const fabled = useGame((s) => s.fabled)
+  const selectedFabledCharacters = useGame((s) => s.selectedFabledCharacters)
   const states = useGame((s) => s.playersStates)
   const alive = useGame((s) => s.playersIsAlive)
   const firstNight = useGame((s) => s.firstNightOrder)
@@ -113,12 +116,12 @@ export function OrderView() {
   // 在场但夜里不用唤醒的（猎手、镇长这类）也收成一行，展开才列出来
   const [showIdle, setShowIdle] = useState(false)
 
-  const { night, idle } = nightOrder(seats, playable, firstNight)
+  const { night, idle } = nightOrder(seats, playable, firstNight, { characters, fabled, selectedFabledCharacters })
   const { woken, died, today } = tonight(allLogs)
   // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
   const isTonight = firstNight === (gameState === 1)
   const isAwake = (r: OrderInfo) => (isTonight ? isAwakeRow(r, awakeID, woken) : r.playerID === awakeID)
-  const absent = (r: OrderInfo) => r.playerID <= -4
+  const absent = (r: OrderInfo) => isAbsentRow(r.playerID)
   const absentCount = [...night, ...idle].filter(absent).length
   const shown = (r: OrderInfo) => showAbsent || !absent(r)
   const rows = night.filter(shown)
