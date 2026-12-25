@@ -1,4 +1,4 @@
-// 年度总结的推送（2026-12-18 用户要的）：美西时间 12 月 31 日晚上 10 点（web/src/account/yearReviewTime.ts）给开着通知、
+// 年度总结的推送（2026-12-18 用户要的）：美西时间 12 月 31 日晚上 6 点（web/src/account/yearReviewTime.ts）给开着通知、
 // 登录了账号的玩家推“你的 2026 年度总结来了”，点开打开玩家页的年度总结（?review=）。
 // 定时任务（wrangler.jsonc 的 crons）到点那一刻有一次，之后每小时那次也看一眼，发过就不再发；
 // 一次调用能发的子请求有限，所以由 Accounts 用 alarm 一批批发（accounts.ts 的 startYearPush、alarm）

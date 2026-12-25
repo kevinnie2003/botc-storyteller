@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { isRare } from './achievements'
 import { yearRange, yearReview } from './yearReview'
+import { REVIEW_OPENS } from './yearReviewTime'
+import wrangler from '../../../relay/wrangler.jsonc?raw'
 
 const at = (m: number, d: number, h = 21, min = 0) => new Date(2026, m - 1, d, h, min).getTime()
 let n = 0
@@ -10,6 +12,12 @@ const play = (o: Partial<PlayRecord>): PlayRecord => ({
   win: true, winner: 'good', endedAt: at(3, 1), team: 'townsfolk', ...o,
 })
 const perf = (o: Partial<NonNullable<PlayRecord['perf']>>) => ({ nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 3, nights: 3, ...o })
+
+it('开放时间是美西 12 月 31 日 18:00，中转的定时任务是同一刻', () => {
+  const d = new Date(REVIEW_OPENS)
+  expect(d.toLocaleString('sv-SE', { timeZone: 'America/Los_Angeles' })).toBe('2026-12-31 18:00:00')
+  expect(wrangler).toContain(`"${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} ${d.getUTCMonth() + 1} *"`)
+})
 
 describe('yearReview', () => {
   it('只算这一年结束的局', () => {
