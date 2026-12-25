@@ -7,6 +7,9 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { FitText } from './FitText'
 
+/** 设置里“卡片上的字”调过以后实际多大：取到半个像素，不能取整，不然调一格 5% 常常看不出变化 */
+export const cardFont = (base: number, scale: number) => Math.round(base * scale * 2) / 2
+
 export const mainColor = (team: string, hide: boolean) => {
   if (hide && isPlayerTeam(team)) return 'var(--neutralTeam)'
   switch (team) {
@@ -41,7 +44,9 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
   compact?: boolean
   grayscale?: boolean
 } & React.HTMLAttributes<HTMLDivElement>) {
-  const fs = (b: number) => Math.round(b * fontScale)
+  const fs = (b: number) => cardFont(b, fontScale)
+  // 字调得很大时，胶囊和图标跟着变高
+  const grow = Math.max(1, fontScale / 1.15), icon = Math.round(22 * grow)
   const hasNumber = number >= 0
   // 2026-12-19 改版：浅底的小胶囊，图标、来源座位号、字都用阵营色
   const ink = inkOf(color)
@@ -49,8 +54,8 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
     <div
       {...rest}
       style={{
-        display: 'flex', alignItems: 'center', gap: 3, height: 26, maxWidth: '100%', padding: imageURL ? '0 8px 0 2px' : '0 8px',
-        background: `color-mix(in srgb, ${ink} 14%, var(--paper))`, color: ink, borderRadius: 13,
+        display: 'flex', alignItems: 'center', gap: 3, height: Math.round(26 * grow), maxWidth: '100%', padding: imageURL ? '0 8px 0 2px' : '0 8px',
+        background: `color-mix(in srgb, ${ink} 14%, var(--paper))`, color: ink, borderRadius: Math.round(13 * grow),
         cursor: rest.onClick || rest.onPointerDown ? 'pointer' : undefined,
         transform: reversed ? 'rotate(180deg)' : undefined, transition: 'transform .3s ease-in-out',
       }}
@@ -58,11 +63,11 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
       {/* 和以前一样：放标签的人坐几号写在最前面，再是图标、字 */}
       {hasNumber ? <span style={{ ...rounded(fs(12), 900), flexShrink: 0, padding: imageURL ? '0 1px 0 6px' : undefined }}>{number + 1}</span> : null}
       {imageURL ? (
-        <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--disc)', flexShrink: 0 }}>
-          <CachedImage url={imageURL} size={22} grayscale={grayscale} />
+        <div style={{ width: icon, height: icon, borderRadius: '50%', background: 'var(--disc)', flexShrink: 0 }}>
+          <CachedImage url={imageURL} size={icon} grayscale={grayscale} />
         </div>
       ) : null}
-      <span style={{ ...rounded(fs(12.5), 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1.2 }}>{effect}</span>
+      <span style={{ ...rounded(fs(13), 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1.2 }}>{effect}</span>
     </div>
   )
 }
@@ -112,6 +117,8 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
   const ink = hide && isPlayerTeam(team) ? 'var(--muted)' : teamInk(team)
   const token = big ? 48 : 36
   const dead = aliveKnown && !alive
+  // 字调大以后 ⊕ 也放到下面一行，不然没标签的卡片名字被它挤小，和旁边的不一样大
+  const plusBelow = big || fontScale > 1.15
   return (
     <div
       data-tour={first ? 'card' : undefined}
@@ -158,13 +165,13 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
           >
             <FitText
               text={name || t('未分配')}
-              fontSize={Math.round((big ? 20 : 16) * fontScale)}
+              fontSize={cardFont(big ? 20 : 16, fontScale)}
               minScale={0.55}
-              style={{ ...rounded(Math.round((big ? 20 : 16) * fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
+              style={{ ...rounded(cardFont(big ? 20 : 16, fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
             />
             {nickname || dead ? (
               // 放不下时截昵称，“已死亡”一直写全
-              <div style={{ ...rounded(big ? 13 : 11, 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', display: 'flex', gap: 4 }}>
+              <div style={{ ...rounded(cardFont(big ? 13 : 11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', display: 'flex', gap: 4 }}>
                 {nickname ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</span> : null}
                 {dead ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
               </div>
@@ -177,15 +184,15 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
         </div>
         </div>
         {/* 没有标签时 ⊕ 放在这一行右边，卡片只有一行高 */}
-        {chips.length || big ? null : extra ? <div data-tour={first ? 'card.tags' : undefined} style={{ flexShrink: 0, display: 'flex' }}>{extra}</div> : null}
+        {chips.length || plusBelow ? null : extra ? <div data-tour={first ? 'card.tags' : undefined} style={{ flexShrink: 0, display: 'flex' }}>{extra}</div> : null}
       </div>
       {big && ability ? (
         <div style={{
-          ...rounded(Math.round(14 * fontScale), 600), color: 'var(--muted)', lineHeight: 1.35, flex: '1 0 auto',
+          ...rounded(cardFont(14, fontScale), 600), color: 'var(--muted)', lineHeight: 1.35, flex: '1 0 auto',
           whiteSpace: 'pre-wrap', wordBreak: 'break-word', opacity: dead ? 0.6 : 1,
         }}>{ability}</div>
       ) : null}
-      {chips.length || (big && extra) ? (
+      {chips.length || (plusBelow && extra) ? (
         <div data-tour={first ? 'card.tags' : undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
           {chips}
           {extra}

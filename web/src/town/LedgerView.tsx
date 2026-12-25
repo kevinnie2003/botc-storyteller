@@ -1,6 +1,7 @@
 // 名册摆法（2026-12-19 加的）：一人一行，号码、角色、昵称、标签一行看全；大屏一人一整行，中间多写能力
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
+import { cardFont } from './SeatCardView'
 import { isPlayerTeam, teamInk, teamShortName } from '../game/teams'
 import { openCharacterSelection } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
@@ -62,12 +63,12 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
           >
             <FitText
               text={character.name || t('未分配')}
-              fontSize={Math.round(15.5 * fontScale)}
+              fontSize={cardFont(16, fontScale)}
               minScale={0.6}
-              style={{ ...rounded(Math.round(15.5 * fontScale), 800), color: character.name ? ink : 'var(--muted)', lineHeight: 1.2 }}
+              style={{ ...rounded(cardFont(16, fontScale), 800), color: character.name ? ink : 'var(--muted)', lineHeight: 1.2 }}
             />
             {nickname || dead ? (
-              <div style={{ ...rounded(11, 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ ...rounded(cardFont(11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {[nickname, dead ? t('已死亡') : ''].filter(Boolean).join('　')}
               </div>
             ) : null}
@@ -77,7 +78,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
         {/* 大屏一行放得下能力 */}
         {wide && character.ability ? (
           <div style={{
-            ...rounded(Math.round(13.5 * fontScale), 500), flex: '1 1 220px', minWidth: 0, color: 'var(--muted)', lineHeight: 1.35,
+            ...rounded(cardFont(14, fontScale), 500), flex: '1 1 220px', minWidth: 0, color: 'var(--muted)', lineHeight: 1.35,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', opacity: dead ? 0.6 : 1,
           }}>{character.ability}</div>
         ) : null}

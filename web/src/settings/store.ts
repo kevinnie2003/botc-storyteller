@@ -39,6 +39,7 @@ export interface Settings {
   /** 小镇里现在是不是夜晚，跟随昼夜用，不存 */
   gameIsNight: boolean
   cardsPerRow: number
+  /** 座位上的字放大几倍，设置页按 5% 一格调（2026-12-25，以前是 0.85、1、1.15 三档） */
   cardFontScale: number
   confirmDeath: boolean
   undoEnabled: boolean
@@ -105,3 +106,6 @@ export const settings = () => useSettings.getState()
 export function isDarkNow(s: Pick<Settings, 'appearance' | 'gameIsNight'>): boolean {
   return s.appearance === 'dark' || (s.appearance === 'game' && s.gameIsNight)
 }
+
+/** 设置里“卡片上的字”能调的范围（百分数） */
+export const cardFontRange = { min: 80, max: 150, step: 5 }

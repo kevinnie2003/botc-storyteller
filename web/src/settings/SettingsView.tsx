@@ -9,7 +9,7 @@ import { useCompact } from '../ui/compact'
 import { rounded, STPageHeader } from '../ui/kit'
 import { SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
-import { defaultNotepadTags, useSettings, type SeatLayout } from './store'
+import { cardFontRange, defaultNotepadTags, useSettings, type SeatLayout } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
 import { useAccount } from '../net/account'
@@ -94,6 +94,11 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
   const lang = savedLang() ?? 'zh'
   const n = s.defaultPlayerCount
+  const fontPercent = Math.round(s.cardFontScale * 100)
+  const stepFont = (by: 1 | -1) => {
+    const { min, max, step } = cardFontRange
+    set('cardFontScale', Math.min(max, Math.max(min, fontPercent + by * step)) / 100)
+  }
   const resetTags = () => showAlert({
     title: t('恢复成默认的常用词吗？'),
     message: t('你加过的词会被删除。'),
@@ -159,7 +164,11 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
               </SetRow>
             ) : null}
             <SetRow title={t('卡片上的字')} hint={t('魔典座位上角色名、昵称、标记的大小')} right={
-              <SetSegments options={[[0.85, t('小')], [1.0, t('中')], [1.15, t('大')]]} value={s.cardFontScale} onChange={(v) => set('cardFontScale', v)} />
+              <SetStepper
+                text={`${fontPercent}%`}
+                minusOff={fontPercent <= cardFontRange.min} plusOff={fontPercent >= cardFontRange.max}
+                onMinus={() => stepFont(-1)} onPlus={() => stepFont(1)}
+              />
             }>
               <FontPreview scale={s.cardFontScale} compact={compact} />
             </SetRow>
