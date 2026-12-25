@@ -35,6 +35,7 @@ export function Sheet({ open, onClose, children, dismissOnBackdrop = false, widt
       }}
     >
       <div
+        className="st-raised"
         style={{
           width: width ?? 'min(calc(100vw - 48px), max(77.4vw, 600px))',
           height: height ?? 'min(calc(100vh - 48px), 81vh)',

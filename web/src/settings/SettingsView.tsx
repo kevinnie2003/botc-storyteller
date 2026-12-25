@@ -15,12 +15,14 @@ import { clearIconCache, iconCacheUsage } from '../pwa'
 import { useAccount } from '../net/account'
 import { lazyPart } from '../ui/lazyPart'
 import { savedLang, setLang, t, type Lang } from '../i18n'
-import { CompactSeatCard, ReminderChipView } from '../town/SeatCardView'
+import { CompactSeatCard, PlusMark, ReminderChipView } from '../town/SeatCardView'
 import { teamIdColor } from '../game/teams'
 import { GRIMOIRE } from '../site'
 
-// 账号页（连着战绩、成就）点开才下载
-/** 字号设置下面的示例卡片：和魔典上的一样，选了马上看到大小 */
+/**
+ * 字号设置下面的示例卡片：和魔典上说书人看到的一样（号码在最左边、有 ⊕，大屏写着能力），调了马上看到大小。
+ * 魔典的卡片改了样子，这里传的东西也要跟上
+ */
 function FontPreview({ scale, compact }: { scale: number; compact: boolean }) {
   const chip = (
     <ReminderChipView
@@ -29,8 +31,11 @@ function FontPreview({ scale, compact }: { scale: number; compact: boolean }) {
     />
   )
   return (
-    <div style={{ width: compact ? 'calc(50% + 20px)' : 260, maxWidth: '100%', padding: 8, borderRadius: 16, background: 'var(--mainbg)' }}>
+    // inert：只看样子，里面的按钮不能点
+    <div inert style={{ width: compact ? 'calc(50% + 31px)' : 280, maxWidth: '100%', padding: 8, borderRadius: 16, background: 'var(--mainbg)' }}>
       <CompactSeatCard
+        big={!compact} ability={compact ? undefined : t('每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。会有一名善良玩家始终被你的能力当作恶魔。')}
+        onNumber={() => {}} extra={<PlusMark size={compact ? 26 : 32} />}
         index={1} name={t('占卜师')} nickname={t('玩家昵称')} team="townsfolk" alive fontScale={scale}
         imageURL="https://oss.gstonegames.com/data_file/clocktower/role_icon/fortune_teller.png" chips={[chip]}
       />
@@ -38,6 +43,7 @@ function FontPreview({ scale, compact }: { scale: number; compact: boolean }) {
   )
 }
 
+// 账号页（连着战绩、成就）点开才下载
 const AccountView = lazyPart(() => import('../account/AccountView').then((m) => m.AccountView))
 
 const set = useSettings.getState().set
@@ -219,9 +225,6 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             <SetRow title={t('本店规矩')} hint={t('写给 AI 说书的本地规则')}>
               <HouseRulesEditor value={s.houseRules} onChange={(v) => set('houseRules', v)} />
             </SetRow>
-            <SetRow title={t('“一批博学者信息”一次给几条')} hint={t('真的、假的各一半。')} right={
-              <SetSegments options={[[8, '8'], [14, '14'], [20, '20']]} value={s.savantBatchTotal} onChange={(total) => set('savantBatchTotal', total)} />
-            } />
           </SetGroup>
 
           {/* 标题中英都写，看不懂当前语言的人也找得到 */}

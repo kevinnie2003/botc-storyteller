@@ -239,7 +239,7 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'st-fade .2s ease-out' }}>
       {/* 小屏手机一屏放不下：中间这段自己滑，底下的按钮一直看得到（2026-12-21） */}
-      <div role="dialog" aria-label={t('使用说明')} style={{
+      <div role="dialog" aria-label={t('使用说明')} className="st-raised" style={{
         width: 380, maxWidth: '100%', maxHeight: '100%', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 22, overflow: 'hidden',
         border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', animation: 'st-pop .25s ease-out',
       }}>

@@ -88,7 +88,7 @@ export function AlertHost() {
       position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--sheetdim)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'st-fade .15s ease-out',
     }}>
-      <div className={compact ? 'scroll-hidden' : undefined} style={{
+      <div className={compact ? 'scroll-hidden st-raised' : 'st-raised'} style={{
         width: 360, maxWidth: 'calc(100vw - 32px)', background: 'var(--paper)', color: 'var(--ink)',
         borderRadius: 20, border: '1px solid var(--line)', padding: 22,
         boxShadow: '0 10px 30px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 10,
@@ -176,7 +176,7 @@ function Popover({ spec, buttons, press }: {
   return (
     <div data-alert-host style={{ position: 'fixed', inset: 0, zIndex: 3000 }}>
       <div style={{ position: 'absolute', inset: 0 }} onClick={() => press(cancel ?? { label: '' })} />
-      <div style={{
+      <div className="st-raised" style={{
         position: 'absolute', left, top, width, animation: 'st-fade .15s ease-out',
         display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18,
         background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
@@ -199,7 +199,7 @@ function ActionSheet({ spec, buttons, press }: {
   return (
     <div data-alert-host style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--sheetdim)', animation: 'st-fade .15s ease-out' }}>
       <div style={{ position: 'absolute', inset: 0 }} onClick={() => press(cancel)} />
-      <div style={{
+      <div className="st-raised" style={{
         position: 'absolute', left: 8, right: 8, bottom: 'calc(8px + env(safe-area-inset-bottom))',
         maxHeight: 'calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
         display: 'flex', flexDirection: 'column', gap: 8, animation: 'st-rise .22s cubic-bezier(.2,.8,.2,1)',

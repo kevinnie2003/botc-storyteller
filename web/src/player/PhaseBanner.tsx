@@ -97,7 +97,7 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
         width: 330, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 24,
         border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .25s ease-out',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '22px 18px 18px',
-      }} className="scroll-hidden">
+      }} className="scroll-hidden st-raised">
         <span style={{
           width: 72, height: 72, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,

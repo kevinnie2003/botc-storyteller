@@ -34,6 +34,8 @@ export default {
   '写给 AI 说书的本地规则': "Your table's rules, for the AI storyteller",
   '玩家昵称': 'Nickname',
   '卡片上的字': 'Card text size',
+  // 示例卡片上占卜师的能力，和 officialRoles.en.json 里的一样
+  '每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。会有一名善良玩家始终被你的能力当作恶魔。': 'Each night, choose 2 players: you learn if either is a Demon. There is a good player that registers as a Demon to you.',
   "魔典座位上角色名、昵称、标记的大小": 'Size of character names, nicknames and reminders on the grimoire seats',
   '不用': 'Off',
   '显示': 'Show',
@@ -50,9 +52,7 @@ export default {
   '打开 AI 设置': 'Open AI settings',
   '本店规矩': 'House rules',
   '比如：邪恶玩家伪装成某个角色来问信息，说书人照样给。': 'For example: if an evil player bluffs a character and asks for info, the Storyteller gives it anyway.',
-  '“一批博学者信息”一次给几条': 'Lines per "batch of Savant info"',
   '{n} 条': '{n}',
-  '真的、假的各一半。': 'Half true, half false.',
   '存储': 'Storage',
   "存下的角色图标": "Saved character icons",
   '{n} 个图标，{mb} MB': '{n:icon|icons}, {mb} MB',

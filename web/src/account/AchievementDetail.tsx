@@ -105,7 +105,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
         padding: 16, animation: 'st-fade .15s ease-out',
       }}
     >
-      <div role="dialog" aria-label={now.name()} className="scroll-hidden" style={{
+      <div role="dialog" aria-label={now.name()} className="scroll-hidden st-raised" style={{
         width: 340, maxWidth: '100%', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)',
         borderRadius: 24, border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .22s ease-out',
         display: 'flex', flexDirection: 'column',

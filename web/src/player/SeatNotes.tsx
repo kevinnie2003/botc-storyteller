@@ -242,7 +242,7 @@ function SeatEditor({ seat, name, note, script, onChange, onClose }: {
       <div
         role="dialog"
         onClick={(e) => e.stopPropagation()}
-        className="scroll-hidden"
+        className="scroll-hidden st-raised"
         style={{
           width: '100%', maxHeight: '82%', overflowY: 'auto', background: 'var(--mainbg)', color: 'var(--ink)', borderRadius: '22px 22px 0 0',
           padding: '16px 16px max(16px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 12,

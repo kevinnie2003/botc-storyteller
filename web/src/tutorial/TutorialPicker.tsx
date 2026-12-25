@@ -59,7 +59,7 @@ export function TutorialPicker() {
     >
       <style>{`.tp-choice:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px } .tp-choice:active { transform: scale(.985) } @media (hover: hover) { .tp-choice:hover .tp-go { transform: translateX(3px) } }`}</style>
       <div
-        role="dialog" aria-modal="true" aria-label={title}
+        role="dialog" aria-modal="true" aria-label={title} className="st-raised"
         style={{
           background: 'var(--mainbg)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 14,
           animation: 'st-rise .28s cubic-bezier(.2,.8,.2,1)', maxHeight: compact ? '92vh' : 'calc(100vh - 48px)', overflowY: 'auto',

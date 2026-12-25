@@ -10,7 +10,7 @@
   --ai-red: #ff7a6e;
   --ai-green: #5fd07a;
   --ai-blue: #6db3ff;
-  --ai-switch-off: rgba(200, 190, 175, 0.28);
+  --ai-switch-off: rgba(120, 120, 128, 0.36);
 }
 @keyframes ai-spin { to { transform: rotate(360deg) } }
 .ai-spinner { animation: ai-spin 0.8s steps(8) infinite; flex-shrink: 0; display: block; }

@@ -153,7 +153,7 @@ function Middle({ seat, width, onClose }: { seat: number | null; width: number; 
   if (seat !== null && character) {
     const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
     return (
-      <div style={{
+      <div className="st-raised" style={{
         width, maxHeight: '100%', padding: 12, borderRadius: 16, background: 'var(--paper)', boxShadow: '0 6px 20px rgba(0,0,0,.18)',
         display: 'flex', flexDirection: 'column', gap: 8, animation: 'st-fade .15s ease-out',
       }}>

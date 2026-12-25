@@ -209,7 +209,7 @@ function CustomTag({ onDone, onCancel }: { onDone: (r: Reminder) => void; onCanc
       position: 'fixed', inset: 0, zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
       background: 'var(--sheetdim)', animation: 'st-fade .25s ease-in-out',
     }}>
-      <div style={{ width: '100%', maxWidth: 380, background: 'var(--paper)', borderRadius: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(0,0,0,.2)' }}>
+      <div className="st-raised" style={{ width: '100%', maxWidth: 380, background: 'var(--paper)', borderRadius: 20, padding: 18, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 10px 40px rgba(0,0,0,.2)' }}>
         <div style={rounded(19, 900)}>{t('新标记')}</div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span style={rounded(15, 700)}>{t('标记名字')}</span>

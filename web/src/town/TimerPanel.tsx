@@ -56,6 +56,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
       <div style={{ position: 'absolute', inset: 0 }} onClick={onClose} />
       <div
         data-tour="timer.panel"
+        className="st-raised"
         style={{
           position: 'relative', width: compact ? 'auto' : 380, flex: compact ? 1 : undefined, boxSizing: 'border-box',
           margin: compact ? '8px 8px calc(8px + env(safe-area-inset-bottom))' : 0,

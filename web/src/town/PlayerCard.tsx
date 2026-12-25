@@ -4,9 +4,8 @@ import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
 import { teamIdColor } from '../game/teams'
 import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
-import { SFIcon } from '../ui/SFIcon'
 import { useChipPress } from './chipMenu'
-import { CompactSeatCard, ReminderChipView } from './SeatCardView'
+import { CompactSeatCard, PlusMark, ReminderChipView } from './SeatCardView'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { useSeatNickname } from '../net/host'
@@ -41,12 +40,9 @@ export function PlusButton({ index, size = 26 }: { index: number; size?: number 
       aria-label={t('加标记')}
       onClick={() => openTagPicker(index)}
       data-tour={index === 0 ? 'card.plus' : undefined}
-      style={{
-        width: size, height: size, borderRadius: '50%', color: 'var(--muted)', boxShadow: 'inset 0 0 0 1.5px var(--line)', flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
+      style={{ borderRadius: '50%', flexShrink: 0 }}
     >
-      <SFIcon name="plus" size={Math.round(size * 0.55)} weight="bold" />
+      <PlusMark size={size} />
     </button>
   )
 }

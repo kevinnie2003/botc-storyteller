@@ -48,7 +48,6 @@ export interface Settings {
   defaultPlayerCount: number
   notepadTags: string[]
   houseRules: string
-  savantBatchTotal: number
   /** 配版页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
   setupAI: boolean
   /** 入夜后自动让 AI 写好要发的信息：会花说书人的额度，第一次先问（ask） */
@@ -69,7 +68,6 @@ const keys: Record<string, string> = {
   defaultPlayerCount: 'settings.defaultPlayerCount',
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
-  savantBatchTotal: 'settings.savantBatchTotal',
   setupAI: 'settings.setupAI',
   nightAI: 'settings.nightAI',
   hideTeamColors: 'hideTeamColors',
@@ -88,7 +86,6 @@ export const useSettings = create<Settings>((set) => ({
   defaultPlayerCount: read('settings.defaultPlayerCount', 0),
   notepadTags: read('settings.notepadTags', defaultNotepadTags),
   houseRules: read('settings.houseRules', ''),
-  savantBatchTotal: read('settings.savantBatchTotal', 14),
   setupAI: read('settings.setupAI', false),
   nightAI: read<Settings['nightAI']>('settings.nightAI', 'ask'),
   hideTeamColors: read('hideTeamColors', false),

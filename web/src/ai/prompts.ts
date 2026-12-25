@@ -352,9 +352,9 @@ export const mezephelesPrompt = () => `灵言师的暗语，给我 6 个备选�
 export const amnesiacPrompt = () => `失忆者的能力，给我 4 个备选，我自己挑。每个单独一行：先写完整的能力文字（照剧本里能力的写法），再用括号写一句他大概第几天能猜出来、靠什么猜。要和这个剧本、这一局的角色配合得上，几个备选的思路各不相同。这次不受 150 字的限制。`
 export const fishermanPrompt = () => `渔夫来要建议。给我 3 条备选，每条单独一行，都是可以原样念给他听的话，由弱到强。每条后面用括号写一句这样说会把他带到哪里。`
 
-/** 预设问题：一次给一批博学者信息让说书人自己挑。条数来自设置，真假各一半（要多真多假说书人自己颠倒就行） */
+/** 预设问题：一次给一批博学者信息让说书人自己挑。固定 20 条（2026-12-25 用户定的，以前在设置里选），真假各一半（要多真多假说书人自己颠倒就行） */
 export function savantBatchPrompt(): string {
-  const total = useSettings.getState().savantBatchTotal
+  const total = 20
   const truths = Math.floor(total / 2)
   const basic = Math.max(1, Math.trunc(total / 5))
   return `给我一批这一局可以给博学者的信息备选，我自己挑着用。不管场上有没有博学者都直接给。

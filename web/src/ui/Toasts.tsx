@@ -86,7 +86,7 @@ export function ToastHost() {
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 8px',
     }}>
       {shown.map((item) => (
-        <div key={item.key} style={{
+        <div key={item.key} className="st-raised" style={{
           pointerEvents: 'auto', width: 'min(100%, 440px)', display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
           border: '1px solid var(--line)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',

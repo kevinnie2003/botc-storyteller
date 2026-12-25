@@ -38,15 +38,16 @@
   color-scheme: light;
 }
 
+/* 深色：纯黑底，卡片用不带色偏的深灰分层，和 iPhone 系统一样（2026-12-25 用户定的，之前的偏灰偏红） */
 :root[data-theme="dark"] {
-  --mainbg: #1e191a;
-  --paper: #2b2325;
-  --panel2: #372d30;
-  --line: #43373b;
-  --muted: #a3938f;
-  --accent: #f2e9e6;
-  --accentInk: #2b2325;
-  --ink: #f2e9e6;
+  --mainbg: #000;
+  --paper: #1c1c1e;
+  --panel2: #2c2c2e;
+  --line: #38383a;
+  --muted: #98989f;
+  --accent: #f5f5f7;
+  --accentInk: #1c1c1e;
+  --ink: #f5f5f7;
   --inkTownsfolk: #62a0e4;
   --inkOutsider: #6db1bd;
   --inkMinion: #f0905a;
@@ -55,13 +56,20 @@
   --inkFabled: #e3ad62;
   /* 深色底上原来的深红看不清（“离开座位”这类），换亮一点 */
   --warningRed: #e8574d;
-  --disc: #f2e9e4;
+  --disc: #ececef;
   --minion: #b8501c;
   --demon: #8c1f42;
-  --dot: rgb(110, 104, 95);
+  --dot: rgb(110, 110, 115);
   --alertbg: rgba(44, 44, 46, 0.93);
   --sheetdim: rgba(0, 0, 0, 0.48);
   color-scheme: dark;
+}
+/* 黑底上看不出阴影：浮在页面上的面板、菜单、弹框整体亮一级，和背后的页面分开（iOS 也是这么做的）。手机上铺满整屏的页不加 */
+:root[data-theme="dark"] .st-raised {
+  --mainbg: #1c1c1e;
+  --paper: #2c2c2e;
+  --panel2: #3a3a3c;
+  --line: #48484a;
 }
 
 /*

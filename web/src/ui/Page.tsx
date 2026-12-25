@@ -42,6 +42,7 @@ export function Page({ title, onClose, onBackdrop, zIndex, right, children, scro
       <div onClick={closeOutside} style={{ position: 'absolute', inset: 0, background: 'var(--sheetdim)' }} />
       <div
         data-mobile-page
+        className="st-raised"
         style={{
           position: 'relative', width: `min(${width}px, calc(100% - 48px))`, height: height ?? 'calc(100% - 96px)', maxHeight: 'calc(100% - 48px)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--mainbg)', borderRadius: 24,

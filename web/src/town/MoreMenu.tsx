@@ -71,7 +71,7 @@ export function MoreMenu() {
     <>
       {/* 点外面收起 */}
       <div onClick={close} style={{ position: 'fixed', inset: 0 }} />
-      <div style={{
+      <div className="st-raised" style={{
         position: 'fixed', zIndex: 1, right: compact ? 10 : 16, top: compact ? 'calc(env(safe-area-inset-top) + 58px)' : 104,
         width: compact ? 'min(280px, calc(100vw - 20px))' : 300, display: 'flex', flexDirection: 'column',
         background: 'var(--paper)', color: 'var(--ink)', borderRadius: 16, boxShadow: '0 10px 30px rgba(0,0,0,0.25)',

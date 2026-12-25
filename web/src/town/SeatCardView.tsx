@@ -4,6 +4,7 @@ import type React from 'react'
 import { inkOf, isPlayerTeam, teamInk, teamShortName } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { FitText } from './FitText'
 
@@ -69,6 +70,18 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
       ) : null}
       <span style={{ ...rounded(fs(13), 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1.2 }}>{effect}</span>
     </div>
+  )
+}
+
+/** 卡片上 ⊕ 的样子（魔典上外面套按钮，设置页的示例卡片直接用） */
+export function PlusMark({ size = 26 }: { size?: number }) {
+  return (
+    <span style={{
+      width: size, height: size, borderRadius: '50%', color: 'var(--muted)', boxShadow: 'inset 0 0 0 1.5px var(--line)', flexShrink: 0,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>
+      <SFIcon name="plus" size={Math.round(size * 0.55)} weight="bold" />
+    </span>
   )
 }
 

@@ -291,7 +291,7 @@ export function TourOverlay({ steps, onFinish, capture }: { steps: TourStep[]; o
         }}
         onPointerUp={() => { dragStart.current = null }}
       >
-        <div style={{
+        <div className="st-raised" style={{
           display: 'flex', flexDirection: 'column', gap: compact ? 8 : 12, padding: compact ? '12px 14px' : 20, background: 'var(--paper)',
           borderRadius: 18, outline: '1px solid var(--line)', outlineOffset: -1, boxShadow: '0 6px 24px rgba(0,0,0,0.25)', color: 'var(--ink)',
         }}>

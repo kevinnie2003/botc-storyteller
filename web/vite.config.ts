@@ -55,9 +55,9 @@ function bootWait(): Plugin {
       const code = readFileSync(resolve(import.meta.dirname, 'src/bootWait.html.js'), 'utf8').replace(/^\s*\/\/.*\n/gm, '')
       return [
         { tag: 'style', children: `#boot-logo { flex-direction: column; gap: 14px; font: 700 16px ui-rounded, system-ui, sans-serif; color: #1e191a; }
-:root[data-theme="dark"] #boot-logo { color: #efe8e6; }
+:root[data-theme="dark"] #boot-logo { color: #f5f5f7; }
 #boot-logo button { font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 22px; background: #1e191a; color: #fff; }
-:root[data-theme="dark"] #boot-logo button { background: #efe8e6; color: #1e191a; }`, injectTo: 'head' },
+:root[data-theme="dark"] #boot-logo button { background: #f5f5f7; color: #1c1c1e; }`, injectTo: 'head' },
         { tag: 'script', children: code, injectTo: 'body-prepend' },
       ]
     },
