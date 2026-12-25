@@ -86,12 +86,23 @@ describe('年度称号', () => {
     const night = Array.from({ length: 6 }, (_, i) => play({ win: i < 2, perf: perf({ death: 'night', nominations: 1 }) }))
     const alive = Array.from({ length: 3 }, () => play({ perf: perf({ nominations: 1 }) }))
     expect(yearReview([...night, ...alive], []).title.id).toBe('prey')
+    // 正好一半也给
+    const half = Array.from({ length: 8 }, (_, i) => play({ win: i % 2 === 0, perf: perf({ death: i < 4 ? 'night' : i < 6 ? 'executed' : undefined, nominations: 1 }) }))
+    expect(yearReview(half, []).title).toMatchObject({ id: 'prey', why: '夜里被杀 4 次，恶魔都记住你了' })
   })
 
   it('看这一年的倾向：被提名多是“众矢之的”', () => {
     const death = (i: number) => (['night', 'executed', undefined] as const)[i % 3]
     const many = Array.from({ length: 6 }, (_, i) => play({ win: i % 2 === 0, perf: perf({ nominations: 1, nominated: 2, death: death(i) }) }))
     expect(yearReview(many, []).title.id).toBe('target')
+  })
+
+  it('输了 65% 以上是“屡败屡战”；玩过很多剧本不给称号', () => {
+    const games = (wins: number) => Array.from({ length: 15 }, (_, i) => play({ win: i % 3 === 0 && i / 3 < wins, playName: `剧本${i}`, role: `角色${i}` }))
+    expect(yearReview(games(5), []).title).toMatchObject({ id: 'undaunted', why: '输了 10 局，还在钟楼里' })
+    expect(yearReview([...games(5), play({}), play({})], []).title.id).toBe('villager')
+    // 输得不算多，又两次当选全场 MVP：给“全场焦点”
+    expect(yearReview(games(5).map((p, i) => (i < 2 ? { ...p, peerMvp: true } : p)), []).title.id).toBe('mvp')
   })
 
   it('说书人带得比玩得多是“钟楼之主”', () => {

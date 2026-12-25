@@ -19,10 +19,12 @@ const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is nu
 /** 记录的时间戳：现在是毫秒，很早的存档里可能是秒 */
 const ms = (ts: unknown) => (typeof ts === 'number' && ts > 0 ? (ts < 1e11 ? ts * 1000 : ts) : 0)
 
-/** 一局多少分钟：第一条到最后一条记录（精简过的复盘没有时间戳，就没有） */
+/** 一局多少分钟：第一条到最后一条记录，最多算到结束那一刻（结束后再打开存档改东西也会加记录）。精简过的复盘没有时间戳，就没有 */
 export function gameMinutes(game: unknown): number | undefined {
   const logs = logsOf(game)
-  const first = ms(logs[0]?.timestamp), last = ms(logs.at(-1)?.timestamp)
+  const first = ms(logs[0]?.timestamp), end = ms((game as Obj | null)?.endedAt)
+  let last = ms(logs.at(-1)?.timestamp)
+  if (end > first) last = Math.min(last, end)
   const m = Math.round((last - first) / 60000)
   return first && last && m > 0 && m < 24 * 60 ? m : undefined
 }
@@ -51,7 +53,7 @@ const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的�
 
 export const PERF_VERSION = 17
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 7
+export const HOSTED_VERSION = 8
 
 /** 挂上的标记把人定成哪边：“善良”“变成邪恶”这类（和魔典判胜负用同一套认法，game/side.ts） */
 export const alignment = sideOf

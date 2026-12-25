@@ -1475,21 +1475,68 @@ describe('好友', () => {
 })
 
 describe('年度总结推送', () => {
-  it('到点前不发；到点后一批批发完，同一年只发一次；文字按设备语言', async () => {
-    const { yearPushIfDue, yearPushMessage } = await import('../src/yearPush')
+  const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...(b instanceof Uint8Array ? b : new Uint8Array(b)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const ec = (name: 'ECDH' | 'ECDSA', use: 'deriveBits' | 'sign') => crypto.subtle.generateKey({ name, namedCurve: 'P-256' }, true, [use]) as Promise<CryptoKeyPair>
+  /** 假装是一台手机：给出订阅的公钥，收到推送后解开（RFC 8291 反过来做一遍） */
+  async function phone() {
+    const keys = await ec('ECDH', 'deriveBits')
+    const pub = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey) as ArrayBuffer)
+    const auth = crypto.getRandomValues(new Uint8Array(16))
+    const hkdf = async (salt: Uint8Array, ikm: ArrayBuffer, info: Uint8Array, n: number) => crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8)
+    const text = (s: string) => new TextEncoder().encode(s)
+    const open = async (body: Uint8Array) => {
+      const salt = body.slice(0, 16), sender = body.slice(21, 21 + body[20])
+      const from = await crypto.subtle.importKey('raw', sender, { name: 'ECDH', namedCurve: 'P-256' }, false, [])
+      const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: from } as unknown as SubtleCryptoDeriveKeyAlgorithm, keys.privateKey, 256)
+      const ikm = await hkdf(auth, shared, new Uint8Array([...text('WebPush: info\0'), ...pub, ...sender]), 32)
+      const cek = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, text('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt'])
+      const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: await hkdf(salt, ikm, text('Content-Encoding: nonce\0'), 12) }, cek, body.slice(21 + body[20])))
+      return JSON.parse(new TextDecoder().decode(plain.slice(0, -1))) as { title: string; body: string; url: string; tag: string }
+    }
+    return { keys: { p256dh: b64u(pub), auth: b64u(auth) }, open }
+  }
+
+  it('到点前不发；到点后一批批发完，同一年只发一次；隐藏了战绩的不发，失效的订阅删掉；手机解得开，文字按设备语言', async () => {
+    const { yearPushIfDue } = await import('../src/yearPush')
     const { REVIEW_OPENS, REVIEW_YEAR } = await import('../../web/src/account/yearReviewTime')
-    expect(yearPushMessage({}, 2026).title).toBe('你的 2026 年度总结来了')
-    expect(yearPushMessage({ lang: 'en' }, 2026)).toMatchObject({ title: 'Your 2026 in Review is here', url: '?review=2026' })
-    const a = await register()
-    await call('/me/push', { token: a.token, body: { sub: { endpoint: `https://fcm.googleapis.com/fcm/send/year-${a.user.id}`, keys: { p256dh: 'a', auth: 'b' } } } })
-    expect(await yearPushIfDue(env, REVIEW_OPENS - 1)).toBe(false)
-    expect(await yearPushIfDue(env, REVIEW_OPENS)).toBe(true)
-    expect(await yearPushIfDue(env, REVIEW_OPENS + 3600_000)).toBe(false)
+    const [a, hidden, device, vapid] = [await register(), await register(), await phone(), await ec('ECDSA', 'sign')]
+    await call('/me/prefs', { token: hidden.token, body: { hideStats: true } })
+    const at = (name: string) => `https://fcm.googleapis.com/fcm/send/year-${name}`
     const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
-    for (let i = 0; i < 20 && await runDurableObjectAlarm(stub); i++) { /* 一批批发完 */ }
-    const state = await runInDurableObject(stub, (_, s) => s.storage.get<{ done: boolean; after: string }>(`yearPush:${REVIEW_YEAR}`))
-    expect(state?.done).toBe(true)
-    expect(state?.after).not.toBe('')
+    const secret = JSON.stringify(await crypto.subtle.exportKey('jwk', vapid.privateKey))
+    // 比一批（40 台）多，要发两批以上
+    await runInDurableObject(stub, (o, s) => {
+      const add = (user: string, name: string, lang?: string) => s.storage.sql.exec('INSERT INTO push_subs (endpoint, user_id, sub, at) VALUES (?, ?, ?, ?)', at(name), user, JSON.stringify({ endpoint: at(name), keys: device.keys, lang }), Date.now())
+      for (let i = 0; i < 90; i++) add(a.user.id, `zh-${i}`)
+      add(a.user.id, 'en', 'en'); add(a.user.id, 'gone'); add(hidden.user.id, 'hidden')
+      Object.assign((o as unknown as { env: object }).env, { VAPID_PRIVATE_JWK: secret })
+    })
+    const got = new Map<string, { headers: Headers; body: Uint8Array }>()
+    const fake = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const name = String(url).replace(at(''), '')
+      expect(got.has(name)).toBe(false)
+      got.set(name, { headers: new Headers(init?.headers), body: init?.body as Uint8Array })
+      return new Response(null, { status: name === 'gone' ? 410 : 201 })
+    })
+    try {
+      expect(await yearPushIfDue(env, REVIEW_OPENS - 1)).toBe(false)
+      expect(got.size).toBe(0)
+      expect(await yearPushIfDue(env, REVIEW_OPENS)).toBe(true)
+      expect(await yearPushIfDue(env, REVIEW_OPENS + 3600_000)).toBe(false)
+      for (let i = 0; i < 20 && await runDurableObjectAlarm(stub); i++) { /* 一批批发完 */ }
+    } finally { fake.mockRestore() }
+    const state = await runInDurableObject(stub, (_, s) => s.storage.get<{ done: boolean; sent: number; gone: number }>(`yearPush:${REVIEW_YEAR}`))
+    expect(state).toMatchObject({ done: true, gone: 1 })
+    expect(got.has('hidden')).toBe(false)
+    expect([...got.keys()].filter((k) => k.startsWith('zh-'))).toHaveLength(90)
+    // 跨年夜没连网的手机，三天内连上也收得到
+    expect(got.get('zh-0')!.headers.get('TTL')).toBe(String(3 * 24 * 3600))
+    expect(got.get('zh-0')!.headers.get('Authorization')).toMatch(/^vapid t=.+, k=.+/)
+    expect(await device.open(got.get('zh-0')!.body)).toEqual({ title: '你的 2026 年度总结来了', body: '点开看看你在钟楼里的这一年', url: '?review=2026', tag: 'year-review' })
+    expect(await device.open(got.get('en')!.body)).toMatchObject({ title: 'Your 2026 in Review is here', url: '?review=2026' })
+    const left = await runInDurableObject(stub, (_, s) => s.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM push_subs WHERE endpoint = ?", at('gone')).one().n)
+    expect(left).toBe(0)
   })
 })
 

@@ -6,7 +6,7 @@
 import { createRoot } from 'react-dom/client'
 import type { IconType } from 'react-icons'
 import {
-  GiCandles, GiCastle, GiCompass, GiCrossbow, GiDevilMask, GiFangs, GiFarmer, GiFlame, GiGrimReaper, GiHouse, GiLantern,
+  GiCandles, GiCastle, GiCrossbow, GiDevilMask, GiFangs, GiFarmer, GiFlame, GiGrimReaper, GiHouse, GiLantern,
   GiArcheryTarget, GiBrokenShield, GiHand, GiLaurelsTrophy, GiWindsock, GiMoon, GiMoonClaws, GiNightSleep, GiPointing, GiQuillInk, GiSprout, GiSun, GiSunrise, GiSunset,
 } from 'react-icons/gi'
 import type { AccountUser } from '../net/protocol'
@@ -42,7 +42,7 @@ const SERIF = 'ui-serif, "Songti SC", STSong, "Noto Serif SC", "Source Han Serif
 const TITLE_ICONS: Record<string, IconType> = {
   storyteller: GiQuillInk, teller: GiCandles, mvp: GiLaurelsTrophy, hunter: GiCrossbow, shadow: GiMoonClaws, guardian: GiLantern,
   demon: GiDevilMask, nominator: GiPointing, prey: GiFangs, gallows: GiGrimReaper, survivor: GiHouse,
-  collector: GiCompass, regular: GiCastle, streak: GiFlame,
+  regular: GiCastle, streak: GiFlame,
   raiser: GiHand, vane: GiWindsock, target: GiArcheryTarget, undaunted: GiBrokenShield, none: GiNightSleep, newcomer: GiSprout, villager: GiFarmer,
 }
 
@@ -114,7 +114,7 @@ function Said({ text, n, size = 25 }: { text: string; n: number | string; size?:
   const s = String(n)
   const i = text.indexOf(s)
   return (
-    <span style={{ ...rounded(size, 800), lineHeight: 1.35 }}>
+    <span style={{ ...rounded(size, 800), lineHeight: 1.35, textWrap: 'balance' }}>
       {i < 0 ? text : <>{text.slice(0, i)}<span style={{ ...rounded(size * 1.7, 900), color: GOLD, margin: '0 4px', fontVariantNumeric: 'tabular-nums' }}>{s}</span>{text.slice(i + s.length)}</>}
     </span>
   )
@@ -157,12 +157,12 @@ function TownSquare({ r }: { r: YearReview }) {
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}>
           <span style={{ ...rounded(n <= 6 ? 96 : 120, 900), lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{r.games}</span>
           <span style={rounded(26, 900)}>{t('局 · 胜率 {p}%', { p: winRate(r) })}</span>
-          <span style={{ ...rounded(20, 800), color: SOFT, marginTop: 6 }}>{t('约 {h} 小时 · {s} 个剧本', { h: r.hours, s: r.scripts })}</span>
+          <span style={{ ...rounded(20, 800), color: SOFT, marginTop: 6 }}>{r.hours ? t('约 {h} 小时 · {s} 个剧本', { h: r.hours, s: r.scripts }) : t('{n} 个剧本', { n: r.scripts })}</span>
         </div>
       </div>
       <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px 26px', ...rounded(20, 800) }}>
-        <Legend c={GOOD} fill text={t('善良 {n} 局 · 胜率 {p}%', { n: r.good.games, p: winRate(r.good) })} />
-        <Legend c={EVIL} fill text={t('邪恶 {n} 局 · 胜率 {p}%', { n: r.evil.games, p: winRate(r.evil) })} />
+        {r.good.games > 0 && <Legend c={GOOD} fill text={t('善良 {n} 局 · 胜率 {p}%', { n: r.good.games, p: winRate(r.good) })} />}
+        {r.evil.games > 0 && <Legend c={EVIL} fill text={t('邪恶 {n} 局 · 胜率 {p}%', { n: r.evil.games, p: winRate(r.evil) })} />}
       </div>
       <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '8px 26px', ...rounded(18, 800), color: SOFT, paddingBottom: 2 }}>
         <Legend c={LIGHT} fill text={t('实心是赢')} />
@@ -261,25 +261,28 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
   const hostLine = r.host ? (
     <div style={{ ...card, padding: '22px 24px' }}>
       <span style={{ ...rounded(25, 800), lineHeight: 1.5 }}>
-        {(hostFirst ? t('这一年你带了 {n} 局，为 {p} 人次讲了故事，收到 {l} 个赞。', { n: r.host.games, p: r.host.players, l: r.host.likes })
-          : t('你还当了 {n} 局说书人，为 {p} 人次讲了故事，收到 {l} 个赞。', { n: r.host.games, p: r.host.players, l: r.host.likes }))}
+        {hostFirst
+          ? r.host.likes ? t('这一年你带了 {n} 局，为 {p} 人次讲了故事，收到 {l} 个赞。', { n: r.host.games, p: r.host.players, l: r.host.likes }) : t('这一年你带了 {n} 局，为 {p} 人次讲了故事。', { n: r.host.games, p: r.host.players })
+          : r.host.likes ? t('你还当了 {n} 局说书人，为 {p} 人次讲了故事，收到 {l} 个赞。', { n: r.host.games, p: r.host.players, l: r.host.likes }) : t('你还当了 {n} 局说书人，为 {p} 人次讲了故事。', { n: r.host.games, p: r.host.players })}
       </span>
     </div>
   ) : null
-  const day: [string, number][] = [
+  // 一次都没有的不写（“你在夜里死去 0 次”）
+  const some = (list: [string, number][]) => list.filter(([, n]) => n > 0)
+  const day = some([
     [t('你举起了 {n} 次手', { n: r.votes }), r.votes],
     [t('你发起了 {n} 次提名', { n: r.nominations }), r.nominations],
     [t('你被提名了 {n} 次', { n: r.nominated }), r.nominated],
-    ...(r.votedDemon ? [[t('你亲手投出了 {n} 个恶魔', { n: r.votedDemon }), r.votedDemon] as [string, number]] : []),
-    ...(r.peerMvp ? [[t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), r.peerMvp] as [string, number]] : []),
+    [t('你亲手投出了 {n} 个恶魔', { n: r.votedDemon }), r.votedDemon],
+    [t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), r.peerMvp],
     ...(r.bestStreak >= 2 ? [[t('你最多连赢了 {n} 局', { n: r.bestStreak }), r.bestStreak] as [string, number]] : []),
-  ]
-  const dusk: [string, number][] = [
+  ])
+  const dusk = some([
     [t('你在夜里死去 {n} 次', { n: r.death.night }), r.death.night],
     [t('你被送上绞架 {n} 次', { n: r.death.executed }), r.death.executed],
-    ...(r.death.day ? [[t('白天你还意外死了 {n} 次', { n: r.death.day }), r.death.day] as [string, number]] : []),
+    [t('白天你还意外死了 {n} 次', { n: r.death.day }), r.death.day],
     [t('你活着看到了 {n} 次结局', { n: r.death.alive }), r.death.alive],
-  ]
+  ])
   const facts: string[] = [
     ...(r.longest ? [t('最长的一局打了 {time}（{name}）', { time: duration(r.longest.minutes), name: r.longest.name })] : []),
     ...(r.biggest ? [t('人最多的一局坐了 {n} 人（{name}）', { n: r.biggest.players, name: r.biggest.name })] : []),
@@ -290,7 +293,16 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
     ? t('你们一起坐过 {n} 局，一起当邪恶赢了 {w} 局，是一对好共犯。', { n: p.games, w: p.evilWins })
     : p.against.games > p.same.games
       ? t('你们一起坐过 {n} 局，当了 {a} 次对手，是一对老冤家。', { n: p.games, a: p.against.games })
-      : t('你们一起坐过 {n} 局，同一阵营 {s} 次，赢了 {w} 次。', { n: p.games, s: p.same.games, w: p.same.wins })
+      : p.same.wins ? t('你们一起坐过 {n} 局，同一阵营 {s} 次，赢了 {w} 次。', { n: p.games, s: p.same.games, w: p.same.wins })
+        : t('你们一起坐过 {n} 局，同一阵营 {s} 次，还没赢过。', { n: p.games, s: p.same.games })
+  // 一共当过几个角色，其中几次恶魔、几次爪牙；unique：每个角色都只当过一次
+  const roles = (unique: boolean) => {
+    const v = { n: r.roles, d: r.demon, m: r.minion }
+    if (r.demon && r.minion) return unique ? t('你一共当过 {n} 个角色，没有一个重样，其中恶魔 {d} 次、爪牙 {m} 次', v) : t('一共当过 {n} 个角色，其中恶魔 {d} 次、爪牙 {m} 次', v)
+    if (r.demon) return unique ? t('你一共当过 {n} 个角色，没有一个重样，其中恶魔 {d} 次', v) : t('一共当过 {n} 个角色，其中恶魔 {d} 次', v)
+    if (r.minion) return unique ? t('你一共当过 {n} 个角色，没有一个重样，其中爪牙 {m} 次', v) : t('一共当过 {n} 个角色，其中爪牙 {m} 次', v)
+    return unique ? t('你一共当过 {n} 个角色，没有一个重样', v) : t('一共当过 {n} 个角色', v)
+  }
   const badges = r.unlocked.slice(0, YEAR_BADGES)
   const dawn = !!(badges.length || p || facts.length || (r.host && !hostFirst))
 
@@ -318,7 +330,7 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <span style={{ ...rounded(19, 800), color: GOLD, letterSpacing: 2 }}>{t('年度称号')}</span>
             <span style={{ ...rounded(50, 900), lineHeight: 1.1, overflowWrap: 'anywhere' }}>{r.title.name}</span>
-            <span style={{ fontFamily: SERIF, fontSize: 27, fontWeight: 700, lineHeight: 1.5, paddingLeft: 16, borderLeft: `4px solid ${GOLD}` }}>{r.title.ability}</span>
+            <span style={{ fontFamily: SERIF, fontSize: 27, fontWeight: 700, lineHeight: 1.5, paddingLeft: 16, borderLeft: `4px solid ${GOLD}`, textWrap: 'balance', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>{r.title.ability}</span>
             <span style={{ ...rounded(20, 800), color: GOLD }}>{r.title.why}</span>
           </div>
         </div>
@@ -337,19 +349,23 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
                   <RoleIcon r={r.topRole} src={r.topRole.icon ? icons[r.topRole.icon] ?? null : null} />
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <span style={{ ...rounded(46, 900), lineHeight: 1.1, overflowWrap: 'anywhere' }}>{r.topRole.role}</span>
-                    <span style={{ ...rounded(22, 800), color: SOFT }}>{t('拿到 {n} 次，赢了 {w} 次', { n: r.topRole.games, w: r.topRole.wins })}</span>
-                    <span style={{ ...rounded(20, 700), color: SOFT }}>{r.demon || r.minion ? t('一共当过 {n} 个角色，其中恶魔 {d} 次、爪牙 {m} 次', { n: r.roles, d: r.demon, m: r.minion }) : t('一共当过 {n} 个角色', { n: r.roles })}</span>
+                    <span style={{ ...rounded(22, 800), color: SOFT }}>{r.topRole.wins ? t('拿到 {n} 次，赢了 {w} 次', { n: r.topRole.games, w: r.topRole.wins }) : t('拿到 {n} 次，还没赢过', { n: r.topRole.games })}</span>
+                    <span style={{ ...rounded(20, 700), color: SOFT }}>{roles(false)}</span>
                   </div>
                 </div>
               </div>
-            ) : r.roles ? (
+            ) : r.roles >= 2 ? (
               <div style={{ ...card, padding: '20px 24px' }}>
-                <span style={{ ...rounded(24, 800), lineHeight: 1.45 }}>{r.demon || r.minion ? t('你一共当过 {n} 个角色，没有一个重样，其中恶魔 {d} 次、爪牙 {m} 次', { n: r.roles, d: r.demon, m: r.minion }) : t('你一共当过 {n} 个角色，没有一个重样', { n: r.roles })}</span>
+                <span style={{ ...rounded(24, 800), lineHeight: 1.45 }}>{roles(true)}</span>
               </div>
             ) : null}
 
-            <Phase icon={GiSun} name={t('白天')} sub={t('提名与投票')} />
-            <Sayings items={day} />
+            {day.length ? (
+              <>
+                <Phase icon={GiSun} name={t('白天')} sub={t('提名与投票')} />
+                <Sayings items={day} />
+              </>
+            ) : null}
 
             {deaths ? (
               <>
@@ -380,7 +396,7 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={label}>{t('最佳同桌')}</span>
               <span style={{ ...rounded(34, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-              <span style={{ ...rounded(21, 800), color: SOFT, lineHeight: 1.45 }}>{partnerText}</span>
+              <span style={{ ...rounded(21, 800), color: SOFT, lineHeight: 1.45, textWrap: 'balance', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>{partnerText}</span>
             </div>
           </div>
         ) : null}

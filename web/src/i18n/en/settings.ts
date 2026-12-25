@@ -47,7 +47,6 @@ export default {
   '你加过的词会被删除。': 'Words you added will be removed.',
   '恢复': 'Reset',
   '恢复默认': 'Reset to defaults',
-  '提供商、Key 和模型': 'Provider, key and model',
   '打开 AI 设置': 'Open AI settings',
   '本店规矩': 'House rules',
   '比如：邪恶玩家伪装成某个角色来问信息，说书人照样给。': 'For example: if an evil player bluffs a character and asks for info, the Storyteller gives it anyway.',

@@ -10,7 +10,8 @@ export function YearReviewEntry() {
   const now = Date.now()
   const open = reviewOpen(now)
   const days = Math.ceil((REVIEW_OPENS - now) / 86400000)
-  const when = new Date(REVIEW_OPENS).toLocaleString(locale, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  // 只写哪天，几点在点开的倒计时页里：手机上旁边还有“还有 {n} 天”，写全了会折行
+  const when = new Date(REVIEW_OPENS).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
   return (
     <button onClick={openYearReview} style={{
       display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)',

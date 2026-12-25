@@ -604,6 +604,10 @@ describe('说书人带的局', () => {
     // 结束了的按结束的时刻记，没结束的照旧用保存时间
     expect(hostedSummary('g7', 9000, { ...game, endedAt: 120 })?.savedAt).toBe(120)
     expect(hostedSummary('g7', 9000, { ...game, winner: '', endedAt: 120 })?.savedAt).toBe(9000)
+    // 结束后又打开存档动过（多了几条记录）：时长只算到结束那一刻
+    const late = [{ ...log(8), timestamp: 1_796_970_000_000 }, { ...log(9), timestamp: 1_796_975_000_000 }, { ...log(1), timestamp: 1_796_991_000_000 }]
+    expect(hostedSummary('g7', 9000, { ...game, allLogs: late, endedAt: 1_796_975_400_000 })?.minutes).toBe(90)
+    expect(hostedSummary('g7', 9000, { ...game, allLogs: late.slice(0, 2), endedAt: 1_796_975_400_000 })?.minutes).toBe(83)
     expect(hostedSummary('g3', 5, { playersAssignedCharacters: [] })).toBeNull()
     // 血流成河：死人最多的一晚死了几个（天亮后第一次提名前点死的算昨晚，之后白天死的不算）
     const blood = [log(8), log(9), log(10), log(11), log(6, 1, [1]), log(6, 2, [2]), log(6, 3, [3]), log(10), log(6, 4, [4]), log(4, 5, [5, 7]), vote(5, [5]), log(6, 8, [8])]

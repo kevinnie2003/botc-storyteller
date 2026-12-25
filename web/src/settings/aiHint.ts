@@ -1,4 +1,4 @@
-// 设置页“提供商、Key 和模型”下面那行小字
+// 设置页“AI 设置”下面那行小字
 // AI 设置存在 localStorage，键名：ai.providerID、ai.model.<id>、ai.baseURL.<id>；Key 的键名尽量多认几种
 import { t } from '../i18n'
 
