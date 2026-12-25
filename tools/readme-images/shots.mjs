@@ -123,7 +123,8 @@ const setupBoard = (page, game) => page.evaluate(async (L) => {
   const find = (from, word) => s.allReminders.find((r) => r.from === from && r.effect.includes(word)) ?? { from, effect: word, team: 0, isGlobal: false, playerId: -1, isReversed: false }
   const states = s.playersStates.map((x) => [...x])
   for (const [seat, from, word] of L.marks ?? []) {
-    states[seat] = [...states[seat], { ...find(from, word), playerId: seat }]
+    // playerId 是标记从哪个座位来的（“中毒”写投毒者的号码），不是放在谁身上
+    states[seat] = [...states[seat], { ...find(from, word), playerId: L.board.indexOf(from) }]
   }
   s.set({ playersStates: states })
   return useGame.getState().playersAssignedCharacters.map((c) => c.name + '/' + c.team)
@@ -407,6 +408,9 @@ await step('play out the game', async () => {
     g().set({ transcript: talk.map(([phase, text], i) => ({ at: start + i * 7 * 60000, phase, text })) })
   }, [L.says, L.talk])
   await st.waitForTimeout(800)
+  // 放过标记的人死亡时，网站会问他留下的标记要不要移除，每死一个问一次，全部关掉
+  const leave = st.locator('button', { hasText: new RegExp(`^${T('都不动')}$`) }).last()
+  for (let i = 0; i < 8 && await leave.isVisible(); i++) { await leave.click(); await st.waitForTimeout(400) }
 })
 await step('end game', async () => {
   await st.evaluate(async () => { const e = await import('/src/online/endGame.ts'); e.confirmEndGame() })
