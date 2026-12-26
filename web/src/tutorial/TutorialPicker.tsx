@@ -16,22 +16,22 @@ const pick = (go: () => void) => () => { closeTutorialPicker(); go() }
 // openPlayerDemo、openHost 是去别的网页，不先关弹框：关掉时会退一条历史（ui/backLayer.ts），正好撞上跳转可能就去不成了
 
 function content(kind: PickerKind): { title: string; sub?: string; options: Option[] } {
-  const rules: Option = { art: <RulesArt />, crop: '44 30 140 100', title: t('血染钟楼新手规则'), desc: t('一章一章讲清规则，配能动手点的小例子，最后有小测验。'), meta: t('第一次玩看这个，大约 10 分钟'), go: pick(openRules) }
-  const demo: Option = { art: <DemoArt />, crop: '78 8 138 118', title: t('怎么用三叉戟联机'), desc: t('在模拟的房间里走一遍：入座、收角色、夜里选人、私信说书人。'), meta: t('会玩了看这个，大约 3 分钟'), go: openPlayerDemo }
+  const rules: Option = { art: <RulesArt />, crop: '44 30 140 100', title: t('血染钟楼新手规则'), desc: t('分章讲解基础规则，含交互示例与课后测验。'), meta: t('适合新手，约 10 分钟'), go: pick(openRules) }
+  const demo: Option = { art: <DemoArt />, crop: '78 8 138 118', title: t('三叉戟联机指南'), desc: t('在演示房间中演练入座、查看角色、夜间行动与私信说书人。'), meta: t('适合已熟悉规则的玩家，约 3 分钟'), go: openPlayerDemo }
   if (kind === 'player') return { title: t('新手教程'), options: [rules, demo] }
   if (kind === 'any') return {
     title: t('新手教程'),
-    options: [rules, { ...demo, title: t('玩家：怎么用三叉戟联机') }, {
-      art: <HostArt />, crop: '50 8 140 120', title: t('说书人：学会带一局'), desc: t('在演示小镇里带一局：配版、唤醒、提名投票、结束游戏。'), meta: t('先选带局方式'),
+    options: [rules, { ...demo, title: t('玩家：联机使用指南') }, {
+      art: <HostArt />, crop: '50 8 140 120', title: t('说书人：带局流程演示'), desc: t('在演示小镇中演练配版、唤醒、提名投票与结算流程。'), meta: t('需选择带局方式'),
       go: () => useTutorialPicker.setState({ kind: 'host' }),
     }],
   }
   return {
-    title: t('你想怎么带局？'),
-    sub: t('两种都是大家坐在一起玩，区别在夜里怎么给玩家信息。'),
+    title: t('选择带局方式'),
+    sub: t('两者均适用于线下围坐，区别仅在于夜间传递信息的方式。'),
     options: [
-      { art: <PhoneRouteArt />, crop: '0 0 240 132', title: t('玩家用手机接收信息'), desc: t('信息直接发到玩家手机上，选人也在手机上点，不用睁眼闭眼。'), badge: t('推荐'), meta: t('大家都要连上网'), go: () => openHost('phone') },
-      { art: <HoldArt />, crop: '0 0 240 132', title: t('举设备给玩家看'), desc: t('入夜后一个一个唤醒，把信息写成大字，举起手机或平板给他看。'), meta: t('不用网络'), go: () => openHost('hold') },
+      { art: <PhoneRouteArt />, crop: '0 0 240 132', title: t('玩家用手机接收信息'), desc: t('信息与行动请求直达玩家手机，无需闭眼。'), badge: t('推荐'), meta: t('需联网使用'), go: () => openHost('phone') },
+      { art: <HoldArt />, crop: '0 0 240 132', title: t('举设备给玩家看'), desc: t('入夜后逐一唤醒，通过大字板向玩家展示信息。'), meta: t('无需联网'), go: () => openHost('hold') },
     ],
   }
 }

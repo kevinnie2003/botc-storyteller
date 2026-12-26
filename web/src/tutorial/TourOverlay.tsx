@@ -326,7 +326,7 @@ export function TourOverlay({ steps, onFinish, capture }: { steps: TourStep[]; o
               </>
             ) : step.done ? (
               <>
-                <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{compact ? t('照着做，做完自动下一步') : t('照着做，完成后自动下一步')}</span>
+                <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 50%, transparent)' }}>{compact ? t('按提示操作，完成后自动继续') : t('请按提示操作，完成后自动继续')}</span>
                 <STChoice selected={false} onClick={() => go(Math.min(index + 1, steps.length - 1))}>
                   <span style={rounded(16, 700)}>{step.skipLabel ?? t('帮我做')}</span>
                 </STChoice>

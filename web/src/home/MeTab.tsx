@@ -90,7 +90,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const friends = user ? <FriendsSection onOpen={setFriend} onJoin={joinOnline} /> : null
   const records = (
     <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('已带对局：继续、复盘、导出')} onClick={() => setArchive(true)} />
-      <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('规则、怎么用三叉戟联机、怎么带局')} onClick={startAnyTutorial} />
+      <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('基础规则、联机指南与带局演示')} onClick={startAnyTutorial} />
       {owner ? <HomeRow icon="checkmark.shield" title={t('站长后台')} sub={t('全站对局、替说书人结算、补 AI 复盘、数据和反馈')} onClick={() => setBackstage(true)} /> : null}
       {canInstall ? <HomeRow icon="plus.app" title={t('添加到主屏幕')} sub={t('像 app 一样打开，能收提醒')} onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL))} /> : null}
     </HomeRows>
