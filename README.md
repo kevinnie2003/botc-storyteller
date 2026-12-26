@@ -4,7 +4,7 @@
 
 <h1 align="center">三叉戟·血染钟楼万能工具</h1>
 
-<p align="center">线下玩《血染钟楼》的一整套网页工具：说书人用手机带局，玩家用手机收夜晚信息，上千份剧本随便挑，自己做剧本、学规则、约人开局也都在这里。</p>
+<p align="center">线下玩《血染钟楼》的一整套网页工具：说书人用手机带局，玩家用手机收夜晚信息，上千份剧本随便挑，自己做剧本、学规则也都在这里。</p>
 
 <p align="center">
   <a href="https://tridentbotc.com/"><b>打开 tridentbotc.com</b></a>

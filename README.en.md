@@ -4,7 +4,7 @@
 
 <h1 align="center">Trident: a Blood on the Clocktower kit</h1>
 
-<p align="center">Everything for playing Blood on the Clocktower in person, in the browser: run the game from your phone, send night info to players' phones, pick from over a thousand scripts, make your own, learn the rules and find people to play with.</p>
+<p align="center">Everything for playing Blood on the Clocktower in person, in the browser: run the game from your phone, send night info to players' phones, pick from over a thousand scripts, make your own and learn the rules.</p>
 
 <p align="center">
   <a href="https://tridentbotc.com/"><b>Open tridentbotc.com</b></a>
