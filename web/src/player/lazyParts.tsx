@@ -14,6 +14,7 @@ export const loadStats = () => import('../account/StatsView')
 export const loadFinal = () => import('../ai/FinalReview')
 export const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
 export const loadPerf = () => import('../online/PerfCard')
+export const loadRate = () => import('../online/RateScript')
 export const loadSpectator = () => import('./SpectatorStory')
 export const AccountViewLazy = lazy(() => opened(loadAccount).then((m) => ({ default: m.AccountView })))
 export const EndAchievements = lazy(() => opened(loadStats).then((m) => ({ default: m.EndAchievements })))
@@ -22,6 +23,7 @@ export const FinalReview = lazy(() => opened(loadFinal).then((m) => ({ default: 
 export const PlayerRecapMaker = lazy(() => opened(() => import('../ai/PlayerRecap')).then((m) => ({ default: m.PlayerRecapMaker })))
 export const PerfFromFinal = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfFromFinal })))
 export const PerfCard = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfCard })))
+export const RateScript = lazy(() => opened(loadRate).then((m) => ({ default: m.RateScript })))
 export const SpectatorOrder = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorOrder })))
 export const SpectatorLog = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorLog })))
 export const CharacterInfosPage = lazy(() => opened(loadCharacterInfos).then((m) => ({ default: m.CharacterInfosPage })))
@@ -34,7 +36,7 @@ export function prefetchEnd() {
   prefetched = true
   // 没下载下来的（网断了一下）不刷新页面，过一分钟再试
   const run = () => {
-    void Promise.all([quietly(loadFinal), quietly(loadStats), quietly(loadPerf)])
+    void Promise.all([quietly(loadFinal), quietly(loadStats), quietly(loadPerf), quietly(loadRate)])
       .catch(() => { window.setTimeout(() => { prefetched = false; prefetchEnd() }, 60_000) })
   }
   // 等几秒，别和刚入座时的连接、收件箱抢网速

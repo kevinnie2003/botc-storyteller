@@ -54,6 +54,11 @@ describe('剧本库怎么排', () => {
     expect(list.sort(libraryOrder).map((e) => e.name)).toEqual(['暗流涌动', '新的', '旧的', '入门', '优选', '普通', '原创', '怪玩法'])
   })
 
+  it('评分：人少的往中间靠，一个 5 星排不过很多人打的 4.6；没人打的最后', () => {
+    const list = [entry('没人打', { tags: ['official'] }), entry('一个五星', { rating: { avg: 5, n: 1 } }), entry('很多人', { rating: { avg: 4.6, n: 12 } }), entry('低分', { rating: { avg: 1, n: 1 } })]
+    expect(sortLibrary(list, 'rating').map((e) => e.name)).toEqual(['很多人', '一个五星', '低分', '没人打'])
+  })
+
   it('最新：同一批导入的不分先后；最热：开过的局数多的在前，没开过的照默认', () => {
     const day = 24 * 60 * 60 * 1000
     const list = [

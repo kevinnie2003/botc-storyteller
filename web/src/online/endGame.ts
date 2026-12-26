@@ -8,6 +8,7 @@ import type { RoomInfo, SeatRole, Winner } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { showToast } from '../ui/Toasts'
 import { uploadFinal } from '../net/host'
+import { reportPlay } from '../net/library'
 import { t } from '../i18n'
 import { stopTimersAtEnd } from '../town/timer'
 import { settings } from '../settings/store'
@@ -46,6 +47,8 @@ function chooseWinner() {
 }
 
 async function finish(winner: Winner) {
+  // 结束后接着玩、又结束一次的，胜负一直在
+  const again = !!game().gameWinner
   const log = makeLog({
     // source 写 end：sendFinal 按它找这次结束的记录编号（endId）
     message: t('游戏结束：{winner}', { winner: winnerText(winner) }), messager: 21, type: 3, characterName: t('说书人'), source: 'end',
@@ -58,6 +61,8 @@ async function finish(winner: Winner) {
   const data = makeSaveData()
   if (data.gameID !== 'demo') {
     saveLastGame(data)
+    // 剧本库的“最热”按结束了的局数算：测试开局、教程不算，同一个存档只算一次
+    if (!again) void reportPlay(data.playableCharacters)
     // 没存上（设备空间满了）也要接着发结果、打开复盘，不然玩家那边一直不结束
     try { await archiveSave(data) } catch (e) {
       console.error('archive failed', e)

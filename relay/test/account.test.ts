@@ -1382,14 +1382,20 @@ describe('好友', () => {
     }
     // 还没一起玩完一局：不是好友
     expect(await friends(alice.token)).toEqual([])
+    // 用的是剧本库里的剧本：结束后说书人和登录了的玩家都能给它打分
+    const script = Array.from({ length: 6 }, (_, i) => ({ id: `rate${i}`, name: `评分角色${i}`, team: i === 5 ? 'demon' : 'townsfolk', ability: `能力${i}` }))
+    const { id: scriptId } = (await call<{ id: string }>('/me/library', { token: host.token, body: { name: '评分剧本', author: '', items: script } })).body
+    const played = async (token: string) => (await call<{ played: string[] }>('/me/library', { token })).body.played
+    expect(await played(alice.token)).toEqual([])
 
     const final = {
       winner: 'good', results: [true, true, false], recap: null,
-      game: { gameID: 'friends-1', playName: '暗流涌动' },
+      game: { gameID: 'friends-1', playName: '暗流涌动', playableCharacters: script },
       roles: [{ name: '洗衣妇', evil: false }, { name: '厨师', evil: false }, { name: '小恶魔', evil: true }],
     }
     await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
     await until(async () => (await friends(alice.token)).length === 2)
+    for (const who of [host, alice, bob]) expect(await played(who.token)).toEqual([scriptId])
     const fa = await friends(alice.token)
     expect(fa.find((f) => f.id === host.user.id)).toMatchObject({ name: host.username, room: { code, role: 'host' } })
     expect(fa.find((f) => f.id === bob.user.id)).toMatchObject({ name: bob.username, room: { code, role: 'player' } })

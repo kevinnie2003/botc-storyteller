@@ -11,7 +11,7 @@ import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
 import { rounded } from '../ui/kit'
 import { AccountLine } from './bars'
-import { PerfFromFinal, PerfCard, EndAchievements, FinalReview, PlayerRecapMaker } from './lazyParts'
+import { PerfFromFinal, PerfCard, RateScript, EndAchievements, FinalReview, PlayerRecapMaker } from './lazyParts'
 
 /** 断网时点了没发出去：说一声。选的还留着，连上后再点一次。发出去了返回 true，按钮上写“发送中…” */
 const sent = (ok: boolean) => {
@@ -32,6 +32,7 @@ export function EndView() {
   // 录音转的文字：结束后中转发过来（公聊和玩家录的私聊）
   const talk = usePlayer((s) => s.talk)
   const [replay, setReplay] = useState(0)
+  const characters = (final?.game as { playableCharacters?: unknown[] } | null | undefined)?.playableCharacters
 
   if (!ended) return null
   // 和中转记战绩用的编号一样（relay 的 recordPlays）
@@ -74,6 +75,8 @@ export function EndView() {
       </div>) : null}
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
       {seat >= 0 ? <RateHost /> : null}
+      {/* 给剧本打星：登录了、剧本库里有这份才显示 */}
+      {seat >= 0 && fresh && characters && code !== PLAYER_DEMO_CODE ? <Suspense fallback={null}><RateScript characters={characters} /></Suspense> : null}
       {seat >= 0 ? <AccountLine when="end" /> : null}
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={names} /></Suspense> : null}

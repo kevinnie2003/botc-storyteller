@@ -12,6 +12,7 @@ import { accountAvailable, fetchEndNotes } from '../net/account'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
+import { RateScript } from './RateScript'
 import { rolesOf } from '../game/seatRoles'
 import { ImagePreview } from '../account/ShareStats'
 import { Sheet } from '../ui/Sheet'
@@ -100,6 +101,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
       {rating ? <RatingCard rating={rating} closed={!!owner || !ended || !!ended.ratingClosed} /> : null}
+      {game.winner && !owner && game.gameID !== 'demo' ? <RateScript characters={game.playableCharacters} /> : null}
       {hostedNow && !owner ? <HostEndAchievements game={hostedNow} /> : null}
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (

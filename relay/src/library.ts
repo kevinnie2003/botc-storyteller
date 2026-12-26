@@ -6,20 +6,23 @@
 //   GET    /library/<id>/item/<n>  剧本里第 n 项直接嵌着的图标（角色总表里写 @<id>/<n> 的）
 //   GET    /library/roles           角色总表 {roles, jinxes}（剧本工坊挑角色、角色大全用，web/src/game/roleCatalog.ts 汇总，库变了才重算）；?common=1 只要常见的角色
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
-//   POST   /library/played {key}    有人用这个剧本开了一局，次数加一（最热排序用）。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
-//   GET    /me/library              我上传的编号 {ids}
+//   POST   /library/played {key, ended: true}  有人用这个剧本玩完了一局，次数加一（最热排序用）。没有 ended 的是旧网页开局时发的，不记。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
+//   GET    /library/find/<key>      库里和这份一模一样的剧本 {id}，没有是空的（结算页打分用，key 同上）
+//   GET    /me/library              我上传的编号、打过的分、玩过能打分的 {ids, ratings: {编号: 几星}, played}
+//   POST   /me/library/<id>/rating {stars}  打分 1 到 5 星。玩过、结束了的说书人和玩家才能打，一人一票，可以改。返回 {rating}
 //   POST   /me/library {name, author, items, tags, logo}  上传。tags 是特点（UPLOAD_TAGS），logo 是网址或缩小好的图。返回 {id}；角色、能力和库里的一模一样时返回 {id, exists: true}
 //   DELETE /me/library/<id>         删掉我上传的
 //   POST   /admin/library {scripts: [{name, author, tags, items, logo, id?}]}  导入一批（tools/library/import.mjs），已经有的只更新特点；带 id 的换掉那一份的内容，编号、收藏、开过几局都留着（大家上传的不换）
 //   DELETE /admin/library/<id>      删掉一份（作者不同意、乱传的）
-//   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
+//   PATCH  /admin/library/<id> {name?, author?, tags?, plays?}  改剧本名、署名、特点、玩完了几局
+//   POST   /admin/library/<id>/played {users}  补记这几个账号玩过这份（能打分）
 //   GET    /admin/feedback、DELETE /admin/feedback/<n>   看反馈、处理完的删掉（tools/library/feedback.mjs）
 // 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
 import deadIcons from './deadIcons.json'
 import { buildRoleCatalog, commonCatalog, type RoleCatalog } from '../../web/src/game/roleCatalog'
-import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry } from '../../web/src/game/scriptLibrary'
+import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry, type MyLibrary, type ScriptRating } from '../../web/src/game/scriptLibrary'
 import { dumpTables, gunzip, gzip, loadTables, type Result } from './accounts'
 
 /** 一个人一天最多传几份、一共最多几份；全库最多几份 */
@@ -37,8 +40,27 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
 /** 嵌着的图标只当图片发出去；svg 里能写脚本，不发 */
 const DATA_IMAGE = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/
 
-type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; logo: string; up: number; plays: number | null }
+type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; logo: string; up: number; plays: number | null; rn: number | null; ra: number | null }
 export type Feedback = { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
+
+/** 目录、打分接口里的评分：平均分留两位，几个人打的 */
+const ratingOf = (n: number | null, avg: number | null): ScriptRating | null => (n && avg ? { avg: Math.round(avg * 100) / 100, n } : null)
+
+/** 一局用的剧本（存档的 playableCharacters）的哈希，和库里的 key、网页的 net/library.ts 算法一样；没有角色是空的 */
+export async function keyOfGame(game: unknown): Promise<string> {
+  const chars = (game as { playableCharacters?: unknown } | null)?.playableCharacters
+  if (!Array.isArray(chars) || !chars.length) return ''
+  const key = scriptKey(cleanScript(chars, '', ''))
+  return key ? hash(key) : ''
+}
+/** 这几个账号玩完了这一局：剧本库里有这份剧本就记下，他们能给它打分 */
+export async function noteScriptPlayed(env: { LIBRARY: DurableObjectNamespace<Library> }, game: unknown, users: string[]): Promise<void> {
+  const key = users.length ? await keyOfGame(game) : ''
+  if (!key) return
+  const lib = libraryOf(env)
+  const id = await lib.find(key)
+  if (id) await lib.playedBy(id, users)
+}
 
 export class Library extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -49,8 +71,11 @@ export class Library extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS logos (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
     // 反馈。name、author 记当时的，剧本删了也知道说的是哪份。留了联系方式，所以不放进备份，处理完就删
     sql.exec('CREATE TABLE IF NOT EXISTS feedback (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, name TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, contact TEXT NOT NULL, at INTEGER NOT NULL)')
-    // 用它开过几局。只有次数，不记是谁、什么时候
+    // 用它玩完了几局。只有次数，不记是谁、什么时候
     sql.exec('CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, n INTEGER NOT NULL)')
+    // 谁玩过哪份（结束了的局，说书人和玩家都算）：能打分的人。谁打了几分只给他自己看，目录里只有平均分和人数
+    sql.exec('CREATE TABLE IF NOT EXISTS played_by (id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (id, user_id))')
+    sql.exec('CREATE TABLE IF NOT EXISTS ratings (id TEXT NOT NULL, user_id TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, user_id))')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_key ON scripts(key)')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_user ON scripts(user_id)')
   }
@@ -60,7 +85,7 @@ export class Library extends DurableObject<object> {
   private indexCache: { text: string; tag: string } | null = null
   /** 角色总表的 JSON。要把每份剧本解压一遍，所以只在剧本变了以后第一次有人要时算 */
   private rolesCache: Record<'all' | 'common', { text: string; tag: string }> | null = null
-  /** 剧本的内容变了（不是开过几局这类） */
+  /** 剧本的内容变了（不是玩了几局这类） */
   private changed() { this.indexCache = null; this.rolesCache = null }
 
   async roles(common = false): Promise<{ text: string; tag: string }> {
@@ -77,8 +102,8 @@ export class Library extends DurableObject<object> {
 
   async index(): Promise<{ text: string; tag: string }> {
     if (!this.indexCache) {
-      const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up, p.n AS plays FROM scripts s LEFT JOIN plays p ON p.id = s.id').toArray()
-        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tags: cleanTags(r.tag), at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}) }))
+      const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, user_id IS NOT NULL AS up, p.n AS plays, r.n AS rn, r.a AS ra FROM scripts s LEFT JOIN plays p ON p.id = s.id LEFT JOIN (SELECT id, COUNT(*) AS n, AVG(stars) AS a FROM ratings GROUP BY id) r ON r.id = s.id').toArray()
+        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tags: cleanTags(r.tag), at: r.at, ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}), ...(r.rn ? { rating: ratingOf(r.rn, r.ra) ?? undefined } : {}) }))
       const text = JSON.stringify({ list })
       this.indexCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
     }
@@ -94,8 +119,37 @@ export class Library extends DurableObject<object> {
     return this.sql.exec<{ data: string }>('SELECT data FROM logos WHERE id = ?', id).toArray()[0]?.data ?? null
   }
 
-  async mine(userId: string): Promise<string[]> {
-    return this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE user_id = ?', userId).toArray().map((r) => r.id)
+  /** 我的：上传的编号、打过的分、玩过能打分的 */
+  async mine(userId: string): Promise<MyLibrary> {
+    const ids = (sql: string) => this.sql.exec<{ id: string }>(sql, userId).toArray().map((r) => r.id)
+    return {
+      ids: ids('SELECT id FROM scripts WHERE user_id = ?'), played: ids('SELECT id FROM played_by WHERE user_id = ?'),
+      ratings: Object.fromEntries(this.sql.exec<{ id: string; stars: number }>('SELECT id, stars FROM ratings WHERE user_id = ?', userId).toArray().map((r) => [r.id, r.stars])),
+    }
+  }
+
+  /** 库里角色和能力一模一样的那一份 */
+  async find(key: string): Promise<string> {
+    return this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE key = ?', key).toArray()[0]?.id ?? ''
+  }
+
+  /** 这几个人用它玩完了一局：以后能打分。库里没有的不记 */
+  async playedBy(id: string, users: string[]): Promise<number> {
+    if (!users.length || !this.sql.exec('SELECT 1 FROM scripts WHERE id = ?', id).toArray().length) return 0
+    let n = 0
+    for (const u of users) n += this.sql.exec('INSERT OR IGNORE INTO played_by (id, user_id) VALUES (?, ?)', id, u).rowsWritten ? 1 : 0
+    return n
+  }
+
+  /** 打分，再打一次就是改。返回现在的平均分和人数 */
+  async rate(id: string, userId: string, stars: unknown): Promise<{ rating: ScriptRating | null } | { error: string; code?: 'not-played' }> {
+    if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 5) return { error: '格式不正确' }
+    if (!this.sql.exec('SELECT 1 FROM scripts WHERE id = ?', id).toArray().length) return { error: '剧本库中已无此剧本' }
+    if (!this.sql.exec('SELECT 1 FROM played_by WHERE id = ? AND user_id = ?', id, userId).toArray().length) return { error: '用此剧本完成一局后才能评分', code: 'not-played' }
+    this.sql.exec('INSERT OR REPLACE INTO ratings (id, user_id, stars, at) VALUES (?, ?, ?, ?)', id, userId, stars, Date.now())
+    this.indexCache = null
+    const r = this.sql.exec<{ n: number; a: number | null }>('SELECT COUNT(*) AS n, AVG(stars) AS a FROM ratings WHERE id = ?', id).one()
+    return { rating: ratingOf(r.n, r.a) }
   }
 
   /** 放进一份。userId 是上传的人，null 是管理接口导入的（不限数量、不限角色数） */
@@ -146,11 +200,11 @@ export class Library extends DurableObject<object> {
     const n = userId === undefined
       ? this.sql.exec('DELETE FROM scripts WHERE id = ?', id).rowsWritten
       : this.sql.exec('DELETE FROM scripts WHERE id = ? AND user_id = ?', id, userId).rowsWritten
-    if (n) { this.sql.exec('DELETE FROM logos WHERE id = ?', id); this.sql.exec('DELETE FROM plays WHERE id = ?', id); this.changed() }
+    if (n) { for (const t of ['logos', 'plays', 'played_by', 'ratings']) this.sql.exec(`DELETE FROM ${t} WHERE id = ?`, id); this.changed() }
     return n > 0
   }
 
-  /** 有人用它开了一局 */
+  /** 有人用它玩完了一局 */
   async played(key: string): Promise<void> {
     const row = this.sql.exec<{ id: string }>('SELECT id FROM scripts WHERE key = ?', key).toArray()[0]
     if (!row) return
@@ -158,8 +212,8 @@ export class Library extends DurableObject<object> {
     this.indexCache = null
   }
 
-  /** 改剧本名、署名、特点（作者反馈署名不对时用） */
-  async edit(id: string, to: { name?: unknown; author?: unknown; tags?: unknown }): Promise<Result<{ id: string }>> {
+  /** 改剧本名、署名、特点（作者反馈署名不对时用），玩完了几局（记错了时用） */
+  async edit(id: string, to: { name?: unknown; author?: unknown; tags?: unknown; plays?: unknown }): Promise<Result<{ id: string }>> {
     const row = this.sql.exec<{ name: string; author: string; tag: string; data: ArrayBuffer }>('SELECT name, author, tag, data FROM scripts WHERE id = ?', id).toArray()[0]
     if (!row) return { error: '剧本库中已无此剧本' }
     const name = (typeof to.name === 'string' && to.name.trim() || row.name).slice(0, MAX_NAME)
@@ -167,6 +221,10 @@ export class Library extends DurableObject<object> {
     const tag = to.tags === undefined ? row.tag : cleanTags(to.tags).join(',')
     const data = await gzip(JSON.stringify(cleanScript(JSON.parse(await gunzip(row.data)), name, author)))
     this.sql.exec('UPDATE scripts SET name = ?, author = ?, tag = ?, data = ? WHERE id = ?', name, author, tag, data, id)
+    if (typeof to.plays === 'number' && Number.isInteger(to.plays) && to.plays >= 0) {
+      if (to.plays) this.sql.exec('INSERT OR REPLACE INTO plays (id, n) VALUES (?, ?)', id, to.plays)
+      else this.sql.exec('DELETE FROM plays WHERE id = ?', id)
+    }
     this.changed()
     return { id }
   }
@@ -188,15 +246,15 @@ export class Library extends DurableObject<object> {
   async feedback(): Promise<Feedback[]> { return this.sql.exec<Feedback>('SELECT * FROM feedback ORDER BY n').toArray() }
   async removeFeedback(n: number): Promise<boolean> { return this.sql.exec('DELETE FROM feedback WHERE n = ?', n).rowsWritten > 0 }
 
-  /** 删账号时：他上传的也删掉 */
+  /** 删账号时：他上传的、打的分也删掉 */
   async removeUser(userId: string): Promise<void> {
-    this.sql.exec('DELETE FROM logos WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
-    this.sql.exec('DELETE FROM plays WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)', userId)
+    for (const t of ['logos', 'plays', 'played_by', 'ratings']) this.sql.exec(`DELETE FROM ${t} WHERE id IN (SELECT id FROM scripts WHERE user_id = ?)`, userId)
+    for (const t of ['played_by', 'ratings']) this.sql.exec(`DELETE FROM ${t} WHERE user_id = ?`, userId)
     this.sql.exec('DELETE FROM scripts WHERE user_id = ?', userId)
     this.changed()
   }
 
-  async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts', 'plays']))) }
+  async exportGz(): Promise<ArrayBuffer> { return gzip(JSON.stringify(dumpTables(this.sql, ['scripts', 'plays', 'played_by', 'ratings']))) }
   async importGz(buf: ArrayBuffer): Promise<void> {
     const dump = JSON.parse(await gunzip(buf))
     this.ctx.storage.transactionSync(() => loadTables(this.sql, dump))
@@ -218,7 +276,7 @@ function picture(data: string | null | undefined): Response | null {
 
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
 
-/** 不用登录的：目录、一份剧本、反馈、记开过几局 */
+/** 不用登录的：目录、一份剧本、反馈、记玩完了几局 */
 export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
   const notFound = new Response(JSON.stringify({ error: '剧本库中已无此剧本' }), { status: 404, headers })
   const lib = libraryOf(env)
@@ -237,8 +295,9 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     const ok = new Response(JSON.stringify({ ok: true }), { headers })
     const ip = request.headers.get('CF-Connecting-IP') ?? ''
     if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `played:${ip}` })).success) return ok
-    const key = /"key"\s*:\s*"([0-9a-f]{64})"/.exec((await request.text()).slice(0, 200))?.[1]
-    if (key) await lib.played(key)
+    const text = (await request.text()).slice(0, 200)
+    const key = /"key"\s*:\s*"([0-9a-f]{64})"/.exec(text)?.[1]
+    if (key && /"ended"\s*:\s*true/.test(text)) await lib.played(key)
     return ok
   }
   if (request.method !== 'GET' || parts.length > 4) return notFound
@@ -248,6 +307,7 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     const asked = (request.headers.get('If-None-Match') ?? '').replace(/^W\//, '')
     return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
   }
+  if (parts.length === 3 && parts[1] === 'find') return new Response(JSON.stringify({ id: /^[0-9a-f]{64}$/.test(parts[2]) ? await lib.find(parts[2]) : '' }), { headers })
   if (parts.length === 2 && parts[1] === 'roles') return cached(await lib.roles(new URL(request.url).searchParams.has('common')))
   if (parts.length === 1) {
     // 目录有几百 KB（传输时压缩到几十 KB）：没变过就回 304，浏览器用存着的

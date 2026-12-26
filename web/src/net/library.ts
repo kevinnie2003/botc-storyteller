@@ -3,7 +3,7 @@ import { accountAPI } from './account'
 import { relayURL } from './relay'
 import { favoriteChanges, favorites, favoritesSynced, recentScripts } from '../game/libraryShelf'
 import { sortLibrary } from '../game/librarySets'
-import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry } from '../game/scriptLibrary'
+import { cleanScript, EMBEDDED, scriptKey, type LibraryEntry, type MyLibrary, type ScriptRating } from '../game/scriptLibrary'
 import type { RoleCatalog } from '../game/roleCatalog'
 import { HOME } from '../site'
 
@@ -44,20 +44,28 @@ export async function syncFavorites(): Promise<string[]> {
 /** 反馈这个剧本。只有网站的管理员看得到 */
 export const sendFeedback = (id: string, body: { kind: string; text: string; contact: string }) =>
   accountAPI<{ ok: true }>(`/library/${encodeURIComponent(id)}/feedback`, { body })
+/** 一份剧本的角色和能力的哈希，中转按它认是不是库里的那一份 */
+async function scriptHash(characters: unknown[]): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(characters, '', ''))))
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+}
 /**
- * 开了一局：告诉中转这个剧本多开了一次（剧本库的“最热”）。只发角色和能力的哈希，不带登录口令，库里没有的中转不记；
+ * 一局结束了：告诉中转这个剧本多玩了一局（剧本库的“最热”）。只发角色和能力的哈希，不带登录口令，库里没有的中转不记；
  * 从文件打开的、以前的存档，只要和库里的一模一样也算。没发出去就算了
  */
 export async function reportPlay(characters: unknown[]) {
   try {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(characters, '', ''))))
-    const key = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+    const key = await scriptHash(characters)
     const base = relayURL()
-    if (base) await fetch(`${base}/library/played`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) })
+    if (base) await fetch(`${base}/library/played`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, ended: true }) })
   } catch { /* 断网了 */ }
 }
-/** 我上传的编号 */
-export const fetchMyScripts = () => accountAPI<{ ids: string[] }>('/me/library').then((r) => r.ids)
+/** 这一局用的是库里的哪一份，库里没有是空的 */
+export const findScript = async (characters: unknown[]) => (await accountAPI<{ id: string }>(`/library/find/${await scriptHash(characters)}`)).id
+/** 我上传的、打过的分、玩过能打分的 */
+export const fetchMyLibrary = () => accountAPI<MyLibrary>('/me/library')
+/** 给剧本打 1 到 5 星，再打一次就是改。玩过、结束了的才能打（中转管） */
+export const rateScript = (id: string, stars: number) => accountAPI<{ rating: ScriptRating | null }>(`/me/library/${encodeURIComponent(id)}/rating`, { body: { stars } })
 /** 上传一份。exists：库里已经有一模一样的，id 是那一份的 */
 export const uploadScript = (script: { name: string; author: string; items: unknown[]; tags: string[]; logo: string }) =>
   accountAPI<{ id: string; exists?: boolean }>('/me/library', { body: script })

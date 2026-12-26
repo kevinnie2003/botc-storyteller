@@ -2,7 +2,6 @@
 import { startGame } from '../game/actions'
 import { game, setGame } from '../game/store'
 import type { Character } from '../game/types'
-import { reportPlay } from '../net/library'
 import { lastRoleFor, roleInfo, sendRoles, useHost } from '../net/host'
 import { cancelAIJob } from '../ai/jobs'
 import { useNav } from '../nav'
@@ -20,8 +19,6 @@ function begin() {
   // 还在生成的配版用不上了
   cancelAIJob('setup')
   startGame()
-  // 剧本库的“最热”按开过几局算，教程不算
-  void reportPlay(game().playableCharacters)
 }
 
 const seatList = (seats: number[]) => seats.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))

@@ -55,6 +55,7 @@ export default {
   '房间已不存在': 'This room no longer exists.',
   // 剧本库
   '剧本库中已无此剧本': 'This script is no longer in the library.',
+  '用此剧本完成一局后才能评分': 'Finish a game with this script to rate it.',
   '请填写剧本名称': 'Please enter a script name.',
   '剧本至少需要 5 个角色': 'A script must contain at least 5 characters.',
   '剧本文件过大': 'Script file is too large.',

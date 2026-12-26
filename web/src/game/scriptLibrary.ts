@@ -21,9 +21,15 @@ export interface LibraryEntry {
   logo?: string
   /** 上传的时间（毫秒） */
   at: number
-  /** 大家用它开过几局（2026-12-10 开始记），没开过不写 */
+  /** 大家用它玩完了几局（结束游戏时记），没有不写 */
   plays?: number
+  /** 大家打的分，没人打不写 */
+  rating?: ScriptRating
 }
+/** 剧本的评分：平均几星（留两位小数）、几个人打的 */
+export interface ScriptRating { avg: number; n: number }
+/** 我的：上传的编号、每份打了几星、玩过所以能打分的编号 */
+export interface MyLibrary { ids: string[]; ratings: Record<string, number>; played: string[] }
 
 /** 特点，按显示顺序：官方剧本、新手、比赛优选、小型局、节日主题、特别玩法、剧本大乱斗。导入剧本大全时按文件夹分 */
 export const LIBRARY_TAGS: readonly string[] = ['official', 'starter', 'prize', 'small', 'festival', 'fun', 'brawl']

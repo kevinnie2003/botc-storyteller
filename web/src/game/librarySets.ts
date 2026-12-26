@@ -78,11 +78,13 @@ export function libraryOrder(a: LibraryEntry, b: LibraryEntry): number {
   return rank(a) - rank(b) || (a.uploaded && b.uploaded ? b.at - a.at : a.name.localeCompare(b.name, 'zh'))
 }
 
-/** 列表怎么排：默认（libraryOrder）、最新、最热 */
-export type LibrarySort = 'default' | 'new' | 'hot'
+/** 列表怎么排：默认（libraryOrder）、最新、最热、评分 */
+export type LibrarySort = 'default' | 'new' | 'hot' | 'rating'
+/** 按评分排时用的分：当作另外有 5 个人打了 3.5 分，人少的往中间靠，一个 5 星排不到最前。没人打的最后 */
+export const ratingScore = (e: LibraryEntry) => (e.rating ? (e.rating.avg * e.rating.n + 3.5 * 5) / (e.rating.n + 5) : 0)
 /** 一批导入的（剧本大全那八百多份，前后差一分钟）算同时加的，不按导入的先后排 */
 const SAME_TIME = 10 * 60 * 1000
 export function sortLibrary(list: LibraryEntry[], by: LibrarySort): LibraryEntry[] {
   const batch = (e: LibraryEntry) => Math.floor(e.at / SAME_TIME)
-  return [...list].sort((a, b) => (by === 'new' ? batch(b) - batch(a) : by === 'hot' ? (b.plays ?? 0) - (a.plays ?? 0) : 0) || libraryOrder(a, b))
+  return [...list].sort((a, b) => (by === 'new' ? batch(b) - batch(a) : by === 'hot' ? (b.plays ?? 0) - (a.plays ?? 0) : by === 'rating' ? ratingScore(b) - ratingScore(a) : 0) || libraryOrder(a, b))
 }

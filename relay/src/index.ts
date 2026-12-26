@@ -14,7 +14,7 @@ import { runDaily } from './daily'
 import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
 import { Community } from './community'
-import { handleLibrary, Library } from './library'
+import { handleLibrary, Library, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
 import { cleanTranscript } from '../../web/src/game/transcript'
@@ -873,6 +873,8 @@ export class Room extends DurableObject<Env> {
     if (users.length) {
       try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
     }
+    // 玩完了这份剧本：说书人和登录了的玩家能在剧本库给它打分
+    try { await noteScriptPlayed(this.env, final.game, [...new Set([...users.map((u) => u.userId), ...(data.hostUserId ? [data.hostUserId] : [])])]) } catch (e) { console.log('note script failed', String(e)) }
     // 一起玩了一局：说书人和登录了的玩家互相加好友（删过的不再加回来）。结束后才登录的人也加上
     const together = [...people.flatMap(({ p: s }) => (s.userId ? [s.userId] : [])), ...(data.hostUserId ? [data.hostUserId] : [])]
     if (together.length > 1 && (only === undefined || peopleOf(seats[only]).some((p) => p.userId))) {

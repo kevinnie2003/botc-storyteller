@@ -118,15 +118,16 @@ describe('剧本库', () => {
     expect((await call<{ error: string }>('/me/library', { token: me.token, body: { name: `${mark}x`, items: roles(`${mark}x`) } })).body.error).toContain('明天')
   })
 
-  it('有人用它开了一局就记一次，库里没有的不记；备份里有，删掉时一起删', async () => {
+  it('有人用它玩完一局就记一次，开局时（旧网页发的）不记，库里没有的不记；备份里有，删掉时一起删', async () => {
     const mark = uniq(), me = await login(), items = roles(mark)
     const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, author: '', items } })).body
     const entry = async () => (await list()).find((e) => e.id === id)!
     const key = async (x: unknown[]) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(x, '', ''))))), (b) => b.toString(16).padStart(2, '0')).join('')
     expect(await entry()).not.toHaveProperty('plays')
-    for (let i = 0; i < 2; i++) expect((await call('/library/played', { body: { key: await key(items) } })).status).toBe(200)
-    await call('/library/played', { body: { key: await key(roles(`${mark}别的`)) } })
-    await call('/library/played', { body: { key: 'x' } })
+    for (let i = 0; i < 2; i++) expect((await call('/library/played', { body: { key: await key(items), ended: true } })).status).toBe(200)
+    expect((await call('/library/played', { body: { key: await key(items) } })).status).toBe(200)
+    await call('/library/played', { body: { key: await key(roles(`${mark}别的`)), ended: true } })
+    await call('/library/played', { body: { key: 'x', ended: true } })
     expect((await entry()).plays).toBe(2)
     // 改版以后次数还在
     await call('/me/library', { token: me.token, body: { name: mark, author: '', items: roles(mark, 8) } })
@@ -139,6 +140,43 @@ describe('剧本库', () => {
     await lib.importGz(gz)
     expect(await rows()).toEqual([{ n: 2 }])
     await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
+  })
+
+  it('玩过、结束了的才能打分，一人一票可以改；目录里只有平均分和人数；删账号、删剧本时一起删', async () => {
+    const mark = uniq(), me = await login(), other = await login(), items = roles(mark)
+    const { id } = (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, author: '', items } })).body
+    const rate = (token: string | undefined, stars: unknown) => call<{ rating?: { avg: number; n: number }; error?: string; code?: string }>(`/me/library/${id}/rating`, { token, body: { stars } })
+    const mine = async (token: string) => (await call<{ ids: string[]; played: string[]; ratings: Record<string, number> }>('/me/library', { token })).body
+    expect((await rate(undefined, 5)).status).toBe(401)
+    expect(await rate(me.token, 5)).toMatchObject({ status: 403, body: { code: 'not-played' } })
+    // 存档传上来：没结束的不算，结束了的才算
+    const save = (token: string, winner: string | null) => call(`/me/games/rate-${me.user.id}`, { method: 'PUT', token, body: { savedAt: Date.now(), data: JSON.stringify({ winner, playableCharacters: items }) } })
+    await save(me.token, null)
+    expect((await mine(me.token)).played).toEqual([])
+    await save(me.token, 'good')
+    expect(await mine(me.token)).toEqual({ ids: [id], played: [id], ratings: {} })
+    for (const bad of [0, 6, 4.5, '5', null]) expect((await rate(me.token, bad)).status).toBe(400)
+    expect((await rate(me.token, 5)).body).toEqual({ rating: { avg: 5, n: 1 } })
+    expect((await rate(me.token, 4)).body).toEqual({ rating: { avg: 4, n: 1 } })
+    // 管理接口补记：没有的账号不记
+    const admin = (path: string, body: unknown) => call<{ added: number }>(path, { body, token: 'test-admin' })
+    expect((await admin(`/admin/library/${id}/played`, { users: [me.user.id, other.user.id, 'nobody'] })).body.added).toBe(1)
+    expect((await rate(other.token, 5)).body).toEqual({ rating: { avg: 4.5, n: 2 } })
+    const entry = (await list()).find((e) => e.id === id)!
+    expect(entry.rating).toEqual({ avg: 4.5, n: 2 })
+    expect(JSON.stringify(entry)).not.toContain(other.user.id)
+    // 按哈希找得到，乱写的没有
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scriptKey(cleanScript(items, '', ''))))
+    const key = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+    expect((await call(`/library/find/${key}`)).body).toEqual({ id })
+    expect((await call('/library/find/xyz')).body).toEqual({ id: '' })
+    // 删账号：他打的分没了，剧本还在
+    expect((await call('/me/delete', { method: 'POST', token: other.token })).status).toBe(200)
+    expect((await list()).find((e) => e.id === id)!.rating).toEqual({ avg: 4, n: 1 })
+    await call(`/me/library/${id}`, { method: 'DELETE', token: me.token })
+    const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
+    const left = await runInDurableObject(lib, (_o, s) => ['ratings', 'played_by'].map((t) => s.storage.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE id = ?`, id).one().n))
+    expect(left).toEqual([0, 0])
   })
 
   it('目录没变过回 304', async () => {
@@ -199,6 +237,11 @@ describe('剧本库', () => {
     const all = (await call<{ n: number; id: string }[]>('/admin/feedback', { headers: admin })).body.filter((f) => f.id === id)
     expect(all).toMatchObject([{ name: mark, author: '写错的', kind: 'credit', text: '作者是别人', contact: '微信 x' }])
     expect((await call(`/admin/library/${id}`, { method: 'PATCH', headers: admin, body: { author: '真作者' } })).body).toEqual({ id })
+    // 玩完了几局记错了也能改，只改次数时别的不动；0 就是没有
+    const plays = async (n: unknown) => { await call(`/admin/library/${id}`, { method: 'PATCH', headers: admin, body: { plays: n } }); return (await list()).find((e) => e.id === id) }
+    expect(await plays(3)).toMatchObject({ plays: 3, author: '真作者' })
+    expect(await plays(-1)).toMatchObject({ plays: 3 })
+    expect(await plays(0)).not.toHaveProperty('plays')
     expect((await list()).find((e) => e.id === id)).toMatchObject({ name: mark, author: '真作者', uploaded: true })
     expect((await call<Record<string, unknown>[]>(`/library/${id}`)).body[0]).toMatchObject({ id: '_meta', name: mark, author: '真作者' })
     expect((await call(`/admin/feedback/${all[0].n}`, { method: 'DELETE', headers: admin })).body).toEqual({ removed: true })

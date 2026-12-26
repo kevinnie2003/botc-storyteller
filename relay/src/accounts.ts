@@ -698,7 +698,7 @@ export class Accounts extends DurableObject<object> {
 
 type GameRow = { id: string; saved_at: number; deleted_at: number | null }
 /** 传上来的存档有没有胜负 */
-function savedWinner(data: string): boolean {
+export function savedWinner(data: string): boolean {
   try {
     const w = (JSON.parse(data) as { winner?: unknown }).winner
     return w === 'good' || w === 'evil'

@@ -14,7 +14,8 @@
 //                      {library: true, day}        剧本库换成那天备份里的
 //   POST   /admin/library {scripts}                  往剧本库导入一批（library.ts，tools/library/import.mjs 用）
 //   DELETE /admin/library/<id>                       从剧本库删掉一份
-//   PATCH  /admin/library/<id> {name?, author?, tags?}  改剧本名、署名、特点
+//   PATCH  /admin/library/<id> {name?, author?, tags?, plays?}  改剧本名、署名、特点、玩完了几局
+//   POST   /admin/library/<id>/played {users}        补记这几个账号玩过这份剧本（能给它打分）
 //   GET    /admin/owners                             站长的账号编号和名字；POST {id, on} 设、撤站长（community.ts），设的时候和所有人互相加好友
 //   GET    /admin/feedback                           大家对剧本库的反馈；DELETE /admin/feedback/<n> 删掉处理完的（tools/library/feedback.mjs）
 //   POST   /admin/plays/<gameId>/move {users, to}    把这几个账号的这一局（战绩和复盘）换成编号 to（同一个编号记了两局时分开）
@@ -168,6 +169,11 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     const lib = libraryOf(env)
     if (parts.length === 3 && method === 'DELETE') return json({ removed: await lib.remove(parts[2]) })
     if (parts.length === 3 && method === 'PATCH') return json(await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>))
+    if (parts.length === 4 && parts[3] === 'played' && method === 'POST') {
+      const users = ((await request.json().catch(() => null)) as { users?: unknown } | null)?.users
+      const there = await accounts.existing(Array.isArray(users) ? users.filter((u): u is string => typeof u === 'string').slice(0, 200) : [])
+      return json({ added: await lib.playedBy(parts[2], there) })
+    }
     if (parts.length === 2 && method === 'POST') {
       const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown; id?: unknown }[] } | null
       const out = []

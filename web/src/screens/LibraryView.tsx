@@ -6,13 +6,13 @@ import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { favorites, recentScripts, toggleFavorite, usedScript } from '../game/libraryShelf'
 import { SCRIPT_SETS, scriptSet, setOf, sortLibrary, type LibrarySort, type ScriptSet } from '../game/librarySets'
-import { FEEDBACK_KINDS, hasTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry } from '../game/scriptLibrary'
+import { FEEDBACK_KINDS, hasTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry, type MyLibrary, type ScriptRating } from '../game/scriptLibrary'
 import { shrinkIcons } from '../game/shrinkIcons'
 import { shrinkLogo } from '../game/shrinkLogo'
 import { LibraryPick } from '../ai/LibraryPick'
 import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
-import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyScripts, libraryLogo, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
+import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyLibrary, libraryLogo, rateScript, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
@@ -21,6 +21,7 @@ import { rounded, STBigButton, STChoice } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
+import { Stars } from '../ui/Stars'
 import { Sheet } from '../ui/Sheet'
 import { HOME } from '../site'
 import { t } from '../i18n'
@@ -105,7 +106,7 @@ function shareScript(entry: LibraryEntry) {
     .catch(() => showAlert({ title: t('剧本链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
-const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')]]
+const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
 export function LibraryContent({ openId, startPicking, startQuery = '', upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
@@ -114,6 +115,8 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   const [list, setList] = useState<LibraryEntry[] | null>(null)
   const [error, setError] = useState('')
   const [mine, setMine] = useState<Set<string>>(new Set())
+  // 我打过的分、玩过能打分的；没登录、还没取到是 null
+  const [rated, setRated] = useState<Omit<MyLibrary, 'ids'> | null>(null)
   const [query, setQuery] = useState(startQuery)
   const [tag, setTag] = useState('')
   const [set, setSet] = useState<ScriptSet | ''>('')
@@ -169,8 +172,9 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   }, [])
   useEffect(() => {
     setMine(new Set())
+    setRated(null)
     if (user) void syncFavorites().then(setStars)
-    if (user) fetchMyScripts().then((ids) => setMine(new Set(ids))).catch(() => { /* 取不到就不显示“我上传的” */ })
+    if (user) fetchMyLibrary().then((m) => { setMine(new Set(m.ids)); setRated(m) }).catch(() => { /* 取不到就不显示“我上传的” */ })
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 选了上面那排（收藏、新手、比赛优选这些）以后剩下的，下面那排角色再从里面挑 */
@@ -295,11 +299,11 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '0 0 8px' }}>
               <div style={{ ...heading, margin: 0, flex: 1, minWidth: 0 }}>{shelf.length ? t('全部剧本') : t('{n} 份', { n: found.length })}</div>
               {tag === 'star' ? null : SORTS.map(([v, label]) => (
-                <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'hot' ? -7 : 0 }}>{label}</button>
+                <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'rating' ? -7 : 0 }}>{label}</button>
               ))}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? 8 : 14 }}>
-              {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} plays={sort === 'hot' && tag !== 'star'} onClick={() => setOpenEntry(e)} />)}
+              {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} sort={tag === 'star' ? 'default' : sort} onClick={() => setOpenEntry(e)} />)}
             </div>
           </>)}
         </div>
@@ -312,6 +316,13 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
       {openEntry ? (
         <ScriptPage
           entry={openEntry} mine={mine.has(openEntry.id)} onBack={closeEntry} onUse={(items) => { usedScript(openEntry.id); if (list) rememberShelf(list); onUse(items) }}
+          myStars={rated ? rated.ratings[openEntry.id] ?? 0 : 0} canRate={!user ? 'login' : !rated ? null : rated.played.includes(openEntry.id) ? 'yes' : 'play'}
+          onLogin={() => askLogin(onLogin, t('请登录后评分'), t('说书人和玩家完成一局后均可评分。'))}
+          onRated={(id, stars, rating) => {
+            const put = (e: LibraryEntry) => (e.id === id && rating !== undefined ? { ...e, rating: rating ?? undefined } : e)
+            setRated((r) => r && { ...r, ratings: { ...r.ratings, [id]: stars } })
+            setList((l) => l?.map(put) ?? l); setOpenEntry((e) => e && put(e))
+          }}
           starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (list) rememberShelf(list); if (user) void syncFavorites().then(setStars) }}
           onDeleted={() => { closeEntry(); setList((l) => l?.filter((e) => e.id !== openEntry.id) ?? l); setMine((m) => new Set([...m].filter((id) => id !== openEntry.id))) }}
         />
@@ -330,10 +341,12 @@ function roleColor(e: LibraryEntry, role: string): string {
   return 'var(--ink)'
 }
 
+const ratingText = (r: ScriptRating) => t('{avg} 分，{n} 人评', { avg: r.avg.toFixed(1), n: r.n })
+
 const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 
 /** 一份剧本的封面。搜角色时写出对上的是哪个角色 */
-function ScriptCard({ entry: e, roles = [], plays = false, onClick }: { entry: LibraryEntry; roles?: string[]; /** 按最热排时写开过几局 */ plays?: boolean; onClick?: () => void }) {
+function ScriptCard({ entry: e, roles = [], sort = 'default', onClick }: { entry: LibraryEntry; roles?: string[]; /** 按最热排时写开过几局，按评分排时写几分 */ sort?: LibrarySort; onClick?: () => void }) {
   const compact = useCompact()
   return (
     <button onClick={onClick} disabled={!onClick} style={{
@@ -344,7 +357,8 @@ function ScriptCard({ entry: e, roles = [], plays = false, onClick }: { entry: L
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: compact ? '6px 7px 7px' : '7px 10px 8px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
         <span style={{ ...rounded(compact ? 14 : 16, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
         <span style={{ ...rounded(compact ? 12 : 13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
-        {plays && e.plays ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('开过 {n} 局', { n: e.plays })}</span> : null}
+        {sort === 'rating' && e.rating ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{ratingText(e.rating)}</span> : null}
+        {sort === 'hot' && e.plays ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('开过 {n} 局', { n: e.plays })}</span> : null}
         {roles.length ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{roles.map((r, i) => <span key={r} style={{ color: roleColor(e, r), marginLeft: i ? 6 : 0 }}>{r}</span>)}</span> : null}
       </span>
     </button>
@@ -372,9 +386,16 @@ function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /** 一份剧本：全部角色能力，底下“用这个剧本开始” */
-function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: {
+function ScriptPage({ entry, mine, myStars, canRate, onLogin, onRated, starred, onStar, onBack, onUse, onDeleted }: {
   entry: LibraryEntry
   mine: boolean
+  /** 我打了几星，0 是还没打 */
+  myStars: number
+  /** 能不能打分：没登录、没玩过；还没取到是 null */
+  canRate: 'yes' | 'login' | 'play' | null
+  onLogin: () => void
+  /** 打了分；rating 是新的平均分，还没回来是 undefined */
+  onRated: (id: string, stars: number, rating?: ScriptRating | null) => void
   starred: boolean
   onStar: () => void
   onBack: () => void
@@ -410,6 +431,19 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
       { label: t('删除'), role: 'destructive', action: () => { deleteMyScript(entry.id).then(onDeleted).catch((e) => fail(t('删除失败'), e)) } },
     ],
   })
+  const turn = useRef(0)
+  const rate = async (stars: number) => {
+    const n = ++turn.current
+    onRated(entry.id, stars)
+    try {
+      const r = await rateScript(entry.id, stars)
+      if (n === turn.current) onRated(entry.id, stars, r.rating)
+    } catch (e) {
+      if (n !== turn.current) return
+      onRated(entry.id, myStars)
+      fail(t('评分失败'), e)
+    }
+  }
   const data = script?.data
   const round = (icon: 'chevron.left' | 'trash', label: string, onClick: () => void, side: React.CSSProperties) => (
     <button aria-label={label} onClick={onClick} style={{
@@ -460,6 +494,23 @@ function ScriptPage({ entry, mine, starred, onStar, onBack, onUse, onDeleted }: 
                 <span style={rounded(22, 900)}>{entry.counts[i]}</span><span style={rounded(14, 800)}>{label}</span>
               </div>
             ))}
+          </div>
+          {/* 左边大家打的分，右边我的 */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 74, boxSizing: 'border-box', padding: '10px 16px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)' }}>
+            {entry.rating ? (
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={rounded(24, 900)}>{t('{avg} 分', { avg: entry.rating.avg.toFixed(1) })}</span>
+                <span style={{ ...rounded(13, 700), color: dim(62) }}>{t('{n} 人评', { n: entry.rating.n })}</span>
+              </div>
+            ) : <span style={{ ...rounded(16, 800), color: dim(62) }}>{t('暂无评分')}</span>}
+            {canRate === 'yes' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <Stars value={myStars} onPick={(n) => { void rate(n) }} />
+                <span style={{ ...rounded(13, 700), color: dim(62), marginTop: -3 }}>{myStars ? t('我的评分') : t('点击评分')}</span>
+              </div>
+            ) : canRate === 'login' ? (
+              <button onClick={onLogin} style={{ ...rounded(15, 800), color: 'var(--ink)', padding: '8px 14px', borderRadius: 12, background: 'var(--panel2)' }}>{t('登录后评分')}</button>
+            ) : canRate === 'play' ? <span style={{ ...rounded(14, 700), color: dim(62) }}>{t('完成一局后可评分')}</span> : null}
           </div>
           {script ? (
             <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10 }}>

@@ -14,7 +14,7 @@ import {
   clearErrors, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRooms, ownerStats, ownerUsers, removeFeedback,
   type ClientError, type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
 } from '../net/owner'
-import { scriptLink } from '../net/library'
+import { reportPlay, scriptLink } from '../net/library'
 import { listTimeText } from '../online/gameTime'
 import { SetSegments } from '../settings/SettingsKit'
 import { showAlert } from '../ui/Alert'
@@ -121,16 +121,18 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
   const end = async (r: OwnerRoom) => {
     let g: { savedAt: number; game: GameSaveData }
     try { g = await ownerGame(r.uid, r.gameId) } catch (e) { fail(t('存档读取失败'))(e as Error); return }
+    // 他的设备上已经点了结束、只是没送到：直接按存档里的胜利方补上
+    const had = g.game.winner === 'good' || g.game.winner === 'evil' ? g.game.winner : null
     const send = (winner: Winner) => {
       const final = finalFrom(g.game, winner)
       ownerFinal(r.uid, r.gameId, final).then(() => {
+        // 剧本库的“最热”：他自己点过结束的，那时已经记了
+        if (!had) void reportPlay(g.game.playableCharacters)
         showToast({ id: 'owner-final', group: 'owner', title: t('已替 {name} 结束这一局', { name: r.host }), message: t('玩家进了结算，战绩也记上了。可以接着补 AI 复盘。') })
         // 刚结束：房间里的 MVP、赞踩还没有，结算页先按存档画；之后再从“对局”点开就是房间里的
         onEnded({ uid: r.uid, gameId: r.gameId, game: final.game as GameSaveData, recap: null, room: null })
       }).catch(fail(t('结算失败')))
     }
-    // 他的设备上已经点了结束、只是没送到：直接按存档里的胜利方补上
-    const had = g.game.winner === 'good' || g.game.winner === 'evil' ? g.game.winner : null
     showAlert({
       title: t('替 {name} 结束这一局？', { name: r.host }),
       message: had

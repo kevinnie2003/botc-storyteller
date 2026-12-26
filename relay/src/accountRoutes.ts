@@ -20,7 +20,7 @@
 //   POST /me/push       {sub}                       存下这台设备的推送订阅（玩家页开了通知、登录着时），好友邀请时推给它
 //   GET  /me/friend-code/<code>                     好友链接打开时显示是谁 {name, self?}
 //   POST /me/delete                                 删除账号和全部数据（上传到剧本库的剧本也删）
-//   GET/POST /me/library、DELETE /me/library/<id>    剧本库里我上传的（library.ts）
+//   GET/POST /me/library、DELETE /me/library/<id>、POST /me/library/<id>/rating    剧本库里我上传的、打分（library.ts）
 //   GET/POST /me/favorites {changes: [[编号, 是否收藏]]}  剧本库里收藏的 {ids}，新的在前
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
@@ -37,8 +37,8 @@ import type { Env } from './index'
 import { verifyGoogleToken } from './google'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
-import type { Accounts } from './accounts'
-import { libraryOf } from './library'
+import { savedWinner, type Accounts } from './accounts'
+import { libraryOf, noteScriptPlayed } from './library'
 import { communityOf } from './community'
 import { handleOwner } from './owner'
 import { cleanEmail, emailOn, sendCode } from './email'
@@ -299,10 +299,14 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   }
   if (parts[1] === 'library') {
     const lib = libraryOf(env)
-    if (parts.length === 2 && method === 'GET') return json({ ids: await lib.mine(user.id) })
+    if (parts.length === 2 && method === 'GET') return json(await lib.mine(user.id))
     if (parts.length === 2 && method === 'POST') {
       const b = await body<{ name?: unknown; author?: unknown; items?: unknown; tag?: unknown; logo?: unknown }>(request)
       return b ? reply(await lib.add(b, user.id)) : json({ error: '格式不正确' }, 400)
+    }
+    if (parts.length === 4 && parts[3] === 'rating' && method === 'POST') {
+      const r = await lib.rate(parts[2].slice(0, 40), user.id, (await body<{ stars?: unknown }>(request))?.stars)
+      return json(r, 'error' in r ? (r.code ? 403 : 400) : 200)
     }
     if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库中已无此剧本' }, 404)
     return json({ error: 'not found' }, 404)
@@ -337,7 +341,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (method === 'PUT') {
       const b = await body<{ savedAt: number; data: string }>(request)
       if (!b || typeof b.savedAt !== 'number' || typeof b.data !== 'string') return json({ error: '格式不正确' }, 400)
-      return reply(await data.putGame(id, b.savedAt, b.data))
+      const res = await data.putGame(id, b.savedAt, b.data)
+      // 说书人带完的局（没开联机房间的也在这里）：他能给这份剧本打分
+      if (!('error' in res) && savedWinner(b.data)) {
+        try { await noteScriptPlayed(env, JSON.parse(b.data), [user.id]) } catch (e) { console.log('note script failed', String(e)) }
+      }
+      return reply(res)
     }
     if (method === 'DELETE') {
       // at：在那台设备上删的时刻（没网时删的，联网后才补上）。旧版网页不带
