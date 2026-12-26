@@ -25,11 +25,14 @@
 //                                                    只填空着的；同桌名单按现在记了这一局的账号重算（rebuild 补了人以后用）
 //   POST   /admin/plays/<gameId>/logs {logs}         换掉整局记录、按它重算每个人的表现：logs 是说书人存档里改好的整份 allLogs（漏记了一次提名时用）
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
+//   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
+//                                                    站长、记了战绩的不删。改不回来，先问用户
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import type { Env } from './index'
+import { removeAccount } from './accountRoutes'
 import { backupDays, runDaily } from './daily'
 import { communityOf } from './community'
 import { libraryOf } from './library'
@@ -123,6 +126,16 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
   if (parts[1] === 'users' && parts.length === 2 && method === 'GET') return json((await accounts.allUsers()).map((u) => ({ id: u.id, name: u.name })))
+  if (parts[1] === 'users' && parts.length === 3 && method === 'DELETE') {
+    const id = decodeURIComponent(parts[2])
+    const name = await accounts.userName(id)
+    if (!name) return json({ error: '找不到这个账号' }, 404)
+    if (await communityOf(env).isOwner(id)) return json({ error: '站长的账号不能删' }, 400)
+    const plays = (await env.USERDATA.get(env.USERDATA.idFromName(id)).rawPlays()).length
+    if (plays) return json({ error: `这个账号记了 ${plays} 局战绩，不能删` }, 400)
+    await removeAccount(env, id)
+    return json({ removed: id, name })
+  }
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
   if (parts[1] === 'hosting') {
     const uid = url.searchParams.get('uid') ?? ''

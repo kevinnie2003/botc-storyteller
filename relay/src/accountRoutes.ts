@@ -112,6 +112,16 @@ export async function viewerOf(request: Request, env: Env): Promise<AccountUser 
 }
 const forgetUser = (id: string) => { for (const [k, v] of verified) if (v.user.id === id) verified.delete(k) }
 
+/** 把一个账号连同数据全部删掉（自己点的删除账号、管理接口）。先删数据、最后删账号：
+ *  中间哪一步出错了，账号还在，可以再删一次；反过来的话数据留在那里、再也没人能删 */
+export async function removeAccount(env: Env, id: string): Promise<void> {
+  await env.USERDATA.get(env.USERDATA.idFromName(id)).wipe()
+  await libraryOf(env).removeUser(id)
+  await communityOf(env).removeUser(id)
+  await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).deleteUser(id)
+  forgetUser(id)
+}
+
 /** 同桌的人显示现在的用户名和头像（改过名的显示新名字，删了账号的不显示） */
 async function withMateNames(accounts: DurableObjectStub<Accounts>, plays: PlayRecord[]): Promise<PlayRecord[]> {
   const people = await accounts.profiles(plays.flatMap((p) => (p.mates ?? []).map((m) => m.id)))
@@ -280,13 +290,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'delete' && method === 'POST') {
-    // 先删数据、最后删账号：中间哪一步出错了，账号还在，可以再点一次；反过来的话数据留在那里、再也没人能删
-    await data.wipe()
-    await libraryOf(env).removeUser(user.id)
-    await communityOf(env).removeUser(user.id)
-    const r = await accounts.deleteUser(token)
-    if ('error' in r) return json(r, 400)
-    forgetUser(user.id)
+    await removeAccount(env, user.id)
     return json({ ok: true })
   }
   if (parts[1] === 'favorites' && parts.length === 2) {

@@ -682,19 +682,17 @@ export class Accounts extends DurableObject<object> {
     return this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users').toArray()
   }
 
-  /** 删除账号（登录口令就是确认）。返回用户 id，好让调用的地方把他的数据也删掉 */
-  async deleteUser(token: string): Promise<Result<{ id: string }>> {
-    const user = await this.verify(token)
-    if (!user) return { error: '请重新登录' }
-    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', user.id)
-    this.sql.exec('DELETE FROM play_users WHERE user_id = ?', user.id)
-    this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', user.id, user.id)
-    this.sql.exec('DELETE FROM presence WHERE user_id = ?', user.id)
-    this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', user.id)
-    this.sql.exec('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?', user.id, user.id)
-    if (user.email) this.sql.exec('DELETE FROM email_codes WHERE email = ?', user.email)
-    this.sql.exec('DELETE FROM users WHERE id = ?', user.id)
-    return { id: user.id }
+  /** 删除账号这一行和登录、好友等，他的数据由调用的地方先删（accountRoutes.ts 的 removeAccount） */
+  async deleteUser(id: string): Promise<void> {
+    const email = this.sql.exec<{ email: string | null }>('SELECT email FROM users WHERE id = ?', id).toArray()[0]?.email
+    this.sql.exec('DELETE FROM sessions WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM play_users WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', id, id)
+    this.sql.exec('DELETE FROM presence WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?', id, id)
+    if (email) this.sql.exec('DELETE FROM email_codes WHERE email = ?', email)
+    this.sql.exec('DELETE FROM users WHERE id = ?', id)
   }
 }
 

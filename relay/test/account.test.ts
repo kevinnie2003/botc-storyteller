@@ -292,6 +292,29 @@ describe('Google 登录', () => {
     expect(again.body.newUser).toBe(true)
     expect((await call('/me/games/g1', { token: again.body.token })).status).toBe(404)
   })
+
+  it('管理接口删除账号：只删这一个，同名的不动；站长、记了战绩的不删', async () => {
+    const admin = 'test-admin'
+    const name = uniq('重名')
+    const old = await register(name)
+    const now = await register(name)
+    for (const x of [old, now]) await call('/me/games/g1', { method: 'PUT', token: x.token, body: { savedAt: 1, data: '{"gameID":"g1"}' } })
+    const del = (id: string, token = admin) => call(`/admin/users/${id}`, { method: 'DELETE', token })
+    expect((await del(old.user.id, now.token)).status).toBe(404)
+    expect((await del('没有这个')).status).toBe(404)
+    await call('/admin/owners', { token: admin, body: { id: now.user.id } })
+    expect((await del(now.user.id)).status).toBe(400)
+    await call('/admin/owners', { token: admin, body: { id: now.user.id, on: false } })
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(now.user.id)), (o) => o.recordPlay({ gameId: 'p1', roomCode: '', playName: '暗流涌动', playerCount: 5, winner: 'good', endedAt: 1, nickname: '', seat: 0, role: '厨师', evil: false, win: true }))
+    expect((await del(now.user.id)).status).toBe(400)
+    expect(await del(old.user.id)).toMatchObject({ status: 200, body: { removed: old.user.id } })
+    expect((await call('/me', { token: old.token })).status).toBe(401)
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(old.user.id)), (_o, state) => {
+      expect(state.storage.sql.exec('SELECT id FROM games').toArray()).toEqual([])
+    })
+    expect((await call('/me/games/g1', { token: now.token })).status).toBe(200)
+    expect((await del(old.user.id)).status).toBe(404)
+  })
 })
 
 describe('同步规则', () => {
