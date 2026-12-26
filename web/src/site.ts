@@ -1,5 +1,5 @@
 // 各个页面在网站里的位置：/ 是主网站（首页、剧本库、角色大全、我的、新手规则），魔典 /grimoire/，联机 /online/，剧本工坊 /maker/。
-// 旧网址（GitHub Pages）只剩跳转页，在仓库的 old-site/
+// 旧网址（GitHub Pages）只剩跳转页，在个人主页仓库 kevinnie2003.github.io 的 botc-storyteller/
 const base = import.meta.env.BASE_URL
 
 /** 主网站的首页 */

@@ -220,7 +220,7 @@ function Footer() {
   return (
     <div style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.6, textAlign: 'center', paddingTop: 6, textWrap: 'balance' }}>
       {t('非官方的社区工具，与 Blood on the Clocktower 和 The Pandemonium Institute 没有关系。')}<br />
-      <a href={`${HOME}privacy.html${isEnglish ? '#en' : ''}`} style={link}>{t('隐私政策')}</a> · <a href="https://github.com/kevinnie2003/botc-storyteller" target="_blank" rel="noreferrer" style={link}>GitHub</a>
+      <a href={`${HOME}privacy.html${isEnglish ? '#en' : ''}`} style={link}>{t('隐私政策')}</a> · <a href="https://github.com/kevinnie2003/trident-botc" target="_blank" rel="noreferrer" style={link}>GitHub</a>
     </div>
   )
 }

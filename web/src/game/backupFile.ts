@@ -3,7 +3,7 @@
 import type { GameSaveData } from './types'
 import { t } from '../i18n'
 
-export const BACKUP_APP = 'botc-storyteller'
+export const BACKUP_APP = 'botc-storyteller' // 仓库以前的名字，不要跟着改，改了以前导出的备份就读不了
 export const BACKUP_VERSION = 1
 
 /** 存档列表里的一条（和 persistence.ts 的 ArchiveRecord 一样） */

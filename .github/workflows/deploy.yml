@@ -1,12 +1,12 @@
 # 推到 main 后自动发布：改了 relay/ 先部署联机中转（Cloudflare Workers），改了 web/ 再打包发布网页：
-# 网站是 tridentbotc.com（Cloudflare）。旧网址（GitHub Pages）只剩跳转页 old-site/，改了它才重新发布。回归流程在 regress.yml 里单独跑，不挡发布。
+# 网站是 tridentbotc.com（Cloudflare）。旧网址的跳转页在个人主页仓库 kevinnie2003.github.io。回归流程在 regress.yml 里单独跑，不挡发布。
 # 两个都改了的话，中转部署成功后才发布网页；中转部署失败，网页也不发布
 name: Deploy
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'relay/**', 'old-site/**', '.github/workflows/deploy.yml']
+    paths: ['web/**', 'relay/**', '.github/workflows/deploy.yml']
   # 手动运行时全部部署
   workflow_dispatch:
 
@@ -14,8 +14,6 @@ permissions:
   contents: read
   # 查上一次发布成功的是哪个提交
   actions: read
-  pages: write
-  id-token: write
 
 # 一次只跑一个，后来的排队，不打断正在部署的中转
 concurrency:
@@ -28,7 +26,6 @@ jobs:
     outputs:
       web: ${{ steps.diff.outputs.web }}
       relay: ${{ steps.diff.outputs.relay }}
-      old: ${{ steps.diff.outputs.old }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,7 +39,7 @@ jobs:
           BEFORE=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)
           echo "上一次发布成功的提交：$BEFORE"
           if [ "$GITHUB_EVENT_NAME" != push ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "web=true" >> "$GITHUB_OUTPUT"; echo "relay=true" >> "$GITHUB_OUTPUT"; echo "old=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "web=true" >> "$GITHUB_OUTPUT"; echo "relay=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
@@ -51,7 +48,6 @@ jobs:
           # 中转引用了网页的 net/、game/ 里的规则（算战绩、消息格式）和 account/ 的成就，改了它们也要部署中转
           if changed web; then echo "web=true"; else echo "web=false"; fi >> "$GITHUB_OUTPUT"
           if changed 'relay|web/src/net|web/src/game|web/src/account|web/src/i18n'; then echo "relay=true"; else echo "relay=false"; fi >> "$GITHUB_OUTPUT"
-          if changed old-site; then echo "old=true"; else echo "old=false"; fi >> "$GITHUB_OUTPUT"
 
   relay:
     needs: changes
@@ -132,19 +128,3 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-
-  # 旧网址 kevinnie2003.github.io/botc-storyteller：只有跳到新网址的几个小页面，不用打包
-  old-site:
-    needs: changes
-    if: needs.changes.outputs.old == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: old-site
-      - id: deployment
-        uses: actions/deploy-pages@v5

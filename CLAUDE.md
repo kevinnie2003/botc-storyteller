@@ -1,4 +1,4 @@
-# 三叉戟魔典（botc-storyteller）
+# 三叉戟魔典（trident-botc）
 
 给线下《血染钟楼》说书人用的网页魔典“三叉戟魔典”（Trident Grimoire），加上玩家用手机收夜晚信息的“三叉戟联机”（Trident Online）。网站 https://tridentbotc.com/ ，`web/` 是网页，`relay/` 是联机中转和账号。手机是说书的主力，iPad、电脑其次。
 
