@@ -456,26 +456,6 @@
    },
    {
     "audioURL": "",
-    "characterName": "占卜师",
-    "logText": "6号玩家 占卜师 失去标记 中毒，来源为：投毒者",
-    "message": "中毒",
-    "messager": 6,
-    "playerCharacters": [
-     "占卜师",
-     "投毒者"
-    ],
-    "playerNumbers": [
-     6
-    ],
-    "playerTeams": [
-     0,
-     2
-    ],
-    "source": "投毒者",
-    "type": 14
-   },
-   {
-    "audioURL": "",
     "characterName": "共情者",
     "logText": "1号玩家 共情者 获得标记 中毒，来源为：3 投毒者",
     "message": "中毒",
@@ -2608,7 +2588,16 @@
    [],
    [],
    [],
-   [],
+   [
+    {
+     "effect": "中毒",
+     "from": "投毒者",
+     "isGlobal": false,
+     "isReversed": false,
+     "playerId": 2,
+     "team": 2
+    }
+   ],
    [],
    []
   ],

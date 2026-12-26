@@ -33,7 +33,7 @@ module.exports = async ({ page, tap, tour, plus, board }) => {
   await tap('入夜', { button: true, last: true, wait: 1200 })
 
   // ——— 第二夜：投毒者换人，恶魔杀 2号 ———
-  await tag(1, '中毒', '移到')
+  await tag(1, '中毒')
   await tag(2, '死亡', '确定')
   for (let k = 0; k < 5; k++) await tap(tour('order.next'), { wait: 400 })
   await tap(tour('menu.sun'), { wait: 900 })

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { isPlayerDemo, PLAYER_DEMO_CODE } from '../net/playerDemo'
 import { changeSeat, claimSeat, joinRoom, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
+import { useAccount } from '../net/account'
 import { YearReviewHost } from '../account/yearReviewOpen'
 import { preloadIcon } from '../ui/iconThumb'
 import { autoClearNotes, autoLock, useNotesEpoch } from './roleLock'
@@ -146,16 +147,25 @@ function BackHome() {
 }
 
 // ——— 选座位 ———
+/** 昵称最多几个字 */
+const NAME_MAX = 12
+/** 没改过名字的账号都叫这个（relay/src/accounts.ts 建账号时起的），拿来当昵称会重名 */
+const UNNAMED = '玩家' // i18n-ignore 和中转存的账号名比
 function SeatScreen() {
   const code = usePlayer((s) => s.code)
   const room = usePlayer((s) => s.room)
   const error = usePlayer((s) => s.error)
   const lastSeat = usePlayer((s) => s.lastSeat)
-  const [name, setName] = useState(() => { try { return localStorage.getItem('RoomPlayerName') ?? '' } catch { return '' } })
+  // 以前没填过昵称就用账号名（在这一页登录了也会填上）；自己改过、清空过的不再动（只点进框里又出来不算改，框失焦也会报一次字）
+  const username = useAccount((s) => s.user?.username ?? '')
+  const [typed, setName] = useState(() => { try { return localStorage.getItem('RoomPlayerName') || null } catch { return null } })
+  const name = typed ?? (username === UNNAMED ? '' : username.slice(0, NAME_MAX))
   const named = name.trim() !== ''
+  // 自己填的才存；用的是账号名就不存，以后改了用户名跟着变
+  const remember = () => { try { if (typed !== null && named) localStorage.setItem('RoomPlayerName', typed) } catch { /* 存不了就算了 */ } }
   const pick = (i: number, share = false) => {
     if (!named) return
-    try { localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
+    remember()
     claimSeat(i, name.trim(), share)
   }
   // 说书人允许两个人坐同一个座位：坐着一个人的座位也能点，先问一句
@@ -179,7 +189,7 @@ function SeatScreen() {
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div data-tour="seat-name" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={rounded(17, 800)}>{t('你的昵称（必填）')}</div>
-            <PlainTextArea singleLine value={name} onChange={setName} maxLength={12} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()} placeholder={t('大家都认得的名字')} style={field} />
+            <PlainTextArea singleLine value={name} onChange={(v) => { if (v !== name) setName(v) }} maxLength={NAME_MAX} enterKeyHint="done" onEnter={() => (document.activeElement as HTMLElement | null)?.blur?.()} placeholder={t('大家都认得的名字')} style={field} />
           </div>
           {/* 新的一局重新选座位：上一局的座位还空着，一键坐回去 */}
           {lastSeat >= 0 && lastSeat < room.seats.length && !room.seats[lastSeat].taken ? (
@@ -229,7 +239,7 @@ function SeatScreen() {
               buttons: [{ label: t('取消'), role: 'cancel' }, {
                 label: t('我不在游戏中'),
                 action: () => {
-                  try { if (named) localStorage.setItem('RoomPlayerName', name) } catch { /* 存不了就算了 */ }
+                  remember()
                   watchRoom(name.trim())
                 },
               }],

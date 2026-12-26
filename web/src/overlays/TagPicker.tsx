@@ -16,7 +16,6 @@ import { useCompact } from '../ui/compact'
 import { Page } from '../ui/Page'
 import { SelectField } from '../ui/SelectField'
 import { tagChoices } from '../game/tagChoices'
-import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { disablingTag } from '../game/sourceTags'
 import { offerSourceTags } from './SourceTags'
@@ -121,49 +120,12 @@ function addGlobalReminder(selected: Reminder) {
   })
 }
 
-/** 点了一个标签：马上放上，关掉这一页 */
+/** 点了一个标签：马上放上，关掉这一页。别的座位上已经有同一个标签也不问：很多情况本来就会同时有几个（2026-12-25 用户定的） */
 function pick(selected: Reminder) {
-  const s = game()
-  const target = s.currentSelectedPlayerIDForReminder
-  const place = () => {
-    setGame({ selectNewReminder: false })
-    if (target >= 0) addSeatReminder([target], selected)
-    else addGlobalReminder(selected)
-  }
-  // 剧本里只有一枚的标签（投毒者的“中毒”）还在上一个人身上：多半是换了人，问一下要不要挪过来
-  const copies = s.allReminders.filter((r) => r.from === selected.from && r.effect === selected.effect).length
-  const old = target >= 0 && selected.playerId >= 0 && copies <= 1 ? staleSeats(s, selected).filter((i) => i !== target) : []
-  if (!old.length) { place(); return }
-  const names = old.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
-  showAlert({
-    title: t('{seats} 已有“{effect}”标记', { seats: names, effect: selected.effect }),
-    buttons: [
-      {
-        label: t('移到 {n}号', { n: target + 1 }),
-        action: () => {
-          setGame({ selectNewReminder: false })
-          moveSeatReminder(old, target, selected)
-        },
-      },
-      { label: t('两个都保留'), action: place },
-      { label: t('取消'), role: 'cancel' },
-    ],
-  })
-}
-
-/** 挪标签：从旧的座位拿掉、放到新的座位上，一次撤销两步一起退回 */
-function moveSeatReminder(from: number[], to: number, r: Reminder) {
-  const { playersStates, allLogs } = game()
-  takeSeatReminder(from, r)
-  addSeatReminder([to], r)
-  const added = new Set(game().allLogs.slice(allLogs.length).map((l) => l.id))
-  const touched = new Set([...from, to])
-  registerUndo(t('已将“{effect}”移到 {n}号', { effect: r.effect, n: to + 1 }), () => {
-    setGame((st) => ({
-      playersStates: st.playersStates.map((list, i) => (touched.has(i) ? playersStates[i] ?? list : list)),
-      allLogs: st.allLogs.filter((l) => !added.has(l.id)),
-    }))
-  })
+  const target = game().currentSelectedPlayerIDForReminder
+  setGame({ selectNewReminder: false })
+  if (target >= 0) addSeatReminder([target], selected)
+  else addGlobalReminder(selected)
 }
 
 /** 正在唤醒的人的标签排在最前面，单独一组 */
